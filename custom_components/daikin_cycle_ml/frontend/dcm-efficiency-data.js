@@ -131,7 +131,7 @@
     if (Array.isArray(rr)) {
       const th = roomId.startsWith("climate.");
       out.room = rr.filter(Boolean).map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc),
-        room: th ? num((r.a || {}).current_temperature) : num(r.s) })).filter((r) => r.t !== null);
+        room: ["unknown", "unavailable"].includes(r.s) ? null : th ? num((r.a || {}).current_temperature) : num(r.s) })).filter((r) => r.t !== null);
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
     if (Array.isArray(tp)) {
@@ -362,15 +362,15 @@
        Daikin climate entity of the leaving water or its offset (climate_entity) */
     const ent = (id) => (typeof id === "string" && hass.states[id]) || null;
     const roomE = ent(config && config.room_entity), clE = ent(config && config.climate_entity);
-    if (roomE) {
-      const ra = roomE.attributes || {}, th = config.room_entity.startsWith("climate.");
-      const rt = th ? num(ra.current_temperature) : num(roomE.state);
+    if (typeof config?.room_entity === "string" && config.room_entity) {
+      const ra = roomE?.attributes || {}, th = config.room_entity.startsWith("climate."), available = roomE && !["unknown", "unavailable"].includes(roomE.state);
+      const rt = available ? (th ? num(ra.current_temperature) : num(roomE.state)) : null;
       if (rt !== null) live.room = rt;
       /* #623: the hour of this entity, never the integration's other sensor */
-      const rs = (buf.room || []).slice(), ru = Date.parse(roomE.last_updated || "") / 1000 || now;
+      const rs = (buf.room || []).slice(), ru = Date.parse(roomE?.last_updated || "") / 1000 || now;
       if (rt !== null && (!rs.length || ru > rs[rs.length - 1].t)) rs.push({ t: ru, room: rt });
-      live.room1h = buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
-      if (th && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
+      live.room1h = rt !== null && buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
+      if (th && available && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
     /* #661: a number entity (Onecta v6.2+ leaving water offset) or an
@@ -391,7 +391,7 @@
     const elA = at("electrical_energy_total_today");
     const pts = bucketPoints(adv.buckets);
     return {
-      ids, ok, lang, now, range, control, roomEntity: !!roomE,
+      ids, ok, lang, now, range, control, roomEntity: !!roomE, admin: hass?.user?.is_admin === true, connected: hass?.connected !== false,
       ctl: P.control ? P.control.model(hass, st("control")) : null,
       trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",

@@ -139,6 +139,7 @@
   /* DCM-DIAG:END */
 
   const CARD_VERSION = "1.7.4";
+  const POINT_INPUTS = ["new-t", "new-w", "new-hc", "new-cop"];
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -250,7 +251,7 @@
         return Object.values(ids).map((id) => {
           const st = id && this._hass.states[id];
           return st ? id + "@" + (st.last_updated || st.state) : "-";
-        }).join("|") + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
+        }).join("|") + "#" + M.entryOf(this._hass, ids.hp_specs) + "#" + JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true, this._hass.connected === false]) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
 
       _draw() {
@@ -269,11 +270,22 @@
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
           this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
+          this.shadowRoot.addEventListener("input", (ev) => {
+            if (POINT_INPUTS.includes(ev.target.id)) this._pointDraft = {};
+          });
         }
         this._m = M.buildModel(this._hass, this._config);
+        const binding = JSON.stringify([this._m.entryId, this._m.ids.hp_specs, this._hass.user?.id, this._hass.user?.is_admin === true, this._hass.connected === false]);
+        if (binding !== this._profileBinding) {
+          this._profileBinding = binding;
+          this._profileSave = this._pointDraft = {};
+          this._ui.msg = "";
+          this._ui.msgErr = false;
+          this.shadowRoot.getElementById("root").replaceChildren();
+        }
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
-        dcmPatch(root, R.render(this._m, this._config, this._ui));
+        dcmPatch(root, R.render(this._m, this._config, { ...this._ui, writable: this._hass.user?.is_admin === true && !!this._m.entryId && this._hass.connected !== false }));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -284,17 +296,25 @@
       }
 
       async _save(data) {
-        const t = R.I18N[this._m.lang] || R.I18N.en;
+        if (this._hass?.user?.is_admin !== true || !this._m?.entryId || this._hass.connected === false) return false;
+        const { lang, entryId } = this._m, t = R.I18N[lang] || R.I18N.en;
+        const request = this._profileSave = {};
+        let msg = t.saved, ok = true;
         try {
           /* several Daikin Cycle ML entries: name the one shown */
-          await this._hass.callService(M.DOMAIN, "set_model_profile", this._m.entryId ? Object.assign({ entry_id: this._m.entryId }, data) : data);
-          this._ui.msg = t.saved; this._ui.msgErr = false;
+          await this._hass.callService(M.DOMAIN, "set_model_profile", Object.assign({ entry_id: entryId }, data));
         } catch (err) {
-          this._ui.msg = R.makeFmt(this._m.lang).fill(t.error, { msg: (err && err.message) || String(err) });
-          this._ui.msgErr = true;
+          msg = R.makeFmt(lang).fill(t.error, { msg: (err && err.message) || String(err) });
+          ok = false;
         }
+        /* Closing the panel, changing the entry or submitting again ends this
+           request's ownership of the visible feedback. */
+        if (this._profileSave !== request) return false;
+        this._ui.msg = msg;
+        this._ui.msgErr = !ok;
         this._sig = null;
         this._draw();
+        return ok;
       }
 
       _point(key) {
@@ -308,21 +328,30 @@
           if (!el || !el.getAttribute) continue;
           const act = el.getAttribute("data-act");
           if (!act) continue;
-          if (act === "prof") { this._ui.prof = !this._ui.prof; this._ui.msg = ""; this._sig = null; this._draw(); return; }
+          if (act === "prof") {
+            this._profileSave = this._pointDraft = {};
+            this._ui.prof = !this._ui.prof; this._ui.msg = ""; this._sig = null; this._draw(); return;
+          }
           if (act === "clear-field") { this._save({ fields: { [el.getAttribute("data-k")]: null } }); return; }
           if (act === "clear-point") {
             this._save({ points: [Object.assign(this._point(el.getAttribute("data-pt")), { hmax: null, cop: null })] });
             return;
           }
           if (act === "add-point") {
-            const q = (id) => { const v = M.num(this.shadowRoot.getElementById(id).value); return v; };
-            const p = { t_out: q("new-t"), t_lwc: q("new-w") };
-            if (p.t_out === null || p.t_lwc === null) return;
-            if (q("new-hc") !== null) p.hmax = q("new-hc");
-            if (q("new-cop") !== null) p.cop = q("new-cop");
-            if (p.hmax === undefined && p.cop === undefined) return;
-            this._save({ points: [p] }).then(() => {
-              if (!this._ui.msgErr) for (const id of ["new-t", "new-w", "new-hc", "new-cop"]) this.shadowRoot.getElementById(id).value = "";
+            const inputs = POINT_INPUTS.map((id) => this.shadowRoot.getElementById(id));
+            if (inputs.some((input) => !input)) return;
+            const values = inputs.map((input) => input.value);
+            const [t_out, t_lwc, hmax, cop] = values.map(M.num);
+            if (t_out === null || t_lwc === null || (hmax === null && cop === null)) return;
+            const p = { t_out, t_lwc };
+            if (hmax !== null) p.hmax = hmax;
+            if (cop !== null) p.cop = cop;
+            const draft = this._pointDraft = {};
+            this._save({ points: [p] }).then((saved) => {
+              if (saved && this._pointDraft === draft
+                  && inputs.every((input, i) => this.shadowRoot.getElementById(POINT_INPUTS[i]) === input && input.value === values[i])) {
+                for (const input of inputs) input.value = "";
+              }
             });
             return;
           }

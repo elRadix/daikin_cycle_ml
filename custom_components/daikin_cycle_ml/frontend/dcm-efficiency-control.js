@@ -176,7 +176,7 @@
         : f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }))}</div>`;
     }
     const btn = (act, txt) => `<button class="go" data-act="${act}">${esc(txt)}</button>`;
-    s += `<div class="bpb">${ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
+    s += `<div class="bpb">${m.admin !== true ? `<span class="muted">${esc(x.admin)}</span>` : ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
       : mode === "off" ? btn("fc-on", x.turn_on)
         : (mode === "follow" ? btn("fc-on", x.advise_btn) : btn("fc-follow", x.follow_btn)) + btn("fc-off", x.turn_off)}</div>`;
     if (ui.fcMsg) s += `<div class="note warn" role="status">${esc(ui.fcMsg)}</div>`;
@@ -256,18 +256,25 @@
 
   /* #596: fc-on (advise) / fc-follow / fc-off: the option through set_card_settings (an administrator; the integration reloads) */
   function fcClick(card, act, t) {
-    const ui = card._ui;
+    const ui = card._ui, gen = card._gen, hass = card._hass;
+    if (ui.fcBusy) return;
+    if (hass.user?.is_admin !== true) { ui.fcMsg = t.failed.replace("{msg}", t.fc.admin); card._draw(); return; }
     ui.fcBusy = true; ui.fcMsg = null;
     card._draw();
     const mode = { "fc-on": "advise", "fc-follow": "follow" }[act] || "off";
     const data = { card: "efficiency", settings: { lwt_trim_forecast: mode } };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
-    const admin = !card._hass.user || card._hass.user.is_admin !== false;
-    const call = admin ? card._hass.callService(P.data.DOMAIN, "set_card_settings", data) : Promise.reject(new Error(t.fc.admin));
-    return Promise.resolve(call)
-      .then(() => { ui.fcBusy = false; }, (err) => { ui.fcBusy = false; ui.fcMsg = t.failed.replace("{msg}", errText(err)); })
-      .then(() => { card._sig = null; card._draw(); });
+    const finish = error => {
+      if (card._ui !== ui || card._gen !== gen) return;
+      ui.fcBusy = false;
+      if (error) ui.fcMsg = t.failed.replace("{msg}", errText(error));
+      card._sig = null; card._draw();
+    };
+    try {
+      return Promise.resolve(hass.callService(P.data.DOMAIN, "set_card_settings", data))
+        .then(() => finish(), error => finish(error));
+    } catch (error) { finish(error); }
   }
 
   /* #617: Home Assistant's own navigation (the frontend listens to location-changed) */

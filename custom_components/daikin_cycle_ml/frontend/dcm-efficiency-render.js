@@ -327,11 +327,19 @@
   }
 
   /* the configured control: − / + one step and, when possible, apply advice */
-  function control(m, x, t, f) {
+  const LWT_FEEDBACK = {
+    en: {pending:"Sending request…", sent:"Request sent. Check the actual setting on the heat pump.", uncertain:"It is not certain the setting was changed. Check the setting on the heat pump."},
+    nl: {pending:"Verzoek versturen…", sent:"Verzoek verstuurd. Controleer de werkelijke instelling op de warmtepomp.", uncertain:"Het is niet zeker dat de instelling is gewijzigd. Controleer de instelling op de warmtepomp."},
+    fr: {pending:"Envoi de la demande…", sent:"Demande envoyée. Vérifiez le réglage réel sur la pompe à chaleur.", uncertain:"La modification n’est pas certaine. Vérifiez le réglage sur la pompe à chaleur."},
+    it: {pending:"Invio della richiesta…", sent:"Richiesta inviata. Verifica l’impostazione effettiva sulla pompa di calore.", uncertain:"Non è certo che l’impostazione sia cambiata. Verifica l’impostazione sulla pompa di calore."},
+    de: {pending:"Anfrage wird gesendet…", sent:"Anfrage gesendet. Prüfe die tatsächliche Einstellung an der Wärmepumpe.", uncertain:"Es ist nicht sicher, ob die Einstellung geändert wurde. Prüfe die Einstellung an der Wärmepumpe."},
+    pl: {pending:"Wysyłanie polecenia…", sent:"Polecenie wysłane. Sprawdź rzeczywiste ustawienie na pompie ciepła.", uncertain:"Nie ma pewności, czy ustawienie się zmieniło. Sprawdź ustawienie na pompie ciepła."},
+  };
+  function control(m, x, t, f, ui) {
     const esc = P.data.esc, c = m.control;
     if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
     const btn = (v, label, cls, dir) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v ?? ""}"`
-      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null ? " disabled" : ""}>${esc(label)}</button>`;
+      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null || m.connected === false || ui.lwtRequest?.state === "pending" ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
     const knownUnit = ["°C", "°F", "K"].includes(c.unit);
     // Advice is a temperature difference, so Fahrenheit needs no +32 offset.
@@ -341,11 +349,12 @@
     return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(manualTarget(c, -1), "− " + f.n1(c.step), "", -1)}`
       + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(manualTarget(c, 1), "+ " + f.n1(c.step), "", 1)}`
       + (applied === null ? "" : btn(target, f.fill(t.ctl_apply, { d: change, unit: c.unit }), "apply")) + `</div>`
+      + (ui.lwtRequest ? `<div class="note" data-lwt-feedback role="status">${esc((LWT_FEEDBACK[m.lang] || LWT_FEEDBACK.en)[ui.lwtRequest.state])}</div>` : "")
       + (d && !knownUnit ? `<div class="note">${esc(t.ctl_unit_unknown)}</div>` : "")
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
   }
 
-  function renderAdvice(m, a, V, t, f) {
+  function renderAdvice(m, a, V, t, f, ui) {
     const A = m.advice, esc = P.data.esc, L = m.live, lang = m.lang in P.i18n ? m.lang : "en";
     /* #42: on hold (no apply) while the main advice says a curve change will not help */
     const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
@@ -355,7 +364,7 @@
       + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
       + P.charts.gauge(A.confidence === null ? null : A.confidence * 100, 100, P.charts.C.info) + `</div>`;
     /* #574: a blueprint steers the water temperature: no apply buttons, say so */
-    s += P.control.ownerNote(m) || control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f);
+    s += P.control.ownerNote(m) || control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f, ui);
     s += sect(t.comfort_guard, L.room !== null ? f.n1(L.room) + " °" + (L.roomSp !== null ? " / " + f.n1(L.roomSp) + " °" : "") : "")
       + verdict(a, "comfort", V, t, f) + sect(t.tracker) + verdict(a, "tracker", V, t, f);
     /* #613: a missing room reading and a missing setpoint are fixed in different places */
@@ -405,7 +414,7 @@
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
     else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);
-    else if (tab === "advice") s += renderAdvice(m, a, V, t, f);
+    else if (tab === "advice") s += renderAdvice(m, a, V, t, f, ui);
     else if (tab === "control") s += P.control.render(m, t, f, ui);
     if (config.show_help !== false) s += renderHelp(m, a, V, t, f, tab, ui.help !== false);
     return s + `</div>`;

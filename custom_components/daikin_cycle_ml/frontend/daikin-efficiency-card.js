@@ -286,13 +286,14 @@
         this._config = Object.assign({}, config);
         this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: false, bucket: "now", historyFailed: false, open: P.ui.loadOpen() };
         this._buf = this._buf || { samples: [], spans: {} };
+        if (this._hass) { P.ui.resetScope(this); this._loadHistory(); }
         this._sig = null;
         this._draw();
       }
       set hass(hass) {
         this._hass = hass;
         /* #1784: another user or registry binding of a source: forget the old history */
-        if (this._config && this._ids && P.ui.scopeKey(hass, this._config, this._ids) !== this._scope) P.ui.resetScope(this);
+        if (this._config && this._ids && P.ui.scopeKey(hass, this._config, D.resolveEntities(hass, this._config)) !== this._scope) P.ui.resetScope(this);
         if (this._config && !this._histAsked) this._loadHistory();
         if (this._config && this._ids) D.appendLive(this._buf, hass, this._ids, Date.now() / 1000);
         this._draw();
@@ -353,11 +354,11 @@
       }
       _signature() {
         const ids = this._ids || D.resolveEntities(this._hass, this._config);
-        const parts = [...Object.values(ids), this._config.climate_entity].map((id) => {
+        const parts = [...Object.values(ids), this._config.climate_entity, this._config.room_entity].map((id) => {
           const st = id && this._hass.states[id];
-          return st ? id + "@" + (st.last_updated || st.state) : "-";
+          return st ? id + "@" + (st.last_updated || "") + ":" + st.state : "-";
         });
-        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "")
+        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "") + "#" + (this._hass.connected !== false)
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
       _draw() {
@@ -403,17 +404,8 @@
           else if (act === "todo") this._ui.tab = "advice";
           else if (/^(bp|fc|bs)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return (act[1] === "s" ? P.bpsync : P.control).click(this, el, act); }
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
-          else if (act === "set-lwt") {
-            const raw = el.getAttribute("data-v"), dir = el.getAttribute("data-lwt-direction");
-            const m = this._lastModel, c = m?.control, id = this._config.climate_entity;
-            if (el.disabled || raw === null || raw === "" || !c || c.id !== id
-                || c.value === null || c.off || !P.render.controlDomain(c) || P.control.curveOwner(m)) return;
-            const v = Number(raw), dom = c.domain;
-            if (!Number.isFinite(v) || v === c.value || (dir !== null && P.render.manualTarget(c, Number(dir)) !== v)) return;
-            this._hass.callService(...(dom === "number" || dom === "input_number"
-              ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }]));
-            return;
-          } else if (act === "adv") this._ui.adv = !this._ui.adv;
+          else if (act === "set-lwt") return P.ui.sendLwt(this, el);
+          else if (act === "adv") this._ui.adv = !this._ui.adv;
           else if (act === "help") this._ui.help = !this._ui.help;
           else if (act === "bucket") {
             const k = el.getAttribute("data-key");

@@ -1509,7 +1509,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     for r in rows
                     if r.get("day") == yesterday
                 )
-                if total > 0:
+                if total > 0 and await self._restore_unread_learning():
                     self.adaptive.observe_day(total)
                     await self.async_save_adaptive_state()
         except Exception:
@@ -1604,27 +1604,53 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     # ---------- Batch 11c baseline wiring (#443: BehaviourBaseline) ----------
 
+    # #1834: an unread checkpoint is not a new installation.
+    _baseline_unread = False
+    _adaptive_unread = False
+    _learning_restore_lock: asyncio.Lock | None = None
+
+    async def _load_baseline_state(self) -> None:
+        assert self.db is not None
+        self._baseline_unread = True
+        try:
+            data = await self.db.async_get_model_state("baseline_state")
+            if data:
+                self.baseline = BehaviourBaseline.from_dict(data)
+                if getattr(self.baseline, "_migrated_from_dim", None) is not None:
+                    # #443: v1 state (12-dim MultiBaseline); the ML v2
+                    # relearn below replays the cycles table into it.
+                    _LOGGER.info(
+                        "Baseline state is v1 (dim=%s): ML v2 relearn",
+                        self.baseline._migrated_from_dim,
+                    )
+                _LOGGER.info(
+                    "Baseline restored: modes=%s samples=%s",
+                    self.baseline.modes(),
+                    self.baseline.total_samples(),
+                )
+            self._baseline_unread = False
+        except Exception:
+            _LOGGER.exception("Baseline restore failed")
+
+    async def _restore_unread_learning(self) -> bool:
+        """Retry failed startup reads before learning or replacing checkpoints."""
+        if not (self._baseline_unread or self._adaptive_unread):
+            return True
+        if self.db is None:
+            return False
+        if self._learning_restore_lock is None:
+            self._learning_restore_lock = asyncio.Lock()
+        async with self._learning_restore_lock:
+            if self._baseline_unread:
+                await self._load_baseline_state()
+            if self._adaptive_unread:
+                await self.async_load_adaptive_state()
+        return not (self._baseline_unread or self._adaptive_unread)
+
     async def async_setup_baseline_persistence(self) -> None:
         """Restore baseline from model_state, schedule 6h save."""
         if self.db is not None:
-            try:
-                data = await self.db.async_get_model_state("baseline_state")
-                if data:
-                    self.baseline = BehaviourBaseline.from_dict(data)
-                    if getattr(self.baseline, "_migrated_from_dim", None) is not None:
-                        # #443: v1 state (12-dim MultiBaseline); the ML v2
-                        # relearn below replays the cycles table into it.
-                        _LOGGER.info(
-                            "Baseline state is v1 (dim=%s): ML v2 relearn",
-                            self.baseline._migrated_from_dim,
-                        )
-                    _LOGGER.info(
-                        "Baseline restored: modes=%s samples=%s",
-                        self.baseline.modes(),
-                        self.baseline.total_samples(),
-                    )
-            except Exception:
-                _LOGGER.exception("Baseline restore failed")
+            await self._load_baseline_state()
             await self.async_load_adaptive_state()
             await self._maybe_relearn_off_samples()
             await self._maybe_ml_v2_relearn()
@@ -1963,6 +1989,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_save_baseline_state(self) -> bool:
         if self.db is None:
             return False
+        if self._baseline_unread:
+            await self._restore_unread_learning()
+            if self._baseline_unread:
+                return False
         try:
             await self.db.async_set_model_state(
                 "baseline_state", self.baseline.to_dict()
@@ -3966,10 +3996,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _day_forecast.tick_hours(hours, day.local.hour, dt_s=0.0, t_out=None,
                                  el_total=acc["el"], th_total=acc["th"])
 
+    _forecast_unread = False
+
     async def _persist_forecast_acc(self) -> None:
         db = getattr(self, "db", None)
         if db is None or self._forecast_start is None:
             return
+        if self._forecast_unread:
+            await self._restore_forecast_acc(time.time())
+            if self._forecast_unread:
+                return
         try:
             await db.async_set_model_state("forecast_acc", {
                 "start": self._forecast_start, "zone": self._forecast_zone, "totals": self._forecast_totals,
@@ -3985,14 +4021,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             payload = await db.async_get_model_state("forecast_acc")
         except Exception:
+            self._forecast_unread = True
             _LOGGER.debug("forecast progress not restored", exc_info=True)
             return
+        was_unread = self._forecast_unread
+        self._forecast_unread = False
         day = _forecast_day(getattr(self, "hass", None), now)
         if not isinstance(payload, dict) or (payload.get("start"), payload.get("zone")) != (day.today, day.zone_key):
             return
         totals = payload.get("totals")
         if not isinstance(totals, dict):
             return
+        # On a delayed restore, retain the authoritative stored checkpoint
+        # rather than assume that the interim data can be added without
+        # overlap. That day's progress is explicitly partial.
+        gap = was_unread and (self._forecast_start, self._forecast_zone) == (day.today, day.zone_key)
+        if gap:
+            self._forecast_totals = None
         acc = self._forecast_acc(day)
         unknown = False
         for key in tuple(acc):
@@ -4006,7 +4051,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if unknown:
             del acc["cooling"]
         self._forecast_hours = _day_forecast.restore_hours(payload.get("hours"))
-        self._forecast_from_midnight = payload.get("from_midnight") is True
+        self._forecast_from_midnight = not gap and payload.get("from_midnight") is True
 
     @property
     def heat_forecast(self) -> dict[str, Any]:
@@ -5081,6 +5126,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         # ML pipeline (best-effort, never blocks cycle durability).
         try:
+            if not await self._restore_unread_learning():
+                # The completed cycle itself remains available for relearning.
+                raise RuntimeError("Stored cycle learning has not been restored")
             mode = record.get("mode") or snap.mode or "unknown"
             # #419: split / cap segments are not compressor runs
             _seg = is_run_segment(record)
@@ -6542,6 +6590,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_save_adaptive_state(self) -> bool:
         if self.db is None:
             return False
+        if self._adaptive_unread:
+            await self._restore_unread_learning()
+            if self._adaptive_unread:
+                return False
         try:
             from .const import MODEL_STATE_ADAPTIVE
             await self.db.async_set_model_state(
@@ -6576,7 +6628,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         time, so the learned ``good_off`` threshold was inflated. Never
         raises; a failure leaves the marker unset and retries next start.
         """
-        if self.db is None:
+        if self.db is None or self._adaptive_unread:
             return False
         try:
             marker = await self.db.async_get_model_state(OFF_RELEARN_MARKER)
@@ -6602,7 +6654,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         downgrade wrote v1 state over it). Never raises; a failure leaves
         the marker unset and retries on the next start.
         """
-        if self.db is None:
+        if self.db is None or self._baseline_unread or self._adaptive_unread:
             return False
         try:
             marker = await self.db.async_get_model_state(ML_V2_RELEARN_MARKER)
@@ -6636,6 +6688,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """
         if self.db is None:
             return {"samples": 0}
+        if not await self._restore_unread_learning():
+            return {"samples": 0, "reason": "stored_learning_unread"}
         cycles = await self.db.async_fetch_cycles_for_relearn(days=days)
         fresh = BehaviourBaseline()
         runs: dict[str, list[float]] = {}
@@ -6671,6 +6725,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_load_adaptive_state(self) -> bool:
         if self.db is None:
             return False
+        self._adaptive_unread = True
         try:
             from .const import MODEL_STATE_ADAPTIVE
             data = await self.db.async_get_model_state(MODEL_STATE_ADAPTIVE)
@@ -6680,7 +6735,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self.adaptive = AdaptiveThresholds.from_dict({
                     **data, "min_samples": _configured_adaptive_min_samples(self.options),
                 })
+                self._adaptive_unread = False
                 return True
+            self._adaptive_unread = False
         except Exception:
             _LOGGER.exception("adaptive load failed")
         return False

@@ -19,6 +19,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Preserve the saved behaviour baseline and adaptive thresholds when the database cannot read them during startup. Retry restoration before learning or saving instead of replacing existing observations with an empty model (#1834).
+- Today's forecast progress can recover after a temporary database read failure without erasing the earlier electricity, heat and hourly totals. An uncertain intervening gap is shown as partial rather than counted as complete (#1834).
+- Efficiency card: ignore retained values from an unavailable configured room thermostat and do not borrow another sensor's hourly history. Manual water-temperature requests prevent duplicate pending submissions and distinguish a sent request from a confirmed physical change. Forecast settings are available only to a known administrator (#1834).
+- Building and Performance cards keep profile drafts and write feedback within the current administrator and selected installation. Reports reload for the current user and source, and discard late replies from a previous context (#1834).
+
 - Notifications respect each individual alert switch, including source outages and pending delivery retries. The source
   Repair shares the confirmed-outage and mute checks without disabling freshness monitoring or control safety (#1831).
 

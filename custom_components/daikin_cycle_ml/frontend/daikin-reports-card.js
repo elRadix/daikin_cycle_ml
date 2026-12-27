@@ -242,8 +242,10 @@
         this._config = Object.assign({}, config);
         this._ui = {};
         this._resp = null;
-        this._reqKey = null;
+        this._request = null;
+        this._reportScope = null;
         this._sig = null;
+        this._maybeFetch();
         this._draw();
       }
 
@@ -256,7 +258,7 @@
       getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
       connectedCallback() {
-        this._timer = setInterval(() => { this._reqKey = null; this._maybeFetch(); }, REFRESH_MS);
+        this._timer = setInterval(() => { this._request = null; this._maybeFetch(); }, REFRESH_MS);
       }
 
       disconnectedCallback() { clearInterval(this._timer); }
@@ -264,28 +266,45 @@
       _maybeFetch() {
         if (!this._config || !this._hass) return;
         const ids = M.resolveEntities(this._hass, this._config);
-        if (!ids.last_month_report) return;
         const entryId = M.entryOf(this._hass, ids);
+        const source = this._hass.entities?.[ids.last_month_report];
+        const scope = JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true,
+          ids.last_month_report, source?.device_id, source?.config_entry_id, source?.unique_id, entryId, this._hass.connected === false]);
+        if (scope !== this._reportScope) {
+          this._reportScope = scope;
+          this._request = null;
+          this._resp = null;
+          this._ui = {};
+          this._sig = null;
+        }
+        if (this._hass.connected === false) {
+          // Retire any pre-disconnect reply and retry once on reconnect, even
+          // when Home Assistant sends exactly the same states and request key.
+          this._request = null;
+          this._ui.loading = false;
+          return;
+        }
+        if (!ids.last_month_report) return;
         const data = M.request(entryId, this._config, this._ui);
         /* a new nightly build changes the sensor: reload then too */
         const st = this._hass.states[ids.last_month_report];
         const key = JSON.stringify(data) + "@" + ((st && st.last_updated) || "");
-        if (key === this._reqKey) return;
-        this._reqKey = key;
-        this._fetch(data, key);
+        if (this._request && key === this._request.key) return;
+        const request = this._request = { key };
+        this._fetch(data, request);
       }
 
-      async _fetch(data, key) {
+      async _fetch(data, request) {
         this._ui.loading = true; this._ui.error = "";
         this._draw(true);
         try {
           const res = await this._hass.callWS({ type: "call_service", domain: M.DOMAIN, service: "get_report",
             service_data: data, return_response: true });
-          if (key !== this._reqKey) return;            /* a newer request is on its way */
+          if (request !== this._request) return;            /* even when the new lookup has the same key */
           this._resp = (res && res.response) || res || {};
           if (!this._ui.key && this._resp.key) this._ui.key = this._resp.key;
         } catch (err) {
-          if (key !== this._reqKey) return;
+          if (request !== this._request) return;
           this._ui.error = (err && (err.message || (err.body && err.body.message))) || String(err);
         }
         this._ui.loading = false;
