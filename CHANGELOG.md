@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+- Planner health distinguishes local static room targets, valid older live reports, missing/invalid and mismatched data; an unchanged source is not presumed faulty or freshly measured. Existing control and live steady-demand evidence rules are unchanged (#1712).
+
 ### Added
 
 - Learn source-qualified defrost/reversal observations and compressor-runtime cadence, with weather-conditioned icing propensity, measured energy and recovery evidence, and unusual-event indication. Existing cards and Planner display optional timing review only; the original counters, COP/energy accounting and all control/safety paths remain authoritative. No new entities or mandatory inputs (#1523).
