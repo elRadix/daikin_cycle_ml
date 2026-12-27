@@ -9,11 +9,13 @@ import json
 import sqlite3
 import time
 from contextlib import closing
+from dataclasses import replace
 from math import isfinite
 from typing import Any
 
 from .backtest_runner import readiness
 from .engine import room_night
+from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import room_target
 from .engine.readiness import MIN_ADVISE_DAYS, act_allowed
 from .native_journal import Journal, digest, encode
@@ -109,6 +111,21 @@ def observe(journal: Journal, scope: str, now: float, stamp: float, error: float
         return days, data["scored"]
 
 
+def resting(auto: dict[str, Any]) -> bool:
+    """No heating run, and nothing that asks the house for something else than comfort."""
+    return (auto.get("heating") is False and auto.get("mode") != "cooling"
+            and (auto.get("heating_schedule") or {}).get("block", "comfort") == "comfort")
+
+
+def at_rest(frame: Frame, auto: dict[str, Any], held: bool = False) -> Frame:
+    """The same readings, without asking for a heating run (#1766).
+
+    Only for evidence and permission. A write keeps its own checks and waits for a settled run."""
+    if frame.protections_clear or held or not resting(auto):
+        return frame
+    return replace(frame, protections_clear=True, running=False, elapsed_minutes=DAY / 60)
+
+
 def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint: Any) -> int:
     """What the function would have proposed in that hour with the settings of today."""
     room, outdoor = hour["room"], hour["t_out"]
@@ -129,6 +146,12 @@ def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint
     return 0
 
 
+def warm(name: str, auto: dict[str, Any], values: dict[str, Any]) -> int:
+    """A stop the function would propose for this house, also when heating is already off."""
+    hour = dict(room=auto["room_c"], t_out=auto["outdoor_c"], ts=time.time())
+    return _direction(name, hour, values, room_setpoint(auto))
+
+
 def past(coordinator: Any, name: str, values: dict[str, Any], setpoint: Any = None) -> tuple[int, bool]:
     """Days and score from the measurements DCM already stored, at most 30 days old.
 
@@ -142,6 +165,8 @@ def past(coordinator: Any, name: str, values: dict[str, Any], setpoint: Any = No
     days = {day for day, count in per_day.items() if count >= MIN_HOURS}
     if name in (HOT, SUN):
         days = set(history.get("water_days", ())) | (days if name == SUN else set())
+    if name == SUN and ((getattr(coordinator, "solar_plan", None) or {}).get("learning") or {}).get("advice_right"):
+        return len(days), True      # the measured solar surplus of an advised window
     if name == HOT:     # the runs themselves: predicted and measured COP
         check = (getattr(coordinator, "dhw_schedule", None) or {}).get("cop_check") or {}
         return len(days), check.get("ok") is True
@@ -160,10 +185,11 @@ def gate(coordinator: Any, name: str, check: dict[str, Any], values: dict[str, A
 
 
 def trim_sample(tracker: Any, auto: dict[str, Any], values: dict[str, Any]) -> tuple[float, bool]:
-    """The room deviation, and whether heating was settled enough to judge it."""
+    """The room deviation, and whether it can be judged: not in the first minutes of a heating run."""
     room: Any = auto.get("room_c")
-    valid = (type(room) in (float, int) and 5 <= room <= 40 and auto.get("safe_to_adjust") is True
-             and auto.get("heating") is True and auto.get("defrost") is False
+    valid = (type(room) in (float, int) and 5 <= room <= 40
+             and (resting(auto) or (auto.get("safe_to_adjust") is True and auto.get("heating") is True))
+             and auto.get("defrost") is False
              and auto.get("curve_learning") is False and not tracker.state.get("held")
              and not any(time.time()-c["ts"] <= 1800 for c in tracker.state["changes"]))
     target = room_target(values, auto)
@@ -194,7 +220,7 @@ async def record(runtime: Any, cycle: Any, rows: dict[str, Any], status: dict[st
     coordinator = runtime.tracker.coordinator
     auto, stamp = cycle.attributes["automation"], coordinator.data.last_sample_ts
     day = getattr(coordinator, "day_plan", None) or {}
-    decisions = (status.get("native_advice") or {}).get("decisions") or {}
+    decisions = {**((status.get("native_advice") or {}).get("decisions") or {}), **runtime.rest_proposals}
     checks = readiness(runtime.hass, coordinator, cycle.attributes["controls"])
     scope = source(runtime, cycle)
     for name, row in rows.items():
@@ -213,6 +239,8 @@ async def record(runtime: Any, cycle: Any, rows: dict[str, Any], status: dict[st
             error = _PROPOSED.get(decision, 1 if decision.startswith("deferred_for_") and name != ROOM else 0)
             if name == PRICE and day.get("price_kind") == "fixed":
                 error = 0  # Its own check compares two heat plans first.
+            if not error and valid and resting(auto):
+                error = warm(name, auto, values)
         check = checks[MILD if name == SCHEDULE else name]
         progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         try:
