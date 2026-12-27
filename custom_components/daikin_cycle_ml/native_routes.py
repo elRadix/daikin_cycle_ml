@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from homeassistant.components.water_heater import WaterHeaterEntityFeature
@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import emhass_loop, native_schedule, native_space, native_tank_curve
+from .const import DOMAIN
 from .engine import dhw_advice, dhw_boost, dhw_comfort, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -65,6 +66,30 @@ class Route:
     binding: str
     reviewed: bool = False
     receipt_binding: str = ""
+    # The fingerprint this route had when it still contained the sensors of that moment.
+    former: str = field(default="", compare=False)
+
+
+def _fingerprint(item: FeatureCopy, stable: list[Any], former: list[Any]) -> tuple[str, str]:
+    """A native consent names the unit, not the sensors that happen to answer now.
+
+    Every live sensor is still checked against that unit on each scan. An imported
+    blueprint keeps its original fingerprint."""
+    old = digest(encode(former))
+    return (digest(encode(stable)), old) if item.instance.startswith("native.") else (old, "")
+
+
+def _pinned(hass: HomeAssistant, route: Route | None, pinned: str) -> Route | None:
+    """The route when it is exactly the one that was consented to, under its consented name."""
+    if not route or not pinned or route.binding == pinned:
+        return route if route and pinned else None
+    if not route.former:
+        return None
+    # An older consent is recognised once with all its sensors, then a silent sensor no longer drops it.
+    known = hass.data.setdefault(DOMAIN + "_route_consents", {})
+    if route.former == pinned:
+        known[pinned] = route.binding
+    return replace(route, binding=pinned) if known.get(pinned) == route.binding else None
 
 
 _HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
@@ -141,8 +166,12 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         return _heating_stop(hass, entry, cycle, item, scope, coordinator, pinned)
     if not item.instance.startswith("native.") or item.feature not in _ALTERNATES or not allow_alternate:
         only = _bind(hass, entry, cycle, item, scope, coordinator, local)
-        require(not pinned or only.binding == pinned, "binding_changed")
-        return only
+        if not pinned:
+            return only
+        kept = _pinned(hass, only, pinned)
+        require(kept, "binding_changed")
+        assert kept
+        return kept
     primary: Route | None = None
     failure: Blocked | None = None
     try:
@@ -154,8 +183,8 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         if str(error) not in _FALLBACK_ERRORS:
             raise
         failure = error
-    if primary and pinned and primary.binding == pinned:
-        return primary
+    if kept := _pinned(hass, primary, pinned):
+        return kept
     if pinned and primary is not None and primary.reviewed:
         # A mandate issued before the P1/P2 review keeps its original
         # installation-scoped route; the review must not re-route it (#1464).
@@ -165,8 +194,8 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     # Discovery can contain more than one backend. Restrict each probe to
     # one adapter and repeat the same ownership, identity and feedback checks.
     for direct in scoped_choices(hass, entry, cycle, item, scope, coordinator, local):
-        if pinned and direct.binding == pinned:
-            return direct
+        if kept := _pinned(hass, direct, pinned):
+            return kept
         if not pinned and available(hass, direct, item):
             candidates.append(direct)
     for backend, operation, role in alternate_choices(item):
@@ -179,8 +208,8 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
             if item.feature == ROOM:
                 failure = error         # the saved connection explains more than "no control"
             continue
-        if alternate and pinned and alternate.binding == pinned:
-            return alternate
+        if kept := _pinned(hass, alternate, pinned):
+            return kept
         if alternate and not pinned and available(hass, alternate, item):
             candidates.append(alternate)
         elif alternate and item.feature == ROOM:
@@ -223,8 +252,8 @@ def _heating_stop(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
         except Blocked as error:
             failure = error
             continue
-        if route and pinned and route.binding == pinned:
-            return route
+        if kept := _pinned(hass, route, pinned):
+            return kept
         if route and not pinned:
             if reason := route_reason(hass, route, item):
                 failure = Blocked(reason)
@@ -275,7 +304,7 @@ def _direct(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, sc
         direct = _bind(hass, entry, cycle, item, scope, coordinator, local, reviewed=False)
     except Blocked:
         return None
-    return direct if direct.binding == pinned else None
+    return _pinned(hass, direct, pinned)
 
 
 def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
@@ -347,8 +376,9 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
     require(all(same_source(hass, row, tuple(pair["origin"])) for row in linked), "ambiguous_source")
     refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
     require(all(refs), "unverified_reference")
-    binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair["binding"], linked, refs]))
-    return Route(backend, role, (target,), (sensor,), pair.get("budget", ""), binding, True)
+    head = [entry.entry_id, item.zone, scope, item.instance, pair["binding"]]
+    binding, former = _fingerprint(item, [*head, refs], [*head, linked, refs])
+    return Route(backend, role, (target,), (sensor,), pair.get("budget", ""), binding, True, former=former)
 
 
 def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
@@ -402,8 +432,9 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
             require(all(same_source(hass, row, pair.origin) for row in linked), "ambiguous_source")
             refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
             require(all(refs), "unverified_reference")
-            binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair.binding, linked, refs]))
-            return Route("p1p2", "offset", (pair.target,), (pair.feedback,), pair.budget, binding, True, pair.binding)
+            head = [entry.entry_id, item.zone, scope, item.instance, pair.binding]
+            binding, former = _fingerprint(item, [*head, refs], [*head, linked, refs])
+            return Route("p1p2", "offset", (pair.target,), (pair.feedback,), pair.budget, binding, True, pair.binding, former)
     backend, role, targets = channels(item, cycle, coordinator)
     if backend == "p1p2" and role in ("curve", "quiet_mode"):
         capability = "field_settings" if role == "curve" else "quiet_mode"
@@ -416,6 +447,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
     budget = bridge.get("write_budget", "") if backend == "p1p2" else ""
     source = (entry.data.get("p1p2_map") or {}).get("lw_setpoint") or entry.data.get("source_sensor")
     sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
+    configured = bool(source)
     source = source or next(iter(sources), "")
     origin = identity(hass, source) if source else None
     require(origin and origin[4] and origin[5], "missing_source")
@@ -454,9 +486,12 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
         require(owner and owner[3:] == origin[3:], "foreign_budget")
     refs = [identity(hass, t) for t in (cycle.entity_id, *targets, *sensors, *(v for _, v in item.references))]
     require(all(refs) and len(set(sensors)) == len(targets), "unverified_reference")
-    binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, origin, linked, backend, role,
-                             refs, identity(hass, budget) if budget else None]))
-    return Route(backend, role, targets, tuple(sensors), budget, binding)
+    head = [entry.entry_id, item.zone, scope, item.instance]
+    tail = [backend, role, refs, identity(hass, budget) if budget else None]
+    # Without a chosen source sensor the first live one stands in: its device counts, not its name.
+    binding, former = _fingerprint(item, [*head, origin if configured else origin[3:], *tail],
+                                   [*head, origin, linked, *tail])
+    return Route(backend, role, targets, tuple(sensors), budget, binding, former=former)
 
 
 def fresh(hass: HomeAssistant, entity: str, now: float) -> State:

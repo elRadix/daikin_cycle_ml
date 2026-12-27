@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format is based on
 - Hybrid systems on automatic source selection keep today's measured activity after the sensors were away for more than 5 minutes (#1742).
 - One sensor without a value no longer resets the preview days of the regulations or the evidence of the COP model test (#1743).
 - A busy database while Home Assistant starts no longer resets today's outdoor, building and heating totals (#1745).
+- One source sensor without a value no longer takes authorized Planner functions out of charge; permissions given earlier stay valid (#1746).
 - Require genuine observation anchors for modern hot-water draw onsets; keep supported event envelopes over short report gaps, preserve explicitly provisional legacy estimates and avoid unsupported extra events (#1668).
 - Building card now shows only space-heating electricity, signed net thermal delivery and heating-only day forecasts. Domestic hot water and cooling stay in appropriate views; incomplete splits or observations remain unavailable. Existing combined attributes are unchanged (#1730).
 
