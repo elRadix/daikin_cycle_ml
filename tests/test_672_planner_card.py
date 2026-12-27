@@ -53,7 +53,8 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Upcoming actions Open plan 13:00–16:00 Pre-heat 18:00–20:00 Coast" in t
     # #1828: the first page has the state, the day and what comes; the rest is on the details page.
     first = t[:t.index("Details: weather, cost and use")]
-    assert "Coming up 13:00 Hot water Suggestion 13:00 Pre-heat Suggestion 18:00 Coast Suggestion" in first
+    assert ("Coming up 13:00 Hot water Suggestion · expires at 13:00 (59 min left) 13:00 Pre-heat Suggestion · expires at 16:00 (3 h 59 min left)"
+            " 18:00 Coast Suggestion · expires at 20:00 (7 h 59 min left)") in first
     assert "Next recommendation" not in first and "€" not in first
     assert "Electricity cost Measured €1.95 At the usual hours €2.63" in t and 'class="cb"' in html
     assert "a comparison, not a measurement" in t

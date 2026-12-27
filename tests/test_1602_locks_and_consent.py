@@ -205,6 +205,14 @@ async def test_every_request_and_its_answer_are_in_the_logbook(hass, monkeypatch
             live.finish({})
         center.observe(MODES, {}, NOW + 1)
         assert (len(center.log), center.log[-1]["status"]) == (number + 1, said)
+    # #1845: the request also says how long the plan behind it runs
+    slot = {"start": NOW + 600, "end": NOW + 7800}
+    live.notice_asks.offer(nc.FEATURES["preheat"], "plan", "route", CHANGE, False, NOW)
+    center.observe(MODES, {"ts": NOW, "actions": [{"kind": "preheat", **slot}, {"kind": "dhw_reheat", "start": NOW, "end": NOW + 60}]}, NOW)
+    asked = next(row for row in center.log if row["mode"] == "ask" and row["status"] == "pending")
+    assert (asked["start"], asked["end"]) == tuple(slot.values())
+    center.log[:] = [row for row in center.log if row["mode"] == "ask" and row is not asked]
+    live.finish({})
     center.entry.async_create_background_task.assert_not_called()
     # A message that was still being delivered does not undo the answer.
     line = center.log[-1]

@@ -644,7 +644,9 @@ independent reports are available. Losing control readiness does not
 require deleting the integration or disabling monitoring.
 
 The administrator's enrollment review and each proposed change in Ask
-stay valid for 30 minutes and then expire. Reopen the
+stay valid for 30 minutes and then expire. A change from the plan stays open
+until 15 minutes before the plan ends, or 5 minutes before a hot-water run
+that is moved. Reopen the
 proposal after expiry. Declining a request leaves the equipment unchanged.
 For curve sync, verify each point separately. Stop cancels further
 adjustments and permits a controlled return. Wait for fresh confirmation
@@ -814,7 +816,7 @@ These Planner screenshots use demo data. The example changes the offset by
 1 K. Your values may differ. Stay with the equipment until the return is verified.
 
 1. Review the installation, current value, proposed value and return conditions.
-   Approve only the exact change you expect. An offer expires after 30 minutes.
+   Approve only the exact change you expect. The timer shows until when you can answer.
    An approved step must start within 30 seconds.
 
    ![Ask offers a change from 0 to 1 K after automatic checks](images/control/ask.png)
@@ -893,8 +895,9 @@ The Control tab shows until when a function is paused, with a button to let DCM
 continue. A pause survives a restart and ends by itself. The button works for 24 hours, and only while that change is in force. After a
 restart of Home Assistant the buttons of older messages no longer respond.
 
-30 minutes is the reply window of every request, not a reservation or
-guarantee that a proposal stays suitable for 30 minutes. DCM checks the route,
+A request from the plan can be answered until 15 minutes before the plan ends;
+every other request for 30 minutes. This is no guarantee that a proposal stays
+suitable that long. DCM checks the route,
 fingerprint, timing, ownership and current readback before dispatch. Existing
 equipment hold limits are unchanged.
 Supervised commissioning stays in Home Assistant and is not authorized by

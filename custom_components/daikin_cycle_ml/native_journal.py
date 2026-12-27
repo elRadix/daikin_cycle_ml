@@ -12,7 +12,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-CONSENT_S = 1800.0      # every request for permission is valid this long, and then lapses
+CONSENT_S = 1800.0      # a request for permission is valid this long; one from a plan: ask_until
 
 KEY = "native.runtime.1"
 
