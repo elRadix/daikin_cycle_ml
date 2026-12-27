@@ -48,7 +48,11 @@
     "controller_none": "Kein Regler gefunden. DCM gibt nur Empfehlungen.",
     "controller_fixed": "Nur Empfehlungen. Diese Wärmepumpe läuft mit fester Wassertemperatur, daher gibt es keine Verschiebung zum Anpassen. Heizung ein/aus und Warmwasser funktionieren trotzdem.",
     "controller_mixed": "Die Funktionen nutzen derzeit unterschiedliche Reihenfolgen. Beim Speichern erhalten alle dieselbe.",
-    "controller_offline": "Die gespeicherte Reihenfolge ist noch nicht verfügbar. DCM startet noch."
+    "controller_offline": "Die gespeicherte Reihenfolge ist noch nicht verfügbar. DCM startet noch.",
+    "offset_shadow_disabled": "Deaktiviert",
+    "offset_shadow_waiting": "Warte auf getrennte frische Meldungen",
+    "offset_shadow_correlated": "Letzter Schritt korreliert; kein Nachweis",
+    "offset_shadow_unconfirmed": "Keine nutzbare Meldung oder unbestätigter Schritt"
   },
   "config": {
     "step": {
@@ -408,7 +412,8 @@
           "home_profile": "Gebäudeprofil",
           "energy": "Energie",
           "trim_settings": "Einstellungen für Comfort Trim (Vorschau)",
-          "emhass": "EMHASS"
+          "emhass": "EMHASS",
+          "offset_shadow": "Onecta-Offset beobachten (experimentell)"
         },
         "menu_option_descriptions": {
           "controllers": "Wähle, welcher Adapter Heizung und Warmwasser steuert und welcher übernimmt",
@@ -424,7 +429,8 @@
           "home_profile": "Wohnfläche, Gebäudetyp, Heizflächen, Auslegungstemperatur",
           "energy": "Solar, Preise, Batterie, Gas und P1-Spitze, automatisch gefunden",
           "trim_settings": "Die separate P1/P2-Kopie prüfen. Die native Steuerung bleibt aus.",
-          "emhass": "EMHASS verbinden und Heizpläne mit Zählerständen vergleichen"
+          "emhass": "EMHASS verbinden und Heizpläne mit Zählerständen vergleichen",
+          "offset_shadow": "Nur lesender Vergleich mit lokalem ESPAltherma v2. Aktiviert keine Regelung."
         }
       },
       "device": {
@@ -1157,6 +1163,32 @@
         "data_description": {
           "route": "Du kannst ihn jederzeit wieder verbinden."
         }
+      },
+      "offset_shadow": {
+        "title": "Onecta-Offset beobachten (experimentell)",
+        "description": "Status: {status}. Natürliche Onecta-Offsetänderungen mit den tatsächlichen Heizkurvenwerten der Wärmepumpe beobachten. Nur Korrelation, keine unabhängige Rückmeldung. Eine physische Kurvenänderung kann unbemerkt bleiben. Passende Fenster seit Neuladen: {correlated}; unbestätigt: {unconfirmed}. Keine Gerätebefehle. Bei Kurven- oder Grenzwertänderung deaktivieren und neu konfigurieren.",
+        "data": {
+          "enabled": "Passive Beobachtung aktivieren",
+          "same_pump": "Ich bestätige dieselbe Wärmepumpe und Hauptzone; Kurve und Grenzen sind die tatsächlichen Einstellungen, keine DCM-Empfehlung.",
+          "target": "Onecta-Offset Hauptzone",
+          "cold_out": "Kalter Außenpunkt (°C)",
+          "mild_out": "Milder Außenpunkt (°C)",
+          "cold_water": "Wasser am kalten Punkt (°C)",
+          "mild_water": "Wasser am milden Punkt (°C)",
+          "minimum_water": "Minimaler Wassersollwert (°C)",
+          "maximum_water": "Maximaler Wassersollwert (°C)"
+        },
+        "data_description": {
+          "enabled": "Erfasst ausschließlich Beobachtungen natürlicher oder manueller Offsetänderungen. Sendet keine Befehle und erteilt keine Steuerfreigabe.",
+          "same_pump": "Bestätigen Sie, dass die physische Hauptzone zur konfigurierten ESPAltherma-Quelle gehört. Geben Sie die tatsächliche Heizkurve und die Grenzwerte der Wärmepumpe ein.",
+          "target": "Wählen Sie die Onecta-Zahlenentität, die den Vorlauftemperatur-Offset der Hauptzone anzeigt.",
+          "cold_out": "Außentemperatur am kalten Endpunkt der tatsächlichen witterungsabhängigen Heizkurve.",
+          "mild_out": "Außentemperatur am milden Endpunkt der tatsächlichen witterungsabhängigen Heizkurve.",
+          "cold_water": "Tatsächlicher Vorlaufsollwert der Hauptzone am kalten Außentemperaturpunkt.",
+          "mild_water": "Tatsächlicher Vorlaufsollwert der Hauptzone am milden Außentemperaturpunkt.",
+          "minimum_water": "Tatsächliche Untergrenze des Vorlaufsollwerts an der Wärmepumpe.",
+          "maximum_water": "Tatsächliche Obergrenze des Vorlaufsollwerts an der Wärmepumpe."
+        }
       }
     },
     "error": {
@@ -1189,7 +1221,8 @@
       "controllers_same": "Wähle zwei verschiedene Regler.",
       "controllers_in_use": "Die native Steuerung ist aktiv oder setzt einen Wert zurück. Beende sie zuerst unter Planung und Steuerung.",
       "controllers_imported": "Diese Funktionen stammen aus einer importierten Automation und behalten ihren eigenen Adapter.",
-      "controllers_failed": "Nicht gespeichert. Warte, bis DCM gestartet ist, prüfe die Funktionen unter Planung und Steuerung und versuche es erneut."
+      "controllers_failed": "Nicht gespeichert. Warte, bis DCM gestartet ist, prüfe die Funktionen unter Planung und Steuerung und versuche es erneut.",
+      "offset_shadow_inputs": "Wärmepumpe, tatsächliche Kurve/Grenzen und benötigte ESPAltherma-v2-Sensoren prüfen (Hauptsollwert, Außenluft, Heizmodus, Abtauung und Leisemodus)."
     },
     "abort": {
       "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",

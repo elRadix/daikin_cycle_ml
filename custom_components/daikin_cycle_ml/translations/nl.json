@@ -48,7 +48,11 @@
     "controller_none": "Geen regelaar gevonden. DCM geeft alleen advies.",
     "controller_fixed": "Alleen advies. Deze warmtepomp werkt met een vaste watertemperatuur, dus er is geen wateroffset om aan te passen. Verwarming aan/uit en warm water werken zonder.",
     "controller_mixed": "De functies gebruiken nu een verschillende volgorde. Bewaren geeft ze allemaal dezelfde.",
-    "controller_offline": "De bewaarde volgorde is nog niet beschikbaar. DCM start nog op."
+    "controller_offline": "De bewaarde volgorde is nog niet beschikbaar. DCM start nog op.",
+    "offset_shadow_disabled": "Uitgeschakeld",
+    "offset_shadow_waiting": "Wachten op afzonderlijke verse metingen",
+    "offset_shadow_correlated": "Laatste stap correleert; geen bewijs",
+    "offset_shadow_unconfirmed": "Geen bruikbare meting of onbevestigde stap"
   },
   "config": {
     "step": {
@@ -408,7 +412,8 @@
           "home_profile": "Woningprofiel",
           "energy": "Energie",
           "trim_settings": "Comfortcorrectie (voorbeeld)",
-          "emhass": "EMHASS"
+          "emhass": "EMHASS",
+          "offset_shadow": "Onecta-offset observeren (experimenteel)"
         },
         "menu_option_descriptions": {
           "controllers": "Kies welke adapter verwarming en warm water regelt en welke het overneemt",
@@ -424,7 +429,8 @@
           "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur",
           "energy": "Zonnepanelen, prijzen, thuisbatterij, gas en P1-piek, automatisch gevonden",
           "trim_settings": "Bekijk de aparte P1/P2-kopie. De ingebouwde regeling blijft uit.",
-          "emhass": "EMHASS verbinden en het verwarmingsplan met de meter vergelijken"
+          "emhass": "EMHASS verbinden en het verwarmingsplan met de meter vergelijken",
+          "offset_shadow": "Alleen-lezenvergelijking met lokale ESPAltherma v2. Schakelt geen regeling in."
         }
       },
       "device": {
@@ -1157,6 +1163,32 @@
         "data_description": {
           "route": "Je kunt hem altijd opnieuw koppelen."
         }
+      },
+      "offset_shadow": {
+        "title": "Onecta-offset observeren (experimenteel)",
+        "description": "Status: {status}. Observeer natuurlijke Onecta-offsetwijzigingen met de werkelijke stooklijninstellingen van de warmtepomp. Dit is correlatie, geen onafhankelijke terugmelding. Wijzigingen van de fysieke stooklijn kunnen onzichtbaar zijn. Passende vensters sinds herladen: {correlated}; onbevestigd: {unconfirmed}. Er wordt niets naar de warmtepomp geschreven. Schakel uit en configureer opnieuw als de fysieke stooklijn of grenzen wijzigen.",
+        "data": {
+          "enabled": "Passieve observatie inschakelen",
+          "same_pump": "Ik heb gecontroleerd dat dit dezelfde fysieke warmtepomp en hoofdzone is; de ingevoerde stooklijn en grenzen zijn de werkelijke instellingen, geen DCM-advies.",
+          "target": "Onecta-offset hoofdzone",
+          "cold_out": "Koud buitenpunt (°C)",
+          "mild_out": "Zacht buitenpunt (°C)",
+          "cold_water": "Watertemperatuur bij koud punt (°C)",
+          "mild_water": "Watertemperatuur bij zacht punt (°C)",
+          "minimum_water": "Minimale waterinstelwaarde (°C)",
+          "maximum_water": "Maximale waterinstelwaarde (°C)"
+        },
+        "data_description": {
+          "enabled": "Verzamel alleen leesgegevens rond natuurlijke of handmatige offsetwijzigingen. Verstuurt nooit opdrachten en verleent geen regeltoestemming.",
+          "same_pump": "Bevestig dat de fysieke hoofdzone overeenkomt met de ingestelde ESPAltherma-bron. Vul de werkelijke stooklijn en grenzen van de warmtepomp in.",
+          "target": "Kies de Onecta-getalentiteit die de aanvoerwatertemperatuuroffset van de hoofdzone toont.",
+          "cold_out": "Buitentemperatuur bij het koudere eindpunt van de werkelijke weersafhankelijke stooklijn.",
+          "mild_out": "Buitentemperatuur bij het warmere eindpunt van de werkelijke weersafhankelijke stooklijn.",
+          "cold_water": "Werkelijke ingestelde aanvoerwatertemperatuur van de hoofdzone bij het koudere buitenpunt.",
+          "mild_water": "Werkelijke ingestelde aanvoerwatertemperatuur van de hoofdzone bij het warmere buitenpunt.",
+          "minimum_water": "Werkelijke ondergrens van de aanvoerwaterinstelwaarde op de warmtepomp.",
+          "maximum_water": "Werkelijke bovengrens van de aanvoerwaterinstelwaarde op de warmtepomp."
+        }
       }
     },
     "error": {
@@ -1189,7 +1221,8 @@
       "controllers_same": "Kies twee verschillende regelaars.",
       "controllers_in_use": "De native regeling is actief of zet een waarde terug. Stop ze eerst in Planning en regeling.",
       "controllers_imported": "Deze functies komen uit een geïmporteerde automatisering en houden hun eigen adapter.",
-      "controllers_failed": "Niet bewaard. Wacht tot DCM gestart is, controleer de functies in Planning en regeling en probeer opnieuw."
+      "controllers_failed": "Niet bewaard. Wacht tot DCM gestart is, controleer de functies in Planning en regeling en probeer opnieuw.",
+      "offset_shadow_inputs": "Controleer dezelfde warmtepomp, werkelijke stooklijn/grenzen en de vereiste ESPAltherma v2-bronnen (hoofdaanvoersetpoint, buitentemperatuur, verwarmingsmodus, ontdooien en stille modus)."
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",
