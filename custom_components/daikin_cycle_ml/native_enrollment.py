@@ -12,6 +12,7 @@ from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
+from .engine.native_heat_plan import _fresh
 from .native_actions import ORDER, plan
 from .native_coordination import coupled
 from .native_decisions import finite, forecast
@@ -19,7 +20,7 @@ from .native_fleet import Evidence, Port, Services, announcer, holding
 from .native_journal import CONSENT_S, digest, encode
 from .native_live import Adapter, Editor
 from .native_observation import gate as verdict
-from .native_observation import key_for, observe, settings, source
+from .native_observation import at_rest, key_for, observe, settings, source, warm
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
 from .native_self_check import STOPS, confirms
@@ -163,6 +164,10 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
     runtime, name = adapter.runtime, adapter.name
     c = live.conditions
     now = time.time()
+    # Neither the evidence nor the permission needs a heating run. The change itself does (#1766).
+    auto = adapter.cycle.attributes.get("automation") or {}
+    seen = at_rest(c.frame, auto)
+    permitted = live.permitted or (name != HOT and seen is not c.frame and _fresh(seen, now))
     if name != CURVE:
         controls = adapter.cycle.attributes["controls"]
         route = runtime.live.routes.get(name)
@@ -176,16 +181,18 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         info["basis"] = basis
         fixed = basis == "fixed"
         eligible = basis == "dynamic" or (fixed and efficient_window(live, adapter.item, now))
-        steps = plan(adapter.item, c, now)
+        steps = plan(adapter.item, replace(c, frame=seen), now)
         direction = 0
         if steps and eligible:
             first = steps[0]
             direction = -1 if (str(first.after) == "off" and name != MILD) or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
+        elif permitted and not live.permitted:
+            direction = warm(name, auto, values)
         progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         days, scored = await runtime.hass.async_add_executor_job(
             observe, runtime.journal, source(runtime, adapter.cycle), now, c.frame.observed, direction, 0,
-            live.permitted and (eligible or fixed) and not live.rollback, key_for(name, c.day), progress, settings(values))
+            permitted and (eligible or fixed) and not live.rollback, key_for(name, c.day), progress, settings(values))
         gate = verdict(runtime.tracker.coordinator, name, check, values, days, scored, progress, eligible=eligible,
                        setpoint=c.frame.target_c)
         info.update(gate, progress=progress)
@@ -196,7 +203,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
     # Permission to stop heating may be given at any moment. The stop still waits for a safe one (#1671).
-    require(((live.permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0)))
+    require(((permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0)))
             or adapter.permit, "not_ready" if not live.slow or c.role != "schedule"
             else "quota_unknown" if native_schedule.left(adapter.hass, c.targets[0], c.frame.observed) is None else "write_reserve")
 

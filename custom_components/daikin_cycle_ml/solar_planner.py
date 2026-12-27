@@ -276,7 +276,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         learned = sp.learn(state, series["solar"], now, slot_of)
     out["learning"] = {"skill": sp.skill(state), "slots": sum(1 for s in state["slots"].values()
                                                               if s["n"] >= sp.MIN_SAMPLES),
-                       "pending": len(state["pending"]), "learned": learned}
+                       "pending": len(state["pending"]), "learned": learned,
+                       "advice_right": sb.check_advice(state, series, now)}
     rows: list[dict[str, float]] = []
     if solar_tracker.reason(m) is None:
         hours = sorted({h for s in series.values() for h in s})
@@ -325,6 +326,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                       store_kwh_k=cap, cop=cop, hp_max_kw=plan_builder.DEFAULT_HP_KW, ramp_min=ramp, battery_by=by)
         if not allocatable and any(h + dp.H > now for h in pv):
             res.update({"reason": BATTERY_UNVERIFIED, "battery_short_kwh": None})
+        if sb.follow_advice(state, res, now):
+            await coordinator.db.async_set_model_state(STATE_KEY, state)
         out.update({"plan": res, "reason": res["reason"], "bias_used": used, "battery": batt,
                     "battery_need_kwh": round(need, 2) if need is not None else None,
                     "battery_target_soc": target, "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
