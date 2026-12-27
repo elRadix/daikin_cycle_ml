@@ -4,14 +4,20 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from custom_components.daikin_cycle_ml import binary_sensor as bs
 from custom_components.daikin_cycle_ml.const import (
-    ATTR_DEFROST_OPERATION, ATTR_INV_FREQUENCY_RPS, ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT, SOURCE_TYPE_MONOLITHIC,
+    ATTR_DEFROST_OPERATION,
+    ATTR_INV_FREQUENCY_RPS,
+    ATTR_LEAVING_WATER_BEFORE_BUH,
+    ATTR_LW_SETPOINT,
+    SOURCE_TYPE_MONOLITHIC,
 )
-from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as Coordinator, DataSnapshot
+from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as Coordinator
+from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
 from custom_components.daikin_cycle_ml.engine.heat_uptake import HeatUptake
 from tests.test_467_performance_card import _run
 from tests.test_478_performance_replay import _reported
@@ -185,3 +191,14 @@ def test_names_and_docs_in_every_language():
     assert len(set(names.values())) == len(LANGS)
     recipe = (root.parents[1] / "docs/RECIPES.md").read_text()
     assert "binary_sensor.daikin_cycle_ml_" + re.sub(r"\W+", "_", names["en"].lower()) in recipe
+
+
+@pytest.mark.parametrize("missing", [ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT])
+def test_fresh_heating_report_without_required_temperature_is_unknown(missing):
+    c = _coordinator(attrs={missing: None})
+    c.data = DataSnapshot(state="running", mode="heating")
+    c.entry = SimpleNamespace(entry_id="audit", data={})
+    sensor = bs.DaikinCycleMLBinarySensor(c, "heat_surplus", "x", lambda s, c: c.heat_uptake_now().on,
+                                          attr_fn=bs._uptake_attrs)
+    assert sensor.is_on is None
+    assert sensor.extra_state_attributes["reason_unknown"] == "no_fresh_readings"

@@ -71,6 +71,11 @@
   /* live buffer: append the current thermal_power_live state (once per update) */
   function appendLive(buf, hass, ids, now) {
     const { num, sampleOf, RANGES } = P.data;
+    if (hass.connected === false) {
+      const changed = Object.keys(buf.on || {}).length > 0;
+      buf.on = {};
+      return changed;
+    }
     const id = ids.thermal_power_live, st = id && hass.states[id];
     const t = stateTime(st?.last_updated || st?.last_changed);
     const last = buf.samples.at(-1), keep = now - RANGES["24h"] - 600;
@@ -187,14 +192,32 @@
           this._historyGeneration = (this._historyGeneration || 0) + 1;
           this._histAsked = false;
           this._buf = { samples: [], spans: {} };
-          this._ui.historyFailed = false;
-          this._ui.lwtRequest = null;
-          this._ui.liveEnd = this._ui.liveEventId = this._ui.liveSample = null;
+          // An edited curve and command results belong to the old actor and
+          // device binding, not to the next view using the same DOM nodes.
+          this._ui = { ...this._ui, historyFailed: false, lwtRequest: null,
+            uc: null, fcBusy: false, fcMsg: null, advBusy: null, advMsg: null,
+            ctlBusy: null, ctlMsg: null, sfBusy: false, sfMsg: null,
+            liveEnd: null, liveEventId: null, liveSample: null };
+          this.shadowRoot?.getElementById("root")?.replaceChildren();
           this._livePointer = null;
           this._sig = null;
         }
         this._ids = ids;
-        if (!this._histAsked) this._loadHistory(ids, room, this._historyGeneration);
+        const connected = this._hass.connected !== false;
+        if (connected !== this._historyConnected) {
+          this._historyConnected = connected;
+          this._historyGeneration = (this._historyGeneration || 0) + 1;
+          this._histAsked = false;
+          this._ui.historyFailed = false;
+          if (!connected) {
+            this._ui = { ...this._ui,
+              lwtRequest: this._ui.lwtRequest?.state === "pending" ? {state:"uncertain"} : this._ui.lwtRequest,
+              uc: null, fcBusy: false, fcMsg: null, advBusy: null, advMsg: null,
+              ctlBusy: null, ctlMsg: null, sfBusy: false, sfMsg: null };
+          }
+          this._sig = null;
+        }
+        if (connected && !this._histAsked) this._loadHistory(ids, room, this._historyGeneration);
       },
 
       async _loadHistory(entities, room, generation) {

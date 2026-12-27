@@ -123,11 +123,12 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS,
     return res
 
 
-async def pmin(conn: Any, today: str, rps_min: float | None, days: int = HEAT_LOSS_DAYS) -> dict[str, Any] | None:
+async def pmin(conn: Any, today: str, rps_min: float | None, days: int = HEAT_LOSS_DAYS,
+               *, tz: dt.tzinfo | None = None) -> dict[str, Any] | None:
     """#495 / #368: heat at minimum compressor speed, from the COP samples of
     space heating (no boiler, no backup heater). ``rps_min``: the learned or
     datasheet minimum speed; without it the slowest tenth of the samples."""
-    since = dt.datetime.combine(dt.date.fromisoformat(today) - dt.timedelta(days=days), dt.time()).timestamp()
+    since = store.day_start_ts((dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat(), tz)
     cur = await conn.execute(
         "SELECT outdoor, thermal_kw, rps FROM cop_samples WHERE ts >= ? AND ts <= ? AND mode = 'heating' "
         "AND COALESCE(boiler_active, 0) = 0 AND COALESCE(buh_active, 0) = 0 "

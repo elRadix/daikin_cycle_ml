@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.64.3] - Unreleased
+
+### Fixed
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [2.64.2] - Unreleased
 
 ### Fixed

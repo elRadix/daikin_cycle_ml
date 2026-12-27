@@ -106,8 +106,9 @@ def step(state: dict[str, Any], *, heat_kw: float, loss_kw: float, cap_kwh: floa
     if cap_kwh is None or cap_kwh <= 0 or dt_s <= 0:
         return
     cur = _num(state.get("stored_kwh"))
-    if cur is None:
+    if cur is None or not 0 <= cur <= cap_kwh:
         cur = cap_kwh / 2.0
+        state["settled"] = False  # an obsolete capacity is not proof of a full store
     cur += (heat_kw - loss_kw) * dt_s / 3600.0
     if cur >= cap_kwh or cur <= 0.0:
         state["settled"] = True
@@ -137,6 +138,8 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
     balance = None if loss_kw is None or heat is None else heat - loss_kw
     cap_kwh = _num((cap or {}).get("kwh"))
     stored = _num(state.get("stored_kwh")) if cap_kwh else None
+    if stored is not None and cap_kwh is not None and not 0 <= stored <= cap_kwh:
+        stored = None  # restored energy may predate a floor-area/capacity correction
     level = None if stored is None or not cap_kwh else min(1.0, stored / cap_kwh)
     if heat is None:
         mode = "unknown"

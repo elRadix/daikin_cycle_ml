@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.5] - Unreleased
+
+### Fixed
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [1.9.4] - Unreleased
 
 - Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).

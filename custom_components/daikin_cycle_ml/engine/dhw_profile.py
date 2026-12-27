@@ -46,10 +46,13 @@ def days_of(samples: Sequence[tuple[float, float, int]], day_of: Callable[[float
             step_s: int = 60, *, zone: dt.tzinfo = dt.UTC) -> dict[str, tuple[int, float]]:
     """Local date -> (weekday, share of the day the series covers)."""
     count: dict[str, list[Any]] = {}
-    for ts, _t, _f in samples:
+    modern = False
+    for ts, _t, flags in samples:
         d, wd = day_of(ts)
         c = count.setdefault(d, [wd, 0])
-        c[1] += 1
+        modern |= bool(flags & tank.OBSERVED)
+        if not modern or tank.observed(flags):
+            c[1] += 1
     out: dict[str, tuple[int, float]] = {}
     for d, (wd, n) in count.items():
         first, end = _day_bounds(dt.date.fromisoformat(d), zone)
@@ -134,17 +137,23 @@ def quiet_weekdays(
     by_day: dict[dt.date, set[float]] = {}
     for ts, _temp, flags in samples:
         day = dt.datetime.fromtimestamp(ts, zone).date()
-        if oldest <= day < today and flags & tank.OBSERVED:
+        if oldest <= day < today and tank.observed(flags):
             by_day.setdefault(day, set()).add(ts)
-    draw_days = [dt.datetime.fromtimestamp(float(d.get("onset_ts") or d["ts"]), zone).date() for d in draws]
-    contradicted = {d.weekday() for d in draw_days if oldest <= d < today}
+    contradicted: set[int] = set()
+    for draw in draws:
+        onset = float(draw.get("onset_ts") or draw["ts"])
+        first = max(oldest, dt.datetime.fromtimestamp(onset, zone).date())
+        last = min(today - dt.timedelta(days=1), dt.datetime.fromtimestamp(draw.get("end_ts", onset), zone).date())
+        # A use crossing midnight contradicts both weekdays, even if its
+        # inferred event is booked entirely on the onset day.
+        contradicted.update((first + dt.timedelta(days=i)).weekday() for i in range((last - first).days + 1))
     quiet: Counter[str] = Counter()
     for day, samples_at in by_day.items():
         if day.weekday() in contradicted:
             continue
-        first, end = _day_bounds(day, zone)
-        times = [first, *sorted(samples_at), end]
-        if len(samples_at) * tank.STEP_S < 0.98 * (end - first):
+        first_ts, end = _day_bounds(day, zone)
+        times = [first_ts, *sorted(samples_at), end]
+        if len(samples_at) * tank.STEP_S < 0.98 * (end - first_ts):
             continue
         if any(b - a > 2 * tank.STEP_S for a, b in pairwise(times)):
             continue
@@ -157,7 +166,7 @@ def absent(samples: Sequence[tank.Sample], last_draw: float | None, now: float) 
     start = now - 86400
     if last_draw is not None and last_draw >= start:
         return False
-    observed = [ts for ts, _, flags in samples if start <= ts <= now and flags & tank.OBSERVED]
+    observed = [ts for ts, _, flags in samples if start <= ts <= now and tank.observed(flags)]
     return (len(observed) >= MIN_COVER * 86400 / tank.STEP_S
             and observed[0] <= start + tank.STEP_S and now - observed[-1] <= 2 * tank.STEP_S
             and all(b - a <= tank.GAP_S for a, b in pairwise(observed)))

@@ -283,7 +283,8 @@
   }
 
   function srcChip(t, src, what = "") {
-    return src ? `<span class="srcchip ${src}">${what}${P.model.esc(t.src[src] || src)}</span>` : `<span class="srcchip missing">${P.model.esc(t.missing)}</span>`;
+    const esc = P.model.esc, known = typeof src === "string" && Object.hasOwn(t.src, src);
+    return src ? `<span class="srcchip ${known ? esc(src) : "missing"}">${esc(what)}${esc(known ? t.src[src] : src)}</span>` : `<span class="srcchip missing">${esc(t.missing)}</span>`;
   }
 
   function profile(m, t, f, ui) {

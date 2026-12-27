@@ -45,6 +45,9 @@ class HeatUptake:
         if (not heating or water_c is None or target_c is None or not isfinite(water_c) or not isfinite(target_c)
                 or target_c < 15 or water_c < 15):
             self.on, self.since = False, None
+            # A confirmed non-heating state is off; missing temperatures during
+            # heating cannot distinguish absence of surplus from missing evidence.
+            self.known = not heating
             return False
         while self._targets and self._targets[0][0] < now - TARGET_SPAN_S:
             self._targets.popleft()

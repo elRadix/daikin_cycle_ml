@@ -35,7 +35,7 @@ def facts(
         day = dt.datetime.fromtimestamp(stamp, zone).date()
         if flags & tank.HOLIDAY:
             holidays.add(day)
-        if flags & tank.OBSERVED and day < today:
+        if tank.observed(flags) and day < today:
             observed[day].append(stamp)
     out: History = {}
     for day, times in observed.items():
@@ -48,10 +48,14 @@ def facts(
             out[day] = []
     for row in draws:
         at = dt.datetime.fromtimestamp(row["onset_ts"], zone)
-        if at.date() in out:
-            if dt.datetime.fromtimestamp(row["end_ts"], zone).date() != at.date():
-                del out[at.date()]  # The outcome was not known at midnight.
-                continue
+        end_day = dt.datetime.fromtimestamp(row["end_ts"], zone).date()
+        if end_day != at.date():
+            # A draw straddling midnight has no complete same-day outcome;
+            # neither its onset day nor its continuation is a negative label.
+            for day in list(out):
+                if at.date() <= day <= end_day:
+                    del out[day]
+        elif at.date() in out:
             out[at.date()].append((at.hour * 60 + at.minute, row["kwh"]))
     for events in out.values():
         events.sort()

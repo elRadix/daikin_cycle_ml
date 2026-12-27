@@ -100,3 +100,42 @@ async def test_mocked_database_is_skipped():
     c = _coord(AsyncMock())
     c.db.async_get_model_state.return_value = None
     assert await c._maybe_rebuild_building() is False
+
+
+async def test_rebuild_uses_home_assistant_midnight(tmp_path, monkeypatch):
+    import datetime as dt
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from zoneinfo import ZoneInfo
+
+    with monkeypatch.context() as mp:
+        mp.setenv("TZ", "UTC")
+        time.tzset()
+        db = await _mk_db(tmp_path)
+        try:
+            zone = ZoneInfo("Europe/Brussels")
+            c = _coord(db)
+            c.hass = SimpleNamespace(config=SimpleNamespace(time_zone=str(zone)))
+            c._rejudge_days = AsyncMock()
+            midnight = dt.datetime(2026, 10, 25, tzinfo=zone).timestamp()
+            conn = db._require()
+            await _sample(conn, midnight - 300)
+            await _sample(conn, midnight + 300)
+            await _cycle(conn, midnight - 300, midnight + 300, 21.0)
+            await rs.upsert_days(conn, [(d, "all", {}, [], True) for d in ("2026-10-24", "2026-10-25")])
+            assert await c._maybe_rebuild_building()
+            rows = {r["day"]: r["data"] for r in await rs.fetch_days(conn, "2026-10-24", "2026-10-25", "all")}
+            assert rows["2026-10-24"]["heat_sh_s"] == 300
+            assert rows["2026-10-25"]["heat_sh_s"] == 1200
+            assert rows["2026-10-24"]["indoor_s"] == rows["2026-10-25"]["indoor_s"] == 300
+        finally:
+            await db.async_close()
+    time.tzset()
+
+
+async def test_no_history_for_gap_repair_is_not_invented(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        assert await bh.add_heat_gaps(db._require(), "reports") == {"days": 0, "unproven": 0}
+    finally:
+        await db.async_close()

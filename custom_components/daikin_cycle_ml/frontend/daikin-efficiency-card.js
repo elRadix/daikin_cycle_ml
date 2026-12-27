@@ -75,13 +75,16 @@
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
   function dcmDiagEntry(hass, ids) {
+    const found = new Set();
     for (const id of Object.values(ids || {})) {
       const e = id && hass && hass.entities && hass.entities[id];
-      const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
-      if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ (config_entries removed in 2027.8) */
-      if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
+      if (!e || (e.platform && e.platform !== "daikin_cycle_ml")) continue;
+      const d = e.device_id && hass.devices && hass.devices[e.device_id];
+      const entry = e.config_entry_id || d?.config_entry_id
+        || (Array.isArray(d?.config_entries) && d.config_entries.length === 1 ? d.config_entries[0] : null);
+      if (typeof entry === "string" && entry) found.add(entry);
     }
-    return null;
+    return found.size === 1 ? [...found][0] : null;
   }
   const dcmDiagText = (raw) => JSON.stringify(Object.fromEntries(Object.entries(raw).filter(([k]) => !DCM_DIAG_DROP.includes(k))), null, 2);
   const dcmDiagName = (ms, d = new Date(ms), p = (n) => String(n).padStart(2, "0")) =>
@@ -154,7 +157,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.33.7";
+  const CARD_VERSION = "1.33.8";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety", "recovery", "curve2"];
@@ -334,7 +337,7 @@
           const st = id && this._hass.states[id];
           return st ? id + "@" + (st.last_updated || st.state) : "-";
         });
-        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "") + "#" + (this._hass.config?.currency || "")
+        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "") + "#" + (this._hass.config?.currency || "") + "#" + (this._hass.config?.time_zone || "")
           + "#" + JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true])
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }

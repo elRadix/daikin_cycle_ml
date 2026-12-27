@@ -1,5 +1,13 @@
 # Changelog · Reports card (native)
 
+## [1.9.16] - Unreleased
+
+### Fixed
+
+- Report requests use the entity's owning entry and withhold ambiguous data; changing the card configuration immediately fetches a new report.
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [1.9.15] - Unreleased
 
 ### Fixed

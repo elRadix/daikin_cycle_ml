@@ -45,7 +45,7 @@ from .const import (
     MODE_DHW,
     tolerant_on,
 )
-from .control_ledger import _points, price_source, tariff
+from .control_ledger import _points, fixed_number, price_source, tariff
 from .engine import day_expect as de
 from .engine import day_plan as dp
 from .engine import dhw_comfort as dc
@@ -262,7 +262,7 @@ def export_price(hass: HomeAssistant, coordinator: Any, *, now: float | None = N
     now (an entity there, or set in Configure -> Energy)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
     if isinstance(line.get("number"), (int, float)):
-        return float(line["number"])
+        return fixed_number(line["number"])
     entity = line.get("entity")
     if not entity:
         return None
@@ -274,7 +274,8 @@ def export_price(hass: HomeAssistant, coordinator: Any, *, now: float | None = N
     reg = er.async_get(hass).async_get(entity)
     if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
         return _be_export_flat(hass, coordinator, entity, time.time() if now is None else now)
-    return _num(st.state) if st is not None else None
+    rate = _num(st.state) if st is not None else None
+    return rate if rate is not None and math.isfinite(rate) else None
 
 
 def _solar_sources(coordinator: Any) -> tuple[dict[str, Any], list[str]]:

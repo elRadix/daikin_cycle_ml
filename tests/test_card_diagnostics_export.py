@@ -49,10 +49,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       HTMLAnchorElement.prototype.click = function () { res.name = this.download; };
       const raw = { home_assistant: { version: '2026.11.2' }, custom_components: { a: {}, b: {} }, integration_manifest: { domain: 'daikin_cycle_ml' },
         setup_times: { x: 1 }, data: { source: { attributes: {} } } };
-      const entities = {}; for (const [id, e] of Object.entries(c.entities || {})) entities[id] = Object.assign({}, e, { device_id: 'dev1' });
+      const entities = {}; for (const [id, e] of Object.entries(c.entities || {})) entities[id] = Object.assign({}, e, { device_id: 'dev1', config_entry_id: 'entry_9' });
       const el = document.createElement(c.tag); el.setConfig(c.config || {});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: c.states, entities, devices: { dev1: { config_entries: ['entry_9'] } }, language: 'nl', locale: { language: 'nl' },
+      el.hass = { states: c.states, entities, devices: { dev1: { config_entries: ['other_entry', 'entry_9'] } }, language: 'nl', locale: { language: 'nl' },
         callWS: async () => c.history || {}, callService: async () => {},
         callApi: async (method, path) => { res.api.push([method, path]); return raw; } };
       await wait(150);
@@ -76,7 +76,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       btn('save').click(); await wait(50);
       res.msgAndroid = R.querySelector('[role="status"]').textContent;
       delete window.externalApp; delete window.externalAppV2;
-      el.hass = Object.assign({}, el.hass, { devices: {} });
+      el.hass = Object.assign({}, el.hass, { devices: {}, entities: Object.fromEntries(Object.entries(entities).map(([k,e])=>[k,{...e,config_entry_id:undefined}])) });
       await wait(30); btn('save').click(); await wait(50);
       res.msgNoEntry = R.querySelector('[role="status"]').textContent;
       return res;
@@ -127,3 +127,31 @@ def test_download_and_copy_without_the_list_of_other_integrations():
         assert r["msgAndroid"] == f"Opgeslagen: {name}", tag
         assert r["msgFail"] == "Niet beschikbaar: 401 Unauthorized", tag
         assert r["msgNoEntry"].startswith("Geen Daikin Cycle ML-installatie"), tag
+
+
+def test_diag_entry_prefers_entity_registry_and_rejects_mixed_scope():
+    node = r"""
+const fs=require('fs'), vm=require('vm');
+const files=JSON.parse(fs.readFileSync(0,'utf8'));
+const out={};
+for(const file of files) {
+  const src=fs.readFileSync(file,'utf8');
+  const fn=vm.runInNewContext('('+src.match(/function dcmDiagEntry\(hass, ids\) \{[\s\S]*?\n  \}/)[0]+')');
+  const states={entities:{'sensor.a':{device_id:'d',platform:'daikin_cycle_ml',config_entry_id:'good'},
+                          'sensor.b':{device_id:'d',platform:'daikin_cycle_ml',config_entry_id:'other'},
+                          'sensor.foreign':{device_id:'f',platform:'mqtt',config_entry_id:'third'}},
+                devices:{d:{config_entry_id:'wrong',config_entries:['wrong','good']},f:{config_entry_id:'third'}}};
+  out[file]=[fn(states,{a:'sensor.a'}),fn(states,{a:'sensor.a',b:'sensor.b'}),
+             fn(states,{foreign:'sensor.foreign',a:'sensor.a'})];
+  delete states.entities['sensor.a'].config_entry_id;
+  delete states.devices.d.config_entry_id;
+  out[file].push(fn(states,{a:'sensor.a'}));
+  states.devices.d.config_entries=['old'];
+  out[file].push(fn(states,{a:'sensor.a'}));
+}
+process.stdout.write(JSON.stringify(out));
+"""
+    proc = subprocess.run(["node", "-e", node], capture_output=True, text=True, timeout=30, check=False,
+                          input=json.dumps([str(FRONT / f) for f in CARDS]))
+    assert proc.returncode == 0, proc.stderr
+    assert all(value == ["good", None, "good", None, "old"] for value in json.loads(proc.stdout).values())
