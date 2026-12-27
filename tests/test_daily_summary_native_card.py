@@ -246,6 +246,36 @@ def test_first_run_note(out):
     assert "The first cycle is still running" not in out["cases"]["en"]["html"]["today"]
 
 
+def test_1799_unknown_current_cycle_is_not_compressor_off():
+    # #1799: unavailable / unknown / missing current_cycle is not a confirmed idle compressor.
+    langs = ("en", "nl", "fr", "it", "de", "pl")
+    cases = {}
+    for lang in langs:
+        cid = next(k for k, v in _fixture(lang)["entities"].items() if v["translation_key"] == "current_cycle")
+        for name, state in (("unavailable", "unavailable"), ("unknown", "unknown"), ("idle", "idle"), ("heating", "heating")):
+            case = _fixture(lang)
+            case["states"][cid] = {**case["states"][cid], "state": state}
+            cases[f"{lang}_{name}"] = case
+        case = _fixture(lang)
+        del case["states"][cid]
+        cases[f"{lang}_missing"] = case
+    res = _run(cases)
+    for lang in langs:
+        labels = res["i18n"][lang]
+        unknown, idle, running = labels["unknown"], labels["idle"], labels["running"]
+        assert unknown != idle, lang
+        for name in ("unavailable", "unknown", "missing"):
+            html = res["cases"][f"{lang}_{name}"]["html"]["today"]
+            text = _text(html)
+            assert unknown in text, (lang, name)
+            assert idle not in text, (lang, name)
+            assert 'class="banner on"' not in html, (lang, name)
+        text = _text(res["cases"][f"{lang}_idle"]["html"]["today"])
+        assert idle in text and unknown not in text, lang
+        text = _text(res["cases"][f"{lang}_heating"]["html"]["today"])
+        assert running in text and idle not in text and unknown not in text, lang
+
+
 def test_card_version_matches_changelog(out):
     log = (ROOT / "dashboard/cards/daikin-daily-summary-card/CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{out['version']}]" in log

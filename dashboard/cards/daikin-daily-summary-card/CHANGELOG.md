@@ -11,6 +11,9 @@
 - Today's alerts follow the language of the card, both the title and the
   details. Details of alerts from before this update stay in the language they
   were written in, and the card says so (#1579).
+- Today no longer says "Compressor off" when the current cycle sensor is
+  unavailable, unknown or missing. It shows "Compressor status unknown" in
+  every language. An explicit idle state still shows "Compressor off" (#1799).
 
 ## [1.5.8] - 2026-12-20
 
