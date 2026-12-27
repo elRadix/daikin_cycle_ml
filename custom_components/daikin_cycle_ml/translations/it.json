@@ -48,7 +48,11 @@
     "controller_none": "Nessun controllore trovato. DCM dà solo consigli.",
     "controller_fixed": "Solo consigli. Questa pompa di calore usa una temperatura dell’acqua fissa, quindi non c’è uno scostamento da regolare. Riscaldamento acceso/spento e acqua calda funzionano comunque.",
     "controller_mixed": "Le funzioni usano ora ordini diversi. Il salvataggio assegna a tutte lo stesso.",
-    "controller_offline": "L’ordine salvato non è ancora disponibile. DCM si sta avviando."
+    "controller_offline": "L’ordine salvato non è ancora disponibile. DCM si sta avviando.",
+    "offset_shadow_disabled": "Disattivato",
+    "offset_shadow_waiting": "In attesa di misure fresche distinte",
+    "offset_shadow_correlated": "Ultimo passo correlato; non prova",
+    "offset_shadow_unconfirmed": "Misura non valida o passo non confermato"
   },
   "config": {
     "step": {
@@ -408,7 +412,8 @@
           "home_profile": "Profilo abitazione",
           "energy": "Energia",
           "trim_settings": "Preferenze comfort (anteprima)",
-          "emhass": "EMHASS"
+          "emhass": "EMHASS",
+          "offset_shadow": "Osservazione offset Onecta (sperimentale)"
         },
         "menu_option_descriptions": {
           "controllers": "Scegli quale adattatore controlla riscaldamento e acqua calda e quale subentra",
@@ -424,7 +429,8 @@
           "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto",
           "energy": "Fotovoltaico, prezzi, batteria, gas e picco P1, trovati automaticamente",
           "trim_settings": "Controlla la copia P1/P2 separata. Il controllo integrato resta disattivato.",
-          "emhass": "Collega EMHASS e confronta il piano con il contatore"
+          "emhass": "Collega EMHASS e confronta il piano con il contatore",
+          "offset_shadow": "Confronto in sola lettura con ESPAltherma v2 locale. Non abilita il controllo."
         }
       },
       "device": {
@@ -1157,6 +1163,21 @@
         "data_description": {
           "route": "Puoi ricollegarlo in qualsiasi momento."
         }
+      },
+      "offset_shadow": {
+        "title": "Osservazione offset Onecta (sperimentale)",
+        "description": "Stato: {status}. Osserva le variazioni naturali dell’offset Onecta con la curva effettiva inserita dalla pompa di calore. Solo correlazione, non riscontro indipendente. Una modifica della curva fisica può essere invisibile. Finestre concordanti dal riavvio: {correlated}; non confermate: {unconfirmed}. Nessun comando inviato. Disabilitare e riconfigurare se la curva o i limiti cambiano.",
+        "data": {
+          "enabled": "Abilita osservazione passiva",
+          "same_pump": "Confermo stessa pompa e zona principale; curva e limiti inseriti sono le impostazioni effettive, non un consiglio DCM.",
+          "target": "Offset Onecta zona principale",
+          "cold_out": "Punto esterno freddo (°C)",
+          "mild_out": "Punto esterno mite (°C)",
+          "cold_water": "Acqua al punto freddo (°C)",
+          "mild_water": "Acqua al punto mite (°C)",
+          "minimum_water": "Setpoint acqua minimo (°C)",
+          "maximum_water": "Setpoint acqua massimo (°C)"
+        }
       }
     },
     "error": {
@@ -1189,7 +1210,8 @@
       "controllers_same": "Scegli due controllori diversi.",
       "controllers_in_use": "Il controllo nativo è attivo o sta ripristinando un valore. Fermalo prima in Pianificazione e controllo.",
       "controllers_imported": "Queste funzioni provengono da un’automazione importata e mantengono il proprio adattatore.",
-      "controllers_failed": "Non salvato. Attendi l’avvio di DCM, controlla le funzioni in Pianificazione e controllo e riprova."
+      "controllers_failed": "Non salvato. Attendi l’avvio di DCM, controlla le funzioni in Pianificazione e controllo e riprova.",
+      "offset_shadow_inputs": "Verificare pompa, curva e limiti effettivi e fonti ESPAltherma v2 richieste (setpoint principale, esterno, riscaldamento, sbrinamento e silenzioso)."
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",

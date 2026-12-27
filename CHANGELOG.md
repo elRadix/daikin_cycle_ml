@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+- Add an opt-in, read-only Onecta/ESPAltherma curve-residual observation. Correlation is not feedback, commissioning, or permission to write; all existing control gates remain unchanged (#1439, #1651).
+
 ### Added
 
 - Learn source-qualified defrost/reversal observations and compressor-runtime cadence, with weather-conditioned icing propensity, measured energy and recovery evidence, and unusual-event indication. Existing cards and Planner display optional timing review only; the original counters, COP/energy accounting and all control/safety paths remain authoritative. No new entities or mandatory inputs (#1523).

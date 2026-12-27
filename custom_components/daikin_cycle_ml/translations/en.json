@@ -48,7 +48,11 @@
     "controller_none": "No controller found. DCM gives advice only.",
     "controller_fixed": "Advice only. This heat pump runs on a fixed water temperature, so there is no water offset to adjust. Heating on/off and hot water work without it.",
     "controller_mixed": "The functions now use different orders. Saving gives them all the same one.",
-    "controller_offline": "The saved order is not available yet. DCM is still starting."
+    "controller_offline": "The saved order is not available yet. DCM is still starting.",
+    "offset_shadow_disabled": "Disabled",
+    "offset_shadow_waiting": "Waiting for distinct fresh reports",
+    "offset_shadow_correlated": "Last step correlated; not proof",
+    "offset_shadow_unconfirmed": "No usable reading or unconfirmed step"
   },
   "config": {
     "step": {
@@ -408,7 +412,8 @@
           "home_profile": "Home profile",
           "energy": "Energy",
           "trim_settings": "Comfort Trim preferences (preview)",
-          "emhass": "EMHASS"
+          "emhass": "EMHASS",
+          "offset_shadow": "Onecta offset observation (experimental)"
         },
         "menu_option_descriptions": {
           "controllers": "Choose which adapter controls heating and hot water, and which one takes over",
@@ -424,7 +429,8 @@
           "home_profile": "Floor area, type of home, heat emitters, design temperature",
           "energy": "Solar, prices, battery, gas and P1 peak, found automatically",
           "trim_settings": "Review the separate P1/P2 copy. Native control stays off.",
-          "emhass": "Connect EMHASS and compare heating plans with meter readings"
+          "emhass": "Connect EMHASS and compare heating plans with meter readings",
+          "offset_shadow": "Read-only comparison with local ESPAltherma v2. Never enables control."
         }
       },
       "device": {
@@ -1157,6 +1163,21 @@
         "data_description": {
           "route": "You can connect it again at any time."
         }
+      },
+      "offset_shadow": {
+        "title": "Onecta offset observation (experimental)",
+        "description": "Status: {status}. Observe natural Onecta offset changes with the actual curve settings copied from the unit. This is correlation, not independent feedback. Changes to the physical curve may be invisible. Window matches since reload: {correlated}; unconfirmed: {unconfirmed}. No equipment command is sent. Disable and reconfigure if the physical curve or limits change.",
+        "data": {
+          "enabled": "Enable passive observation",
+          "same_pump": "I checked that this is the same physical pump and main zone; the entered curve and limits are the actual settings, not DCM advice.",
+          "target": "Onecta main-zone offset",
+          "cold_out": "Cold outdoor point (°C)",
+          "mild_out": "Mild outdoor point (°C)",
+          "cold_water": "Water temperature at cold point (°C)",
+          "mild_water": "Water temperature at mild point (°C)",
+          "minimum_water": "Minimum water setpoint (°C)",
+          "maximum_water": "Maximum water setpoint (°C)"
+        }
       }
     },
     "error": {
@@ -1189,7 +1210,8 @@
       "controllers_same": "Choose two different controllers.",
       "controllers_in_use": "Native control is active or returning a value. Stop it in Planner & Control first.",
       "controllers_imported": "These functions come from an imported automation and keep their own adapter.",
-      "controllers_failed": "Not saved. Wait until DCM has started and check the functions in Planner & Control, then try again."
+      "controllers_failed": "Not saved. Wait until DCM has started and check the functions in Planner & Control, then try again.",
+      "offset_shadow_inputs": "Check the same-pump confirmation, actual curve/limits and required ESPAltherma v2 sources (main setpoint, outdoor, heating mode, defrost and quiet mode)."
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",

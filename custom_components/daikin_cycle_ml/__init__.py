@@ -464,6 +464,9 @@ async def _async_finish_entry_setup(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     try:
         async_watch_trim(hass, entry)
+        from .native_offset_shadow import setup as setup_offset_shadow
+
+        setup_offset_shadow(hass, entry)
         if (tracker := tracker_of(coordinator)) is not None:
             from .native_runtime import watch
             watch(hass, entry, tracker)

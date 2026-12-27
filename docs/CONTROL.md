@@ -39,6 +39,38 @@ the card has no confirmed route to show.
    A separate registered offset reading in K from the Onecta device is also eligible;
    the writable number is not evidence. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
+   An experimental passive study is also available under **Configure → Onecta
+   offset observation**. Copy your actual two-point main-zone heating curve and
+   water-setpoint limits from the unit (not DCM's learned curve). Explicitly
+   confirm that the selected Onecta number controls the physical pump and main
+   zone whose local ESPAltherma telemetry DCM reads. The exact main water
+   setpoint, outdoor sensor, actual operating mode, defrost and quiet mode must
+   all be available on the configured MQTT device, either as individual v2
+   entities or as canonical attributes in the configured combined sensor. With
+   automatic source selection, an inactive or different-device combined packet
+   never refreshes individual readings. The offset and mode must
+   also be available on the linked Onecta main zone.
+
+   DCM passively watches already-occurring visible ±1 K offset changes, never
+   sends an offset command for the study, and compares the residual before and
+   after each change. Each side requires three distinct, synchronized local
+   reports within five minutes (each local reading no older than 120 seconds
+   at collection; maximum 30-second separation). A changed source, invalid
+   curve, limit/end-point, stale reading, defrost, quiet or non-heating mode,
+   another visible transition or unexpected residual leaves the step unconfirmed.
+   Forward and return observations are scored separately. The setup page shows
+   correlation and unconfirmed counts since reload; nothing is persisted in the
+   ML database. No new entities are created. Disable the study if physical
+   curve settings change and enter their actual new values before restarting.
+
+   **This is not a commissioned control route.** Onecta may optimistically echo
+   the requested number, ESPAltherma's raw outdoor sensor may differ from the
+   controller's filtered temperature, and a user-entered curve may go stale.
+   A coincident external change can mimic the requested residual step. Even a
+   perfect correlation does not qualify Ask/Auto, confirm a command or return,
+   or credit savings. A future route needs supported independent applied-offset
+   readback, or independently established contemporaneous physical curve/input
+   evidence plus command-specific qualification; the existing gates remain.
 3. **Have the observation days started?** Look for a start date and a last valid
    observation. The first valid measurement starts the counter of every
    function, also when it is off or has no connection yet. Days stay when

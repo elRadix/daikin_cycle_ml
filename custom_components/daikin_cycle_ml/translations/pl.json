@@ -48,7 +48,11 @@
     "controller_none": "Nie znaleziono sterownika. DCM podaje tylko zalecenia.",
     "controller_fixed": "Tylko zalecenia. Ta pompa ciepła pracuje ze stałą temperaturą wody, więc nie ma przesunięcia do regulacji. Włączanie/wyłączanie ogrzewania i ciepła woda działają bez niego.",
     "controller_mixed": "Funkcje używają teraz różnych kolejności. Po zapisaniu wszystkie będą miały tę samą.",
-    "controller_offline": "Zapisana kolejność nie jest jeszcze dostępna. DCM nadal się uruchamia."
+    "controller_offline": "Zapisana kolejność nie jest jeszcze dostępna. DCM nadal się uruchamia.",
+    "offset_shadow_disabled": "Wyłączone",
+    "offset_shadow_waiting": "Oczekiwanie na oddzielne świeże odczyty",
+    "offset_shadow_correlated": "Ostatni krok skorelowany; nie dowód",
+    "offset_shadow_unconfirmed": "Brak użytecznego odczytu lub krok niepotwierdzony"
   },
   "config": {
     "step": {
@@ -408,7 +412,8 @@
           "home_profile": "Profil budynku",
           "energy": "Energia",
           "trim_settings": "Ustawienia korekty komfortu (podgląd)",
-          "emhass": "EMHASS"
+          "emhass": "EMHASS",
+          "offset_shadow": "Obserwacja przesunięcia Onecta (eksperymentalna)"
         },
         "menu_option_descriptions": {
           "controllers": "Wybierz, które połączenie steruje ogrzewaniem i CWU, a które je zastępuje",
@@ -424,7 +429,8 @@
           "home_profile": "Ogrzewana powierzchnia, typ budynku, rodzaj ogrzewania i temperatura obliczeniowa",
           "energy": "Słońce, ceny, bateria, gaz i szczyt P1, znajdowane automatycznie",
           "trim_settings": "Sprawdź osobną kopię P1/P2. Sterowanie wbudowane pozostaje wyłączone.",
-          "emhass": "Połącz EMHASS i porównaj plany ogrzewania z odczytami licznika"
+          "emhass": "Połącz EMHASS i porównaj plany ogrzewania z odczytami licznika",
+          "offset_shadow": "Porównanie tylko do odczytu z lokalnym ESPAltherma v2. Nie włącza sterowania."
         }
       },
       "device": {
@@ -1157,6 +1163,21 @@
         "data_description": {
           "route": "Możesz połączyć je ponownie w dowolnym momencie."
         }
+      },
+      "offset_shadow": {
+        "title": "Obserwacja przesunięcia Onecta (eksperymentalna)",
+        "description": "Stan: {status}. Obserwuj naturalne zmiany przesunięcia Onecta z rzeczywistą krzywą wpisaną z pompy ciepła. To korelacja, nie niezależne potwierdzenie. Zmiana fizycznej krzywej może pozostać niewidoczna. Zgodne okna od przeładowania: {correlated}; niepotwierdzone: {unconfirmed}. Brak poleceń do urządzenia. Wyłącz i skonfiguruj ponownie po zmianie krzywej lub limitów.",
+        "data": {
+          "enabled": "Włącz obserwację pasywną",
+          "same_pump": "Potwierdzam tę samą pompę i strefę główną; krzywa i limity to rzeczywiste ustawienia, nie porada DCM.",
+          "target": "Przesunięcie strefy głównej Onecta",
+          "cold_out": "Zimny punkt zewnętrzny (°C)",
+          "mild_out": "Łagodny punkt zewnętrzny (°C)",
+          "cold_water": "Woda w zimnym punkcie (°C)",
+          "mild_water": "Woda w łagodnym punkcie (°C)",
+          "minimum_water": "Minimalna nastawa wody (°C)",
+          "maximum_water": "Maksymalna nastawa wody (°C)"
+        }
       }
     },
     "error": {
@@ -1189,7 +1210,8 @@
       "controllers_same": "Wybierz dwa różne sterowniki.",
       "controllers_in_use": "Sterowanie wbudowane działa lub przywraca wartość. Najpierw zatrzymaj je w karcie Planner i sterowanie.",
       "controllers_imported": "Te funkcje pochodzą z zaimportowanej automatyzacji i zachowują własne połączenie.",
-      "controllers_failed": "Nie zapisano. Poczekaj na uruchomienie DCM, sprawdź funkcje w karcie Planner i sterowanie, a potem spróbuj ponownie."
+      "controllers_failed": "Nie zapisano. Poczekaj na uruchomienie DCM, sprawdź funkcje w karcie Planner i sterowanie, a potem spróbuj ponownie.",
+      "offset_shadow_inputs": "Sprawdź pompę, rzeczywistą krzywą/limity i źródła ESPAltherma v2 (nastawa główna, zewnętrzna, ogrzewanie, odszranianie i cichy tryb)."
     },
     "abort": {
       "native_pairing_expired": "Czas na sprawdzenie minął lub encje się zmieniły. Zacznij sprawdzanie od nowa.",
