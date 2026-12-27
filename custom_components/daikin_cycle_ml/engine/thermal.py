@@ -240,7 +240,9 @@ def compute_thermal_power_live(
     if flow_lmin is not None and dt_k is not None and flow_lmin > 0 and dt_k > 0:
         return (0.0, "reversed") if reversed_flow else (_flow_dt_kw(flow_lmin, dt_k), "flow_dt")
     if rps is not None and rps > 0:
-        return round(rps * RPS_KW_FACTOR, 3), "rps_heuristic"
+        # No absolute flow does not make an observed reversed direction
+        # disappear. Do not book a positive speed-only heat estimate.
+        return (0.0, "reversed") if reversed_flow else (round(rps * RPS_KW_FACTOR, 3), "rps_heuristic")
     return None, "idle"
 
 

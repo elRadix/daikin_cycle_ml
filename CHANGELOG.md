@@ -19,6 +19,18 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Pump-off debounce starts fresh after a telemetry interruption rather than treating disconnected observations as consecutive (#1779).
+
+- A known reversed water-temperature delta can no longer produce positive speed-estimated heat when flow and COP are unavailable (#1775).
+
+- A malformed retained runtime day no longer prevents reading valid defrost and backup-heater history or exposes invalid counts (#1773).
+
+- Daily summary rebuilds the intermediate dates after a long compressor cycle closes, even if the live rollup was missed (#1771).
+
+- Daily energy recovery protects independently measured heating, cooling and hot-water totals after a busy database, and keeps previously recorded high-water marks (#1769).
+
+- Daily runtime recovery never replaces an unread stored day based on overlapping duration totals. Independent runtime, defrost-count and observation-coverage accumulators are protected after database errors (#1765).
+
 - Preserve hybrid daily measurements across automatic reporting-source switches and database read/write failures. Failed initial reads are retried without overwriting stored history, and source histories remain separate (#1742, #1749).
 
 - Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
