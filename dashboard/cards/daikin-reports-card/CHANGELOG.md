@@ -1,5 +1,12 @@
 # Changelog · Reports card (native)
 
+## [1.9.18] - Unreleased
+
+### Fixed
+
+- Retain the requested date range in a slow report response even across midnight, refresh auxiliary solar and savings readings immediately, and represent gaps and fractional chart ticks accurately.
+- Shared setup does not send settings while disconnected, does not clear a setting when number input is invalid, and hides savings when its source is unavailable.
+
 ## [1.9.17] - Unreleased
 
 ### Fixed

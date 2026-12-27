@@ -300,8 +300,15 @@ class Provider:
         if self.backend == "onecta":
             quota = self.cycle().attributes["controls"].get("onecta_ratelimit")
             if quota:
-                require(channel(self.hass, quota, "daikin_onecta").config == self.route.target.config
-                        and number(live(self.hass, quota).state) >= cb.ACCOUNT_KEEP + reserve * 2, "cloud_limit")
+                from .native_liveness import current
+
+                require(channel(self.hass, quota, "daikin_onecta").config == self.route.target.config,
+                        "cloud_limit")
+                try:
+                    state, _ = current(self.hass, quota, time.time())
+                    require(number(state.state) >= cb.ACCOUNT_KEEP + reserve * 2, "cloud_limit")
+                except Blocked as error:
+                    raise Blocked("cloud_limit") from error
         if self.route.budget is None:
             return None
         state = live(self.hass, self.route.budget.entity)

@@ -106,7 +106,7 @@ class AdaptiveThresholds:
             ]
             if mins:
                 self._off_min[mode] = mins[-MAX_SAMPLES_PER_MODE:]
-                kept += len(mins)
+                kept += len(self._off_min[mode])
         return kept
 
     def replace_run_samples(self, by_mode: Mapping[str, list[float]]) -> int:

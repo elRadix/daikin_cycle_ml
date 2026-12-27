@@ -186,14 +186,20 @@ async def _recorded_currency_days(hass: HomeAssistant, src: Mapping[str, Any], d
                                  scope["platform"], s.state, s.attributes) is not None for s in typed):
                 out.add(day)
         return out
-    return set(await get_instance(hass).async_add_executor_job(read))
+    try:
+        verified = await get_instance(hass).async_add_executor_job(read)
+    except Exception:
+        return set()
+    return {d for d in verified if energy_statistics._avoidance_scope(hass, src, d, tz) == scopes[d]}
 
 
 async def _currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
                       tz: dt.tzinfo) -> dict[str, str]:
     """The currency of each day whose import and export prices are both proven."""
-    currency = hass.config.currency
+    currency, zone = hass.config.currency, hass.config.time_zone
     sources = {"import": control_ledger.price_source(coordinator), "export": _export_source(coordinator)}
+    confirmations = {direction: price_cost_tracker._fixed_evidence(coordinator, direction)
+                     for direction, source in sources.items() if source is not None and source["kind"] == "fixed"}
     if sources["import"] is None:
         return {}
     proven = set(days)
@@ -201,13 +207,15 @@ async def _currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str]
         if src is None or not proven:
             continue                                   # no export price: the value has none in it
         if src["kind"] == "fixed":
-            evidence = price_cost_tracker._fixed_evidence(coordinator, direction)  # pylint: disable=protected-access
+            evidence = confirmations[direction]
             fixed = price_cost_tracker._confirmed_fixed_currency  # pylint: disable=protected-access
             proven = {d for d in proven if fixed(evidence, currency, _start(d, tz))}
         else:
             proven = await _recorded_currency_days(hass, src, sorted(proven), tz)
     same = sources == {"import": control_ledger.price_source(coordinator), "export": _export_source(coordinator)}
-    return dict.fromkeys(proven, currency) if same and hass.config.currency == currency else {}
+    same = same and all(price_cost_tracker._fixed_evidence(coordinator, direction) == evidence
+                        for direction, evidence in confirmations.items())
+    return dict.fromkeys(proven, currency) if same and (hass.config.currency, hass.config.time_zone) == (currency, zone) else {}
 
 
 async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str], tz: dt.tzinfo,

@@ -81,14 +81,20 @@ async def _run(hass: HomeAssistant, coord: Any, conn: Any, tracker: Session, *, 
             tracker.last_issue = tracker.rows[-1]["at"]
     before = tracker.rows
     rows = evidence.compact(before, now)
+    settled = False
     if tracker.pending is not None:
         prior, probe = tracker.pending
         if scope != prior or now > probe.end + HEAT_MAX_AGE_S:
-            tracker.pending = None
-            rows = evidence.compact([*rows, await _settle(hass, conn, scope, prior, probe, now)], now)
+            result = await _settle(hass, conn, scope, prior, probe, now)
+            if _scope(hass, coord) != prior:
+                result = evidence.withheld(probe, "scope_changed")
+            rows = evidence.compact([*rows, result], now)
+            settled = True
     if rows != before:
         await coord.db.async_set_model_state(STATE_KEY, rows)
         tracker.rows = rows
+    if settled:
+        tracker.pending = None
     if (tracker.pending is not None or scope is None or start is None
             or not isinstance(basis, tuple) or len(basis) != 7
             or scope != Scope(basis[0], basis[1], basis[6])

@@ -32,7 +32,13 @@
   }
 
   /* decimals that show the axis step: 0.5 steps need one, 0.25 two */
-  const stepDec = (a, dec) => Math.max(dec, a.step >= 1 ? 0 : a.step >= 0.1 ? 1 : 2);
+  function stepDec(a, dec) {
+    const exp = Math.floor(Math.log10(a.step));
+    const normal = a.step / Math.pow(10, exp);
+    // The nice step can be fractional even above one (2.5), or below 0.01.
+    const places = -exp + (Math.abs(normal - 2.5) < 1e-8 ? 1 : 0);
+    return Math.max(dec, Math.min(20, places));
+  }
 
   function runs(n, measured, adjacent) {
     const out = [];

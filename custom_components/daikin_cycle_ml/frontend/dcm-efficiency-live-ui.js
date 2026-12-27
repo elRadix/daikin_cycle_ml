@@ -42,12 +42,14 @@
       const th = roomId.startsWith("climate.");
       let unit = th ? haTempUnit : undefined, roomAttrs = {};
       out.room = rr.filter(Boolean).map((r) => {
+        const t = recorderTime(r);
+        if (t === null) return null;
         const unavailable = ["unknown", "unavailable"].includes(r.s);
         if (unavailable) roomAttrs = {};
         else if (r.a) roomAttrs = r.a;
         if (r.a && !unavailable) unit = th ? r.a.temperature_unit ?? haTempUnit : r.a.unit_of_measurement;
-        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: unavailable ? null : roomC(th ? roomAttrs.current_temperature : r.s, unit) };
-      }).filter((r) => r.t !== null);
+        return { t, room: unavailable ? null : roomC(th ? roomAttrs.current_temperature : r.s, unit) };
+      }).filter(Boolean);
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
     if (Array.isArray(tp)) {

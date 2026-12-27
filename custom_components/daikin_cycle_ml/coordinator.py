@@ -33,7 +33,7 @@ from homeassistant.helpers.event import (
     async_track_time_change,
     async_track_time_interval,
 )
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter, TemperatureConverter
 
@@ -3353,6 +3353,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # opened (and persisted) a new cycle: every HA restart during a
         # run dropped the part before the restart.
         await self._restore_detector_once()
+        if self._detector_restore_read_failed:
+            # Never open and checkpoint a new cycle over unread persisted state.
+            raise UpdateFailed("Cycle state temporarily unavailable; retrying recovery")
         self._tick_mark("day_rollover")
         try:
             state: Any = None
@@ -7783,7 +7786,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return False
             gaps = await self.db.async_cycle_off_gaps()
             n = self.adaptive.replace_off_samples(gaps)
-            await self.async_save_adaptive_state()
+            if not await self.async_save_adaptive_state():
+                return False
             await self.db.async_set_model_state(
                 OFF_RELEARN_MARKER, {"completed": True, "samples": n},
             )
@@ -7819,6 +7823,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             }
             stats.update(await self.async_relearn_models(days=90))
             if stats.get("reason") == "persist_failed":
+                return False
+            kmeans = stats.get("kmeans")
+            if kmeans and not kmeans.get("ok") and kmeans.get("reason") != "too_few":
+                # A baseline checkpoint alone does not complete the upgrade.
                 return False
             await self.db.async_set_model_state(
                 ML_V2_RELEARN_MARKER,
@@ -7928,9 +7936,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # #423: let a background accumulator write finish first
         pending = getattr(self, "_persist_task", None)
         if pending is not None and not pending.done():
-            with contextlib.suppress(Exception):
-                await pending
-        saves: tuple[str, ...] = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state", "_persist_unpaired")
+            # A cancelled background checkpoint is not a cancelled shutdown.
+            # Keep cancellation of this caller separate from the child result.
+            await asyncio.shield(asyncio.gather(pending, return_exceptions=True))
+        saves: tuple[str, ...] = ("_persist_runtime_acc", "_persist_forecast_acc", "_persist_energy_acc",
+                                 "_persist_detector_state", "_persist_unpaired")
         # A normal stop or reload can arrive between periodic checkpoints.
         # Don't rewrite untouched learner state on an idle/partial startup.
         if getattr(self, "_ml_cycle_seen", False):
@@ -7974,12 +7984,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception("detector state persist failed")
 
+    _detector_restore_read_failed = False
+
     async def _restore_detector_once(self) -> bool:
         """#417: restore the detector at most once, before detection runs."""
         if getattr(self, "_detector_restore_done", False) or self.db is None:
             return False
-        self._detector_restore_done = True
-        return await self._restore_detector_state()
+        restored = await self._restore_detector_state()
+        self._detector_restore_done = not self._detector_restore_read_failed
+        return restored
 
     async def _restore_detector_state(self) -> bool:
         """Restore detector state from model_state. Never raises."""
@@ -7987,7 +8000,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         try:
             from .const import DETECTOR_STATE_KEY
+            self._detector_restore_read_failed = True
             payload = await self.db.async_get_model_state(DETECTOR_STATE_KEY)
+            self._detector_restore_read_failed = False
             if not payload:
                 return False
             self.detector.restore_from_dict(payload, time.time())

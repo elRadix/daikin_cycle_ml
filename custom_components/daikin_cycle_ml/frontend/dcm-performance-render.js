@@ -365,8 +365,9 @@
     const room = L.thSeen ? f.fill(t.room_seen, { kw: f.n1(L.thMax) })
       : m.headroom !== null ? f.fill(t.room, { kw: f.n1(m.headroom), out: cond.out, lwt: cond.lwt }) : t.room_none;
     const cluster = `<div class="cluster"><div class="dials">${dials}</div><div class="strip">`
-      + `<div class="boost"><div class="row"><span class="k">${esc(t.cop_spec)}</span><span class="n">${f.n2(l.cop)} · ${m.copPct === null ? "—" : f.n0(m.copPct) + " %"}</span></div>`
-      + `<div class="bar"><i style="width:${copW.toFixed(1)}%"></i><b></b></div><div class="scale"><span>50 %</span><span>${esc(t.spec)} ${f.n2(L.copSpec)}</span><span>150 %</span></div></div>`
+      + (m.cooling ? `<div class="boost"><div class="row"><span class="k">COP</span><span class="n">${f.n2(l.cop)}</span></div></div>`
+        : `<div class="boost"><div class="row"><span class="k">${esc(t.cop_spec)}</span><span class="n">${f.n2(l.cop)} · ${m.copPct === null ? "—" : f.n0(m.copPct) + " %"}</span></div>`
+        + `<div class="bar"><i style="width:${copW.toFixed(1)}%"></i><b></b></div><div class="scale"><span>50 %</span><span>${esc(t.spec)} ${f.n2(L.copSpec)}</span><span>150 %</span></div></div>`)
       + `<div class="cond"><div><div class="k">${esc(t.outdoor)}</div><div class="v">${cond.out} °C</div></div><div><div class="k">${esc(t.water)}</div><div class="v">${cond.lwt} °C</div></div>`
       + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.backup)}</div><div class="v">${l.backupStatus === null ? "—" : esc(l.backupStatus ? t.on : t.off)}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";

@@ -43,9 +43,19 @@ def facts_of(name: str, code: str, auto: Mapping[str, Any], coordinator: Any, ol
              trim: Mapping[str, Any] | None = None) -> dict[str, Any]:
     plan = ((getattr(coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
     comfort = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
-    slot = ((auto.get("solar_boost") or {}).get("boost") if name == SUN else (auto.get("price_shift") or {}).get("window")) or {}
-    window = " – ".join(dt_util.as_local(dt_util.utc_from_timestamp(slot[key])).strftime("%H:%M")
-                        for key in ("start", "end")) if name in (SUN, PRICE) and slot else None
+    plan_hint = auto.get("solar_boost" if name == SUN else "price_shift")
+    slot = plan_hint.get("boost" if name == SUN else "window") if isinstance(plan_hint, Mapping) else {}
+    window = None
+    if name in (SUN, PRICE) and isinstance(slot, Mapping):
+        from .native_decisions import finite
+
+        start, end = slot.get("start"), slot.get("end")
+        if start is not None and end is not None and finite(start, end) and start < end:
+            try:
+                window = " – ".join(dt_util.as_local(dt_util.utc_from_timestamp(at)).strftime("%H:%M")
+                                    for at in (start, end))
+            except (OverflowError, OSError, ValueError):
+                pass
     return action_facts.collect(name, code, auto, before=old, after=new, tank_c=comfort.get("tank_c"), move=plan, window=window, trim=trim)
 
 

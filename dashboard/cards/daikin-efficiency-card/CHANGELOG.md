@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.10] - Unreleased
+
+### Fixed
+
+- Ignore future defrost timestamps and discard invalid compressed room-history timestamps before accepting attributes.
+
 ## [1.33.9] - Unreleased
 
 ### Fixed

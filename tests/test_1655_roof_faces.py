@@ -1,4 +1,5 @@
 """One solar meter with a forecast per roof face (#1655), and three services for the same panels (#1472)."""
+from datetime import UTC, datetime
 from types import SimpleNamespace as NS
 
 import pytest
@@ -15,7 +16,7 @@ EAST, WEST = {"azimuth": 90, "declination": 35}, {"azimuth": 270, "declination":
 
 
 def entry(options, domain="forecast_solar", planes=()):
-    return NS(domain=domain, data={"latitude": 53.1, "longitude": 6.0}, options=options, subentries={str(i): NS(data=row) for i, row in enumerate(planes)})
+    return NS(domain=domain, disabled_by=None, modified_at=datetime(2026, 12, 1, tzinfo=UTC), data={"latitude": 53.1, "longitude": 6.0}, options=options, subentries={str(i): NS(data=row) for i, row in enumerate(planes)})
 
 
 def home(entries):

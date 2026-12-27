@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.2";
+  const CARD_VERSION = "1.12.3";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -365,6 +365,8 @@
           if (act === "add-point") {
             const inputs = POINT_INPUTS.map((id) => this.shadowRoot.getElementById(id));
             if (inputs.some((input) => !input)) return;
+            const invalid = inputs.find(input => input.validity?.badInput);
+            if (invalid) { invalid.reportValidity?.(); return; }
             const values = inputs.map((input) => input.value);
             const [t_out, t_lwc, hmax, cop] = values.map(M.num);
             if (t_out === null || t_lwc === null || (hmax === null && cop === null)) return;
@@ -386,6 +388,7 @@
       _onChange(ev) {
         const el = ev.target;
         if (!el || !el.getAttribute) return;
+        if (el.validity?.badInput) { el.reportValidity?.(); return; }
         const v = M.num(el.value);
         const field = el.getAttribute("data-field");
         if (field) { this._save({ fields: { [field]: v } }); return; }

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 import time
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
@@ -29,18 +30,18 @@ from . import emhass_loop
 from .blueprint_support import _num
 from .emhass_shared import permits
 from .engine import control_budget as cb
-from .engine.native_trim_advice import preheat, room_target
+from .engine.native_trim_advice import offset_advice, preheat, room_target
 from .native_execution import FEATURE
 from .native_fleet import announcer
 from .native_journal import Record, encode
 from .native_liveness import POLLED_S, reported
 from .native_p1p2 import is_deviation
 from .native_p1p2_receipts import ANSWER_S, SKEW, TTL, Receiver, proven, receiver_of, steady
-from .native_provider import Blocked, Provider, require
+from .native_provider import Blocked, require
 from .native_routes import Route, observe
 
 if TYPE_CHECKING:
-    from .native_autonomy import Mandate
+    from .native_autonomy import Autonomous, Mandate
     from .native_runtime import NativeRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -159,7 +160,11 @@ async def _return(runtime: NativeRuntime, row: Record, link: Line, now: float) -
     again = row.phase == "returning"
     command.update(sent=now, back=command.get("back", now), tries=command["tries"] + 1 if again else 0)
     row = await runtime.journal.advance(row, "returning", command=encode(command))
-    if not (again and link.backend == "p1p2" and link.shown(runtime.hass) == command["before"]):
+    # Ownership may disappear while committing the return marker. A manual
+    # value must never be replaced by the command we were about to return.
+    shown = link.shown(runtime.hass)
+    if (runtime.current() and shown in (command["before"], command["wanted"])
+            and not (again and link.backend == "p1p2" and shown == command["before"])):
         await _send(runtime, row, link, command["before"])      # the same value again would prove nothing
     return row
 
@@ -263,9 +268,10 @@ async def settle(runtime: NativeRuntime, row: Record, mandate: Mandate, status: 
     return row
 
 
-async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Provider) -> Record:
+async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Autonomous) -> Record:
     """Store the change and the way back, then send it."""
     before, sample, now = site.before.offset.magnitude, site.before, time.time()
+    tick = time.monotonic()
     link = line(row, mandate.sensor)
     require(before == mandate.baseline, "baseline_changed")
     if mandate.ask is not None:
@@ -278,8 +284,23 @@ async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Pr
     command = dict(id=token, before=before, wanted=site.wanted.magnitude, unit=site.wanted.unit.value, sent=now, begun=now,
                    demand=emhass_loop.identity(site.demand),
                    heat={key: getattr(sample, key) for key in ("power_step", "room_c", "room_peak_c", "room_ceiling_c")})
+    prior = row
     row = await runtime.journal.advance(row, "sending", claim=("proposal:" + token,), command=encode(command),
                                         mode=site.mode.value)
+    # The durable claim is not permission to send after a stop, unload, new
+    # reading or changed protection. The claim stays consumed even if unsent.
+    try:
+        require(runtime.current() and not site.stopping() and not site.veto(), "no_safe_step")
+        if mandate.ask is not None:
+            require(mandate.generation == runtime.generation and 0 <= time.time() - mandate.since < 30
+                    and time.monotonic() - tick < 30 - (now - mandate.since), "stale_proposal")
+        current = site.measure()
+        require(current.offset == sample.offset
+                and offset_advice(site.current_plan(), current, site.now()) == site.wanted
+                and permits(runtime.hass, row.entry, site.wanted.magnitude - before)
+                and not link.moving(runtime.hass, time.time()), "no_safe_step")
+    except Blocked:
+        return await runtime.journal.advance(row, prior.phase, command="", mode=prior.mode)
     await _send(runtime, row, link, site.wanted.magnitude)
     return row
 
@@ -315,7 +336,10 @@ async def drive(runtime: NativeRuntime, row: Record, mandate: Mandate, status: d
             raise
         status.update(reason=str(error), autonomous="idle")
         return row
-    status["autonomous"] = "running"
+    if row.phase != "sending":
+        status.update(reason="readiness_or_override", autonomous="idle")
+    else:
+        status["autonomous"] = "running"
     return row
 
 
@@ -326,8 +350,13 @@ async def rescue(runtime: NativeRuntime) -> bool:
         return False
     from .native_autonomy import Mandate
 
+    try:
+        row = await runtime.journal.read()
+    except (sqlite3.Error, OSError, ValueError):
+        # The recovery obligation is unknown, not absent. Retry next scan
+        # rather than crashing the refresh or postponing it for 30 minutes.
+        return False
     runtime.trim_checked = now
-    row = await runtime.journal.read()
     if row is None or not row.autonomy or not row.command:
         return False
     mandate = Mandate.load(row)

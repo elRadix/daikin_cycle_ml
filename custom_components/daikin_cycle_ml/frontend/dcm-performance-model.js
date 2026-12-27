@@ -259,6 +259,9 @@
     const defrostAge = lastDefrost !== null && lastDefrost <= t0 ? t0 - lastDefrost : null;
     live.buhDefrost = live.buh && (live.defrost || (defrostAge !== null && defrostAge <= DEFROST_BUH_S));
     const L = limits(specs, live.outdoor, live.lwt);
+    const cooling = st("current_cycle")?.state === "cooling" || (live.heat !== null && live.heat < 0 && !live.defrost);
+    // Heating datasheet COP is not a cooling/EER benchmark.
+    if (cooling) L.copSpec = null;
     /* #478: delivering more than the maximum proves the maximum is too low
        there: raise it to what the unit does now */
     if (live.running && !live.defrost && live.heat !== null && L.thMax !== null && live.heat > L.thMax) {
@@ -317,7 +320,7 @@
     else if (trk && num(trk.surplus_k) !== null) { lvl = "watch"; key = "surplus"; }   /* #1632 */
     else { lvl = "good"; key = copPct !== null && copPct >= 100 ? "ok_efficient" : "ok"; }
     return {
-      ids, ok, lang, live, limits: L, loads, copPct, headroom, lvl, key, surplus: trk ? num(trk.surplus_k) : null, atLimit, entryId: entryOf(hass, ids.hp_specs),
+      ids, ok, lang, live, cooling, limits: L, loads, copPct, headroom, lvl, key, surplus: trk ? num(trk.surplus_k) : null, atLimit, entryId: entryOf(hass, ids.hp_specs),
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant].filter((x) => x && String(x) !== "None").join(" · "),
       points: (Array.isArray(specs.points) ? specs.points : []).filter((p) => num(p.t_out) !== null && num(p.t_lwc) !== null),

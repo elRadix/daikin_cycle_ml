@@ -115,8 +115,13 @@
     const v = values.map((x) => (x === null || x === undefined || !isFinite(x) ? null : x)), ok = v.filter((x) => x !== null);
     if (ok.length < 3) return "";
     const lo = Math.min(...ok), hi = Math.max(...ok), sp = hi - lo || 1, n = v.length - 1;
-    let d = "";
-    v.forEach((x, i) => { if (x !== null) d += (d ? " L" : "M") + ((i / n) * 60).toFixed(1) + " " + (16 - ((x - lo) / sp) * 14).toFixed(1); });
+    let d = "", pen = false;
+    v.forEach((x, i) => {
+      if (x === null) { pen = false; return; }
+      d += (pen ? " L" : " M") + ((i / n) * 60).toFixed(1) + " " + (16 - ((x - lo) / sp) * 14).toFixed(1);
+      pen = true;
+    });
+    d = d.trimStart();
     return `<svg viewBox="0 0 62 18" class="spk" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 

@@ -443,6 +443,8 @@ async def test_live_solar_uses_complete_local_slots(hass, monkeypatch, zone):
     raw = {utc0 + i * H: 3000.0 for i in range(-1, 26)}
     missing = utc0 + 13 * H
     del raw[missing]
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    MockConfigEntry(domain="pv", entry_id="x").add_to_hass(hass)
     reader = AsyncMock(return_value={"x": {dt.datetime.fromtimestamp(ts, UTC).isoformat(): val
                                           for ts, val in raw.items()}})
     monkeypatch.setattr(pvc, "async_solar_forecast_by_entry", reader)

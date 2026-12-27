@@ -9,8 +9,9 @@ import logging
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from homeassistant.core import HomeAssistant
 from sqlalchemy.exc import SQLAlchemyError
+
+from homeassistant.core import HomeAssistant
 
 from .const import MODE_DHW
 from .engine import dhw_room, room_pause
@@ -59,6 +60,11 @@ class DhwRoom:
             return
         room = read_configured_temperature_c(self.hass, entity)
         if entity != self.entity:
+            # A different sensor must never inherit the old room's learned
+            # pause/recovery evidence while its own history is unavailable.
+            if self.entity is not None:
+                self.entity, self.points, self.result, self.learned = None, [], None, room_pause.Learned()
+                self._retry_at = 0.0
             if room is None or now < self._retry_at:
                 return                          # not up yet: its unit is unknown too
             try:

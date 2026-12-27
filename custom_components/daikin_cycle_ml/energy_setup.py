@@ -121,7 +121,7 @@ async def async_solar_forecast_by_entry(hass: HomeAssistant, entry_ids: list[str
     out: dict[str, Mapping[str, Any]] = {}
     for eid in dict.fromkeys(entry_ids):
         ce = hass.config_entries.async_get_entry(eid)
-        fn = platforms.get(ce.domain) if ce is not None else None
+        fn = platforms.get(ce.domain) if ce is not None and ce.disabled_by is None else None
         if fn is None:
             continue
         try:
@@ -130,7 +130,7 @@ async def async_solar_forecast_by_entry(hass: HomeAssistant, entry_ids: list[str
         except (HomeAssistantError, TimeoutError, OSError) as err:
             _LOGGER.debug("solar forecast of %s failed: %s", eid, err)
             continue
-        hours = fc.get("wh_hours") if fc else None
+        hours = fc.get("wh_hours") if isinstance(fc, Mapping) else None
         if isinstance(hours, Mapping):
             out[eid] = hours
     return out

@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.13] - Unreleased
+
+### Fixed
+
+- Reject incomplete numeric input instead of silently clearing a saved building profile field.
+
 ## [Unreleased]
 
 ## [1.12.12] - Unreleased

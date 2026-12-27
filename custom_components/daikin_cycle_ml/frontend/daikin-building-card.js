@@ -158,7 +158,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.12";
+  const CARD_VERSION = "1.12.13";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -414,8 +414,13 @@
         if (this._ui.form?.busy || this._hass?.user?.is_admin !== true || !this._m?.entryId || this._hass.connected === false) return;
         const T = (P.i18n[this._m.lang] || P.i18n.en).form;
         const values = {};
-        for (const el of this.shadowRoot.querySelectorAll("[data-pf]")) values[el.getAttribute("data-pf")] = el.value;
-        const req = M.profileRequest(values, this._m.entryId);
+        let invalid = null;
+        for (const el of this.shadowRoot.querySelectorAll("[data-pf]")) {
+          const key = el.getAttribute("data-pf");
+          if (el.validity?.badInput) { invalid = key; break; }
+          values[key] = el.value;
+        }
+        const req = invalid ? { error: invalid } : M.profileRequest(values, this._m.entryId);
         if (req.error) {
           this._ui.form = { msg: M.fill(T.bad, { f: (P.i18n[this._m.lang] || P.i18n.en).p[req.error] }), err: true };
           this._draw();

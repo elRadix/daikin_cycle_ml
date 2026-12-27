@@ -47,6 +47,8 @@ async def test_optional_tariff_status_and_freshness_are_independent(hass, monkey
 
 
 async def test_raw_solar_consumers_ignore_bad_timestamps(hass, monkeypatch):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    MockConfigEntry(domain="pv", entry_id="one").add_to_hass(hass)
     coordinator = SimpleNamespace(energy_setup={"lines": {"solar": {"forecast_entries": ["one"]}}})
     monkeypatch.setattr(pb.pv_forecast_cache, "async_solar_forecast_by_entry", AsyncMock(return_value={
         "one": {"not a timestamp": 1500, "2026-12-06T11:00:00+00:00": 500},

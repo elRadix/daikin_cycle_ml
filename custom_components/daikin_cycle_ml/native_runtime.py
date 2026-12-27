@@ -307,9 +307,13 @@ class NativeRuntime:
                 lost = "functions" not in status
                 if await native_trim_self.rescue(self):
                     self.dirty = True
+                if not self.current():
+                    return
                 for name in (*native_self_check.FUNCTIONS, profiles.HOT):
                     if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
                         self.dirty = True
+                    if not self.current():
+                        return
                 if lost or status.get("settings_status") == "recovery":
                     self.native_water_candidate = None
                     # An interrupted scan cannot carry approval into another pass.
