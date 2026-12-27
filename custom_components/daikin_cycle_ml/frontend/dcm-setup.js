@@ -517,7 +517,7 @@
       if (entry === st.entry && key === actor) return false;
       actor = key;
       entryVersion += 1;
-      Object.assign(st, { entry, data: null, error: null, form: null, at: 0, scan: false });
+      Object.assign(st, { entry, actor: key, data: null, error: null, form: null, at: 0, scan: false });
       panel.replaceChildren(); // Even identical field defaults must not keep the old device's draft.
       return true;
     };

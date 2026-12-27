@@ -17,7 +17,7 @@ const { chromium } = require("playwright"), fs = require("fs"), assert = require
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const b = await chromium.launch(process.env.DCM_TEST_CHROMIUM ? { executablePath: process.env.DCM_TEST_CHROMIUM } : {});
-  const p = await b.newPage({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 }), errors = [], out = { text: {} };
+  const p = await b.newPage({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2, timezoneId: "UTC" }), errors = [], out = { text: {} };
   p.on("pageerror", (e) => errors.push(e.message));
   await p.setContent("<style>body{margin:0;font:15px sans-serif;--secondary-text-color:#5f6b76;--secondary-background-color:#f2f5f8;--divider-color:#d5dbe1;--card-background-color:#fff;--primary-text-color:#1b2733;--primary-color:#097cb1}daikin-planner-card,ha-card{display:block}</style>");
   await p.addScriptTag({ content: "customElements.define('ha-card',class extends HTMLElement{});" });
@@ -46,6 +46,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   const act = (name) => plan.locator(`.hw-plan7-panel [data-hw-week=${name}]`), tap = (n) => day(n).locator(".hw-plan7-row").click(), said = () => plan.innerText();
   const level = (v) => plan.locator(`[data-hw-week=level][data-level=${v}]`);
   const also = (n) => plan.locator(`[data-hw-week=also][data-day="${n}"]`);
+  await p.clock.setSystemTime(new Date("2026-12-27T23:30:00Z"));
+  await p.evaluate(() => window.mount("en"));
+  assert.equal(await day(0).locator(".hw-plan7-row").getAttribute("aria-label").then(t=>t.includes("Today")),true);
+  assert.equal(await day(0).locator("i.now").getAttribute("style"),"left:2.08%");
+  await p.clock.setSystemTime(new Date(D.clock*1000));
   for (const lang of D.langs) {
     await p.evaluate((l) => window.mount(l), lang);
     await tap(5); out.text[lang] = await said();                           // Saturday: DCM watches
@@ -54,6 +59,18 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.ok(await p.evaluate(() => { const c = document.querySelector("daikin-planner-card").shadowRoot.querySelector(".hw-plan7"); return c.scrollWidth <= c.clientWidth + 1; }), lang);
     if (D.shots && ["nl", "en", "de"].includes(lang)) await plan.screenshot({ path: `${D.shots}/week-${lang}.png` });
   }
+  await p.evaluate(() => window.mount("en"));
+  await tap(1); await act("take").click(); await also(5).click();
+  await p.evaluate(() => {
+    for (const s of Object.values(window.states)) if (s.attributes.week_plan) {
+      window.push({days:s.attributes.week_plan.days.map((row,i)=>i===1?{...row,runs:[43200,79200]}:row)});
+      break;
+    }
+  });
+  assert.match(await said(),/Tuesday, Saturday/);
+  await act("send").click();
+  assert.equal(await p.evaluate(()=>calls.length),0,'never send only the remaining subset of selected days');
+  assert.match(await said(),/no room for a run/);
   await p.evaluate(() => window.mount("en"));
   if (D.shots) await plan.screenshot({ path: `${D.shots}/week-closed.png` });
   assert.equal(await plan.locator("i.is-tip").count(), 2);                 // Tuesday, and the legend
@@ -128,6 +145,7 @@ async def test_the_user_plans_the_week(hass: Any, monkeypatch: pytest.MonkeyPatc
         await _hot_water(hass, c, monkeypatch)
 
     base = json.loads(json.dumps(await _states(hass, monkeypatch, savings=False, hook=hook), default=str))
+    base["config"]["time_zone"] = "Europe/Brussels"
     sensor = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
     plan = base["states"][sensor]["attributes"]["week_plan"]                       # as the integration makes it
     assert [d["weekday"] for d in plan["days"]] == DAYS and set(plan) >= {"entity", "reason", "seen", "target_c", "eco", "eco_c", "request"}

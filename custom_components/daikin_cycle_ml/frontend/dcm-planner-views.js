@@ -624,7 +624,7 @@
     const hs = house.ok ? M.num(house.saving_cost) : null;
     const dhw = m.planned.filter((p) => p.kind === "dhw_reheat" && p.cost !== null).reduce((s, p) => s + p.cost, 0);
     const modelled = [];
-    const stale = !!m.today?.stale;
+    const stale = !!(m.today?.stale || m.today?.inputsExpired);
     // The house model can find a small saving that the plan does not use. Only planned hours count.
     const shifts = m.planned.some((p) => ["preheat", "coast"].includes(p.kind));
     if (!stale && hs !== null && (shifts || hs < 0) && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });

@@ -232,3 +232,36 @@ async def test_maybe_rollup_day_crosses_midnight(tmp_path):
         await db.async_close()
         await asyncio.sleep(0.05)
 
+
+
+@pytest.mark.asyncio
+async def test_maybe_rollup_day_fills_middle_day_without_live_rollup(tmp_path):
+    """A closed 30h run spans three dates even with no successful live rollup."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
+
+    db = await _mk_db(tmp_path)
+    try:
+        db.report_tz = UTC
+        conn = db._require()
+        start = _ts(2026, 11, 2, 22, 0)
+        end = _ts(2026, 11, 4, 4, 0)
+        await _ins(conn, start, end, mode="heating")
+        await conn.commit()
+        c = SimpleNamespace(
+            db=db, options={}, _refresh_daily_summary_recent=AsyncMock(),
+            hass=SimpleNamespace(config=SimpleNamespace(time_zone="UTC")),
+        )
+        await DaikinCycleMLCoordinator._maybe_rollup_day(
+            c, {"start_ts": start, "end_ts": end, "mode": "heating"}
+        )
+        rows = dict(
+            await (await conn.execute(
+                "SELECT day,total_duration_s FROM daily_summary WHERE mode='heating'"
+            )).fetchall()
+        )
+        assert rows == {"2026-11-02": 7200, "2026-11-03": 86400, "2026-11-04": 14400}
+    finally:
+        await db.async_close()

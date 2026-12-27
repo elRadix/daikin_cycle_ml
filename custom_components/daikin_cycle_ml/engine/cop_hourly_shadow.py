@@ -53,6 +53,12 @@ def observe(state: dict[str, Any], row: dict[str, Any], quality: str) -> None:
     _finish(state, hour, acc["cop"]/acc["count"], acc["outdoor"]/acc["count"], acc["count"])
 
 
+def break_continuity(state: dict[str, Any]) -> None:
+    """Keep mature evidence, but do not finish an hour across a source change."""
+    state.pop("bucket", None)
+    _miss(state)
+
+
 def _miss(state: dict[str, Any]) -> None:
     if state.pop("pending", None) is not None:
         state["missed"] = state.get("missed", 0) + 1

@@ -463,12 +463,13 @@
   }
 
   /* State identity is the generation: even A → B → A invalidates old work. */
+  const permissionKey = card => JSON.stringify([card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true]);
   function syncEntry(card, entry) {
     entry = entry || null;
-    const previous = card._stg;
-    if (previous && previous.entry === entry) return previous;
+    const previous = card._stg, actor = permissionKey(card);
+    if (previous && previous.entry === entry && previous.actor === actor) return previous;
     if (previous && previous.wait) clearTimeout(previous.wait);
-    return (card._stg = { entry, draft: {} });
+    return (card._stg = { entry, actor, draft: {} });
   }
 
   /* the card's side: load once per language, save the draft, keep it on errors */
@@ -504,13 +505,14 @@
   /* the Setup panel shows the same response (one request for both) */
   function share(card, data) {
     const su = card._setup && card._setup.state;
-    if (su && data && su.entry === data.entry_id) { su.data = data; su.error = null; su.at = Date.now(); }
+    if (su && data && su.entry === data.entry_id && su.actor === card._stg?.actor) { su.data = data; su.error = null; su.at = Date.now(); }
   }
 
   /* Save: validate, send the changes, then hold the form until the reloaded
      integration reports the saved values (no fixed delay, no second save) */
   async function save(card) {
     const st = card._stg, entry = st.entry, T = tr(st.lang), fields = (st.data && st.data.fields) || [];
+    if (syncEntry(card, entry) !== st) { card._draw(true); return; }
     if (!isAdmin(card._hass) || st.busy || st.loading || !entry || !st.data || st.data.entry_id !== entry) return;                       /* one save at a time */
     const bad = Object.keys(errors(fields, st.draft, card._hass, T, st.lang));
     if (bad.length) {
@@ -553,6 +555,7 @@
   /* a test message to the saved destination; the answer says whether it was delivered */
   async function testMessage(card) {
     const st = card._stg, w = NOTIFY_WORDS[st.lang] || NOTIFY_WORDS.en;
+    if (syncEntry(card, st.entry) !== st) { card._draw(true); return; }
     const say = (text, bad) => { st.note = text; st.noteErr = bad; card._draw(true); };
     const target = st.data?.fields?.find((f) => f.key === "native_notify_target")?.value;
     if (!isAdmin(card._hass) || !target) return;
@@ -569,6 +572,7 @@
   /* a click inside the tab; true when handled */
   function click(card, el) {
     const st = card._stg, act = el.getAttribute("data-st"), prof = el.getAttribute("data-stp");
+    if (syncEntry(card, st.entry) !== st) { card._draw(true); return true; }
     if (st.busy && act !== null) return true;               /* the form is held while saving */
     if (prof !== null) {
       if (!st.data || st.busy || !isAdmin(card._hass)) return true;
@@ -589,7 +593,10 @@
   /* typing: the draft follows every keystroke; the tab redraws on change (no lost caret) */
   function input(card, el, redraw) {
     const key = el.getAttribute("data-sf");
-    if (!key || card._stg.busy || !isAdmin(card._hass)) return;
+    if (!key || !isAdmin(card._hass)) return;
+    const st = card._stg;
+    if (syncEntry(card, st.entry) !== st) { card._draw(true); return; }
+    if (st.busy) return;
     if (el.type === "checkbox") {
       const f = card._stg.data?.fields?.find((x) => x.key === key), choice = el.getAttribute("data-choice");
       if (!f || !redraw) return;
@@ -609,8 +616,8 @@
     if (st.data && st.lang === lang) return;
     if (!st.error || st.data) {
       const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */
-      if (su && su.entry === st.entry && su.data && su.data.entry_id === st.entry && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
-      if (st.entry && su && su.entry === st.entry && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
+      if (su && su.entry === st.entry && su.actor === st.actor && su.data && su.data.entry_id === st.entry && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
+      if (st.entry && su && su.entry === st.entry && su.actor === st.actor && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
         if (!st.wait) st.wait = setTimeout(() => { st.wait = null; if (card._stg === st) card._draw(true); }, 250);
         return;
       }

@@ -64,6 +64,14 @@ function stub(admin = true) {
  assert.equal(saving.card._stg.data.entry_id,"B");
  assert.equal(saving.card._stg.draft.plan_preheat_k,"1.5");
  assert.deepEqual(saving.calls,[["get_card_setup","A"],["get_card_setup","B"]]);
+ const account=stub();
+ account.card._hass.user={id:"one",is_admin:true};
+ await S.load(account.card,"A");
+ account.card._stg.draft.plan_preheat_k="2";
+ account.card._hass.user={id:"two",is_admin:true};
+ S.ensure(account.card,"A");
+ await S.save(account.card);
+ assert.equal(account.db.A.fields[0].value,1,"new account must not save the previous account's draft");
  const errors=[];
  if (hit.db.A.fields[0].value!==1) errors.push("switching to B must not change A");
  if (!late.calls.some(q=>q[0]==="get_card_setup"&&q[1]==="B")) errors.push("resolved entry must clear startup error");

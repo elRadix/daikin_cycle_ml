@@ -1,6 +1,13 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.2] - Unreleased
+
+- Planner keeps manual tank-target and settings drafts scoped to the current account and entry, aligns the weekly hot-water schedule and forecast with the home civil timezone, rejects partial weekday edits and conflicting EMHASS entry mappings (#1767, #1768, #1770, #1772, #1774, #1777).
+- Isolate Ask answers by exact ticket and user/entry; display valid native Extra hot water return and recovery states (#1761, #1762).
+- Today and Savings withhold unsupported proposals and modeled savings when the required input coverage has expired, consistent with Plan (#1748).
+- Today price bars use actual civil-day timestamps, including 30-minute daylight-saving transitions (#1750).
+
 ## [2.61.1] - Unreleased
 
 - *Hot water*: a day with only small uses, such as washbasins, shows the number of possible small uses instead of "No draw observed" (#1735).

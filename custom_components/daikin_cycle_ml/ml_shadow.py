@@ -146,6 +146,8 @@ def _scoped(saved: Any, scope: str, old: str | None = None) -> dict[str, Any]:
     for mode in MODES:
         if mode in ledger:
             ledger[mode]["pending"] = None
+    if hourly.MODEL in ledger:
+        hourly.break_continuity(ledger[hourly.MODEL])
     return {**ledger, "previous": saved}
 
 

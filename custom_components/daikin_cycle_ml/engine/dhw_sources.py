@@ -47,7 +47,7 @@ def covers(points: Sequence[tuple[float, float | None]], start: float, end: floa
             missing += 0.0 if known else min(ts, end) - at
             at = min(ts, end)
         known = value is not None
-    return missing <= MISSING_S
+    return end > start and missing < end - start and missing <= MISSING_S
 
 
 def between(found: Steps, a: float, b: float) -> float:

@@ -131,3 +131,20 @@ def test_mismatched_target_and_started_calibration_preserve_frozen_pairs():
     state.update(train=list(training), calibration=[[0., 0.]])
     hour(state, 2)
     assert state["train"] == training
+
+
+def test_source_break_retires_pending_once_without_erasing_mature_training():
+    state = {}
+    for i in range(66):
+        hour(state, i)
+    before = json.loads(json.dumps(state))
+    assert before["pending"]["target"] == 66 and before["errors"]
+    h.break_continuity(state)
+    h.break_continuity(state)
+    assert state["missed"] == 1
+    assert "pending" not in state and "bucket" not in state
+    for key in ("train", "calibration", "errors", "last"):
+        assert state[key] == before[key]
+    hour(state, 66)
+    assert state["pending"]["target"] == 67
+    assert state["errors"] == before["errors"]

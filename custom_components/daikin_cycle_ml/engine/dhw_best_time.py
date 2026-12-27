@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
+from datetime import tzinfo
 from typing import Any
 
 from .dhw_boost import BOOST_MIN, MOVE_LEAD_S, _reheats_ahead, _sod, _weekday, target_temp
 from .dhw_extra import SOLAR_MARGIN
-from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, cop_at, hhmm
+from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, civil_stamp, cop_at, hhmm
 
 HOUR = 3600.0
 RUN_H = (0.25, 5.0)         # a run shorter or longer than this is not a normal reheat
@@ -124,10 +125,10 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          export_rate: float | None = None, draws: Sequence[tuple[float, float]] = (),
          fits: Callable[[str, int, int], bool] = lambda *_: True, loss_kw: float = 0.0,
          setpoint_c: float | None = None, loss_k_per_h: float | None = None, max_c: float | None = None,
-         lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW) -> dict[str, Any]:
+         lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW, zone: tzinfo | None = None) -> dict[str, Any]:
     """The next reheat worth moving, and every start of that day for the card."""
-    ahead = _reheats_ahead(items, days, now)
-    nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days))} if ahead else None
+    ahead = _reheats_ahead(items, days, now, zone)
+    nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days, zone))} if ahead else None
     if model is None or not ahead:
         return {"boost": None, "reason": "few_runs" if model is None else "no_reheats", "next_reheat": nxt,
                 "compare": None}
@@ -140,7 +141,7 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
             return None
         heat = need + loss_kw * max(0.0, reheat - ts) / HOUR
         return {**run(ts, heat=heat, cop=cop_at(model, out), hours=hours, solar=solar, export=export, price=price,
-                      export_rate=export_rate), "t_out": round(out, 1), "start": hhmm(_sod(ts, days))}
+                      export_rate=export_rate), "t_out": round(out, 1), "start": hhmm(_sod(ts, days, zone))}
 
     for i, reheat in enumerate(ahead):
         need = kwh_heat
@@ -153,28 +154,31 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         usual = at(reheat, reheat, need, hours)
         if usual is None:
             continue
-        midnight = reheat - _sod(reheat, days)
+        midnight = max((d for d, _ in days if d <= reheat), default=days[0][0])
         weekday = _weekday(reheat, days)
         before = max((d for d in ahead[:i]), default=now - SLOT_S)
         after = ahead[i + 1] if i + 1 < len(ahead) else math.inf
         rows = []
         for sod in range(window[0], window[1] + 1, SLOT_S):
-            ts = midnight + sod
+            ts = civil_stamp(midnight, sod, zone)
+            if ts is None:
+                continue
             row = at(ts, reheat, need, hours) if ts != reheat else None
             if row is None:
                 continue
             late = sum(kwh for t, kwh in draws if reheat <= t < ts + hours * HOUR) if ts > reheat else 0.0
             row["why"] = ("passed" if ts < now + MOVE_LEAD_S else "taken" if ts <= before or ts >= after
                           else "water_needed" if late > QUIET_KWH
-                          else None if fits(weekday, int(reheat - midnight), sod) else "no_room")
+                          else None if fits(weekday, int(_sod(reheat, days, zone)), sod) else "no_room")
             rows.append(row)
         best = _pick(rows, usual)
         shown = [{k: r[k] for k in ("ts", "start", "cop", "kwh", "solar_kwh", "cost", "t_out", "why")}
                  for r in sorted([*rows, {**usual, "why": None}], key=lambda r: r["ts"])
-                 if r["ts"] in (reheat, (best or usual)["ts"]) or not (r["ts"] - midnight) % HOUR]
+                 if r["ts"] in (reheat, (best or usual)["ts"]) or not _sod(r["ts"], days, zone) % HOUR]
+        day_end = civil_stamp(midnight, 86400, zone) or midnight + 86400
         compare = {"weekday": weekday, "usual": usual["start"], "usual_ts": reheat, "best": (best or usual)["start"],
                    "best_ts": (best or usual)["ts"], "minutes": round(hours * 60), "heat_kwh": round(need, 1), "starts": shown,
-                   "solar_known": any(midnight <= h < midnight + 86400 for h in solar),
+                   "solar_known": any(midnight <= h < day_end for h in solar),
                    "price_known": usual["cost"] is not None, "ts": now}
         first = first or compare
         if best is None:

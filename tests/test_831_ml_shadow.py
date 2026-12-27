@@ -166,3 +166,34 @@ async def test_a_sensor_without_a_reading_is_not_another_source():
         assert saved["heating"]["train"] == [] and saved["previous"]["heating"]["train"]
     finally:
         await db.async_close()
+
+
+@pytest.mark.parametrize("switch_index", [11, 17])
+async def test_hourly_shadow_cannot_complete_forecast_across_a_source_handover(tmp_path, switch_index):
+    """The per-mode pending comparisons and hourly forecast must share the source boundary."""
+    db = CycleDB(tmp_path / "shadow.db")
+    await db.async_initialize()
+    start = T // 3600 * 3600
+    coord = SimpleNamespace(db=db, entry=SimpleNamespace(entry_id="one"), power_sensor="sensor.power",
+                            source_entity="sensor.original", hass=SimpleNamespace(states={}))
+    snap = SimpleNamespace(power_w=1000, cop_source="computed_power_meter", source_entity_ids=("sensor.original",))
+
+    async def tick(now):
+        for entity in (*snap.source_entity_ids, coord.power_sensor):
+            coord.hass.states[entity] = SimpleNamespace(state="ok", last_reported=datetime.fromtimestamp(now, timezone.utc))
+        await shadow.collect(coord, snap, dict(ROW, ts=now))
+
+    try:
+        for i in range(24):
+            await tick(start + 300 * i)
+            if i == switch_index:
+                # A restart or source reconfiguration can cause an immediate accepted
+                # sample (rather than waiting another five minutes) on the other route.
+                snap.source_entity_ids = (coord.source_entity,) = ("sensor.fallback",)
+                await tick(start + 300 * i + 30)
+                snap.source_entity_ids = (coord.source_entity,) = ("sensor.original",)
+        stats = coord._ml_shadow["hourly_heating"]
+        assert stats["training_pairs"] == 0
+        assert stats["missed_windows_total"] == 1
+    finally:
+        await db.async_close()

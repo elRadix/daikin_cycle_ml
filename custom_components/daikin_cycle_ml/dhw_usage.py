@@ -1259,8 +1259,9 @@ class DhwUsage:
         self._judged_without_forecast = not rows
         kwh_heat = sum(heat) / len(heat) if heat else 2.0
         lang = str(self.hass.config.language or "en")[:2]
+        zone = dt_util.get_default_time_zone()
         judged = dsch.judge(next_day, day_start=tomorrow.timestamp(), t_at=lambda ts: wf.t_at(rows, ts),
-                            model=model, kwh_heat=kwh_heat, lang=lang)
+                            model=model, kwh_heat=kwh_heat, lang=lang, zone=zone)
         # #642 PR 2: the boost before the next reheats (boost-only blueprint)
         days = [(today.timestamp(), dsch.WEEKDAYS[today.weekday()]), (tomorrow.timestamp(), wd)]
         use = getattr(self.coordinator, "dhw_usage", None) or {}
@@ -1268,14 +1269,13 @@ class DhwUsage:
         sp_c, loss = self.setpoint()[0], _num(use.get("standing_loss_k_per_h"))
         max_c = min(hp_max, MAX_TANK_C) if hp_max is not None else MAX_TANK_C
         boost = dboost.plan(items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
-                            kwh_heat=kwh_heat, lang=lang, setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c)
+                            kwh_heat=kwh_heat, lang=lang, setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, zone=zone)
         # beta.2: move mode, the reheat itself moves (one run); needs the Onecta schedule
         if parsed and dsch.reheats(parsed):
             original = dmove.entity_schedules(self._original_raw(raw))
             cur = dsch.current(parsed) or {}
             kwh_k = dadv.kwh_per_k(use["litres"]) if use.get("litres") else 0.0
             own, export = best_in.solar(self.coordinator, now)
-            zone = dt_util.get_default_time_zone()
             tank_c, seen = self._tank_measurement()
             tank = ({"tank_c": tank_c, "target_c": sp_c, "kwh_k": kwh_k} if kwh_k and tank_c is not None
                     and sp_c is not None and seen is not None and 0 <= now - seen <= comfort.FRESH_S else None)
@@ -1291,7 +1291,7 @@ class DhwUsage:
                     original[1], mode=str(cur.get("mode")), sched_id=str(cur.get("id")), weekday=day,
                     from_s=a, to_s=b)[0] is not None,
                 loss_kw=kwh_k * (loss or 0.0), setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, lang=lang,
-                currency=str(self.hass.config.currency or ""))
+                currency=str(self.hass.config.currency or ""), zone=zone)
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
         if (span := _later(move)) is not None:

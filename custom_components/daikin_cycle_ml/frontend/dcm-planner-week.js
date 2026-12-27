@@ -116,8 +116,17 @@
     const button = (act, label, data = {}, cls = "", title = "") => `<button type="button" class="btn${cls}" data-hw-week="${act}" data-entry="${E(m.hwEntry || "")}"`
       + Object.entries(data).map(([k, v]) => ` data-${k}="${E(v)}"`).join("") + (title ? ` aria-label="${E(title)}" title="${E(title)}"` : "") + `>${E(label)}</button>`;
     const what = (tip) => fill(L.advice[tip.kind] || "", { time: clock(tip.time_s), n: tip.times, of: tip.of, t: d.target_c === null ? "—" : Math.round(d.target_c) + " °C" });
-    const date = new Date(), today = (date.getDay() + 6) % 7, seconds = date.getHours() * 3600 + date.getMinutes() * 60;
-    const picked = edit ? chosen(d, edit) : [], names = picked.map((i) => dayName(i, m.lang)).join(", ");
+    // Onecta's weekday schedule is in the home's civil timezone, not the viewer's.
+    let today = -1, seconds = 0;
+    if (m.hass?.config?.time_zone) {
+      try {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {timeZone: m.hass.config.time_zone,
+          weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date()).map(({type, value}) => [type, value]));
+        today = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday);
+        seconds = Number(parts.hour) * 3600 + Number(parts.minute) * 60;
+      } catch { /* Unknown home timezone: leave out the marker rather than guess. */ }
+    }
+    const picked = edit ? chosen(d, edit) : [], names = edit ? d.days.map((_, i) => i).filter(i => edit.days.includes(i)).map(i => dayName(i, m.lang)).join(", ") : "";
     let html = `<section class="hw-plan7" aria-label="${E(L.title)}"><h4>${E(L.title)}</h4><p class="muted">${E(L.intro)}</p>`;
     if (ui.error) html += `<p class="hw-plan7-state is-error" role="status">${E(L.error[ui.error] || L.error.failed)}</p>`;
     else if (now) html += `<p class="hw-plan7-state is-${now}" role="status">${E(L.state[now])}</p>`;
@@ -138,7 +147,7 @@
             const low = d.eco_c === null ? L.ecoAny : fill(L.ecoAt, { t: Math.round(d.eco_c) + " °C" }) + (d.eco_c < 45 ? " " + L.ecoLow : "");
             html += `<fieldset><legend>${E(L.heat)}</legend>${["comfort", "eco"].map((v) => { const t = v === "eco" ? d.eco_c : d.target_c; return `<button type="button" class="hw-plan7-chip" data-hw-week="level" data-level="${v}" aria-pressed="${edit.level === v}">${E(L[v] + (t === null ? "" : " · " + Math.round(t) + " °C"))}</button>`; }).join("")}</fieldset>${edit.level === "eco" ? `<p class="muted">${E(low)}</p>` : ""}`;
           }
-          html += `<fieldset><legend>${E(L.also)}</legend>` + d.days.map((r, i) => (i === index ? "" : `<button type="button" class="hw-plan7-chip" data-hw-week="also" data-day="${i}" aria-pressed="${picked.includes(i)}" aria-label="${E(dayName(i, m.lang))}"${fits(r, edit) ? "" : " disabled"}>${E(dayName(i, m.lang, "short"))}</button>`)).join("") + "</fieldset>"
+          html += `<fieldset><legend>${E(L.also)}</legend>` + d.days.map((r, i) => (i === index ? "" : `<button type="button" class="hw-plan7-chip" data-hw-week="also" data-day="${i}" aria-pressed="${edit.days.includes(i)}" aria-label="${E(dayName(i, m.lang))}"${fits(r, edit) || edit.days.includes(i) ? "" : " disabled"}>${E(dayName(i, m.lang, "short"))}</button>`)).join("") + "</fieldset>"
             + `<p><b>${E(fill(edit.change === "add" ? L.ask : edit.change === "move" ? L.askMove : L.askDrop, { time: clock(edit.change === "remove" ? edit.from : edit.time), from: clock(edit.from ?? 0), days: names }) + (d.eco && edit.change !== "remove" ? ` (${L[edit.level]})` : ""))}</b></p>`
             + `<div class="hw-plan7-end">${edit.change === "move" && edit.time === edit.from && edit.level === edit.was ? "" : button("send", L.save, {}, " pri")}${button("cancel", L.cancel)}</div>`;
         }
@@ -175,7 +184,7 @@
     else if (act === "also") keep({ open, edit: { ...edit, days: edit.days.includes(index) ? edit.days.filter((i) => i !== index) : [...edit.days, index] } });
     else if (act === "send") {
       const days = chosen(d, edit);
-      if (!days.length) { keep({ open, edit, error: "overlap" }); return true; }
+      if (!days.length || days.length !== edit.days.length) { keep({ open, edit, error: "overlap" }); return true; }
       keep({ open, busy: true });
       /* What the user saw goes along: DCM refuses when Daikin has another schedule by now. */
       Promise.resolve().then(() => card._hass.callWS({ type: COMMAND, entry_id: el.getAttribute("data-entry"), entity: d.entity, seen: d.seen,

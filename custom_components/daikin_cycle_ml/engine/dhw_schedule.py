@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, time, timedelta, tzinfo
 from typing import Any
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -251,22 +252,35 @@ def cop_at(model: Mapping[str, Any], t_out: float) -> float:
     return float(model["a"]) + float(model["b"]) * t
 
 
+def civil_stamp(day_start: float, seconds: float, zone: tzinfo | None) -> float | None:
+    """Convert local-day schedule seconds; do not guess a skipped/repeated time."""
+    if zone is None:
+        return day_start + seconds
+    wall = datetime.combine(datetime.fromtimestamp(day_start, zone).date(), time()) + timedelta(seconds=seconds)
+    first = wall.replace(tzinfo=zone, fold=0).timestamp()
+    second = wall.replace(tzinfo=zone, fold=1).timestamp()
+    return first if first == second else None
+
+
 def judge(items: Sequence[Mapping[str, Any]], *, day_start: float, t_at: Callable[[float], float | None],
           model: Mapping[str, Any] | None, kwh_heat: float, window: tuple[int, int] = WINDOW,
-          lang: str = "en") -> list[dict[str, Any]]:
+          lang: str = "en", zone: tzinfo | None = None) -> list[dict[str, Any]]:
     """Per reheat of the next day: expected COP now and at the best slot."""
     out: list[dict[str, Any]] = []
     if model is None:
         return out
     for it in items:
-        now_ts = day_start + float(it["time_s"])
+        now_ts = civil_stamp(day_start, float(it["time_s"]), zone)
+        if now_ts is None:
+            continue
         t_now = t_at(now_ts)
         if t_now is None:
             continue
         cop_now = cop_at(model, t_now)
         best = (it["time_s"], t_now, cop_now)
         for slot in range(window[0], window[1] + 1, SLOT_S):
-            t = t_at(day_start + slot)
+            stamp = civil_stamp(day_start, slot, zone)
+            t = t_at(stamp) if stamp is not None else None
             if t is not None and cop_at(model, t) > best[2]:
                 best = (slot, t, cop_at(model, t))
         heat = float(it.get("kwh") or kwh_heat)

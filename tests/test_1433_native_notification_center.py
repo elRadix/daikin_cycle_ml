@@ -439,3 +439,38 @@ async def test_real_runtime_publishes_entry_scoped_log_after_scan(hass, monkeypa
     assert visible == [{"mode": "ask", "status": "declined", "ts": NOW, "feature": FUNCTION, "channels": {}}]
     assert "_audit" not in repr(visible)
     runtime.stop()
+
+
+async def test_runtime_retries_unread_notification_store_before_control(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml import native_runtime as module
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    center, runtime = _runtime(hass, monkeypatch)
+    runtime.notifications = center
+    runtime.dirty = True
+    runtime.status = {"mode": "off", "phase": "starting"}
+    runtime.tracker.coordinator.day_plan = {}
+    runtime.scan = AsyncMock(return_value={"mode": "off", "phase": "restored", "functions": {}})
+    saved_log = Entry("act", "paused", NOW - 60, feature=ROOM).public()
+    saved = {"history": [saved_log], "seen": {"paused": {ROOM: NOW + 7200}}}
+    center.store.async_load.side_effect = [OSError("first read failed"), OSError("still unavailable"), saved]
+    monkeypatch.setattr(module.native_trim_self, "rescue", AsyncMock(return_value=False))
+    monkeypatch.setattr(module.native_self_check, "rescue", AsyncMock(return_value=False))
+    monkeypatch.setattr(module.native_notice, "report", MagicMock(return_value="unclaimed"))
+    await module.NativeRuntime.refresh(runtime)
+    runtime.scan.assert_not_awaited()
+    assert runtime.status["phase"] == "recovery_required"
+    center.store.async_delay_save.assert_not_called()
+    assert not center.init_done
+    # The next scan may proceed only after the actual saved pause and history
+    # have both been read, rather than treating an unread store as empty.
+    async def scan():
+        assert center.pauses.active(NOW) == {ROOM: NOW + 7200}
+        assert center.log == [saved_log]
+        return {"mode": "off", "phase": "restored", "functions": {}}
+    runtime.scan.side_effect = scan
+    runtime.dirty = True
+    await module.NativeRuntime.refresh(runtime)
+    runtime.scan.assert_awaited_once()
+    assert center.store.async_load.await_count == 3
+    assert center.init_done and runtime.status["phase"] == "restored"
