@@ -58,6 +58,7 @@ class ChannelNotice:
     handled: str = "Already handled. No new command was sent."
     superseded: str = "Request superseded. No command was sent."
     failed: str = "The answer was not confirmed. Check Home Assistant before trying again."
+    audit: str | None = None  # server-side identity of the offered change, not the transport key
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +67,7 @@ class ChannelAction:
     approve: bool
     user_id: str
     channel: str
+    audit: str | None = None
 
 
 @dataclass(slots=True)
@@ -322,7 +324,7 @@ class NotificationChannels:
             return n.expired
         receipt.handled = True
         try:
-            return await self.decide(ChannelAction(n.key, approve, receipt.binding.user_id, channel))
+            return await self.decide(ChannelAction(n.key, approve, receipt.binding.user_id, channel, n.audit))
         except (HomeAssistantError, OSError, TimeoutError):
             return n.failed
 

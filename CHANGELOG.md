@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Bind the native undo/resume notification to the exact offered change so a delayed or replayed button cannot consume a newer occurrence or resume offer (#1754).
+- Retry native notification-store restoration before control evaluation after a startup read failure; keep saved user pauses and history intact (#1757).
+
 - Smart hot water no longer pauses as if nobody is home on a day with only small uses, such as washbasins; the Planner shows the possible small uses (#1735).
 - Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
 - Learned defrosts and the tank cooling reference survive a temporary switch between data sources, and a busy database at the start no longer empties the learned defrosts (#1738).

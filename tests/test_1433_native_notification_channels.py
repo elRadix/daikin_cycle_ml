@@ -357,3 +357,23 @@ async def test_a_message_can_have_one_action_button(hass, center, mobile, telegr
     chat, _, calls = telegram
     assert await channels.async_send(chat, one)
     assert [[button[0] for button in row] for row in calls[0][1]["inline_keyboard"]] == [["Keep my own time"], ["Open"]]
+
+
+async def test_change_audit_passed_from_both_channels_without_disclosing_it(hass, center, mobile, telegram, notice):
+    channels, decide = center
+    mobile_binding, mobile_calls = mobile
+    telegram_binding, _, telegram_calls = telegram
+    change = replace(notice, key="change:room", audit="private-change-audit", labels=("Undo", "Details"))
+    assert await channels.async_send(mobile_binding, change)
+    assert await channels.async_send(telegram_binding, change)
+    assert change.audit not in str(mobile_calls) and change.audit not in str(telegram_calls)
+    token = mobile_calls[0]["data"]["actions"][0]["action"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": token}, EventOrigin.remote,
+                        context=Context(user_id=mobile_binding.user_id))
+    telegram_token = telegram_calls[0][1]["inline_keyboard"][0][0][1]
+    async_dispatcher_send(hass, "telegram_bot_update_event_70", "telegram_callback", _callback(telegram_binding, telegram_token))
+    await hass.async_block_till_done()
+    assert {call.args[0] for call in decide.await_args_list} == {
+        ChannelAction(change.key, True, mobile_binding.user_id, "mobile_app", change.audit),
+        ChannelAction(change.key, True, telegram_binding.user_id, "telegram", change.audit),
+    }
