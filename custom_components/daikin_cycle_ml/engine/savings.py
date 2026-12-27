@@ -34,7 +34,7 @@ A period sums its days. No figure is shown below ``MIN_BASE_DAYS``
 baseline days and ``MIN_AFTER_DAYS`` judged days; a difference inside
 twice the standard error of the daily differences is "no measurable
 difference". Days carry their control state (share of hours under a
-blueprint): gains are a difference in the period, not a causal claim.
+function on Automatic or a blueprint): gains are a difference in the period, not a causal claim.
 
 Pure module: no Home Assistant imports.
 """

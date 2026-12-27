@@ -1976,6 +1976,8 @@ def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
         return "native"
     if native.get("mode") == "act" or "act" in (native.get("function_modes") or {}).values():
         return "native_ready"
+    if "act" in (native.get("requested_modes") or {}).values():
+        return "native_blocked"   # #1822: set to automatic, but it cannot steer now (a lost connection)
     return state
 
 
@@ -2003,7 +2005,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
     {
         "key": "control", "name": "Control",
         "device_class": SensorDeviceClass.ENUM,
-        "options": ["manual", "blueprint", "external", "mixed", "native", "native_ready", "native_wait"],
+        "options": ["manual", "blueprint", "external", "mixed", "native", "native_ready", "native_wait", "native_blocked"],
         "value_fn": _value_control,
         "attr_fn": _attrs_control,
     },

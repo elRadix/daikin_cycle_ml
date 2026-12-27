@@ -51,9 +51,11 @@
       h_advice: ["Zalecenie porównuje nastawę zasilania z temperaturą wody o najlepszym zmierzonym COP w bieżącym przedziale temperatury zewnętrznej.",
         "Obniżenie temperatury o stopień pozwala zaoszczędzić około 2 % prądu. Ochrona komfortu wstrzymuje krok, jeśli wyprowadziłby pomieszczenie poza ustawiony zakres.",
         "Jeśli wybierzesz czujnik wewnętrzny w opcjach integracji, zalecenia uwzględnią temperaturę w pomieszczeniu."],
-      h_control: ["Automatyzacje Home Assistant utworzone z szablonów mogą zmieniać przesunięcie temperatury zasilania, włączać ogrzewanie i przełączać tryb cichy. Daikin Cycle ML otrzymuje informacje o zmianach i pokazuje ocenę działania automatyzacji.",
+      h_control: [
+        "Funkcje sterowania są wbudowane w Daikin Cycle ML: włącz je i śledź w karcie Planner. Ta zakładka pokazuje, kto steruje pompą ciepła, i ocenia osobne automatyzacje Home Assistant utworzone z szablonu.",
         "Tylko jedna automatyzacja naraz powinna zmieniać to samo ustawienie. Dłużej aktywna zachowuje sterowanie, a druga się wstrzymuje. Włączenie automatyzacji tutaj wyłącza te, które z nią kolidują.",
-        "Jeśli ustawieniem steruje automatyzacja, zmień ją w szablonie. Ręczna zmiana wyzwoli alert i pojawi się tutaj."], unpaired_energy: "Obejmuje także odczyty samego licznika, wyłączone z COP", tab_today_short: "Dzisiaj", pt_band_short: "Zmierzona średnia podczas stabilnego ogrzewania w tym zakresie temperatur zewnętrznych.", pt_hour_title: "Godzina ogrzewania", pt_close_button: "Zamknij szczegóły punktu", cop_hour_pick: "Wybierz słupek, aby zobaczyć pomiary", cop_hour_partial: "godzina w toku", cop_hour_rollup: "Podsumowanie godziny, a nie bieżący odczyt czujnika.", c2_cool: "Dzień: za chłodno w pomieszczeniu", c2_ok: "Dzień: temperatura w pomieszczeniu OK", c2_warm: "Dzień: za ciepło w pomieszczeniu", c2_conf: { measured: "zmierzone", interpolated: "interpolacja", extrapolated: "ekstrapolacja" }, c2_txt: "Zalecana krzywa: {lo}° przy {la}° na zewnątrz, {hi}° przy {ha}° na zewnątrz, z {d} dni{now}. Ustaw ją w ustawieniach instalatora [1-00]..[1-03].", c2_now: "; w urządzeniu jest {clo}° / {chi}°", c2_wait: "Zalecana krzywa: po 14 dniach grzewczych w 3 zakresach temperatur zewnętrznych (dotąd {d}).", fit_note: "Linia najlepszego dopasowania do wszystkich pomiarów: woda {a} przy {lo} na zewnątrz, {b} przy {hi}.", fit_near: "4 z 5 dni mieszczą się w granicach {r} od niej (szary pas)."
+        "Jeśli ustawieniem steruje automatyzacja, zmień ją w jej ustawieniach. Ręczna zmiana wyzwoli alert i pojawi się tutaj.",
+      ], unpaired_energy: "Obejmuje także odczyty samego licznika, wyłączone z COP", tab_today_short: "Dzisiaj", pt_band_short: "Zmierzona średnia podczas stabilnego ogrzewania w tym zakresie temperatur zewnętrznych.", pt_hour_title: "Godzina ogrzewania", pt_close_button: "Zamknij szczegóły punktu", cop_hour_pick: "Wybierz słupek, aby zobaczyć pomiary", cop_hour_partial: "godzina w toku", cop_hour_rollup: "Podsumowanie godziny, a nie bieżący odczyt czujnika.", c2_cool: "Dzień: za chłodno w pomieszczeniu", c2_ok: "Dzień: temperatura w pomieszczeniu OK", c2_warm: "Dzień: za ciepło w pomieszczeniu", c2_conf: { measured: "zmierzone", interpolated: "interpolacja", extrapolated: "ekstrapolacja" }, c2_txt: "Zalecana krzywa: {lo}° przy {la}° na zewnątrz, {hi}° przy {ha}° na zewnątrz, z {d} dni{now}. Ustaw ją w ustawieniach instalatora [1-00]..[1-03].", c2_now: "; w urządzeniu jest {clo}° / {chi}°", c2_wait: "Zalecana krzywa: po 14 dniach grzewczych w 3 zakresach temperatur zewnętrznych (dotąd {d}).", fit_note: "Linia najlepszego dopasowania do wszystkich pomiarów: woda {a} przy {lo} na zewnątrz, {b} przy {hi}.", fit_near: "4 z 5 dni mieszczą się w granicach {r} od niej (szary pas)."
     },
     de: {
       unpaired_energy: "Strommessungen ohne Wärmewert enthalten; nicht im COP",
@@ -133,9 +135,9 @@
         "Mit einem in der Integration eingestellten Raumsensor berücksichtigt die Empfehlung auch die Raumtemperatur.",
       ],
       h_control: [
-        "Blueprints sind Home-Assistant-Automatisierungen für Vorlaufkorrektur, Heizbetrieb oder Flüsterbetrieb. Sie melden jede Änderung an Daikin Cycle ML. Hier siehst du die Bewertung: Stabilisierung, gut, beobachten oder handeln.",
-        "Bei gleicher Aufgabe behält der länger aktive Blueprint die Kontrolle, der andere pausiert. Aktivierst du hier einen Blueprint, werden widersprüchliche Blueprints ausgeschaltet.",
-        "Ändere gesteuerte Einstellungen direkt im Blueprint. Ein manueller Eingriff löst eine Warnung aus und erscheint hier.",
+        "Die Regelungen sind in Daikin Cycle ML eingebaut: Schalte sie im Planner ein und verfolge sie dort. Dieser Reiter zeigt, wer die Wärmepumpe steuert, und bewertet eigene Home-Assistant-Automatisierungen aus einem Blueprint: Stabilisierung, gut, beobachten oder handeln.",
+        "Bei gleicher Aufgabe behält die länger aktive Automatisierung die Kontrolle, die andere pausiert. Aktivierst du hier eine, werden widersprüchliche Automatisierungen ausgeschaltet.",
+        "Ändere gesteuerte Einstellungen direkt in der Automatisierung. Ein manueller Eingriff löst eine Warnung aus und erscheint hier.",
       ], tab_today_short: "Heute", pt_band_short: "Mittelwert, gemessen im stabilen Heizbetrieb in diesem Außentemperaturbereich.", pt_hour_title: "Heizstunde", pt_close_button: "Punktdetails schließen", cop_hour_pick: "Wähle einen Balken, um die Messwerte zu sehen", cop_hour_partial: "laufende Stunde", cop_hour_rollup: "Stundenzusammenfassung, kein Live-Wert.", c2_cool: "Tag: Raum zu kühl", c2_ok: "Tag: Raum OK", c2_warm: "Tag: Raum zu warm", c2_conf: { measured: "gemessen", interpolated: "interpoliert", extrapolated: "hochgerechnet" }, c2_txt: "Empfohlene Kurve: {lo}° bei {la}° außen, {hi}° bei {ha}° außen, aus {d} Tagen{now}. Stelle sie in den Vor-Ort-Einstellungen [1-00]..[1-03] ein.", c2_now: "; das Gerät steht auf {clo}° / {chi}°", c2_wait: "Empfohlene Kurve: nach 14 Heiztagen in 3 Außentemperaturbereichen ({d} bisher)."
     },
     en: {
@@ -220,9 +222,9 @@
         "With an indoor sensor set in the integration options, the advice also follows the room temperature.",
       ],
       h_control: [
-        "Blueprints are Home Assistant automations that change the heat pump for you (water offset, heating on / off, quiet mode). Each one reports every change to Daikin Cycle ML, which judges here whether it works: stabilizing, good, watch or act.",
-        "Blueprints that steer the same thing cannot run together: the one on longest keeps control and the other one pauses. Turn one on here and the ones it would fight are turned off.",
-        "While a blueprint controls a setting, leave it alone: change the blueprint instead. A change by hand raises an alert and shows here.",
+        "The control functions are built into Daikin Cycle ML: turn them on and follow them in Planner. This tab shows who controls the heat pump, and judges separate Home Assistant automations made from a blueprint: stabilizing, good, watch or act.",
+        "Automations that steer the same thing cannot run together: the one on longest keeps control and the other one pauses. Turn one on here and the ones it would fight are turned off.",
+        "While an automation controls a setting, leave it alone: change the automation instead. A change by hand raises an alert and shows here.",
       ],
     },
     nl: {
@@ -307,9 +309,9 @@
         "Met een binnensensor ingesteld bij de opties van de integratie volgt het advies ook de kamertemperatuur.",
       ],
       h_control: [
-        "Blueprints zijn Home Assistant-automatiseringen die de warmtepomp voor je bijsturen (wateroffset, verwarming aan / uit, stille modus). Elke blueprint meldt elke wijziging aan Daikin Cycle ML, dat hier beoordeelt of hij werkt: stabiliseert, goed, opletten of actie.",
-        "Blueprints die hetzelfde sturen kunnen niet samen draaien: de blueprint die het langst aan staat houdt de regeling, de andere pauzeert. Zet er hier een aan en de blueprints waarmee hij zou botsen gaan uit.",
-        "Laat een instelling met rust zolang een blueprint hem regelt: pas de blueprint aan. Een wijziging met de hand geeft een melding en staat hier.",
+        "De regelingen zijn ingebouwd in Daikin Cycle ML: zet ze aan en volg ze in Planner. Dit tabblad toont wie de warmtepomp regelt en beoordeelt aparte Home Assistant-automatiseringen die met een blueprint zijn gemaakt: stabiliseert, goed, opletten of actie.",
+        "Automatiseringen die hetzelfde sturen kunnen niet samen draaien: de automatisering die het langst aan staat houdt de regeling, de andere pauzeert. Zet er hier een aan en de automatiseringen waarmee ze zou botsen gaan uit.",
+        "Laat een instelling met rust zolang een automatisering ze regelt: pas de automatisering aan. Een wijziging met de hand geeft een melding en staat hier.",
       ],
     },
     fr: {
@@ -394,9 +396,9 @@
         "Avec une sonde intérieure réglée dans les options de l'intégration, le conseil suit aussi la température de la pièce.",
       ],
       h_control: [
-        "Les blueprints sont des automatisations Home Assistant qui pilotent la pompe à chaleur pour vous (décalage d'eau, chauffage marche / arrêt, mode silencieux). Chacun signale chaque changement à Daikin Cycle ML, qui juge ici s'il fonctionne : stabilisation, bon, à surveiller ou à corriger.",
-        "Les blueprints qui pilotent la même chose ne peuvent pas tourner ensemble : celui qui est actif depuis le plus longtemps garde la main, l'autre se met en pause. Activez-en un ici et ceux avec lesquels il entrerait en conflit sont désactivés.",
-        "Tant qu'un blueprint pilote un réglage, n'y touchez pas : modifiez plutôt le blueprint. Un changement manuel déclenche une alerte et s'affiche ici.",
+        "Les fonctions de régulation sont intégrées à Daikin Cycle ML : activez-les et suivez-les dans Planner. Cet onglet montre qui pilote la pompe à chaleur et juge les automatisations Home Assistant créées à partir d'un blueprint : stabilisation, bon, à surveiller ou à corriger.",
+        "Les automatisations qui pilotent la même chose ne peuvent pas tourner ensemble : celle qui est active depuis le plus longtemps garde la main, l'autre se met en pause. Activez-en une ici et celles avec lesquelles elle entrerait en conflit sont désactivées.",
+        "Tant qu'une automatisation pilote un réglage, n'y touchez pas : modifiez plutôt l'automatisation. Un changement manuel déclenche une alerte et s'affiche ici.",
       ],
     },
     it: {
@@ -481,9 +483,9 @@
         "Con un sensore interno impostato nelle opzioni dell'integrazione, il consiglio segue anche la temperatura della stanza.",
       ],
       h_control: [
-        "I blueprint sono automazioni di Home Assistant che regolano la pompa di calore per te (offset dell'acqua, riscaldamento acceso / spento, modalità silenziosa). Ognuno segnala ogni modifica a Daikin Cycle ML, che qui giudica se funziona: in stabilizzazione, buono, da osservare o da correggere.",
-        "I blueprint che regolano la stessa cosa non possono funzionare insieme: quello acceso da più tempo mantiene il controllo e l'altro si mette in pausa. Accendine uno qui e quelli con cui entrerebbe in conflitto vengono spenti.",
-        "Finché un blueprint controlla un'impostazione, non toccarla: modifica il blueprint. Una modifica manuale genera un avviso e compare qui.",
+        "Le funzioni di regolazione sono integrate in Daikin Cycle ML: attivale e seguile in Planner. Questa scheda mostra chi controlla la pompa di calore e giudica le automazioni Home Assistant create da un blueprint: in stabilizzazione, buono, da osservare o da correggere.",
+        "Le automazioni che regolano la stessa cosa non possono funzionare insieme: quella accesa da più tempo mantiene il controllo e l'altra si mette in pausa. Accendine una qui e quelle con cui entrerebbe in conflitto vengono spente.",
+        "Finché un'automazione controlla un'impostazione, non toccarla: modifica l'automazione. Una modifica manuale genera un avviso e compare qui.",
       ],
     },
   };

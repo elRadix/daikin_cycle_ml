@@ -1390,13 +1390,14 @@
       "control": {
         "name": "Regeling",
         "state": {
-          "manual": "Handmatig",
-          "blueprint": "Blueprint",
+          "manual": "Geen automatische regeling",
+          "blueprint": "Automatisering",
           "external": "Extern",
-          "mixed": "Blueprint + handmatig",
+          "mixed": "Automatisering + handmatig",
           "native": "Geregeld door DCM",
           "native_ready": "DCM automatisch aan",
-          "native_wait": "DCM wacht op bevestiging"
+          "native_wait": "DCM wacht op bevestiging",
+          "native_blocked": "DCM automatisch, nu geblokkeerd"
         }
       },
       "dhw_usage": {

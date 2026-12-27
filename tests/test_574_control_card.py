@@ -237,7 +237,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
         for tab, h in html[lang].items():
             assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), (lang, tab)
     en = _text(html["en"]["control"])
-    assert "Who controls the heat pump: Blueprints + changes by hand" in en
+    assert "Who controls the heat pump: Automations + changes by hand" in en
     assert "Still stabilizing" in en and "First 48 h after its first change" in en
     assert "Paused: Room start/stop has control" in en and "Give it control" not in en
     assert "Turned off." in en and 'data-act="bp-on"' not in html["en"]["control"] and "Script: runs when you start it." in en
@@ -284,7 +284,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     # The card uses the backend's scoped conflict list, never a global type table.
     assert r["preview"] == [["automation.room_start_stop"], []]
     assert r["none"] == [None, None, None, ""]
-    assert "No automation uses" in r["noCtl"]
+    assert "The control functions are built into Daikin Cycle ML" in r["noCtl"]
     assert "Older automation + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
     assert "Oude automatisering + wijzigingen met de hand" in r["badge"]["nl"] and "Ancienne automatisation + changements manuels" in r["badge"]["fr"]
     assert "Vecchia automazione + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]

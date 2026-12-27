@@ -1390,13 +1390,14 @@
       "control": {
         "name": "Control",
         "state": {
-          "manual": "Manual",
-          "blueprint": "Blueprint",
+          "manual": "No automatic control",
+          "blueprint": "Automation",
           "external": "External",
-          "mixed": "Blueprint + manual",
+          "mixed": "Automation + changes by hand",
           "native": "Controlled by DCM",
           "native_ready": "DCM automatic mode on",
-          "native_wait": "DCM waiting for confirmation"
+          "native_wait": "DCM waiting for confirmation",
+          "native_blocked": "DCM automatic, blocked now"
         }
       },
       "dhw_usage": {

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.61.5] - Unreleased
+
+### Fixed
+
+- *Control* knows the state "set to automatic, but blocked" (#1822).
+
 
 ## [2.61.4] - Unreleased
 

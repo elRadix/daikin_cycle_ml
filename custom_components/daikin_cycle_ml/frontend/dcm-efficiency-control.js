@@ -308,7 +308,7 @@
     const A = c.a, bps = A.blueprints || {}, own = c.state === "manual" && window.DcmSetup ? window.DcmSetup.nativeState(A) : null,
       who = own || (c.state in t.who ? c.state : "manual");
     const n = (A.active || []).length;
-    const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" || who === "native_wait" ? "watch" : "good";
+    const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" || who === "native_wait" || who === "native_blocked" ? "watch" : "good";
     let s = lead + `<div class="dx ${top}"><div class="dh">${esc(t.who_title)}: ${esc(t.who[who])}</div>`
       + `<div class="da">${esc(f.fill(t.who_a[who], { n }))}</div>`
       + (t.overall[A.verdict] ? `<div class="db">${esc(t.overall[A.verdict])}</div>` : "") + `</div>`;

@@ -583,7 +583,9 @@ unknown (the bridge reconnecting) getting it back is no change at all
 
 | State | Meaning |
 |---|---|
-| `manual` | No blueprint wrote in the last 7 days |
+| `native`, `native_ready`, `native_wait` | A built-in [Planner function](CONTROL.md) holds a change, is on Automatic, or waits for confirmation |
+| `native_blocked` | A built-in function is set to Automatic but cannot steer now, for example because its connection is lost |
+| `manual` | No automatic control: no function is on Automatic and no blueprint wrote in the last 7 days |
 | `blueprint` | A blueprint controls the heat pump, no hand changes |
 | `mixed` | A blueprint controls it and someone changed what it writes (24 h) |
 | `external` | No blueprint; changes came from outside Home Assistant |

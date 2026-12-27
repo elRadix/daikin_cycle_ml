@@ -180,7 +180,8 @@ def dhw_model(dhw_el: Mapping[str, float]) -> dict[str, Any]:
 
 
 def dhw_at(model: Mapping[str, Any], weekday: int) -> float | None:
-    wd = (model.get("weekday") or {}).get(weekday)
+    days = model.get("weekday") or {}
+    wd = days.get(weekday, days.get(str(weekday)))   # a stored model has text keys (#1822)
     return float(wd) if wd is not None else _num(model.get("mean"))
 
 
