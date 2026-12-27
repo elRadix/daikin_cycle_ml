@@ -35,7 +35,8 @@ def _inp(**over: Any) -> dict[str, Any]:
         "tank_samples": [(HOURS[0] + k * 900, 48 - k * 0.05) for k in range(60)],
         "dhw": {"reheats": [HOURS[19]], "cop_at": lambda t: 2.5 + 0.05 * t, "heat_kwh": 2.5, "loss_kw": 0.05,
                 "tank_c": 46.0, "loss_k_per_h": 0.2, "top_c": 52.0},
-        "house": {"fit": FIT, "cooldown": COOL, "room_c": 20.3, "target_c": 20.5, "supply_c": lambda o: 35.0,
+        # #1839: a compressor of at least 5 kW runs longer, not hotter, so shifting costs little COP
+        "house": {"fit": {**FIT, "pmin": {"a_kw": 5.0}}, "cooldown": COOL, "room_c": 20.3, "target_c": 20.5, "supply_c": lambda o: 35.0,
                   "turnover_c": 15.0, "hp_max_kw": 3.0}}
     inp.update(over)
     return inp

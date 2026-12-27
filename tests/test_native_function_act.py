@@ -19,14 +19,15 @@ from tests.test_1086_fleet import CASES
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("name,decision", [
-    *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"),
+    *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"), ("flat", "act"),
     (SUN, "reviewed"), (PRICE, "reviewed"),
     *((feature, choice) for feature in (ROOM, MILD, SCHEDULE, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
 ])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
-    fixed = name == "fixed"
+    flat = name == "flat"
+    fixed = flat or name == "fixed"
     reviewed = decision == "reviewed"
     if reviewed:
         decision = "act"
@@ -73,7 +74,9 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         coordinator.day_plan = {"now": now, "house":{"ok":True,"cop":"measured"}, "price_kind":"dynamic"}
         if fixed:
             coordinator.day_plan.update(
-                price_kind="fixed", actions=[dict(kind="preheat", start=now-50, end=now+500)],
+                # #1839: a sensor with one rate all day is judged as a typed-in fixed price
+                **(dict(price_kind="entity", flat_price=True) if flat else dict(price_kind="fixed")),
+                actions=[dict(kind="preheat", start=now-50, end=now+500)],
                 delayed_heat_advice=dict(model="measured_heat_arrival", measured_cop_only=True,
                     reference_feasible=True, modeled_saving=.03, starts=[now-50], ends=[now+500],
                     room_low_c=[20.0], room_high_c=[20.5], heat_kw=[2.5]))
@@ -338,6 +341,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 assert len(calls) == 4
         if fixed:
             coordinator.day_plan["price_kind"] = "dynamic"
+            coordinator.day_plan.pop("flat_price", None)
             await scan()
             assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
             await report(initial)

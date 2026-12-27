@@ -13,6 +13,7 @@ from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import _fresh
+from .engine.price_shift import tariff_basis
 from .native_actions import ORDER, plan
 from .native_coordination import coupled
 from .native_decisions import finite, forecast
@@ -106,7 +107,7 @@ class NativeAdapter(Adapter):
         stopping = bool((self.permit or {})["stopping"])
         rollback = stopping or live.rollback or self.forced or (self.holding and self.owner.field.audit_failed)
         if self.name == PRICE:
-            basis = live.conditions.day.get("price_kind")
+            basis = tariff_basis(live.conditions.day)
             rollback = rollback or (self.permit or {}).get("basis", "dynamic") != basis or (
                 basis == "fixed" and not efficient_window(live, self.item, time.time()))
         return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
@@ -177,7 +178,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
                 key = "room_climate"
             controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
         check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[MILD if name == SCHEDULE else name]
-        basis = c.day.get("price_kind") if name == PRICE else "dynamic"
+        basis = tariff_basis(c.day) if name == PRICE else "dynamic"
         info["basis"] = basis
         fixed = basis == "fixed"
         eligible = basis == "dynamic" or (fixed and efficient_window(live, adapter.item, now))

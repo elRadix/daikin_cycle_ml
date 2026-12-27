@@ -40,9 +40,11 @@ from __future__ import annotations
 import datetime as dt
 from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from . import heat_dp as hdp
+from . import heat_load as hl
 from . import heat_model as hm
 
 H = 3600.0
@@ -237,12 +239,17 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
                cop_at: Callable[[float], float] | None, hp_max_kw: float,
                max_heat_kw: float | None, spare: Mapping[float, float] | None = None,
                export_price: float | None = None, band_k: tuple[float, float] | None = None,
-               defrost_risk: dict[float, float] | None = None
-               ) -> dict[str, Any] | None:
+               defrost_risk: dict[float, float] | None = None,
+               ahead: Sequence[tuple[float, float, float]] = ()) -> dict[str, Any] | None:
     """The cheapest way through the hours ahead against holding the target:
     each hour costs price / COP(outdoor, supply) per kWh of heat (#643), an
     hour with spare solar at the export price, the heat pump capped at
-    ``hp_max_kw`` (capacity tariff)."""
+    ``hp_max_kw`` (capacity tariff).
+
+    ``ahead`` holds the known hours after ``hours`` (start, price, outdoor;
+    #1839). They decide what is worth storing now. The result covers
+    ``hours`` only, and its saving leaves out what those later hours could
+    still save on their own."""
     if room_c is None or target_c is None:
         return None
     # A full-slot solve cannot spend the elapsed portion of this hour.
@@ -252,11 +259,16 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
         if price[k]["v"] is None or t_out[k]["v"] is None:
             break
         ks.append(k)
-    if len(ks) < 3:
+    seen = len(ks)
+    # A gap in the shown hours also ends the look ahead.
+    more = list(ahead) if first + seen == len(hours) else []
+    if not seen or seen + len(more) < 3:
         return None
     sp = spare or {}
+    at = [hours[k] for k in ks] + [h for h, _, _ in more]
     pr = [solar_price(float(price[k]["v"]), sp.get(hours[k]), export_price, hp_max_kw) for k in ks]
-    out = [float(t_out[k]["v"]) for k in ks]
+    pr += [p for _, p, _ in more]
+    out = [float(t_out[k]["v"]) for k in ks] + [t for _, _, t in more]
     sup = [supply_c(o) for o in out]
     cfn = (lambda s, o: cop_at(o)) if cop_at is not None else None
     lo_k, hi_k = band_k or (BAND_LO_K, BAND_HI_K)     # #672: coast below / preheat above the target
@@ -266,42 +278,54 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
     if plan_p is None:
         return None
     plan_p.cop_fn = cfn
+    plan_p.loads = hl.loads(fit, target_c, out, supply_c)
     flat_p = hm.house_params(fit, cooldown, band=(target_c, target_c), target=target_c, outdoor=out, supply_c=sup,
                              hp_max_kw=hp_max_kw, max_heat_kw=max_heat_kw, comfort_penalty=COMFORT_PENALTY)
     assert flat_p is not None
-    flat_p.cop_fn = cfn
+    flat_p.cop_fn, flat_p.loads = cfn, plan_p.loads
     # The current solver can model recovery below its floor, but cannot
     # represent an above-ceiling initial state without inventing cooling.
     if room_c > band[1]:
         return {"ok": False, "reason": "infeasible"}
     plan = hdp.solve(pr, out, plan_p, time_step=1.0, start=room_c)
     flat = hdp.solve(pr, out, flat_p, time_step=1.0,
-                     start=room_c if room_c < band[0] else target_c)
+                     start=min(room_c, target_c))    # both warm a cold room first
     if plan["infeasible"] or flat["infeasible"]:
         return {"ok": False, "reason": "infeasible"}
     from .defrost_schedule import select
-    plan = select(plan, plan_p, [hours[k] for k in ks], pr, out, room_c, defrost_risk or {})
+    risk = dict(defrost_risk or {})
+    if more and all(h in risk for h in at[:seen]):      # no preference between the later hours
+        usual = sum(risk[h] for h in at[:seen]) / seen
+        risk.update((h, usual) for h in at[seen:])
+    plan = select(plan, plan_p, at, pr, out, room_c, risk)
     # Each step here is one hour. Weight COP by actual modeled electrical input.
-    electric = sum(plan["hp_kw"])
-    heat = sum(kw * cop for kw, cop in zip(plan["hp_kw"], plan["cop"], strict=True))
-    save = flat["cost"] - plan["cost"]
+    electric = sum(plan["hp_kw"][:seen])
+    heat = sum(kw * cop for kw, cop in zip(plan["hp_kw"][:seen], plan["cop"], strict=False))
+    save, save_kwh = flat["cost"] - plan["cost"], sum(flat["hp_kw"]) - sum(plan["hp_kw"])
+    flat_cost, now_cost = flat["cost"], plan["cost"]
+    if more:
+        later_p = replace(plan_p, ambient_temperature=out[seen:], supply_temp=sup[seen:],
+                          loads=plan_p.loads[seen:] if plan_p.loads else None)
+        later = hdp.solve(pr[seen:], out[seen:], later_p, time_step=1.0, start=target_c)
+        save -= sum(flat["hp_kw"][k] * pr[k] for k in range(seen, len(pr))) - later["cost"]
+        save_kwh -= sum(flat["hp_kw"][seen:]) - sum(later["hp_kw"])
+        flat_cost, now_cost = (sum(kw * p for kw, p in zip(r["hp_kw"][:seen], pr, strict=False)) for r in (flat, plan))
     res: dict[str, Any] = {
         "ok": True, "saving_cost": round(save, 3),
         "defrost_shift": plan.get("defrost_shift"),
         "compressor_heat_kwh": round(heat, 2), "compressor_el_kwh": round(electric, 2),
         "planned_cop": round(heat / electric, 2) if electric > 0 else None,
-        "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
+        "saving_kwh": round(save_kwh, 2), "heating_cost": round(now_cost, 3),
         "hp_plan": [{"ts": hours[k], "kw": round(v, 2), "cop": round(cop, 2), "flat_kw": round(baseline, 2)}
-                    for k, v, cop, baseline in zip(ks, plan["hp_kw"], plan["cop"], flat["hp_kw"], strict=True)],
-        "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=True)],
-        "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": [],
+                    for k, v, cop, baseline in zip(ks, plan["hp_kw"], plan["cop"], flat["hp_kw"], strict=False)],
+        "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=False)],
+        "flat_cost": round(flat_cost, 3), "plan_cost": round(flat_cost - save, 3), "actions": [],
         "hp_max_kw": round(hp_max_kw, 2), "solar_hours": sum(1 for k in ks if (sp.get(hours[k]) or 0.0) > 0),
         "band_k": [lo_k, hi_k], "target_c": round(target_c, 1)}
-    if not _worth_shifting(flat["cost"], plan["cost"]):
+    if not _worth_shifting(flat_cost, flat_cost - save):
         return res
-    sel = [ks[0] + i for i in range(len(ks))]
-    diff = [p - f for p, f in zip(plan["hp_kw"], flat["hp_kw"], strict=True)]
-    hrs = [hours[k] for k in sel]
+    diff = [p - f for p, f in zip(plan["hp_kw"][:seen], flat["hp_kw"], strict=False)]
+    hrs = at[:seen]
     res["actions"] = (_bands(hrs, [d >= PREHEAT_MIN_KW for d in diff], "preheat", basis="modelled")
                       + _bands(hrs, [d <= -PREHEAT_MIN_KW for d in diff], "coast", basis="modelled"))
     return res
@@ -323,7 +347,6 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
     weather: list[float] = []
     price: list[float] = []
     cops: list[float] = []
-    caps: list[float] = []
     measured_only = True
     supply = house.get("supply_c")
     cop_at = house.get("cop_at")
@@ -344,10 +367,12 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
         weather.append(outside)
         price.append(pr)
         cops.append(cop)
-        caps.append(min(hp_cap * cop, arrival["observed_peak_kw"]))
     if len(starts) < 3:
         return None
     fit, cooldown = house["fit"], house["cooldown"]
+    loads = hl.loads(fit, target, weather, supply) if supply else None
+    caps = [min(hp_cap * cop if loads is None else hl.heat_cap(cop, hp_cap, loads[i]), arrival["observed_peak_kw"])
+            for i, cop in enumerate(cops)]
     ua = float(fit["ua_w_k"])
     capacity = float(cooldown["capacity_kwh_k"])
     gains = float(fit["gains_w"]) / 1000.0
@@ -357,7 +382,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
     proposed = plan(step_h=1.0, first_step_h=first_h, room_c=room, band_c=(target - low, target + high),
                     target_c=target, delay_h=arrival["delay_h"], pending_kw=arrival["pending_kw"],
                     ua_w_k=ua, capacity_kwh_k=capacity, price=price, outdoor_c=weather, cop=cops,
-                    heat_cap_kw=caps, gains_kw=[gains] * len(starts), reference_heat_kw=reference)
+                    heat_cap_kw=caps, gains_kw=[gains] * len(starts), reference_heat_kw=reference, loads=loads)
     if proposed is None:
         return None
     return {"basis": "modeled_advice_only", "model": "measured_heat_arrival",
@@ -425,7 +450,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                         hp_max_kw=float(house.get("hp_max_kw") or 3.0), max_heat_kw=house.get("max_heat_kw"),
                         spare={float(r["ts"]): float(r["spare"]) for r in spl.get("rows") or []},
                         export_price=inp.get("export_price"), band_k=house.get("band_k"),
-                        defrost_risk=inp.get("defrost_risk"))
+                        defrost_risk=inp.get("defrost_risk"),
+                        ahead=inp["look_ahead"](end) if inp.get("look_ahead") else ())
         if hp and hp.get("ok"):
             # A preheat and its coast form one modelled trajectory. Removing
             # just one would also invalidate the savings and temperature plot.
@@ -480,7 +506,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         **({"solar_plan_reason": solar_reason} if solar_reason else {}),
         "defrost_shift": (hp or {}).get("defrost_shift"),
         "estimates": {"heat_kwh": (hp or {}).get("compressor_heat_kwh"),
-                      "cop": (hp or {}).get("planned_cop"), "heating_cost": (hp or {}).get("plan_cost"),
+                      "cop": (hp or {}).get("planned_cop"), "heating_cost": (hp or {}).get("heating_cost"),
                       "dhw_kwh": water_heat,
                       "heating_el_kwh": (hp or {}).get("compressor_el_kwh"), "dhw_el_kwh": water_el},
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],

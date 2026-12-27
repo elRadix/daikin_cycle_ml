@@ -69,6 +69,7 @@ DEFAULT_HP_KW = 3.0
 CONF_CAPACITY_LIMIT_KW = "capacity_limit_kw"
 CAPACITY_FLOOR_KW = 2.5
 BASE_LOAD_KW = 0.5          # the rest of the house while the heat pump runs
+FLAT_LIST_S = 23 * 3600.0   # a whole day, also when summer time starts
 MIN_HP_KW = 0.5
 MONTH_PEAK_KEYS = ("maximum_demand_current_month", "monthly_power_peak_w")
 
@@ -181,6 +182,16 @@ def published_prices(hass: HomeAssistant, coordinator: Any) -> list[tuple[float,
         steps[start] = tariff(src, value)
         steps[end] = None
     return sorted(steps.items())
+
+
+def flat_price(steps: Sequence[tuple[float, float | None]], live: float | None, now: float) -> bool:
+    """#1839: a price sensor that lists at least a whole day at one rate, the rate of now, is a fixed price.
+
+    A sensor without a list, or with a gap in it, says nothing about the hours ahead."""
+    if live is None or len(steps) < 2 or steps[-1][1] is not None:
+        return False
+    return (steps[0][0] <= now < steps[-1][0] and steps[-1][0] - steps[0][0] >= FLAT_LIST_S
+            and all(v is not None and abs(v - live) < 1e-6 for _, v in steps[:-1]))
 
 
 def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) -> float | None:
@@ -543,6 +554,21 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     inp["heating_schedule"] = schedule
     from .engine import defrost_outlook, rolling_heat
 
+    # Outlook is display-only, not a plan. Never roll today's generic entity
+    # quote or recommended actions into tomorrow without a published horizon.
+    outlook_rates = pr if kind in ("fixed", "dynamic") else listed
+
+    def look_ahead(start: float) -> list[tuple[float, float, float]]:
+        """#1839: the known hours after a plan, to the end of tomorrow. The first gap ends them."""
+        rest = [start + k * dp.H for k in range(int((outlook_end - start) // dp.H))]
+        known = []
+        for row in dp.price_row(rest, outlook_rates, complete=True) if rest else ():
+            outside = forecast_at(row["ts"])
+            if row["v"] is None or outside is None:
+                break
+            known.append((row["ts"], row["v"], outside))
+        return known
+    inp["look_ahead"] = look_ahead
     ahead = [now+i*dp.H for i in range(24)]
     forecasts = dp.t_out_row(hours, now, measured, forecast_at) + dp.t_out_row(ahead, now, {}, forecast_at)
     risk = await defrost_outlook.read(conn, {"t_out": forecasts,
@@ -550,9 +576,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     indexed = {point["ts"]: point for point in risk}
     inp["defrost_risk"] = {ts: point["cycle_fraction"] for ts, point in indexed.items()}
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
-    # Outlook is display-only, not a plan. Never roll today's generic entity
-    # quote or recommended actions into tomorrow without a published horizon.
-    outlook_rates = pr if kind in ("fixed", "dynamic") else listed
+    if kind == "entity" and flat_price(listed, _live_entity_price(hass, coordinator, kind), now):
+        res["flat_price"] = True
     res["outlook"] = {"start": outlook_start, "end": outlook_end,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
                       "solar": dp.solar_row(outlook_hours, pv.outlook),
@@ -585,7 +610,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     )
     if model_start is not None and schedule is None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
-            now=now, hours=hours, prices=pr, forecast_window=complete_forecast,
+            now=now, hours=[*hours, *(ts for ts, _, _ in look_ahead(hours[-1] + dp.H))], prices=pr, forecast_window=complete_forecast,
             house=house, arrival={"room_c": model_start.room_c, "delay_h": model_start.delay_h,
                                   "pending_kw": model_start.pending_kw,
                                   "observed_peak_kw": model_start.observed_peak_kw},
