@@ -40,14 +40,18 @@ def rolling_priority(day: dict[str, Any], now: float, end: float, name: str) -> 
     return ""
 
 
-def fits_limit(day: dict[str, Any], solar_plan: dict[str, Any] | None) -> bool:
-    """The planner's heat-pump power on top of the busiest usual hour of the house stays within the user's limit."""
+def fits_limit(day: dict[str, Any], solar_plan: dict[str, Any] | None, *, measured: bool = False) -> bool:
+    """The planner's heat-pump power on top of the busiest usual hour of the house stays within the user's limit.
+
+    ``measured``: an unknown use of the house does not fit (#1843)."""
     from .plan_builder import BASE_LOAD_KW, DEFAULT_HP_KW
 
     cap = (day.get("house") or {}).get("cap")
     if not cap:
         return True
     usual = [kw for hours in ((solar_plan or {}).get("base_load") or {}).values() for kw in hours if kw is not None]
+    if measured and not usual:
+        return False
     return bool(DEFAULT_HP_KW + max([BASE_LOAD_KW, *usual]) <= cap["limit_kw"])
 
 
@@ -69,8 +73,7 @@ def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str
     weather = (day.get("input_freshness") or {}).get("weather") or {}
     if (model.get("model") != "measured_heat_arrival" or model.get("reference_feasible") is not True
             or not finite(day.get("now"), model.get("modeled_saving")) or model["modeled_saving"] < 0
-            or not 0 <= now - day["now"] <= 1800 or weather.get("status") in ("cached", "partial", "unavailable")
-            or (day.get("house") or {}).get("cap")):
+            or not 0 <= now - day["now"] <= 1800 or weather.get("status") in ("cached", "partial", "unavailable")):
         return None
     series = [model.get(k) or [] for k in ("starts", "ends", "room_low_c", "room_high_c", "heat_kw")]
     if not series[0] or len({len(a) for a in series}) != 1:

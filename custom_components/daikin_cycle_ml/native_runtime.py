@@ -634,8 +634,8 @@ class NativeRuntime:
             forecast = horizon(self.hass, coordinator, frame, items, now, model)
         lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
         signals = opportunities(self.hass, cycles, cycle, items, battery_clear=not lines.get("battery"),
-                                peak_clear=not (day.get("house") or {}).get("cap"),
-                                solar_clear=native_decisions.fits_limit(day, getattr(coordinator, "solar_plan", None)))
+                                solar_clear=native_decisions.fits_limit(day, usage := getattr(coordinator, "solar_plan", None)),
+                                price_clear=native_decisions.fits_limit(day, usage, measured=True))
         result = _advice(frame, items, now, blocked, signals, forecast)
         result.setdefault("joint", reason)
         if native:

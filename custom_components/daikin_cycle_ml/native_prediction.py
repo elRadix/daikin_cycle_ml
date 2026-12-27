@@ -23,6 +23,8 @@ def defer(day: dict[str, Any], water: dict[str, Any], now: float, target: float,
             return "scheduled_reheat_overlap"
     if not day:
         return None
+    if (day.get("house") or {}).get("cap"):
+        return None             # a limited plan says nothing about how fast an unplanned run warms the room
     if not finite(day.get("now")) or not 0 <= now - day["now"] <= 1800:
         return None
     for action in day.get("actions") or []:

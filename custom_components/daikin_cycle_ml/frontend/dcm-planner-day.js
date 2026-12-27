@@ -53,6 +53,13 @@
     return s + "</svg>" + (items.length ? K.legend(items) : "");
   }
 
+  /* How long a plan of DCM still counts (#1845). A hot-water run is too late once its start has passed. */
+  function planEnds(m, slot) {
+    const L = P.words(m.lang), end = slot.kind === "dhw_reheat" ? slot.start : slot.end, left = Math.floor((end - m.waterClock) / 60);
+    if (!(left > 0)) return "";
+    return F(L.plan_ends, { t: m.hhmm(end), d: F(left < 60 ? L.only_min : L.hours_min, { h: Math.floor(left / 60), m: left < 60 ? left : left % 60 }) });
+  }
+
   /* Everything still to come, in the order of the clock. */
   function events(m, slots, all) {
     const L = P.words(m.lang), native = P.control.nativeStatus(m), night = native?.roomNight, start = m.planTimeline.start, end = m.planTimeline.end;
@@ -62,7 +69,7 @@
       const target = m.waterComfort?.normal?.start === r.start ? m.waterComfort.normal.short : null;
       return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water : m.T.td.kind[r.kind] || r.kind,
         sub: r.kind === "scheduled" ? (target ? F(L.schedule_to, { t: target }) : L.schedule) : all && r.why ? r.why
-          : r.status === "ask" ? m.today.live.labels[12] : r.status === "forecast" ? "" : L.proposal,
+          : r.status === "ask" ? m.today.live.labels[12] : r.status === "forecast" ? "" : [L.proposal, tomorrow ? "" : planEnds(m, r)].filter(Boolean).join(" · "),
         why: r.kind === "scheduled" ? L.schedule : r.status === "forecast" ? "" : r.why };
     });
     if (night?.acts && /^\d\d:\d\d$/.test(night.from || "") && /^\d\d:\d\d$/.test(night.until || "")) {
@@ -139,6 +146,6 @@
         + (context ? `<div class="planner-context" data-planner-context>${context}</div>` : "")));
   }
 
-  P.day = { today, details, strip, events };
+  P.day = { today, details, strip, events, planEnds };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

@@ -6,8 +6,23 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 from uuid import uuid4
 
-from .native_actions import Change
+from .engine.dhw_move import WRITE_BEFORE_S
+from .native_actions import Change, Conditions
 from .native_journal import CONSENT_S
+
+REACT_S = 2700.0    # left of a plan after an answer: about 5 min to start and 40 min to warm the water
+
+
+def ask_until(c: Conditions, returning: bool, now: float) -> float:
+    """#1845: a plan can be answered while it is still useful, every other request for CONSENT_S."""
+    boost = c.move.get("boost")
+    if not returning and boost:
+        # An original run that already passed no longer sets the limit.
+        own = boost["reheat_ts"] if boost["reheat_ts"] - WRITE_BEFORE_S > now else boost["start_ts"]
+        return float(min(boost["start_ts"], own)) - WRITE_BEFORE_S
+    if not returning and c.slot and not c.tank_request.startswith("tank:learned:"):
+        return c.slot.end - min(REACT_S, (c.slot.end - c.slot.start) / 2)
+    return now + CONSENT_S
 
 
 @dataclass(frozen=True)
@@ -50,7 +65,7 @@ class NoticeIntents:
         self.enabled = enabled
 
     def offer(self, feature: str, basis: str, route: str, change: Change, returning: bool,
-              now: float) -> None:
+              now: float, until: float | None = None) -> None:
         if not self.enabled or not route or not basis:
             return
         previous = self.current.get(feature)
@@ -62,8 +77,9 @@ class NoticeIntents:
             self.record(previous, "superseded", "proposal_changed")
         elif previous is not None and previous.status == "approved":
             self.record(previous, "blocked", "proposal_changed")
-        self.current[feature] = NoticeIntent(feature, uuid4().hex, now, now+CONSENT_S,
-                                             returning, deepcopy(change), basis, route, time.monotonic()+CONSENT_S)
+        until = now + CONSENT_S if until is None else until
+        self.current[feature] = NoticeIntent(feature, uuid4().hex, now, until,
+                                             returning, deepcopy(change), basis, route, time.monotonic()+until-now)
 
     def expire(self, intent: NoticeIntent, now: float) -> NoticeIntent:
         if intent.status != "pending" or not intent.expired(now):

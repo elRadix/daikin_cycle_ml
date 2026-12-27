@@ -498,11 +498,14 @@ class NotificationCenter:
         for key, intent in intents.items():
             if key not in self.pending and key not in self.used and intent.expires > now:
                 change = intent.change
+                slot = None if intent.returning else min(
+                    (v for kind, v in _plan_slots(day, now).items() if FEATURES[kind] == intent.feature), default=None)
                 entity = self.hass.states.get(change.entity)
                 unit = entity.attributes.get("unit_of_measurement") if entity is not None else None
                 notice = Entry(
                     "ask", "pending", now, feature=intent.feature, command="not_sent",
                     stage="return" if intent.returning else None, deadline=intent.expires,
+                    start=slot[0] if slot else None, end=slot[1] if slot else None,
                     current=_reading(change.after if intent.returning else change.before),
                     proposed=_reading(change.before if intent.returning else change.after),
                     unit=unit if isinstance(unit, str) else None,

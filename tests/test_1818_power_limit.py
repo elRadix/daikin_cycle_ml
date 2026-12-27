@@ -1,4 +1,6 @@
-"""A power limit blocks a schedule move or Solar boost only when the run does not fit in it (#1818)."""
+"""A power limit blocks a schedule move or Solar boost only when the run does not fit in it (#1818).
+
+The same for Cheap-hours preheat, once the use of the house is measured (#1843)."""
 from __future__ import annotations
 
 import json
@@ -67,7 +69,15 @@ async def test_solar_boost_runs_within_the_limit_and_stops_above_it(hass, offset
     assert await s.scan(0, 0) == "peak_limit"
 
 
-async def test_the_advice_uses_the_same_limit_for_solar_boost_only(hass):
+def test_a_preheat_needs_the_measured_use_of_the_house():
+    """#1843: without it, 0.5 kW for the house is a guess."""
+    assert fits_limit(limited(5.0), {"base_load": {"workday": [1.2]}}, measured=True)
+    assert not fits_limit(limited(5.0), {"base_load": {"workday": [2.1]}}, measured=True)
+    assert not fits_limit(limited(5.0), {}, measured=True) and not fits_limit(limited(5.0), None, measured=True)
+    assert fits_limit({}, None, measured=True)              # no limit
+
+
+async def test_the_advice_uses_the_limit_per_function(hass):
     hass.states.async_set("sensor.hp", "on", {"controls": {"onecta": {"lwt_offset": "number.hp_offset"}}, "automation": {
         "price_shift": {"want": "preheat", "window": {"start": 0, "end": 3600}},
         "solar_boost": {"want": True, "boost": {"start": 0, "end": 3600}}}})
@@ -75,11 +85,11 @@ async def test_the_advice_uses_the_same_limit_for_solar_boost_only(hass):
     hass.states.async_set("number.hp_offset", "0", {"min": -5, "max": 5})
     for clear in (True, False):
         found = opportunities(hass, {}, hass.states.get("sensor.hp"), (HEAT, SOLAR), battery_clear=True,
-                              peak_clear=False, solar_clear=clear)
-        assert {k: v.peak_clear for k, v in found.items()} == {HEAT.instance: False, SOLAR.instance: clear}
+                              solar_clear=clear, price_clear=not clear)
+        assert {k: v.peak_clear for k, v in found.items()} == {HEAT.instance: not clear, SOLAR.instance: clear}
 
 
-def test_extra_heating_stays_blocked_by_any_limit():
+def test_extra_hot_water_stays_blocked_by_any_limit():
     c = Conditions(FRAME, "onecta", "target", ("number.tank",), (48.,), day=limited(9.0), reserve_clear=True)
     out = window(WATER, c, {}, None, 0, 100, SimpleNamespace(dhw_usage={}))
     assert (out.veto, out.reserve_clear, out.slot) == ("peak_limit", False, None)

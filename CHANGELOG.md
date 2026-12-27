@@ -12,7 +12,9 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 
 - Belgian Electricity Prices: choose or switch installed supplier/contracts in Planner Settings; read verified all-in hourly/quarter-hour tariffs, without adding existing surcharge twice. Missing or stale quotes stay unavailable; injection is used as a scalar only for a verified constant horizon. See the [setup guide](docs/BELGIAN_ELECTRICITY_PRICES.md) (#1840).
-
+- Planner: every suggestion shows when it expires and how long that still is. A request from the plan can be answered
+  until 45 minutes before the plan ends (a moved hot-water run: until 5 minutes before it), with a clear timer. The
+  message names the time window too. Other requests still lapse after 30 minutes (#1845).
 - Planner & Control has a new, simpler look: one clear answer per tab and the details behind a line. *Today* and *Plan* are
   one page, *Control* shows what DCM regulates and where it only advises, and the *Logbook* has one line per change.
   New buttons **Undo** and **Pause DCM** put the original settings back and let the functions wait a few
@@ -38,7 +40,11 @@ All notable changes to this project are documented here. The format is based on
     temperatures for this. Preheating is spread over more hours and its saving is smaller and more realistic.
   - A room that is colder than the target no longer makes the plan look like a loss.
   - *Cheap-hours preheat* treats a price sensor that lists the same rate for a whole day as a fixed price, so it can earn
-    **Automatic**. A power limit still keeps this function on advice.
+    **Automatic**.
+
+- *Cheap-hours preheat* also works with a power limit, as long as 3 kW for the heat pump plus the busiest usual hour of your
+  house fits within it. The use of the house must be measured. When it no longer fits, DCM returns the change and names the
+  limit as the reason (#1843).
 
 - *Solar boost* can earn **Automatic** on the same sunny day. An advice whose window had just started was never kept to
   be judged; now it is, and it counts as soon as enough unused solar was measured instead of after the window (#1837).

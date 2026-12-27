@@ -758,8 +758,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
            manual: dict[str, Any] | None = None, connection: tuple[str, str, int | None] = ("", "", None)) -> Conditions:
     name = item.feature
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
-    # Moving a run or using spare sun is one compressor run that can be sized. The rest stays blocked by any limit.
-    peak = (fits_limit(c.day, getattr(coordinator, "solar_plan", None)) if name == SUN or (name == HOT and c.role == "schedule")
+    # A shifted run, spare sun and a planned preheat can be sized. Extra hot water stays blocked by any limit.
+    peak = (fits_limit(c.day, getattr(coordinator, "solar_plan", None), measured=name == PRICE)
+            if name in (SUN, PRICE) or (name == HOT and c.role == "schedule")
             else not (c.day.get("house") or {}).get("cap"))
     if name == ROOM or (name == MILD and c.stop_only):
         prefs = stop_prefs(item)
