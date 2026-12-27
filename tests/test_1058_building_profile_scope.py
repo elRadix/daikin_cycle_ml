@@ -29,7 +29,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const el = document.createElement("daikin-building-card");
       el.setConfig({device_id:"a", default_tab:"profile"});
       document.body.append(el);
-      el.hass = {states, entities, devices:{a:{config_entry_id:"entry_a"}, b:{config_entry_id:"entry_b"}}, language:"en",
+      el.hass = {states, entities, devices:{a:{config_entry_id:"entry_a"}, b:{config_entry_id:"entry_b"}}, language:"en", user:{id:"alice",is_admin:true},
         callService: (domain, service, data) => new Promise((ok, reject) => {
           window.calls.push({domain, service, data, ok, reject});
         })};
@@ -83,6 +83,21 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.equal(await p.evaluate(() => calls[3].data.entry_id), "entry_b");
     await p.evaluate(async () => { calls[3].reject(Error("current")); await Promise.resolve(); });
     assert.match(await status.textContent(), /^Not saved: current/);
+
+    await area.fill("333");
+    await save.click();
+    await card.evaluate(el => {el.hass={...el.hass,user:{id:"bob",is_admin:true}};});
+    assert.notEqual(await area.inputValue(), "333", "new admin does not inherit old draft");
+    assert.equal(await save.isDisabled(), false);
+    await p.evaluate(async () => {calls[4].ok(); await Promise.resolve();});
+    assert.equal(await status.count(), 0, "old admin reply not shown");
+    await card.evaluate(el => {el.hass={...el.hass,user:{id:"bob",is_admin:false}};});
+    assert.equal(await save.isDisabled(), true);
+    await card.evaluate(el => el._saveProfile());
+    assert.equal(await p.evaluate(() => calls.length), 5, "nonadmin cannot initiate service call");
+    await card.evaluate(el => {el.hass={...el.hass,user:{id:"bob"}};});
+    assert.equal(await save.isDisabled(), true, "unresolved admin cannot initiate service");
+
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
 """

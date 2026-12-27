@@ -94,6 +94,9 @@ const P = win.DaikinEfficiencyCardParts, c = D.case;
   hass.user = { is_admin: false }; card._ui.fcMsg = null;
   await P.control.click(card, el, 'fc-on');
   out.admin = card._ui.fcMsg;
+  hass.user = {}; card._ui.fcMsg = null;
+  await P.control.click(card, el, 'fc-on');
+  out.noAdminProof = card._ui.fcMsg;
   out.none = P.control.forecast({ trim: null }, P.control.T.en, P.render.makeFmt('en'), {});
   process.stdout.write(JSON.stringify(out));
 })().catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
@@ -137,6 +140,12 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       });
       res.calls = await p.evaluate(() => window.__calls || []);
     }
+    if (name === "en") {
+      await p.evaluate(()=>{const el=document.querySelector('daikin-efficiency-card'); el.hass={...el.hass,user:{id:'guest',is_admin:false}};});
+      if(await p.locator('[data-act^="fc-"]').count()) throw new Error('guest retains forecast controls after account switch');
+      await p.evaluate(()=>{const el=document.querySelector('daikin-efficiency-card'); el.hass={...el.hass,user:{id:'admin',is_admin:true}};});
+      if(!await p.locator('[data-act^="fc-"]').count()) throw new Error('administrator controls not restored');
+    }
     res.errors = errors;
     out[name] = res;
     await p.close();
@@ -156,6 +165,8 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
 
     # ---------- Node: EN / NL / FR / IT ----------
     cases = {lang: _with(lang, v, st["control"]) for lang in LANGS}
+    cases["guest"] = {**cases["en"], "user": {"is_admin": False}}
+    cases["unknown_user"] = {**cases["en"], "user": {}}
     cases["waiting"] = _with("en", st["waiting"], st["control"])
     cases["off"] = _case("en")                                    # the fixture: option off, no blueprint
     cases["busy"] = _with("en", v, st["control"], ui={"fcBusy": True, "fcMsg": "Not changed: boom"})
@@ -170,6 +181,8 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
     assert "Colder ahead" in en and "Confidence 100 %" in en and "Shadow mode: nothing follows this advice yet" in en
     assert "Last 7 days: 1 of 2 trim steps went the way the advice said, 1 the other way." in en
     assert 'data-act="fc-off"' in html["en"] and 'data-fc="on"' in html["en"]
+    assert 'data-act="fc-off"' not in html["guest"] and 'data-act="fc-off"' not in html["unknown_user"]
+    assert "Only an administrator can change this" in _text(html["guest"])
     assert "No advice yet:" in _text(html["waiting"])
     off = _text(html["off"])
     assert 'data-fc="off"' in html["off"] and "Turn on (advice only)" in off and "nothing changes on the heat pump" in off
@@ -189,6 +202,7 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
     assert r["calls"][1][2] == {"card": "efficiency", "settings": {"lwt_trim_forecast": "off"}}
     assert r["fail"] == "Not changed: boom" and r["busy"] is False
     assert len(r["calls"]) == 3 and r["admin"] == "Not changed: Only an administrator can change this."
+    assert r["noAdminProof"] == "Not changed: Only an administrator can change this."
     assert r["none"] == ""
 
     # ---------- Chromium: the element, the button, screenshots ----------

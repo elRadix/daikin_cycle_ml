@@ -144,7 +144,7 @@ def _case(lang: str = "en", **attrs) -> dict:
     hist = {}
     for eid, rows in json.loads(HISTORY_FIXTURE.read_text(encoding="utf-8")).items():
         hist[key_to_id[en["entities"][eid]["translation_key"]]] = rows
-    return {"states": loc["states"], "entities": loc["entities"], "lang": lang, "now": loc["now"], "history": hist, **attrs}
+    return {"states": loc["states"], "entities": loc["entities"], "lang": lang, "now": loc["now"], "history": hist, "user": {"is_admin": True}, **attrs}
 
 
 def _set(case: dict, key: str, state=None, **attrs) -> dict:

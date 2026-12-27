@@ -285,6 +285,26 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await p.mouse.click(x,d.y+d.height/2);
         assert.equal(await pickedAt(),isolated);
       }
+      // Switching authenticated caller or owner with identical entity IDs must
+      // discard old history and read the Recorder again in the new context.
+      await p.evaluate(()=>{
+        const el=document.querySelector('#eff'), h=el.hass;
+        window.oldGeneration=el._historyGeneration;
+        el.hass={...h,user:{id:'guest',is_admin:false},callWS:req=>{
+          window.calls.push(req);return new Promise(resolve=>window.finishGuest=resolve);
+        }};
+      });
+      assert.equal(await p.evaluate(()=>document.querySelector('#eff')._historyGeneration),await p.evaluate(()=>window.oldGeneration+1));
+      assert.ok(await p.evaluate(()=>document.querySelector('#eff')._buf.samples.length<=1),'old cached samples must be removed immediately');
+      await p.evaluate(()=>{
+        const el=document.querySelector('#eff'), h=el.hass;
+        window.guestGeneration=el._historyGeneration;
+        el.hass={...h,entities:Object.fromEntries(Object.entries(h.entities).map(([id,e])=>[id,{...e,config_entry_id:'another-entry'}])),
+          callWS:req=>{window.calls.push(req);return Promise.resolve({})}};
+        if(window.finishGuest)window.finishGuest({});
+      });
+      assert.equal(await p.evaluate(()=>document.querySelector('#eff')._historyGeneration),await p.evaluate(()=>window.guestGeneration+1));
+      assert.ok(await p.evaluate(()=>document.querySelector('#eff')._buf.samples.length<=1));
       assert.deepEqual(errs,[]);
       await p.close();
     }

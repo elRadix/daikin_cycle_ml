@@ -308,13 +308,13 @@
         + `<td>${chips}${src.hmax === "learned" && num(p.hmax_n) ? ` <span class="muted">${esc(f.fill(t.from_samples, { n: f.n0(num(p.hmax_n)) }))}</span>` : ""}${manual ? ` <button type="button" class="lnk" data-act="clear-point" data-pt="${esc(key)}">${esc(t.reset)}</button>` : ""}</td></tr>`;
     }).join("");
     // Keep the draft row separate so publishing a point cannot replace its inputs.
-    return `<div class="prof"><div class="hint">${esc(t.profile_hint)}</div><div class="pgrid">${rpsRow("rps_min")}${rpsRow("rps_max")}</div>`
+    return `<fieldset class="prof" style="border:0;padding:0;min-width:0;margin:0"${ui.writable === true ? "" : " disabled"}><div class="hint">${esc(t.profile_hint)}</div><div class="pgrid">${rpsRow("rps_min")}${rpsRow("rps_max")}</div>`
       + `<div class="tw"><table><thead><tr><th>${esc(t.p_out)}</th><th>${esc(t.p_water)}</th><th>${esc(t.p_hmax)}</th><th>${esc(t.p_cop)}</th><th>${esc(t.p_src)}</th></tr></thead><tbody>${rows}</tbody><tfoot>`
       + `<tr class="new"><td><input type="number" step="any" id="new-t" placeholder="-7" aria-label="${esc(t.p_out)}"></td><td><input type="number" step="any" id="new-w" placeholder="35" aria-label="${esc(t.p_water)}"></td>`
       + `<td><input type="number" step="any" id="new-hc" placeholder="kW" aria-label="${esc(t.p_hmax)}"></td><td><input type="number" step="any" id="new-cop" placeholder="COP" aria-label="${esc(t.p_cop)}"></td>`
       + `<td><button type="button" class="btn" data-act="add-point">${esc(t.add)}</button></td></tr></tfoot></table></div>`
       + `<div class="hint">${esc(t.new_hint)}</div>`
-      + (ui.msg ? `<div class="pmsg ${ui.msgErr ? "err" : ""}">${esc(ui.msg)}</div>` : "") + `</div>`;
+      + (ui.msg ? `<div class="pmsg ${ui.msgErr ? "err" : ""}">${esc(ui.msg)}</div>` : "") + `</fieldset>`;
   }
 
   const compare = {

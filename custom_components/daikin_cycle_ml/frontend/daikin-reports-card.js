@@ -269,6 +269,7 @@
         this._pickAvailable = false;
         this._resp = null;
         this._request = null;
+        this._reportScope = null;
         this._sig = null;
         this._draw();
       }
@@ -289,6 +290,19 @@
 
       _maybeFetch() {
         if (!this._config || !this._hass) return;
+        const ids = M.resolveEntities(this._hass, this._config);
+        const entryId = M.entryOf(this._hass, ids);
+        const source = this._hass.entities?.[ids.last_month_report];
+        const scope = JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true,
+          ids.last_month_report, source?.device_id, source?.config_entry_id, source?.unique_id, entryId]);
+        if (scope !== this._reportScope) {
+          this._reportScope = scope;
+          this._request = null;
+          this._resp = null;
+          this._pickAvailable = false;
+          this._ui = {};
+          this._sig = null;
+        }
         if (this._hass.connected === false) {
           // Retire any pre-disconnect reply and retry once on reconnect, even
           // when Home Assistant sends exactly the same states and request key.
@@ -296,9 +310,7 @@
           this._ui.loading = false;
           return;
         }
-        const ids = M.resolveEntities(this._hass, this._config);
         if (!ids.last_month_report) return;
-        const entryId = M.entryOf(this._hass, ids);
         const data = M.request(entryId, this._config, this._ui, this._hass);
         /* a new nightly build changes the sensor: reload then too */
         const st = this._hass.states[ids.last_month_report];
@@ -353,7 +365,7 @@
         }
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const tz = this._hass.config?.time_zone || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
+        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.config?.currency || "") + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui, this._resp);

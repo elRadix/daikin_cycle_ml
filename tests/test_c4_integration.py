@@ -284,3 +284,35 @@ async def test_refresh_db_error_preserves_cache():
     c._cop_degradation_cache_ts = 0.0
     await c._maybe_refresh_cop_degradation(time.time())
     assert c._cop_degradation_cache == {"keep": "me"}
+
+
+@pytest.mark.asyncio
+async def test_refresh_compares_disjoint_completed_hour_windows(tmp_path):
+    from custom_components.daikin_cycle_ml.storage.db import CycleDB
+
+    c = DaikinCycleMLCoordinator.__new__(DaikinCycleMLCoordinator)
+    c._cop_degradation_cache = {}
+    c._cop_degradation_cache_ts = 0.0
+    db = CycleDB(str(tmp_path / "cop-degradation.db"))
+    await db.async_open()
+    await db.async_initialize()
+    c.db = db
+    now = time.time()
+    hour = int(now // 3600)
+    split = hour - 7 * 24
+    try:
+        conn = db._require()
+        await conn.executemany(
+            "INSERT INTO cop_hourly (ts_hour, mode, n_samples, cop_mean, outdoor_mean, updated_ts) "
+            "VALUES (?, 'heating', 12, ?, 5.0, ?)",
+            [(h, 5.0 if h < split else 4.0, now) for h in range(hour - 30 * 24 - 7 * 24, hour + 1)],
+        )
+        await conn.commit()
+        await c._maybe_refresh_cop_degradation(now)
+        deg = c._cop_degradation_cache["degradation"]
+        assert deg["n_samples_recent"] == 7 * 24 * 12
+        assert deg["n_samples_prev"] == 7 * 24 * 12
+        assert deg["week_pct"] == pytest.approx(-20.0)
+        assert c._cop_degradation_cache["trend"]["n_hours_baseline"] == 30 * 24
+    finally:
+        await db.async_close()

@@ -53,6 +53,13 @@ async def test_dcm_finds_the_view_with_the_card(home: Any) -> None:
     assert await links.find(home.hass, "first-pump") == "/lovelace/1"              # a name that does not fit a link
     home.boards(default=[{"cards": [{**PLANNER, "device_id": "another pump"}]}])
     assert await links.find(home.hass, "first-pump") is None
+    # In multi-pump HA, an unbound card may show another installation.
+    MockConfigEntry(domain=DOMAIN).add_to_hass(home.hass)
+    home.boards(default=[{"path": "general", "cards": [PLANNER]}],
+                heat_pump=[{"path": "selected", "cards": [{**PLANNER,"device_id":home.device}]}])
+    assert await links.find(home.hass, "first-pump") == "/heat-pump/selected"
+    home.boards(default=[{"cards":[PLANNER]}])
+    assert await links.find(home.hass,"first-pump") is None
 
 
 async def test_the_link_names_the_tab_and_keeps_a_chosen_path(home: Any) -> None:

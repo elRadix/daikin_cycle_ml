@@ -43,7 +43,7 @@
       let unit = th ? haTempUnit : undefined;
       out.room = rr.filter(Boolean).map((r) => {
         if (r.a) unit = th ? r.a.temperature_unit ?? haTempUnit : r.a.unit_of_measurement;
-        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: roomC(th ? r.a?.current_temperature : r.s, unit) };
+        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: ["unknown", "unavailable"].includes(r.s) ? null : roomC(th ? r.a?.current_temperature : r.s, unit) };
       }).filter((r) => r.t !== null);
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
@@ -173,13 +173,22 @@
       _prepareHistory() {
         const ids = P.data.resolveEntities(this._hass, this._config);
         const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
-        const key = JSON.stringify([this._config.device_id, room, this._hass.config?.unit_system?.temperature, ...P.data.HISTORY_ROLES.map(r => ids[r])]);
+        // The Recorder request belongs to both the selected sensor binding and
+        // current HA actor. Identical entity IDs can be reassigned to another entry.
+        const binding = id => {
+          const e = this._hass.entities?.[id], device = this._hass.devices?.[e?.device_id];
+          return [id, e?.device_id, e?.config_entry_id, e?.unique_id, device?.config_entry_id,
+            Array.isArray(device?.config_entries) ? [...device.config_entries].sort() : null];
+        };
+        const key = JSON.stringify([this._config.device_id, binding(room), binding(this._config.climate_entity), this._hass.config?.unit_system?.temperature,
+          this._hass.user?.id, this._hass.user?.is_admin === true, ...P.data.HISTORY_ROLES.map(r => binding(ids[r]))]);
         if (key !== this._historyKey) {
           this._historyKey = key;
           this._historyGeneration = (this._historyGeneration || 0) + 1;
           this._histAsked = false;
           this._buf = { samples: [], spans: {} };
           this._ui.historyFailed = false;
+          this._ui.lwtRequest = null;
           this._ui.liveEnd = this._ui.liveEventId = this._ui.liveSample = null;
           this._livePointer = null;
           this._sig = null;

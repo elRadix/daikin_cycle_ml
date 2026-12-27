@@ -335,3 +335,22 @@ def test_services_yaml_select_options_are_strings():
             selector.validate_selector(sel)
             for opt in (sel.get("select") or {}).get("options", []):
                 assert isinstance(opt, (str, dict)), opt
+
+
+async def test_pmin_never_learns_from_future_timestamped_samples(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        conn = db._require()
+        now = time.time()
+        await _samples(conn, [
+            (now - 3600 + i, float(i % 12), 2.5, 18.0, "heating")
+            for i in range(30)
+        ] + [
+            (now + 3600 + i, float(i % 12), 8.0, 18.0, "heating")
+            for i in range(30)
+        ])
+        result = await bq.pmin(conn, time.strftime("%Y-%m-%d"), 18.0)
+        assert result["samples"] == 30
+        assert result["a_kw"] == pytest.approx(2.5)
+    finally:
+        await db.async_close()

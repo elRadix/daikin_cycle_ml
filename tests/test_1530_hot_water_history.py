@@ -220,3 +220,22 @@ async def test_learning_uses_the_measured_size(usage: Any) -> None:
     assert got[0]["measured"] is True and got[0]["kwh"] > 1.4
     usage.coordinator.options = {}
     assert "measured" not in (await usage._measured_draws(samples))[0]
+
+
+@pytest.mark.parametrize("interrupt", ["observed", "gap"])
+async def test_history_repair_never_joins_equal_unobserved_runs_over_interruptions(tmp_path, interrupt):
+    db = await _mk_db(tmp_path)
+    try:
+        conn = db._require()
+        await ds.migrate_v36(conn)
+        # Each unobserved constant-temperature stretch is only six hours.
+        first = [(T0 + i * 60, 49.0, 0) for i in range(361)]
+        second_start = T0 + (362 * 60 if interrupt == "observed" else 24 * H)
+        last = [(second_start + i * 60, 49.0, 0) for i in range(361)]
+        anchor = [(T0 + 361 * 60, 48.0, tank.OBSERVED)] if interrupt == "observed" else []
+        original = first + anchor + last
+        await ds.insert(conn, original)
+        assert await ds.drop_frozen(conn, hr.FROZEN_S) == 0
+        assert await ds.fetch(conn, T0) == original
+    finally:
+        await db.async_close()

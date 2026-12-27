@@ -152,11 +152,18 @@ async def drop_frozen(conn: Any, stuck_s: float) -> int:
     """#1530: remove unobserved rows that hold one value for ``stuck_s`` or
     longer. A real tank cools, so these are one stale value stretched out."""
     cur = await conn.execute(
-        "WITH g AS (SELECT ts, temp, ROW_NUMBER() OVER (ORDER BY ts) - ROW_NUMBER() OVER "
-        "(PARTITION BY temp ORDER BY ts) AS run FROM dhw_tank_samples WHERE flags & 4 = 0), "
-        "s AS (SELECT temp, run FROM g GROUP BY temp, run HAVING MAX(ts) - MIN(ts) >= ? "
-        "AND COUNT(*) * 120 >= ?) "      # not two equal readings around a gap
-        "DELETE FROM dhw_tank_samples WHERE ts IN (SELECT g.ts FROM g JOIN s ON g.temp = s.temp AND g.run = s.run)",
+        # Group the full ordered history before dropping observed rows.
+        # An observation or missing interval breaks the frozen stretch.
+        "WITH ordered AS (SELECT ts, temp, flags & 4 AS observed, "
+        "LAG(ts) OVER w AS prior_ts, LAG(temp) OVER w AS prior_temp, "
+        "LAG(flags & 4) OVER w AS prior_observed "
+        "FROM dhw_tank_samples WINDOW w AS (ORDER BY ts)), "
+        "g AS (SELECT ts, temp, observed, SUM(CASE WHEN prior_ts IS NULL OR "
+        "ts - prior_ts > 120 OR temp != prior_temp OR observed != prior_observed "
+        "THEN 1 ELSE 0 END) OVER (ORDER BY ts) AS run FROM ordered), "
+        "s AS (SELECT run FROM g WHERE observed = 0 GROUP BY run HAVING MAX(ts) - MIN(ts) >= ? "
+        "AND COUNT(*) * 120 >= ?) "
+        "DELETE FROM dhw_tank_samples WHERE ts IN (SELECT g.ts FROM g JOIN s ON g.run = s.run)",
         (stuck_s, stuck_s))
     await cur.close()
     async with conn.execute("SELECT changes()") as cur:       # rowcount is -1 after WITH

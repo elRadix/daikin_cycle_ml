@@ -8,6 +8,7 @@ out live from the coordinator's outdoor accumulator with :func:`today_dd`.
 from __future__ import annotations
 
 import datetime as dt
+import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -128,9 +129,9 @@ async def pmin(conn: Any, today: str, rps_min: float | None, days: int = HEAT_LO
     datasheet minimum speed; without it the slowest tenth of the samples."""
     since = dt.datetime.combine(dt.date.fromisoformat(today) - dt.timedelta(days=days), dt.time()).timestamp()
     cur = await conn.execute(
-        "SELECT outdoor, thermal_kw, rps FROM cop_samples WHERE ts >= ? AND mode = 'heating' "
+        "SELECT outdoor, thermal_kw, rps FROM cop_samples WHERE ts >= ? AND ts <= ? AND mode = 'heating' "
         "AND COALESCE(boiler_active, 0) = 0 AND COALESCE(buh_active, 0) = 0 "
-        f"AND {INDEPENDENT_HEAT} AND rps > 0 AND outdoor IS NOT NULL", (since,))  # #1222
+        f"AND {INDEPENDENT_HEAT} AND rps > 0 AND outdoor IS NOT NULL", (since, time.time()))  # #1222
     rows = [(float(o), float(k), float(r)) for o, k, r in await cur.fetchall()]
     if not rows:
         return None

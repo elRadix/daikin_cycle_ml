@@ -316,6 +316,7 @@ const assert = require("node:assert/strict");
       const card = document.createElement("daikin-planner-card");
       card.setConfig({device_id:"hp", default_tab:"water"}); card.hass=hass;
       document.body.append(card);
+      window.setConnection = connected => { hass.connected = connected; card.hass = {...hass}; };
       window.setSecondProbe = (enabled) => {
         // The Playwright clock continues advancing during preceding UI actions.
         // Anchor this newly arriving report to the clock at receipt, not setup.
@@ -480,6 +481,13 @@ const assert = require("node:assert/strict");
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);
     assert.match(await measured.getAttribute("d"),/M.*M/);
+    await page.evaluate(() => window.setConnection(false));
+    assert.deepEqual(await card.evaluate(el=>[el._m.waterComfort.tankTemperature,el._m.waterComfort.activity,
+      el._m.waterComfort.next,el._m.waterComfort.status,el._m.waterComfort.normal]),[null,null,null,"unavailable",null]);
+    assert.equal(await forecast.count(),0,"offline forecast line is withheld");
+    assert.match(await tank.getAttribute("class"),/historical/);
+    await page.evaluate(() => window.setConnection(true));
+    assert.doesNotMatch(await tank.getAttribute("class"),/historical/);
     await page.evaluate(() => window.setSecondProbe(true));
     const companion = card.locator('[data-tank-probe="lower"]');
     assert.doesNotMatch(await companion.getAttribute("class"), /probe-older/);

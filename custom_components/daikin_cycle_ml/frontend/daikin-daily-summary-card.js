@@ -228,7 +228,7 @@
       tab_today: "Dzisiaj", tab_overview: "Przegląd", tab_quality: "Jakość",
       tab_cycles: "Cykle", tab_duration: "Czas pracy", tab_events: "Zdarzenia",
       days: "dni", d: "d", heating: "Ogrzewanie", dhw: "Ciepła woda", cooling: "Chłodzenie",
-      running: "W trakcie pracy", idle: "Sprężarka wyłączona", since: "od", run_for: "czas pracy:",
+      running: "W trakcie pracy", idle: "Sprężarka wyłączona", cycle_unknown: "Stan sprężarki nieznany", since: "od", run_for: "czas pracy:",
       live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Starty dzisiaj",
       runtime_today: "Czas pracy dzisiaj", cop_today: "COP dzisiaj", quality_today: "Dzisiejsza jakość cykli",
       buh_today: "Grzałka", defrost_today: "Odszraniania",
@@ -296,7 +296,7 @@
       tab_today: "Heute", tab_overview: "Übersicht", tab_quality: "Qualität",
       tab_cycles: "Takte", tab_duration: "Dauer", tab_events: "Ereignisse",
       days: "Tage", d: "T", heating: "Heizen", dhw: "Warmwasser", cooling: "Kühlen",
-      running: "In Betrieb", idle: "Verdichter aus", since: "seit", run_for: "läuft seit",
+      running: "In Betrieb", idle: "Verdichter aus", cycle_unknown: "Verdichterstatus unbekannt", since: "seit", run_for: "läuft seit",
       live_score: "Aktuelle Bewertung", cycles_today: "Takte heute", starts_today: "Starts heute",
       runtime_today: "Laufzeit heute", cop_today: "COP heute", quality_today: "Qualität heute",
       buh_today: "Heizstab", defrost_today: "Abtauen",
@@ -364,7 +364,7 @@
       tab_today: "Today", tab_overview: "Overview", tab_quality: "Quality",
       tab_cycles: "Cycles", tab_duration: "Duration", tab_events: "Events",
       days: "days", d: "d", heating: "Heating", dhw: "Hot water", cooling: "Cooling",
-      running: "Running", idle: "Compressor off", since: "since", run_for: "running for",
+      running: "Running", idle: "Compressor off", cycle_unknown: "Compressor status unknown", since: "since", run_for: "running for",
       live_score: "Live score", cycles_today: "Cycles today", starts_today: "Starts today",
       runtime_today: "Runtime today", cop_today: "COP today", quality_today: "Quality today",
       buh_today: "Backup heater", defrost_today: "Defrosts",
@@ -432,7 +432,7 @@
       tab_today: "Vandaag", tab_overview: "Overzicht", tab_quality: "Kwaliteit",
       tab_cycles: "Cycli", tab_duration: "Duur", tab_events: "Events",
       days: "dagen", d: "d", heating: "Verwarming", dhw: "Warm water", cooling: "Koeling",
-      running: "In bedrijf", idle: "Compressor uit", since: "sinds", run_for: "draait",
+      running: "In bedrijf", idle: "Compressor uit", cycle_unknown: "Compressorstatus onbekend", since: "sinds", run_for: "draait",
       live_score: "Live score", cycles_today: "Cycli vandaag", starts_today: "Starts vandaag",
       runtime_today: "Bedrijfstijd vandaag", cop_today: "COP vandaag", quality_today: "Kwaliteit vandaag",
       buh_today: "Bijverwarming", defrost_today: "Ontdooiingen",
@@ -500,7 +500,7 @@
       tab_today: "Aujourd'hui", tab_overview: "Synthèse", tab_quality: "Qualité",
       tab_cycles: "Cycles", tab_duration: "Durée", tab_events: "Événements",
       days: "jours", d: "j", heating: "Chauffage", dhw: "Eau chaude", cooling: "Rafraîchissement",
-      running: "En marche", idle: "Compresseur arrêté", since: "depuis", run_for: "en marche depuis",
+      running: "En marche", idle: "Compresseur arrêté", cycle_unknown: "État du compresseur inconnu", since: "depuis", run_for: "en marche depuis",
       live_score: "Score en direct", cycles_today: "Cycles du jour", starts_today: "Démarrages du jour",
       runtime_today: "Marche du jour", cop_today: "COP du jour", quality_today: "Qualité du jour",
       buh_today: "Appoint", defrost_today: "Dégivrages",
@@ -568,7 +568,7 @@
       tab_today: "Oggi", tab_overview: "Panoramica", tab_quality: "Qualità",
       tab_cycles: "Cicli", tab_duration: "Durata", tab_events: "Eventi",
       days: "giorni", d: "g", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento",
-      running: "In funzione", idle: "Compressore spento", since: "da", run_for: "in funzione da",
+      running: "In funzione", idle: "Compressore spento", cycle_unknown: "Stato del compressore sconosciuto", since: "da", run_for: "in funzione da",
       live_score: "Punteggio live", cycles_today: "Cicli di oggi", starts_today: "Avvii di oggi",
       runtime_today: "Funzionamento oggi", cop_today: "COP di oggi", quality_today: "Qualità di oggi",
       buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
@@ -1092,7 +1092,8 @@
     const specs = at("hp_specs");
     const cur = st("current_cycle");
     const curA = at("current_cycle");
-    const running = !!(cur && cur.state && !["idle", "unknown", "unavailable", "off"].includes(cur.state));
+    const running = MODES.includes(cur?.state);
+    const cycleUnknown = !running && !["idle", "off"].includes(cur?.state);
     const alertsA = at("alerts_today");
     const stamp = now || Date.now();
     const timeZone = hass?.config?.time_zone;
@@ -1107,7 +1108,7 @@
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
         .filter((x) => x && String(x) !== "None").join(" · "),
       today: {
-        running, mode: running ? cur.state : null, hybrid, lastEpisode,
+        running, cycleUnknown, mode: running ? cur.state : null, hybrid, lastEpisode,
         duration_min: num(curA.duration_min), started_at: num(curA.started_at),
         live_score: num(at("quality_today").live_score),
         quality: num(st("quality_today") && st("quality_today").state),
@@ -1496,7 +1497,7 @@
     const hybridHeating = td.hybrid && td.running && td.mode === "heating";
     const liveTitle = td.running
       ? (hybridHeating ? t.hybrid.episode : t.running + " · " + (t[td.mode] || td.mode))
-      : (td.hybrid ? t.hybrid.idle : t.idle);
+      : (td.cycleUnknown ? t.cycle_unknown : td.hybrid ? t.hybrid.idle : t.idle);
     s += `<div class="banner ${td.running ? "on" : ""}">`
       + `<span class="dot"></span><b>${td.running ? esc(MODE_ICON[td.mode] || "") + " " : ""}${esc(liveTitle)}</b>`
       + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(clock.since(td.started_at * 1000)) : ""}</span>` : "")

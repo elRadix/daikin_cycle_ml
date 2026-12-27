@@ -79,7 +79,7 @@ async def _range_data(conn: Any, first: str, last: str, mode: str) -> tuple[dict
 
 async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.ALL, against: str = "previous",
                            include_days: bool = False, scheme: str = "nl18",
-                           tz: dt.tzinfo | None = None) -> dict[str, Any]:
+                           tz: dt.tzinfo | None = None, today: str | None = None) -> dict[str, Any]:
     """A report over any dates, aggregated on the fly from the day rows (the
     Reports card's date range): the same figures as a stored period."""
     if end < start:
@@ -98,7 +98,8 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
     ref = await _range_data(conn, ref_days[0], ref_days[1], mode) if ref_days else None
     out["reference"] = {"key": f"{ref_days[0]}..{ref_days[1]}" if ref_days else None, "found": ref is not None,
                         "first_day": ref_days[0] if ref_days else None, "last_day": ref_days[1] if ref_days else None}
-    out["compare"] = rc.compare(data, ref[0] if ref else None, scheme)
+    out["compare"] = rc.compare(data, ref[0] if ref else None, scheme,
+                                running=today is not None and start <= today <= end)
     out["history"], out["trend"] = [], {}
     if mode == pr.ALL:
         by_mode: dict[str, Any] = {}

@@ -168,6 +168,33 @@ const files = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.deepEqual(reconnect.afterStaleSuccess, reconnect.recovering);
     assert.deepEqual(reconnect.recovered, { count: 3, marker: "fresh report", loading: false, error: "", status: "" });
     assert.deepEqual(reconnect.afterStaleError, reconnect.recovered);
+    const scope = await page.evaluate(async () => {
+      const card = document.createElement("daikin-reports-card"), calls = [];
+      const id = "sensor.test_last_month_report";
+      const states = {[id]:{state:"ok",last_updated:"unchanged",attributes:{}}};
+      const h = {states, language:"en", entities:{[id]:{device_id:"pump"}}, devices:{pump:{config_entry_id:"entry_a"}},
+        callWS: req => new Promise(resolve => calls.push({req,resolve}))};
+      card.setConfig({period_type:"month"});
+      document.querySelector("main").appendChild(card);
+      card.hass = {...h,user:{id:"alice",is_admin:true}};
+      calls[0].resolve({response:{found:true,marker:"Alice report"}});
+      await Promise.resolve();
+      card.hass = {...h,user:{id:"bob",is_admin:false}};
+      const afterActor = [calls.length,card._resp?.marker];
+      if(calls.length !== 2) return {afterActor};
+      card.hass = {...h,user:{id:"bob",is_admin:false},devices:{pump:{config_entry_id:"entry_b"}}};
+      calls[1].resolve({response:{found:true,marker:"old entry"}});
+      await Promise.resolve();
+      const afterEntry = [calls.length,card._resp?.marker];
+      card.hass = {...h,user:{id:"bob",is_admin:false},states:{}};
+      calls[2].resolve({response:{found:true,marker:"lost source"}});
+      await Promise.resolve();
+      const afterSource = [calls.length,card._resp?.marker,card._ui.loading];
+      return {afterActor,afterEntry,afterSource};
+    });
+    assert.deepEqual(scope.afterActor, [2,undefined], "new actor must request fresh data, not show prior report");
+    assert.deepEqual(scope.afterEntry,[3,undefined], "rebound entry invalidates old report");
+    assert.deepEqual(scope.afterSource,[3,undefined,undefined], "removed source invalidates pending response");
     assert.equal(reconnect.permanentError.count, 4);
     assert.match(reconnect.permanentError.error, /permission denied/);
   } finally { await b.close(); }

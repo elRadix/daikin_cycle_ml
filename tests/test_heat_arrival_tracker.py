@@ -278,6 +278,7 @@ def test_existing_power_sensor_keeps_its_value_and_publishes_separate_measured_e
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reason", [None, "no_candidate", "old_window", "source", "stale_room",
                                      "invalid_room", "recorder_failure", "gap", "no_peak", "confounded",
+                                     "unavailable_heat", "unknown_heat",
                                      "mixed", "unknown", "changed_emitter", "other", "unset",
                                      "radiators", "fan_coils"])
 async def test_planner_start_uses_only_current_device_and_measured_heat(monkeypatch, reason):
@@ -310,7 +311,8 @@ async def test_planner_start_uses_only_current_device_and_measured_heat(monkeypa
         assert ids == [thermal]
         if reason == "recorder_failure":
             raise RuntimeError("offline")
-        rows = [_state(t, "0", heat_arrival_sample=[t // 120, 0.0 if reason == "no_peak" else 4.0])
+        rows = [_state(t, {"unavailable_heat": "unavailable", "unknown_heat": "unknown"}.get(reason, "0"),
+                       heat_arrival_sample=[t // 120, 0.0 if reason == "no_peak" else 4.0])
                 for t in range(int(now) - 8 * 3600, int(now), 120) if t >= start]
         return {thermal: rows[:1] if reason == "gap" else rows}
     monkeypatch.setattr(tracker, "_history", get_history)

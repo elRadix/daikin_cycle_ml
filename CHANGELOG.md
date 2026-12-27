@@ -15,6 +15,62 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Use the actual local day duration to calculate measured average heating-curve power (#1811).
+
+- Request Celsius for Recorder temperature histories without changing other statistic units (#1809).
+
+- Compare completed, disjoint hourly COP degradation and reference windows (#1807).
+
+- Convert valid meter power units, reject invalid readings and do not count a duplicate backup meter twice (#1806).
+
+- Exclude unavailable thermal Recorder states from heat-arrival learning and advice (#1803).
+
+- Do not count historical backup-heater time during defrost twice in cycle quality scoring (#1801).
+
+- A malformed retained ML weather-band key no longer hides diagnostics for valid learned modes (#1800).
+
+- P1/P2 read-only temperature, power and volume-flow telemetry respects compatible HA display units and rejects incompatible units (#1798).
+
+- ESPAltherma individual volume-flow readings are converted to canonical litres per minute when Home Assistant changes their units (#1796).
+
+- Custom report date ranges including today use the live refresh and incomplete-day comparison verdict (#1794).
+
+- Combined-sensor tank Recorder history treats unavailable reports as gaps and respects explicit history cutoffs (#1792).
+
+- Hot-water history repair preserves separate temperature stretches interrupted by real observations or missing intervals (#1789).
+
+- Daily energy measurement evidence follows the exact captured source and power report, without borrowing a newer receipt for an older scalar (#1787).
+
+- Minimum compressor-output learning excludes future-dated samples until their observation time (#1785).
+
+- Closed-cycle thermal output no longer credits observed reverse-direction defrost heat as positive delivery (#1780).
+
+- Only authorized administrators can request protected Efficiency forecast actions (#1781).
+
+- Efficiency history is reloaded when the authenticated user or registry scope changes, preventing stale cross-entry results (#1784).
+
+- Unavailable thermostat states no longer supply retained room temperature or target values (#1786).
+
+- Manual apply provides clear pending, failure and retry feedback without duplicate submissions (#1788).
+
+- Heating-curve selection stays anchored to the observed timestamp rather than a shifting row index (#1791).
+
+- Building profile settings are isolated by authenticated user and device entry (#1793).
+
+- Report requests and cached data are isolated by authenticated user and device entry (#1795).
+
+- Performance profile requests and edits respect the current user and installation (#1797).
+
+- Daily Summary distinguishes unavailable compressor status from compressor off (#1799).
+
+- Expired Planner proposals appear as previous history, not current recommendations, including in expanded details (#1804).
+
+- Hot Water marks last known information on disconnect and withholds unverified live status and forecasts (#1805).
+
+- Solar reports do not relabel unqualified archived amounts after changes to Home Assistant currency (#1808).
+
+- Notification dashboard discovery selects the matching heat pump instead of an unbound Planner in multi-pump installations (#1810).
+
 - Pump-off debounce starts fresh after a telemetry interruption rather than treating disconnected observations as consecutive (#1779).
 
 - Hot-water energy-source attribution leaves a meter unknown when its entire short run was unobserved, rather than fabricating a zero solar reading (#1778).

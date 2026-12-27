@@ -138,7 +138,8 @@
       ? Math.min(ADVICE_MAX_AGE_S, plan.freshness_s) : ADVICE_MAX_AGE_S;
     const fresh = (ts) => ts !== null && ts <= now && now - ts <= maxAge;
     const sourceAvailable = !["unknown", "unavailable"].includes(st.state);
-    const stale = !sourceAvailable || !fresh(asOf) || !fresh(sample);
+    const connected = hass.connected !== false;
+    const stale = !connected || !sourceAvailable || !fresh(asOf) || !fresh(sample);
     const until = timestamp(plan.until_ts);
     const status = stale ? "unavailable" : plan.status;
     const reason = stale ? "tank_stale" : plan.reason;
@@ -206,7 +207,7 @@
     const secondProbe = companion && typeof companion === "object" ? {
       temperature: temperature(secondC), celsius: secondC,
       time: secondC !== null ? when(secondAt) : null,
-      current: secondC !== null && fresh(secondAt),
+      current: connected && secondC !== null && fresh(secondAt),
       showLayout: plan.tank_layout_r8t_upper === true,
     } : null;
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
@@ -219,13 +220,13 @@
     const scheduled = plan.scheduled_reheat || {};
     const scheduledAt = timestamp(scheduled.start_ts), scheduledAsOf = timestamp(scheduled.as_of);
     const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
-    const normal = scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
+    const normal = connected && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
         target: temperature(temp(scheduled.target_c)), fallback: true} : null;
     // A native setpoint event does not imply a run duration. Retain an
     // overlapping window only when the schedule source reports both bounds.
     const scheduledEnd = timestamp(scheduled.end_ts);
-    const normalWindow = scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
+    const normalWindow = connected && scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
       && scheduledEnd > now && scheduledAsOf !== null && scheduledAsOf <= now && now < scheduleExpiry
       ? {start: scheduledAt, end: scheduledEnd} : null;
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
@@ -305,7 +306,7 @@
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
       sch: scheduleModel(hass, a, T, lang, hhmm),
       planned: !!(P.besttime && P.besttime.view(sched.move_plan, lang)),
-      bestTime: P.besttime ? (narrow) => P.besttime.render(sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
+      bestTime: P.besttime ? (narrow) => P.besttime.render(hass.connected === false ? null : sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
     };
   }
 
@@ -999,7 +1000,7 @@
     const axis = dayAxis(now, dayFormat);
     const sch = w?.data?.schedule, current = sch?.current;
     // A schedule can contain only setpoint changes, not heating durations.
-    const scheduleFresh = current && current.enabled !== false && !sch.error
+    const scheduleFresh = m.hass?.connected !== false && current && current.enabled !== false && !sch.error
       && Number.isFinite(sch.ts) && sch.ts <= now && now - sch.ts < 6 * 3600;
     const currentDay = scheduleFresh ? current.days?.[weekdayOf(m.hass || {}, now)] : null;
     const entries = Array.isArray(currentDay) ? currentDay.filter((entry) => entry

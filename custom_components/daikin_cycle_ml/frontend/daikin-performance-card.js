@@ -270,7 +270,7 @@
         return Object.values(ids).map((id) => {
           const st = id && this._hass.states[id];
           return st ? id + "@" + (st.last_updated || st.state) : "-";
-        }).join("|") + "#" + M.entryOf(this._hass, ids.hp_specs) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
+        }).join("|") + "#" + M.entryOf(this._hass, ids.hp_specs) + "#" + JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true, this._hass.connected === false]) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
 
       _draw() {
@@ -295,20 +295,17 @@
           });
         }
         this._m = M.buildModel(this._hass, this._config);
-        const binding = JSON.stringify([this._m.entryId, this._m.ids.hp_specs]);
+        const binding = JSON.stringify([this._m.entryId, this._m.ids.hp_specs, this._hass.user?.id, this._hass.user?.is_admin === true]);
         if (binding !== this._profileBinding) {
           this._profileBinding = binding;
           this._profileSave = this._pointDraft = {};
           this._ui.msg = "";
-          for (const id of POINT_INPUTS) {
-            const input = this.shadowRoot.getElementById(id);
-            if (input) input.value = "";
-          }
+          this.shadowRoot.getElementById("root").replaceChildren();
         }
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         dcmPatch(root, R.render(this._m, this._config, { ...this._ui,
-          headerSettings: Boolean(window.DcmSetup), settingsOpen: this._setup?.state.open }));
+          writable: this._hass.user?.is_admin === true && this._hass.connected !== false, headerSettings: Boolean(window.DcmSetup), settingsOpen: this._setup?.state.open }));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -319,6 +316,7 @@
       }
 
       async _save(data) {
+        if (this._hass?.user?.is_admin !== true || this._hass.connected === false) return false;
         const { lang, entryId } = this._m, t = R.I18N[lang] || R.I18N.en;
         const request = this._profileSave = {};
         let msg = t.saved, ok = true;

@@ -36,7 +36,7 @@ for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { file
 const P = win.DaikinBuildingCardParts, M = P.model;
 const out = { PROFILE: M.PROFILE, GROUPS: M.GROUPS, FORM: M.FORM, i18n: P.i18n, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, user:{id:"admin",is_admin:true}, locale: { language: c.lang } };
   out.cases[name] = P.render.render(M.buildModel(hass, {}, { tab: 'profile' }), {});
 }
 out.req = M.profileRequest({ weather_entity: ' weather.home ', outdoor_sensor_entity: '', design_temp_c: '' }, 'e1');

@@ -35,6 +35,7 @@ from ..const import (
     tolerant_on,
 )
 from .attribute_compat import build_compat_view
+from .thermal import flow_reversed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -576,7 +577,11 @@ class CycleDetector:
         if flow is not None and dt is not None and dt > 0:
             # P = m_dot * cp * dT ; m_dot = flow_lmin/60 kg/s ; cp = 4.18 kJ/kgK
             kw = (flow / 60.0) * 4.18 * dt
-            self._thermal_kw_samples.append(kw)
+            # The quality dT is a magnitude. During a proven reversal it
+            # describes heat taken out, not positive delivered output.
+            self._thermal_kw_samples.append(
+                0.0 if defrost and flow_reversed(dict(attrs), self._mode) else kw
+            )
 
     def _close(self, now: float) -> dict[str, Any]:
         start = self._start_ts or now

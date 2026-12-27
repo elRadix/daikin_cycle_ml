@@ -203,6 +203,7 @@
     };
     m.night = { ua: num(hl.ua_night_w_k), n: num(hl.nights) || 0 };
     m.entryId = entryOf(hass, ids);
+    m.profileWritable = hass.user?.is_admin === true && !!m.entryId && hass.connected !== false;
     m.form = (ui && ui.form) || {};
     m.ui = ui || {};
     m.live = P.live ? P.live.model(hass, config, ids, m) : null;

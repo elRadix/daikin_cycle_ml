@@ -419,7 +419,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-performance-card');
       el.setConfig({});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' },
+      el.hass = { states: c.states, entities: c.entities, language: 'en', user:{id:'admin',is_admin:true}, locale: { language: 'en' },
         callService: async (d, s, data) => { res.calls.push([d, s, data]); if (data.fields && data.fields.rps_max === 999) throw new Error('rps_max=999 out of range'); } };
       await new Promise((r) => setTimeout(r, 30));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
@@ -513,7 +513,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const devices = {a: {config_entries: ["entry_a"]}, b: {config_entries: ["entry_b"]}};
       el.setConfig({device_id: "a"});
       document.querySelector("main").append(el);
-      el.hass = {entities, states, devices, language: "en", locale: {language: "en"},
+      el.hass = {entities, states, devices, language: "en", user:{id:"alice",is_admin:true}, locale: {language: "en"},
         callService: (domain, service, data) => new Promise((resolve, reject) =>
           requests.push({domain, service, data, resolve, reject}))};
       const root = el.shadowRoot, q = s => root.querySelector(s), ids = ["new-t","new-w","new-hc","new-cop"];
@@ -557,7 +557,15 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const afterStatePush = values();
       requests[7].resolve(); await tick();
       const afterStateReply = values();
-      return {closed, reopened, editedBack, otherEntry, failed, older, saved, rejected, afterStatePush, afterStateReply,
+      fill(first); submit();
+      el.hass = {...el.hass,user:{id:"bob",is_admin:true}};
+      const actorDraft = values();
+      requests[8].resolve(); await tick();
+      const actorReply = msg();
+      el.hass = {...el.hass,user:{id:"bob",is_admin:false}};
+      const disabled = q('[data-act="add-point"]').matches(":disabled");
+      void el._save({fields:{rps_min:22}});
+      return {actorDraft,actorReply,disabled,closed, reopened, editedBack, otherEntry, failed, older, saved, rejected, afterStatePush, afterStateReply,
         requests: requests.map(({domain, service, data}) => [domain, service, data])};
     }, D.c);
     const first = ["2","45","10.1",""], next = ["3","46","","2.5"];
@@ -574,7 +582,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.match(result.saved[1], /Saved/);
     assert.deepEqual(result.afterStatePush, next, "a published saved point must not replace the new draft row");
     assert.deepEqual(result.afterStateReply, next, "the older reply must not clear the new draft");
-    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(8)].map((_, i) =>
+    assert.deepEqual(result.actorDraft, ["","","",""], "previous admin's measurement draft retired");
+    assert.equal(result.actorReply, "", "previous admin's success not shown");
+    assert.equal(result.disabled,true,"nonadmin form cannot be submitted");
+    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(9)].map((_, i) =>
       ["daikin_cycle_ml", "set_model_profile", i === 4 ? "entry_b" : "entry_a"]));
     assert.deepEqual(result.requests[0][2].points, [{t_out:2,t_lwc:45,hmax:10.1}]);
     assert.deepEqual(result.requests[4][2].points, [{t_out:3,t_lwc:46,cop:2.5}]);

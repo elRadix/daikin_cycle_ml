@@ -182,7 +182,6 @@
   }
 
   const mean = (xs) => { const v = xs.filter((x) => x !== null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-
   /* time-weighted 10-min mean of a field over the time the compressor
      delivers heat (each value holds until the next sample) */
   function mean10(buf, now, field, span, any, minS) {
@@ -229,6 +228,7 @@
   }
 
   /* heating-curve advice buckets {"0-2": {lwt, cop, n}} -> sorted points */
+  const recentKey = (row, index) => num(row.ts) !== null && num(row.ts) > 0 ? "r" + num(row.ts) : "r" + index;
   function bucketPoints(buckets) {
     const out = [];
     for (const k of Object.keys(buckets || {})) {
@@ -303,7 +303,6 @@
     const tc = lwt + 2 + 273.15, te = outdoor - 6 + 273.15;
     return tc > te ? tc / (tc - te) : null;
   }
-
   function dtZone(hass) {
     const zone = hass.config?.time_zone;
     if (typeof zone !== "string") return null;
@@ -377,13 +376,14 @@
     if (roomE) {
       const ra = roomE.attributes || {}, th = config.room_entity.startsWith("climate.");
       const roomUnit = th ? ra.temperature_unit ?? units?.temperature : ra.unit_of_measurement;
-      const rt = roomC(th ? ra.current_temperature : roomE.state, roomUnit);
+      const available = !["unknown", "unavailable"].includes(roomE.state);
+      const rt = available ? roomC(th ? ra.current_temperature : roomE.state, roomUnit) : null;
       if (rt !== null) live.room = rt;
       /* #623: the hour of this entity, never the integration's other sensor */
       const rs = (buf.room || []).slice(), ru = Date.parse(roomE.last_updated || "") / 1000 || now;
       if (rt !== null && (!rs.length || ru > rs[rs.length - 1].t)) rs.push({ t: ru, room: rt });
-      live.room1h = buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
-      const roomTarget = th ? roomC(ra.temperature, roomUnit) : null;
+      live.room1h = rt !== null && buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
+      const roomTarget = th && available ? roomC(ra.temperature, roomUnit) : null;
       if (roomTarget !== null) { live.roomSp = roomTarget; live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
@@ -406,7 +406,7 @@
       ids, ok, lang, now, range, control, roomEntity: !!roomE, timeZone: hass.config && hass.config.time_zone,
       ctl: P.control ? P.control.model(hass, st("control"), st("savings")) : null,
       missed: (st("solar") && (st("solar").attributes || {}).missed) || null,   /* #641: only without a Solar boost blueprint */
-      admin: !hass || !hass.user || hass.user.is_admin !== false,   /* #645 PR2: Dismiss only for an administrator */
+      admin: hass?.user?.is_admin === true,   /* #645 PR2: Dismiss only for an administrator */
       trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
@@ -486,13 +486,12 @@
       },
     };
   }
-
   const appendLive = (buf, hass, ids, now) => P.liveUI.appendLive(buf, hass, ids, now);
   Object.assign(P, {
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, roomC, parseHistory, toSpans, windowed,
-      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
+      mean10, motion, fitCurve, bucketPoints, recentKey, datasheetCop, defrostDip, carnot, buildModel, appendLive,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

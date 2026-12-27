@@ -118,7 +118,7 @@ for (const f of D.files) { vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { fi
 const P = win.DaikinBuildingCardParts, M = P.model;
 const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.customCards, i18n: P.i18n, liveTexts: P.live.T, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, user:{id:"admin",is_admin:true}, locale: { language: c.lang } };
   const res = {};
   for (const tab of D.tabs) {
     const m = M.buildModel(hass, c.config || {}, { tab, pop: c.pop });
@@ -271,7 +271,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-building-card'); el.setConfig({});
       document.getElementById('c').appendChild(el);
       el._savedCalls = [];
-      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, locale: { language: D.lang },
+      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, user:{id:"admin",is_admin:true}, locale: { language: D.lang },
         callService: async (d, sv, data) => { el._savedCalls.push([d, sv, data]); } };
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
@@ -355,7 +355,7 @@ const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Arra
 for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 const P = win.DaikinPerformanceCardParts, out = {};
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, user:{id:"admin",is_admin:true}, locale: { language: c.lang } };
   const m = P.model.buildModel(hass, {});
   out[name] = { house: m.house, html: P.render.render(m, {}, {}) };
 }

@@ -306,6 +306,20 @@ def test_today_explains_only_unknown_regressed_counter_in_all_languages(lang, la
     assert detail not in cases["regressed"]["html"]["events"]
 
 
+@pytest.mark.parametrize(("lang", "label"), [
+    ("en", "Compressor status unknown"), ("nl", "Compressorstatus onbekend"),
+    ("fr", "État du compresseur inconnu"), ("it", "Stato del compressore sconosciuto"),
+    ("de", "Verdichterstatus unbekannt"), ("pl", "Stan sprężarki nieznany"),
+])
+def test_unknown_current_cycle_has_localized_banner(lang, label):
+    case = _fixture(lang)
+    current = next(eid for eid, row in case["entities"].items()
+                   if row.get("translation_key") == "current_cycle")
+    case["states"][current]["state"] = "unavailable"
+    html = _run({"unavailable": case})["cases"]["unavailable"]["html"]["today"]
+    assert label in _text(html)
+
+
 def test_card_version_matches_changelog(out):
     log = (ROOT / "dashboard/cards/daikin-daily-summary-card/CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{out['version']}]" in log
@@ -404,6 +418,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.regressedTile = defrostTile();
     el.hass = {...el.hass, states: defrost.states};
     out.recoveredTile = defrostTile();
+    const currentId = Object.keys(el.hass.entities).find(id => el.hass.entities[id].translation_key === "current_cycle");
+    const current = el.hass.states[currentId], source = el.hass.states;
+    const setState = state => {el.hass={...el.hass,states:{...source,[currentId]:{...current,state}}};};
+    const banner = () => R().querySelector(".banner b").textContent;
+    setState("unavailable"); out.cycleUnavailable=banner();
+    setState("unknown"); out.cycleUnknown=banner();
+    setState("idle"); out.cycleIdle=banner();
+    setState("heating"); out.cycleRecovered=banner();
+    el.hass={...el.hass,states:source};
     R().querySelector('.alert').click(); out.alertOpen = !!R().querySelector('.msg');
     R().querySelector('[data-act="more"]').click(); out.alerts = R().querySelectorAll('.alert').length;
     const before = R().getElementById('root').innerHTML;
@@ -486,6 +509,9 @@ def test_card_in_chromium():
     assert r["unavailableTile"] == ["—", None]
     assert r["regressedTile"] == ["—", "The counter went down today. The daily total is temporarily unknown."]
     assert r["recoveredTile"] == r["defrostTile"]
+    assert r["cycleUnavailable"] == r["cycleUnknown"] == "Compressor status unknown"
+    assert r["cycleIdle"] == "Compressor off"
+    assert "Running" in r["cycleRecovered"]
     assert r["durationFits"]
     assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
     assert "not full runs" in r["durationText"]

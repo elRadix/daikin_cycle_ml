@@ -49,3 +49,17 @@ def test_advice_preserves_integrated_target_and_ignores_unsupported_sensor_units
     out = _run(cases)["cases"]
     assert [out[unit]["live"]["room"] for unit in cases] == [20, 20, 19]
     assert [out[unit]["live"]["roomSp"] for unit in cases] == [21, 21, 21]
+
+
+@pytest.mark.parametrize("state", ["unknown", "unavailable"])
+def test_unavailable_room_thermostat_does_not_override_integrated_temperature(state):
+    entity = "climate.living"
+    case = _set(_case(config={"room_entity": entity}), "thermal_power_live", room_c=19, room_setpoint_c=21)
+    now = datetime.fromisoformat(case["now"]).timestamp()
+    case["states"][entity] = {"state": state, "last_updated": case["now"],
+                              "attributes": {"current_temperature": 28, "temperature": 25}}
+    case["history"][entity] = [{"s": state, "lu": now-3600+i*300,
+                                "a": {"current_temperature": 28}} for i in range(12)]
+    got = _run({"unavailable": case})["cases"]["unavailable"]["live"]
+    assert got["room"] == 19 and got["roomSp"] == 21
+    assert got["room1h"] is None

@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -66,6 +67,8 @@ def heat_sample(snapshot: Any, *, flow: float | None, dt_k: float | None,
 
 
 def _heat_as_recorded(st: Any) -> float | None:
+    if st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
     sample = st.attributes.get("heat_arrival_sample")
     if not isinstance(sample, (tuple, list)) or len(sample) != 2 or type(sample[0]) is not int:
         return None

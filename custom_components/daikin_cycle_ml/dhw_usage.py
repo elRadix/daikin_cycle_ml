@@ -232,7 +232,8 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
             hass, dt_util.utc_from_timestamp(since), dt_util.utc_from_timestamp(until), [entity],
             include_start_time_state=since == start, significant_changes_only=False)
         for st in cast("list[State]", res.get(entity, [])):
-            out.append((st.last_updated.timestamp(), dhw_tank_temp_from_attrs(dict(st.attributes))))
+            temp = None if st.state in ("unknown", "unavailable") else dhw_tank_temp_from_attrs(dict(st.attributes))
+            out.append((st.last_updated.timestamp(), temp))
         since = until
     return out
 
@@ -246,7 +247,7 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
     instance = get_instance(hass)
     if attr:
         points: list[tuple[float, float | None]] = await instance.async_add_executor_job(
-            _attribute_points, hass, entity, start, time.time())
+            _attribute_points, hass, entity, start, time.time() if end is None else min(end, time.time()))
         return points
     res = await instance.async_add_executor_job(
         lambda: history.state_changes_during_period(

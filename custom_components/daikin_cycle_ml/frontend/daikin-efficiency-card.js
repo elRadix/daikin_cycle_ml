@@ -1,21 +1,10 @@
 /*
- * Daikin Cycle ML — Efficiency card (native Lovelace card)
- *
- *   type: custom:daikin-efficiency-card
- *
- * Served by the integration itself, no extra frontend cards needed.
- * Live hero (COP, power, heat) and five tabs: Live (setpoint tracker,
- * water, compressor, flow / ΔT and comfort graphs), Today, Efficiency,
- * Curve (heating curve, Carnot, heat balance, defrost, specifications)
- * and Advice. Every graph and tab says whether the current state is
- * good, worth watching or needs action, within the datasheet limits of
- * the configured model. English / Dutch / French / Italian / German, light and dark theme.
- *
- * Files: this one (element, editor, style) + dcm-efficiency-data.js,
- * -assess.js, -charts.js, -verdicts.js, -i18n.js, -render.js, -diagnose.js. Each
- * file registers itself on window.DaikinEfficiencyCardParts; the
- * element is defined once all parts are loaded (any order).
- *
+ * Daikin Cycle ML — Efficiency card (native Lovelace, custom:daikin-efficiency-card)
+ * Served by the integration; no extra frontend cards required.
+ * Live COP, power and heat; Today, Efficiency, Curve and Advice tabs,
+ * with verdicts based on the configured model. Six languages; light/dark.
+ * Component modules register on window.DaikinEfficiencyCardParts;
+ * the element is defined once every part has loaded (any order).
  * Config (all optional):
  *   device_id:   pick the heat pump when there are several
  *   title:       header title
@@ -346,6 +335,7 @@
           return st ? id + "@" + (st.last_updated || st.state) : "-";
         });
         return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "") + "#" + (this._hass.config?.currency || "")
+          + "#" + JSON.stringify([this._hass.user?.id, this._hass.user?.is_admin === true])
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
       _draw() {
@@ -401,12 +391,22 @@
           else if (act === "set-lwt") {
             const raw = el.getAttribute("data-v"), dir = el.getAttribute("data-lwt-direction");
             const m = this._lastModel, c = m?.control, id = this._config.climate_entity;
-            if (el.disabled || raw === null || raw === "" || !c || c.id !== id
+            if (el.disabled || this._ui.lwtRequest?.state === "pending" || this._hass.connected === false || raw === null || raw === "" || !c || c.id !== id
                 || c.value === null || c.off || !P.render.controlDomain(c) || P.control.curveOwner(m)) return;
             const v = Number(raw), dom = c.domain;
             if (!Number.isFinite(v) || v === c.value || (dir !== null && P.render.manualTarget(c, Number(dir)) !== v)) return;
-            this._hass.callService(...(dom === "number" || dom === "input_number"
-              ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }]));
+            const ui = this._ui, request = {state: "pending"};
+            ui.lwtRequest = request;
+            this._draw();
+            const finish = state => {
+              if (this._ui !== ui || ui.lwtRequest !== request) return;
+              ui.lwtRequest = {state}; this._draw();
+            };
+            try {
+              Promise.resolve(this._hass.callService(...(dom === "number" || dom === "input_number"
+                ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }])))
+                .then(() => finish("sent"), () => finish("uncertain"));
+            } catch { finish("uncertain"); }
             return;
           } else if (act === "adv") this._ui.adv = !this._ui.adv;
           else if (act === "help") this._ui.help = !this._ui.help;

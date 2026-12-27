@@ -21,7 +21,7 @@ import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 
-from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower, UnitOfTemperature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -35,7 +35,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import PowerConverter
+from homeassistant.util.unit_conversion import PowerConverter, TemperatureConverter
 
 # v1.4.1 BUG-2 / BUG-3: score wiring + threshold.
 from .const import (
@@ -168,6 +168,7 @@ from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
 from .esp_mqtt_frame import individual_frame_report
 from .p1p2_mqtt_receipts import exact_phase_reports
+from . import p1p2_telemetry_units
 from .engine.heat_uptake import HeatUptake
 from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
@@ -480,12 +481,15 @@ ENERGY_UNITS = frozenset({"Wh", "kWh", "MWh", "GJ", "MJ"})
 
 
 def _normalize_power_w(value: float | None, unit: str | None) -> float | None:
-    """Normalize power reading to Watt (kW -> W, W/unknown stays W)."""
-    if value is None:
+    """Finite watts; legacy unitless templates use watts, not unknown units."""
+    if value is None or not math.isfinite(value):
         return None
-    if unit == "kW":
-        return value * 1000.0
-    return value
+    if unit is None:
+        return value
+    if unit not in PowerConverter.VALID_UNITS:
+        return None
+    watts = PowerConverter.convert(value, unit, UnitOfPower.WATT)
+    return watts if math.isfinite(watts) else None
 
 
 
@@ -1091,7 +1095,8 @@ async def _room_statistics(hass: Any, entity_id: str, days: int) -> list[Mapping
     )
     start = dt_util.utcnow() - timedelta(days=days)
     res = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, start, None, {entity_id}, "hour", None, {"mean"})
+        statistics_during_period, hass, start, None, {entity_id}, "hour",
+        {TemperatureConverter.UNIT_CLASS: UnitOfTemperature.CELSIUS}, {"mean"})
     return list((res or {}).get(entity_id) or [])
 
 
@@ -1933,19 +1938,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         win_s = float(DEGRADATION_WINDOW_DAYS) * 86400.0
         base_s = float(DEGRADATION_BASELINE_DAYS) * 86400.0
-        recent_since = now - win_s
-        prev_since = now - 2.0 * win_s
-        baseline_since = now - (base_s + win_s)
+        # The hourly API includes both bucket bounds. Only compare completed,
+        # disjoint UTC hours, never the same boundary or current partial hour.
+        boundary = (now // 3600) * 3600
+        recent_since = boundary - win_s
+        prev_since = boundary - 2.0 * win_s
+        baseline_since = boundary - (base_s + win_s)
         try:
             recent_rows = await self.db.async_query_cop_hourly(
-                since_ts=recent_since, until_ts=now, mode="heating"
+                since_ts=recent_since, until_ts=boundary - 1, mode="heating"
             )
             prev_rows = await self.db.async_query_cop_hourly(
-                since_ts=prev_since, until_ts=recent_since,
+                since_ts=prev_since, until_ts=recent_since - 1,
                 mode="heating",
             )
             baseline_rows = await self.db.async_query_cop_hourly(
-                since_ts=baseline_since, until_ts=recent_since,
+                since_ts=baseline_since, until_ts=recent_since - 1,
                 mode="heating",
             )
             cycles_all = await self.db.async_fetch_cycles(
@@ -2582,7 +2590,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _power_from_buh_meter(self) -> float | None:
         """Instantaneous backup-heater power in W, None if unset/invalid."""
         bs = getattr(self, "buh_power_sensor", None)
-        if not bs:
+        if not bs or bs == getattr(self, "power_sensor", None):
             return None
         state = self.hass.states.get(bs)
         return DaikinCycleMLCoordinator._buh_meter_w_from_state(state, off=getattr(self, "_backup_off", False) is True)
@@ -3602,7 +3610,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 power_w=snap.power_w,
                 cop=snap.cop,
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
-                **self._energy_observation_flags(now, snap),
+                **self._energy_observation_flags(now, snap, meter_state=captured_meter, source_state=state),
                 unpaired_point=point,
             )
             await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
@@ -4479,7 +4487,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             st = self.hass.states.get(eid)
             return st.state if st is not None else None
 
-        res = _p1p2.resolve(mapping, state_of)
+        units = p1p2_telemetry_units.targets(mapping)
+        res = _p1p2.resolve(
+            mapping, lambda eid: p1p2_telemetry_units.value(self.hass.states.get(eid), units.get(eid, set())),
+        )
         prefix = self._p1p2_detected_prefix if not self.p1p2_map else self.p1p2_prefix
         if prefix is None and self.p1p2_map:
             # Infer only from this user's mapped entities, never other bridges.
@@ -5606,27 +5617,40 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return None
         return unpaired_energy.Endpoint(now, observed, self.source_entity, snap.mode, snap.cycle_start_ts)
 
-    def _fresh_energy_meter(self, now: float, watts: float | None) -> bool:
+    def _fresh_energy_meter(self, now: float, watts: float | None, state: Any = ...) -> bool:
         """Only explicit power units and a recent source report count."""
         entity = getattr(self, "power_sensor", None)
         if not entity or watts is None or not math.isfinite(watts) or watts <= 0:
             return False
-        state = self.hass.states.get(entity)
-        if state is None or state.attributes.get("unit_of_measurement") not in {"W", "kW"}:
+        if state is ...:
+            state = self.hass.states.get(entity)
+        if state is None or getattr(state, "entity_id", None) != entity:
+            return False
+        unit = state.attributes.get("unit_of_measurement")
+        if unit not in {"W", "kW"}:
+            return False
+        try:
+            if _normalize_power_w(float(state.state), unit) != watts:
+                return False
+        except (TypeError, ValueError, OverflowError):
             return False
         reported = getattr(state, "last_reported", None)
         return isinstance(reported, datetime.datetime) and 0 <= now - reported.timestamp() <= ENERGY_DT_CAP_S
 
-    def _energy_observation_flags(self, now: float, snap: DataSnapshot) -> dict[str, bool]:
+    def _energy_observation_flags(
+        self, now: float, snap: DataSnapshot, *, meter_state: Any = ..., source_state: Any = ...,
+    ) -> dict[str, bool]:
         """Keep optional evidence failures out of the main sample path."""
         try:
             # Individual roles do not share one monolithic freshness timestamp.
-            reported = (
-                latest_source_report(self.hass.states, snap.source_entity_ids)
-                if snap.source_entity_ids == (self.source_entity,) else None
-            )
+            reported = None
+            if snap.source_entity_ids == (self.source_entity,):
+                if source_state is ...:
+                    reported = latest_source_report(self.hass.states, snap.source_entity_ids)
+                elif getattr(source_state, "entity_id", None) == self.source_entity:
+                    reported = latest_source_report({self.source_entity: source_state}, snap.source_entity_ids)
             return {
-                "meter_observed": self._fresh_energy_meter(now, snap.power_w),
+                "meter_observed": self._fresh_energy_meter(now, snap.power_w, meter_state),
                 "thermal_observed": reported is not None and 0 < reported and 0 <= now - reported <= ENERGY_DT_CAP_S,
             }
         except Exception:
