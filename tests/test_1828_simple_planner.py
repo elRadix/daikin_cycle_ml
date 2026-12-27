@@ -113,6 +113,7 @@ def test_one_look_per_tab_and_undo_in_one_press():
         assert got["closed"] >= 1 or not name.endswith(("plan", "control")), name                    # details wait behind a fold
         assert got["wide"] <= 0 and not re.search(r"undefined|NaN|\[object|\{\w+\}", got["text"]), name
         assert "private-" not in got["html"], name
+        assert re.search(r'class="ic".*class="hs">Daikin Cycle ML', got["html"][:1500], re.S), name     # same header as the other cards
     assert out["undoCount"] == 1                                        # only the last change, while it is in force
     assert out["undo"][0] == [ROOM] and out["undo"][1] is True
     assert sorted(out["all"][0]) == sorted([HOT, ROOM])

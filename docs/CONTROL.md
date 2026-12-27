@@ -14,7 +14,7 @@ flowchart TD
 ```
 
 [Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
-and select your heat pump. **Today** and **Plan** work without EMHASS.
+and select your heat pump. **Today** and its details work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
 Neither mode issues native commands. Check your pump’s local schedule before upgrading.
 
@@ -106,14 +106,13 @@ before changing modes.
 
 ### Example screens
 
-All screenshots in this example are in English and use synthetic data for one installation. Light screens
-show administrator controls. Dark screens show read-only access. Theme
-does not determine permissions.
+All screenshots in this example are in English and use synthetic data for one installation. A user who is not an
+administrator sees the same page without the buttons.
 
 | Screen | Light | Dark |
 |---|---|---|
-| Phone · 360 px | [Administrator](images/control/guide/en-360-light.png) | [Read-only](images/control/guide/en-360-dark.png) |
-| Desktop · 1040 px | [Administrator](images/control/guide/en-1040-light.png) | [Read-only](images/control/guide/en-1040-dark.png) |
+| Phone · 390 px | [Light](images/control/guide/en-360-light.png) | [Dark](images/control/guide/en-360-dark.png) |
+| Desktop · 1040 px | [Light](images/control/guide/en-1040-light.png) | [Dark](images/control/guide/en-1040-dark.png) |
 
 ![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
 
@@ -162,7 +161,7 @@ commissioning require separate evidence.
 adapter, target and return conditions. Record model and firmware for each trial.
 
 **New to DCM?** Start with the built-in Planner and native **Advise**.
-You can monitor and plan without installing any automation. In **Plan**, tap
+You can monitor and plan without installing any automation. In **Today → Details → Hour by hour**, tap
 the function name, or use **Hot water → Open Control**. Choose the function,
 save its advice preferences and verify the effective mode. Existing automation
 details appear only for linked installations. If a function
@@ -192,8 +191,8 @@ flowchart TD
 Start in **Planner & Control → Control** as a Home Assistant administrator.
 The [function list](images/control/guide/en-functions.png) separates the
 requested mode from the effective mode. The adapter line indicates whether
-DCM has active control. Use **More info** or the advice counter
-to check the last decision and available evidence. Open **View settings**
+DCM has active control. Press a function
+to check the last decision and available evidence, and see
 for the matching controls and feedback on this pump.
 Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.
 Refresh the profile to see the target and feedback. Confirm **Authorize

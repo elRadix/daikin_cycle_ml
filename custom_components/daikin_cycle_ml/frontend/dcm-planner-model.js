@@ -475,7 +475,7 @@
     const T = P.i18n[lang] || P.i18n.en;
     const ids = resolveEntities(hass, config);
     const st = ids.plan && hass.states[ids.plan];
-    const m = { lang, T, ids, title: (config && config.title) || T.title, customTitle: config?.title, tabs: ["today", "plan"], notes: [], hass };
+    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "plan"], notes: [], hass };
     m.settingsAvailable = scopedSettings(hass, ids);
     m.hhmm = clock(hass, lang);
     m.cash = money(hass, lang);

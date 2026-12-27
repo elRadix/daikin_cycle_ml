@@ -244,7 +244,12 @@
   function header(m) {
     const T = m.T, L = P.words(m.lang), esc = P.model.esc, native = nativePresentation(m);
     const label = { act: L.act, ask: L.ask, advise: L.advise, off: L.off }[native.mode] || L.unknown, tone = P.look.TONE[native.mode] || "n";
-    return `<div class="dp-hd control-head"><b class="ht">${esc(m.customTitle || L.title)}</b>`
+    /* same header as the other native cards: icon, name, "Daikin Cycle ML · model", state, settings */
+    const row = m.hass?.states?.[m.ids.cycle_state], dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
+    const model = m.hass?.devices?.[dev]?.model || row?.attributes?.configured_model;
+    const sub = ["Daikin Cycle ML", typeof model === "string" ? model.trim() : ""].filter(Boolean).join(" · ");
+    return `<div class="dp-hd head"><div class="ic" aria-hidden="true">${P.look.icon("cal", "currentColor", 22)}</div>`
+      + `<div class="hm"><div class="ht">${esc(m.title)}</div><div class="hs">${esc(sub)}</div></div>`
       + (m.status === "ok" ? P.look.pill(label, tone, ` data-planner-native-mode="${native.mode}" title="${esc(native.label)}"`) : "")
       + (m.status === "ok" || m.settingsAvailable ? `<button type="button" class="dp-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${P.look.icon("gear", "currentColor", 22)}</button>` : "") + `</div>`;
   }

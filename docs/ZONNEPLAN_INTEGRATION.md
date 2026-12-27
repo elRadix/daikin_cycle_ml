@@ -116,11 +116,11 @@ source inventory and the “Alleen advies” footer: no asset is controlled.
   entity names for your linked devices. It also distinguishes estimated
   return compensation from retail import rates and measured PV from
   forecast PV.
-- **Today → Planner health check** shows availability, gaps and learning
+- **Today → Details → Planner health check** shows availability, gaps and learning
   dependencies. If the learned house or hot-water model is not ready, the
   missing estimates are not shown as zero. Weather and tariff data can
   still be visible while learning continues.
-- **Plan → Today / Tomorrow / 24 h** shows the available import-rate bars,
+- **Today → Details → Hour by hour** (Today / Tomorrow / 24 h) shows the available import-rate bars,
   solar forecast (when configured), outdoor temperatures and proposals.
   Select an hour to inspect its evidence. Earlier verified provider quotes
   are faded; earlier rates without matching evidence are not shown.
@@ -230,7 +230,7 @@ single battery that is part of it.
 
 ## Battery tonight
 
-**Planner → Plan → Today → Battery tonight** (below the timeline and
+**Planner → Today → Details → Hour by hour → Battery tonight** (below the timeline and
 action table) is a read-only charging comparison,
 not the battery controls. For a qualified estimate:
 
@@ -281,7 +281,7 @@ per-function consent and safety gates.
 
 If something remains wrong, share the installed DCM and Zonneplan One
 versions, the actual tariff entity's unit, screenshots of **Planner →
-Settings → Zonneplan sources**, **Today → Planner health check**, and the
+Settings → Zonneplan sources**, **Today → Details → Planner health check**, and the
 affected hour in Plan. Use the [DCM diagnostic instructions](DIAGNOSTICS.md)
 without sharing credentials, account identifiers, addresses or private
 billing information.

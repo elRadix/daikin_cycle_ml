@@ -1,11 +1,31 @@
 # Planner & Control — native card
 
+One card with one simple look per tab. The first look answers what your heat
+pump does now, what comes next and whether you have to do something. Details
+wait behind a line that you can open.
+
+| Tab | What you see first | One press further |
+|---|---|---|
+| **Today** | What the heat pump does now, the day from 0 to 24 h with sun and runs, and the coming moments. **Tomorrow** switches the day. | **Details: weather, cost and use** with the weather, the cost, the reasons, the hour picker and the data in use. |
+| **Hot water** | How much hot water there is, when the next run starts and the week of runs. | The temperature in the tank, the use of today, the learning report and the best time. |
+| **Savings** | The measured cost of this week, month or year, and what DCM saved. | The cost per function and how it was measured. |
+| **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
+| **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
+
+The gear opens **Settings**. The coloured label next to the title says who
+controls the heat pump.
+
+**Pause DCM** in *Control*, and **Undo** in the
+*Logbook*, put back what DCM changed. The function then waits (4 hours, hot water 12 hours)
+and continues by itself, or earlier when you press **Let DCM continue**.
+An administrator can press these buttons; other users see the state only.
+
 Use the built-in plan to see what the heat pump did and what to do next.
 You can start without EMHASS and leave equipment control off.
 
 ## First use: check what the Planner knows
 
-- Open **Today → Planner health** to see which sources are available,
+- Open **Today → Details → Data and sources → Planner health** to see which sources are available,
   incomplete, stale or still learning. Expand the overview to see each real source
   and covered period when available; missing data is not zero.
   A registered local `input_number` with a valid temperature unit and value is
@@ -29,7 +49,7 @@ You can start without EMHASS and leave equipment control off.
 - In **Control**, compare the requested and effective mode per function,
   and read the blocking conditions. Advice is read-only, Ask requires
   approval and automatic control remains subject to its own safety gates.
-- In **Plan**, select a time slot to inspect the available decision evidence.
+- In **Today → Details → Hour by hour**, select a time slot to inspect the available decision evidence.
   Forecast validation separates issued predictions from later observations;
   an estimated cost difference is not a measured saving.
 - **Battery tonight** is a read-only comparison. Configure the bank's
@@ -65,21 +85,20 @@ Open a function to check which control and independent reading it needs.
 until the device confirms the return. Quiet Hours uses Home Assistant local
 time and requires its own permission. See the [adapter table](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md#profile-and-gateway-coverage).
 
-![Nine functions with separate mode and next steps](../../../docs/images/control/guide/en-functions.png)
+![Control with the functions that DCM controls and advises](../../../docs/images/control/guide/en-functions.png)
 ![Quiet Hours on a phone with an unverified P1/P2 connection](../../../docs/images/control/guide/en-quiet-hours.png)
 
 Capture new screenshots in English. Test each supported language separately.
-These examples use synthetic data. Light views show an administrator,
-dark views show a read-only user.
+These examples use synthetic data.
 
 | English phone | English phone · dark |
 |---|---|
-| ![Phone admin](../../../docs/images/control/guide/en-360-light.png) | ![Phone read only](../../../docs/images/control/guide/en-360-dark.png) |
+| ![Phone admin](../../../docs/images/control/guide/en-360-light.png) | ![Phone in dark mode](../../../docs/images/control/guide/en-360-dark.png) |
 
 ![Stopping automatic control during a pending return](../../../docs/images/control/guide/en-360-return.png)
 
-![Desktop administrator](../../../docs/images/control/guide/en-1040-light.png)
-![Desktop read only](../../../docs/images/control/guide/en-1040-dark.png)
+![Desktop in light mode](../../../docs/images/control/guide/en-1040-light.png)
+![Desktop in dark mode](../../../docs/images/control/guide/en-1040-dark.png)
 ![Reviewing a missing independent sensor](../../../docs/images/control/guide/connections.png)
 
 </details>
@@ -100,11 +119,12 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 | I want to… | Open |
 |---|---|
-| See the next recommendation | **Today**. Check the selected heat pump if you have several. |
-| Understand the timing | **Plan** → **Today** or **Tomorrow**. Select a slot to compare price, solar and weather. |
-| Check whether the tank heated | **Hot water**. Compare the schedule with observed heating. |
+| See what happens now and next | **Today**. Check the selected heat pump if you have several. |
+| Understand the timing | **Today** → **Details** → **Hour by hour**. Select a slot to compare price, solar and weather. |
+| Check whether the tank heated | **Hot water**. Open the details to compare the schedule with observed heating. |
 | Compare costs and see what happened | **Savings** for measured costs and estimates, **Logbook** for individual recommendations and outcomes. |
 | Change comfort preferences or check inputs | **Settings** using the gear in the header. |
+| Undo a change, or give everything back for a while | **Logbook** → open the change → **Undo**, or **Control** → **Pause DCM**. |
 | See who can change the pump | **Control** → **Control readiness**. [Review a change and its return](../../../docs/CONTROL.md). |
 | Compare an external plan with the meter | **EMHASS** appears after [setup](../../../docs/EMHASS_BRIDGE.md). A broken chain (⛓️‍💥) means the configured connection needs attention. |
 
@@ -119,7 +139,7 @@ like every other time in Planner.
 
 On first use, the Planner offers a short, skippable tour of the available
 tabs (up to seven).
-Choose **Take a tour** in the footer to open it again. Home Assistant
+Choose **Take a tour** under **Settings → Help** to open it again. Home Assistant
 remembers the invitation for the signed-in user on that server, including
 on other devices. If two devices open the Planner for the very first time
 simultaneously, both may show the invitation. The tour does not edit
@@ -151,20 +171,21 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water |
+| Today on a phone | Today on a wide card | Details of Today | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, solar, weather and the hot-water schedule">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water with the tank, the best time, the week and the learned pattern">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run and the last run">](screenshot-hot-water.png) |
 
 | Hot-water week | Best time for hot water | Tank target | Control |
 |---|---|---|---|
-| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and a run being added">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target from the unit's own curve with the buttons to change it">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with a colour for the mode of each function">](screenshot-control.png) |
+| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and a run being added">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target from the unit's own curve with the buttons to change it">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with what DCM controls and where it only advises">](screenshot-control.png) |
 
 | A request on Today | Messages | Logbook |
 |---|---|---|
-| [<img src="screenshot-requests.png" width="200" alt="Request to switch heating off with a timer, Approve and Decline">](screenshot-requests.png) | [<img src="screenshot-messages.png" width="200" alt="Messages section of the Settings tab">](screenshot-messages.png) | [<img src="screenshot-logbook.png" width="200" alt="Logbook with confirmed actions and advice">](screenshot-logbook.png) |
+| [<img src="screenshot-requests.png" width="200" alt="Request to switch heating off with a timer, Approve and Decline">](screenshot-requests.png) | [<img src="screenshot-messages.png" width="200" alt="Settings with the notifications open">](screenshot-messages.png) | [<img src="screenshot-logbook.png" width="200" alt="Logbook with one line per confirmed change">](screenshot-logbook.png) |
 
-These examples come from one real installation (EPRA12EAV3, 230 L tank, solar
-panels, battery, fixed tariff). The request is an example. See also [Today with a fixed
+Today, Hot water, Control, Settings and Logbook show a sample home. The hot-water
+week, the best time, the tank target and the request come from an earlier version with the
+same panels. Also: [Today in dark mode](screenshot-dark.png), [hot water: details](screenshot-hot-water-details.png). See also [Today with a fixed
 tariff and no remaining action (Dutch, synthetic data)](screenshot-fixed-mobile.png).
 
 ---
@@ -180,10 +201,10 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice` (Logbook), `emhass` (when configured), `control` or `settings`; `actions` from 1.x opens Plan |
+| `default_tab` | `today` | `today`, `plan` (the details page of Today), `water` (Hot water), `savings`, `advice` (Logbook), `emhass` (when configured), `control` or `settings`; `actions` from 1.x opens Plan |
 | `title` | Planner & Control | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
-| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
+| `language` | Home Assistant | `en`, `nl`, `fr`, `it`, `de` or `pl` |
 
 ## Actions and messages
 
@@ -212,7 +233,10 @@ For setup, permissions and examples, see the
 
 ## Reading the timeline
 
-Choose **Plan → 24 h** for a fresh rolling window. It starts at the forecast
+The hours are under **Today → Details → Hour by hour**. The choices
+**Today**, **Tomorrow** and **24 h** there are called Plan below.
+
+Choose **24 h** for a fresh rolling window. It starts at the forecast
 update and spans 24 elapsed hours, including across midnight and daylight
 saving changes. Today and Tomorrow remain calendar views. Without current
 data the rolling choice is unavailable.
@@ -319,14 +343,14 @@ in **Settings** or **Configure → Energy**.
 
 ## The tabs
 
-- **Today** starts with the next recommendation or explains why there is no
-  current action. An old plan and missing data are not the same as zero
-  savings. Below it are room temperature, modelled savings, current price, and
+- **Today** starts with what the heat pump does now, the day on one line and the
+  coming moments. An old plan and missing data are not the same as zero
+  savings. **Details** has the room temperature, modelled savings, current price and
   solar. The Savings tab uses the same estimate-availability distinction.
   If whole-house cooldown learning is not ready, the missing model-dependent
   estimates are explained rather than guessed. A fixed rate is shown as one rate, without a bar chart of identical
   prices. Open **Detailed timeline** for measured runs and forecast lanes.
-- **Plan** separates **upcoming recommendations** from **forecast windows**.
+- **Hour by hour** (in the details of Today, earlier the tab Plan) separates **upcoming recommendations** from **forecast windows**.
   Mild weather or sunny hours are opportunities, not commands. Open an action
   to see why it was chosen, the estimated effect on room comfort, and the
   related function. Older recommendations are listed separately.
@@ -457,13 +481,13 @@ in **Settings** or **Configure → Energy**.
   preferences. Review the data sources, input checks, diagnostic export
   and documentation there. The links to Energy and Configure → Energy
   remain. **Re-scan** (administrator) searches for energy inputs again.
-- **Footer badges**: who controls the heat pump, and the
+- **Footer badges** (not on every page): the
   measured saving against your own baseline (*📉 −8 % energy this month*,
   only at medium or high confidence; #639).
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). The screenshot comes from a real installation.
+[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). The screenshot shows a sample home.
 
 ## Request or preview extra hot water
 

@@ -8,7 +8,6 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const W = {
-    title: ["Heat pump", "Warmtepomp", "Pompe à chaleur", "Pompa di calore", "Wärmepumpe", "Pompa ciepła"],
     act: ["Automatic", "Automatisch", "Automatique", "Automatico", "Automatisch", "Automatycznie"],
     ask: ["Asks first", "Vraagt eerst", "Demande d’abord", "Chiede prima", "Fragt zuerst", "Najpierw pyta"],
     advise: ["Advice only", "Alleen advies", "Conseil seul", "Solo consigli", "Nur Rat", "Tylko porady"],

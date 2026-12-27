@@ -182,7 +182,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     result = json.loads(process.stdout)
     for screen in result.values():
         assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
-        assert screen["heading"] == "Warmtepomp"
+        assert screen["heading"] == "Planner & regeling"
         assert screen["tabs"] == ["Vandaag", "Warm water", "Besparing", "Logboek", "Regeling"]
         assert "Alle updates bekijken (2)" in screen["updates"]
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
