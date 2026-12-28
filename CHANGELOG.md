@@ -37,6 +37,7 @@ All notable changes to this project are documented here. The format is based on
 - Planner, Today: a warning when the tank is almost empty, with the time of the next run (#1885).
 - Planner, Hot water: a clear text when "Extra hot water" can not be requested (#1885).
 - Planner and Reports, Savings: the same three lines in both cards, so their figures no longer seem to disagree: by the DCM functions, outside the DCM functions and the whole heat pump, in kWh and money. The Daily summary says that its percentage is about the whole heat pump (#1887).
+- Planner, Savings: the chart shows the saved kWh, stacked per function, per day or month. It showed the electricity cost, not the saving (#1889).
 
 ### Tests
 
@@ -48,6 +49,7 @@ All notable changes to this project are documented here. The format is based on
 - `tests/test_1883_all_savings.py`: less heat for the controlled hours only, the share of each function, one row per function (#1883).
 - `tests/test_1885_show_savings.py`: kWh and amount of all functions, the price fallback and the empty-tank warning (#1885).
 - `tests/test_1887_same_savings.py`: the functions' part in `get_report`, and the same three lines in both cards in six languages (#1887).
+- `tests/test_1889_savings_chart.py`: the series per function on the sensor and the stacked chart per week, month and year (#1889).
 
 ### Changed
 

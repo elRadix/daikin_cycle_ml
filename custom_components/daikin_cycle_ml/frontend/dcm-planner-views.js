@@ -740,6 +740,6 @@
     return (NOTICE_WORDS[lang] || NOTICE_WORDS.en).feature[NOTICE_KEYS.feature.indexOf(id)] || id;
   }
 
-  P.views = { featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, savingsParts, adviceModel, advicePage, notificationRows, noticeItems, adviceItems, potentialModel, details, PERIODS };
+  P.views = { controllerLabel, featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, savingsParts, adviceModel, advicePage, notificationRows, noticeItems, adviceItems, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

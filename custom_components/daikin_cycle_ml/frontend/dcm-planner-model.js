@@ -374,7 +374,8 @@
     const list = Array.isArray(ctl) ? ctl : Object.keys(ctl).map((k) => Object.assign({ id: k }, ctl[k]));
     const rows = {}, plus = (a, b) => (a === null ? b : b === null ? a : a + b);
     list.forEach((c) => {   /* the built-in function and its older blueprint are one row */
-      const name = c.blueprint || c.id || "?", row = rows[name] || (rows[name] = { name, role: c.role || null });
+      const name = c.blueprint || c.id || "?", row = rows[name] || (rows[name] = { name, role: c.role || null, daily: {}, monthly: {} });
+      ["daily", "monthly"].forEach((k) => Object.entries(c[k] || {}).forEach(([d, v]) => { if (num(v) !== null) row[k][d] = (row[k][d] || 0) + v; }));
       ["week", "month", "season", "total"].forEach((k) => {
         const b = c[k] || {}, was = row[k] || { cost: null, kwh: null }, kwh = num(b.kwh_delta);
         const priced = currencyMatches(b, hass) && !(num(b.cost_days) < num(b.days_judged)) ? num(b.cost_delta) : null;
