@@ -108,8 +108,8 @@ integration's own sensors:
 - **Space heating today so far** (with the Heat forecast sensor): recorded
   or inferred space-heating electricity versus the expectation (bar, mark,
   percentage), plus net building heat estimated from water flow × ΔT versus
-  modelled heat demand. The electricity is always shown with the measured part
-  of the day, the heat from 90 % measured on; the percentage needs the full day.
+  modelled heat demand. The electricity is always shown, the heat from 90 % measured
+  on; the percentage needs the full day. Tap to see how much was measured.
   Without a reliable energy separation a value is unavailable, not zero.
   Today's and tomorrow's heating-only electricity and thermal forecasts use
   their own weather horizons. Tap for evidence and coverage details.

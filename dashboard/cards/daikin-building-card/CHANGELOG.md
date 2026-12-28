@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Live: the electricity used today is always shown, with a line below 90 % measured: how much is measured, and that the real use may be higher (#1879).
+- Live: the electricity used today is always shown. How much of the day is measured moved to the explanation behind a tap (#1879).
 
 ## [1.12.14] - Unreleased
 
