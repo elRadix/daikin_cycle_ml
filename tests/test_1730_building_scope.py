@@ -71,11 +71,15 @@ async def test_heating_observations_require_complete_local_day_and_survive_resta
     assert holed["building_heating_so_far_kwh"] == 6. and holed["heating_thermal_so_far_kwh"] == 12.4
     assert holed["heating_electricity_coverage_pct"] == 91. and holed["building_heating_delta_pct"] is None
     c._forecast_totals.update(heat_el_s=elapsed * .89, heat_sh_s=elapsed * .89)
-    assert c.heat_forecast["building_heating_so_far_kwh"] is c.heat_forecast["heating_thermal_so_far_kwh"] is None
+    # #1879: the electricity stays visible with its coverage, only the heat needs 90 %
+    assert c.heat_forecast["building_heating_so_far_kwh"] == 6. and c.heat_forecast["heating_thermal_so_far_kwh"] is None
     c._forecast_totals.update(heat_el_s=elapsed / 2, heat_sh_s=0.)
     partial = c.heat_forecast
-    assert partial["building_heating_so_far_kwh"] is partial["building_heating_delta_pct"] is None
+    assert partial["building_heating_so_far_kwh"] == 6. and partial["building_heating_delta_pct"] is None
+    assert partial["heating_electricity_coverage_pct"] == 50.
     assert partial["heating_thermal_so_far_kwh"] is None and partial["heating_thermal_coverage_pct"] == 0.
+    c._forecast_totals.update(heat_el_s=0.)             # nothing measured is unknown, not zero
+    assert c.heat_forecast["building_heating_so_far_kwh"] is None
     c._forecast_totals.update(heat_el_s=elapsed, heat_sh_s=elapsed, heat_sh_kwh=0., el=3., dhw=2., cooling=1.)
     confirmed_zero = c.heat_forecast
     assert confirmed_zero["building_heating_so_far_kwh"] == confirmed_zero["heating_thermal_so_far_kwh"] == 0.

@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Live: a dash for the electricity used today comes with the reason: how much of the day is measured, and that the value shows from 90 % (#1879).
+- Live: the electricity used today is always shown, with a line below 90 % measured: how much is measured, and that the real use may be higher (#1879).
 
 ## [1.12.14] - Unreleased
 

@@ -132,12 +132,12 @@ def test_building_today_row_in_every_language():
         weather={"tomorrow": {"hours": [(3600.0, -5.0, 50.0)] * 24, "covered_s": 86400.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
     cases["today_weather_only"] = _with_forecast(bl._live("en", emitters="underfloor"), _forecast(
         weather={"rest": {"hours": [(3600.0, -5.0, 50.0)] * 12, "covered_s": 43200.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
-    # #1879: the electricity stays hidden below 90 % measured, and the card says so
-    hidden = _forecast()
-    hidden["attributes"].update(building_heating_so_far_kwh=None, building_heating_delta_pct=None, heating_electricity_coverage_pct=82.4)
-    unknown = {**hidden, "attributes": {**hidden["attributes"], "heating_electricity_coverage_pct": None}}
-    cases |= {f"hidden_{lang}": _with_forecast(bl._live(lang, emitters="underfloor"), hidden) for lang in LANGS}
-    cases["hidden_unknown"] = _with_forecast(bl._live("en", emitters="underfloor"), unknown)
+    # #1879: below 90 % measured the electricity stays visible and the card says so
+    low = _forecast()
+    low["attributes"].update(building_heating_delta_pct=None, heating_thermal_so_far_kwh=40.4, heating_thermal_coverage_pct=97.3, heating_electricity_coverage_pct=82.4)
+    unknown = {**low, "attributes": {**low["attributes"], "building_heating_so_far_kwh": None}}
+    cases |= {f"low_{lang}": _with_forecast(bl._live(lang, emitters="underfloor"), low) for lang in LANGS}
+    cases["unknown"] = _with_forecast(bl._live("en", emitters="underfloor"), unknown)
     cases["none"] = _with_forecast(bl._live("en", emitters="underfloor"), None)
     cases["learning"] = bl._live("en", emitters="underfloor")       # the fixture's own state: still learning
     proc = subprocess.run(["node", "-e", bl.RUNNER], capture_output=True, text=True, timeout=120, check=False,
@@ -155,9 +155,10 @@ def test_building_today_row_in_every_language():
         assert t["t_thermal"] in txt and "8,1 kWh" not in txt and "8.1 kWh" not in txt
         pop = c["pops"]["today"]
         assert t["src_persistence"] in pop and "{" not in pop
-        assert t["t_el_wait"].split("{p}")[0] not in txt
-        assert t["t_el_wait"].replace("{p}", "82") in _text(out["cases"][f"hidden_{lang}"]["html"])
-    assert "shown from 90" not in out["cases"]["hidden_unknown"]["html"]
+        part = _text(out["cases"][f"low_{lang}"]["html"])
+        assert t["t_el_part"].replace("{p}", "93") not in txt and t["t_el_part"].replace("{p}", "82") in part
+        assert ("22,1" in part or "22.1" in part) and t["t_cov"].replace("{p}", "97") in part
+    assert "real use may be higher" not in out["cases"]["unknown"]["html"]
     assert out["T"]["en"]["src_forecast"] in out["cases"]["weather"]["pops"]["today"]
     assert out["T"]["en"]["src_persistence"] in out["cases"]["today_weather_only"]["pops"]["today"]
     for name in ("none", "learning"):
