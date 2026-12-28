@@ -342,10 +342,14 @@ async def test_savings_distinguishes_measured_cost_from_unverified_savings(
     attrs.update(actions=[], next=None)
     stale = _copy(base)
     stale["states"][plan]["attributes"]["ts"] -= 86400
-    out = card._node({"fresh": {**base, "lang": "en"}, "stale": {**stale, "lang": "en", "clock": attrs["ts"]}})
+    bare = _copy(base)
+    bare["states"][saved_id]["attributes"]["controllers"] = {}
+    out = card._node({"fresh": {**base, "lang": "en"}, "bare": {**bare, "lang": "en"}, "stale": {**stale, "lang": "en", "clock": attrs["ts"]}})
+    none = card._text(out["cases"]["bare"]["html"]["savings"])
+    assert none.index("€54.38") < none.index("Savings not established yet") and "No comparable days available." in none
     fresh = card._text(out["cases"]["fresh"]["html"]["savings"])
-    assert fresh.index("€54.38") < fresh.index("Savings not established yet") < fresh.index("Keep the current heating schedule")
-    assert "12 days with price data" in fresh and "No comparable days available." in fresh
+    assert fresh.index("€54.38") < fresh.rindex("All functions together") < fresh.index("Keep the current heating schedule")
+    assert "12 days with price data" in fresh and "No comparable days available." not in fresh   # #1885: the functions have figures
     assert "Estimated to cost €0.10 more." in fresh and "€-0.10" not in fresh
     assert "Water Temperature Comfort Trim" in fresh and "damped_lwt_comfort_trim" not in fresh
     expired = card._text(out["cases"]["stale"]["html"]["savings"])
