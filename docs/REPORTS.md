@@ -410,8 +410,10 @@ The daily differences give the confidence:
 | `no_difference` | The difference is inside twice the standard error of the daily differences |
 | `measured` | Confidence `high` (28 days or more, over three standard errors), `medium` (14 days or more) or `low` |
 
-A figure is shown (`shown: true`) only when it is measured with medium or
-high confidence. Days with a function in control (`blueprint` in the data),
+`shown: true` means measured with medium or high confidence. The cards always
+show the kWh, with how certain it is; the badge in the footer and the state of
+the `savings` sensor wait for `shown`
+([#1885](https://github.com/elRadix/daikin_cycle_ml/issues/1885)). Days with a function in control (`blueprint` in the data),
 mixed days and days without control (`manual` in the data) are counted apart
 (`control_days`). A day counts as controlled when an authorised Planner
 function was on Automatic, or an older blueprint automation reported, for at
@@ -426,7 +428,11 @@ reason; the baseline and the total since it come from the `savings` sensor.
 **Per function** (Planner, Savings tab): each function on Automatic, built-in
 or blueprint, gets its share of the day. A hot-water function gets the
 hot-water part, a heating function the rest. Heating functions that ran on
-the same day share it equally.
+the same day share it equally. "What DCM saves" is the sum of the list; a year
+is the total since the baseline. The amount comes from the price of each day.
+When a day has no proven price it is kWh × the average price you paid in that
+period. The last 14 days are worked out again at every refresh; older days once,
+when an update changes the formula.
 
 ### 9.4 Limits
 

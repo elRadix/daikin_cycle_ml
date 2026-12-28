@@ -104,11 +104,22 @@
       + late + (tomorrow ? `<p class="dp-note">${E(L.room_decides)}</p>` : "") + K.more('data-tab="plan"', L.more_day);
   }
 
+  /* Too cold for a shower, at the top of the tank as well (#1885). While it heats, the page says so already. */
+  const EMPTY_C = 35;
+  function emptyTank(m) {
+    const L = P.words(m.lang), c = m.waterComfort, next = c?.normal;
+    if (!m.tabs.includes("water") || !fin(c?.tankC) || m.today.live.mode === 3 || c.heating) return "";
+    if (Math.max(c.tankC, c.secondProbe?.current ? c.secondProbe.celsius : c.tankC) >= EMPTY_C) return "";
+    const ahead = next && next.start - m.tl.end, when = next && (ahead < 0 ? m.hhmm(next.start) : ahead < 86400 ? F(L.tomorrow_at, { t: m.hhmm(next.start) }) : next.time);
+    return [L.tank_empty, next ? F(L.tank_next, { t: when }) : ""].filter(Boolean).join(" ");
+  }
+
   /* Only what the owner has to know now; everything else is on the details page. */
   function warnings(m) {
     const L = P.words(m.lang), note = (text, attrs = "") => `<div class="note warn"${attrs}>${E(text)}</div>`;
     const first = m.notes.find((n) => n.cls === "warn");
     return `<div class="dp-warn">` + (m.powerLimitBlocked ? note(m.T.powerLimitWarning, " data-power-limit-warning") : first ? note(first.text) : "")
+      + (emptyTank(m) ? note(emptyTank(m), " data-tank-empty") : "")
       + (m.today.stale ? note(L.stale, " data-plan-stale") : "") + "</div>";
   }
 
@@ -151,6 +162,6 @@
         + (context ? `<div class="planner-context" data-planner-context>${context}</div>` : "")));
   }
 
-  P.day = { today, details, strip, events, planEnds };
+  P.day = { today, details, strip, events, planEnds, emptyTank };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

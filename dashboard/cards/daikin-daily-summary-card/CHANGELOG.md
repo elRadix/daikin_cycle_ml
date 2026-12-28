@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.8] - Unreleased
+
+### Changed
+
+- The saving of this month is always shown, with ≈ while it is still uncertain (#1885).
+
 ## [1.9.7] - Unreleased
 
 ### Fixed

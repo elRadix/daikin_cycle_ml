@@ -103,16 +103,18 @@ async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
                                   | {"before": _case("en", r, r["before"]), "bare": _case("en", r, r["before"], sensor=False),
                                      "day": _case("en", r, r["day"])})
     en = _text(out["cases"]["en"]["savings"])
-    assert "No measurable difference with your baseline over 12 days." in en
+    pct, kwh = abs(sav["saved_pct"]), abs(sav["saved_kwh"])                 # #1885: always the estimate, with its certainty
+    less = sav["saved_kwh"] >= 0
+    assert f"{kwh:.1f} kWh ({pct:.1f} %) {'less' if less else 'more'} electricity than expected for this weather (low confidence)." in en
     assert "Baseline: your own history" in en and "frozen on Nov 19" in en   # #1566 (was Nov 22, 9 days)
-    assert "Saved" not in en.replace("Saved per day", "")                  # no kWh figure when not measured
+    assert "Saved" in en.replace("Saved per day", "")
     assert "Expected electricity" in en and "Electricity used" in en and "Days judged: 0 with a function in control" in en
     assert "Days not judged" not in en                   # #698 merge: 27 Nov (-2.2 °C) is in range now
     assert "Saved per day and in total (kWh)" in out["cases"]["en"]["savings"]
     assert 'data-sv="no_difference"' in out["cases"]["en"]["savings"]
-    assert "Geen meetbaar verschil met je basislijn over 12 dagen." in _text(out["cases"]["nl"]["savings"])
-    assert "Aucun écart mesurable avec votre référence sur 12 jours." in _text(out["cases"]["fr"]["savings"])
-    assert "Nessuna differenza misurabile con il riferimento in 12 giorni." in _text(out["cases"]["it"]["savings"])
+    assert "(lage zekerheid)." in _text(out["cases"]["nl"]["savings"])
+    assert "(confiance faible)." in _text(out["cases"]["fr"]["savings"])
+    assert "(affidabilità bassa)." in _text(out["cases"]["it"]["savings"])
     for lang, word in (("en", "Savings"), ("nl", "Besparing"), ("fr", "Économies"), ("it", "Risparmio")):
         assert 'data-tab="savings"' in out["cases"][lang]["savings"] and word in _text(out["cases"][lang]["savings"])
     # days before the freeze day there is no savings block; the baseline still shows
@@ -312,8 +314,7 @@ async def test_daily_summary_today_line(hass: HomeAssistant) -> None:
     word = "less" if last["saved_pct"] >= 0 else "more"
     sign = "−" if last["saved_pct"] >= 0 else "+"
     assert f"Against your baseline: yesterday {sign}{abs(last['saved_pct']):.1f} % ({abs(last['saved_kwh']):.1f} kWh {word})" in en, en
-    tail = (f"this month −{abs(month['saved_pct']):.1f} %" if month["shown"] else
-            {"no_difference": "this month no measurable difference", "collecting": "this month still collecting"}[month["status"]])
+    tail = f"this month {'' if month['shown'] else '≈ '}{'−' if month['saved_pct'] >= 0 else '+'}{abs(month['saved_pct']):.1f} %"   # #1885
     assert tail in en
     assert "Tegen je basislijn: gisteren" in _text(html["nl"]) and "Par rapport à votre référence : hier" in _text(html["fr"])
     assert "Rispetto al riferimento: ieri" in _text(html["it"])

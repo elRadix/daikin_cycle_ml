@@ -212,7 +212,7 @@
     return `<h4>${P.model.esc(T.sv_head)}</h4><div class="tw"><table><tr><th>${P.model.esc(T.sv_cols.name)}</th>`
       + cols.map((c) => `<th class="r">${P.model.esc(T.sv_cols[c])}</th>`).join("") + `</tr>`
       + m.savings.map((r) => `<tr><td>${P.model.esc(label(r))}</td>` + cols.map((c) => `<td class="r${r[c].cost !== null && r[c].cost < 0 ? " neg" : ""}">`
-        + `${P.model.esc(r.fmt(r[c]))}${r[c].kwh !== null ? `<br><small>${P.model.esc(P.model.fmt(r[c].kwh, 1, m.lang))} ${T.sv_kwh}</small>` : ""}</td>`).join("") + `</tr>`).join("")
+        + `${P.model.esc(r.fmt(r[c]))}${r[c].kwh !== null ? `${r[c].cost !== null ? "<br>" : ""}<small>${P.model.esc(P.model.fmt(r[c].kwh, 1, m.lang))} ${T.sv_kwh}</small>` : ""}</td>`).join("") + `</tr>`).join("")
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 

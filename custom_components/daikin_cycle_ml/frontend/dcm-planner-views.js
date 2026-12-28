@@ -606,15 +606,19 @@
 
   /* ---------- Savings ---------- */
 
-  /* The measured kWh against the owner's own earlier days: the only comparison a price without cheap hours has. */
+  /* The kWh against the owner's own earlier days, always shown (#1885): all functions together, or the whole
+     period when no function is listed. */
   function energySaving(m, sp) {
     const M = P.model, L = P.words(m.lang), a = m.hass?.states?.[m.ids?.savings]?.attributes, row = a?.periods?.[sp === "year" ? "since_freeze" : sp];
     // "Since the start" is this year's figure only when the comparison started this year.
-    const per = sp === "year" && String(a?.baseline?.freeze_day).slice(0, 4) !== String(a?.periods?.month?.key).slice(0, 4) ? null : row, days = M.num(per?.days), kwh = M.num(per?.saved_kwh);
-    if (!days || kwh === null) return null;
-    const v = M.fmt(Math.abs(kwh), 0, m.lang) + " kWh";
-    return { title: per.shown === true ? M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v }) : per.status === "no_difference" ? L.saves_same : L.saves_none,
-      sub: M.fill(L.saves_kwh_how, { n: days }), good: per.shown === true && kwh >= 0 };
+    const per = sp === "year" && String(a?.baseline?.freeze_day).slice(0, 4) !== String(a?.periods?.month?.key).slice(0, 4) ? null : row, days = M.num(per?.days);
+    const listed = sp === "year" ? [] : m.savings.map((r) => r[sp]).filter((r) => r.kwh !== null), sum = (key) => listed.reduce((t, r) => t + r[key], 0);
+    const kwh = listed.length ? sum("kwh") : days ? M.num(per.saved_kwh) : null;
+    if (kwh === null) return null;
+    const price = M.num(M.measuredTariff(m.hass, m.ids)?.periods?.[sp]?.price_paid);
+    const cost = !listed.length ? (price === null ? null : kwh * price) : listed.every((r) => r.cost !== null) ? sum("cost") : null;
+    return { title: M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v: M.fmt(Math.abs(kwh), 1, m.lang) + " kWh" }) + (cost === null ? "" : " · " + m.cash(Math.abs(cost))),
+      sub: [listed.length ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }), per?.shown === true ? "" : L.saves_unsure].filter(Boolean).join(" "), good: kwh >= 0 };
   }
 
   function savingsModel(m, a, ui) {

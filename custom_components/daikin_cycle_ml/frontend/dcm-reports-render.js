@@ -329,7 +329,7 @@
   }
 
   /* #639: savings against the frozen baseline of the user's own history;
-     a kWh figure only when measured with medium or high confidence */
+     the kWh is always shown, with how certain it is (#1885) */
   function savings(m, f) {
     const T = m.T, S = T.sv, E = P.model.esc, fill = P.model.fill, sv = m.sv, p = sv.period, b = sv.base;
     const day = (k) => (k ? P.charts.dayLabel(k, "day", m.lang) : "");
@@ -338,14 +338,12 @@
     if (!p) return h + (b ? "" : `<div class="note" data-sv="none">${E(S.none)}</div>`) + heatSource(m, f) + `<div class="muted">${E(S.note)}</div>`;
     const kwh = (v) => f(Math.abs(v), 1), pct = (v) => f(Math.abs(v), 1);
     let head;
-    if (p.status === "collecting") head = fill(S.collecting, { n: p.days });
-    else if (p.status === "no_difference") head = fill(S.no_difference, { n: p.days });
-    else if (!p.shown) head = fill(S.low, { n: p.days });
+    if (!p.days || !Number.isFinite(p.saved_kwh)) head = S.collecting;
     else head = fill(p.saved_kwh >= 0 ? S.less : S.more, { kwh: kwh(p.saved_kwh), pct: pct(p.saved_pct || 0), conf: S.conf[p.confidence] });
     h += `<div class="note" data-sv="${E(p.shown ? "shown" : p.status)}">${E(head)}</div>`;
     const kv = (label, v, dec, u) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`);
     h += `<div class="kvs">` + kv(S.expected, p.el_expected_kwh, 1, T.kwh) + kv(S.used, p.el_kwh, 1, T.kwh)
-      + (p.shown ? kv(S.saved, p.saved_kwh, 1, T.kwh) : "") + kv(S.cop, p.cop, 2, "") + kv(S.cop_base, p.cop_base, 2, "")
+      + kv(S.saved, p.saved_kwh, 1, T.kwh) + kv(S.cop, p.cop, 2, "") + kv(S.cop_base, p.cop_base, 2, "")
       + kv(S.starts, p.starts_avoided, 0, "") + kv(S.buh, p.buh_avoided_min, 0, T.min) + kv(S.room, p.less_heat_kwh, 1, T.kwh) + `</div>`;
     const cd = p.control_days || {};
     if (p.days) h += `<div class="muted">${E(fill(S.control, { b: cd.blueprint || 0, mx: cd.mixed || 0, mn: cd.manual || 0 }))}</div>`;
@@ -371,7 +369,7 @@
     const g = m.so && m.so.period;           /* #641: the green part of the same days */
     if (g && g.green_pct !== null && g.green_pct !== undefined) h += `<div class="muted" data-sv="green">${E(fill(T.so.sv_green, { p: f(g.green_pct, 0), kwh: f(g.green_kwh, 1) }))}</div>`;
     const si = sv.since;
-    if (si && si.shown) h += `<div class="muted">${E(fill(S.since, { kwh: (si.saved_kwh >= 0 ? "−" : "+") + kwh(si.saved_kwh), pct: pct(si.saved_pct || 0), n: si.days }))}</div>`;
+    if (si && si.days && Number.isFinite(si.saved_kwh)) h += `<div class="muted">${E(fill(S.since, { kwh: (si.saved_kwh >= 0 ? "−" : "+") + kwh(si.saved_kwh), pct: pct(si.saved_pct || 0), n: si.days }))}</div>`;
     return h + heatSource(m, f) + `<div class="muted">${E(S.note)}</div>`;
   }
 

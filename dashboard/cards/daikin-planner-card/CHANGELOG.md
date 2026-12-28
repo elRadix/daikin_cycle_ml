@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.64.6] - Unreleased
+
+### Changed
+
+- Savings: "What DCM saves" always shows the saved kWh of all functions together, with the amount. It said "No clear difference yet" until the difference was large (#1885).
+- Savings, "Per function": each function has an amount as well: the ledger's, or kWh × the average price you paid. The short line names every function, and a missing amount leaves no loose dash (#1885).
+
+### Fixed
+
+- Today warns when the tank is almost empty, with the time of the next run (#1885).
+- Hot water: the text at a blocked "Extra hot water" button says which setting it needs and where to start a run now (#1885).
+
 ## [2.64.5] - Unreleased
 
 ### Changed

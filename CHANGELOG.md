@@ -32,6 +32,10 @@ All notable changes to this project are documented here. The format is based on
   was the plain mean of the samples and could differ from the kWh next to it. Hybrids keep the mean without the boiler (#1881).
 - Card settings list only rules with a name and show no "default null"; Building says "19 % below" instead of "-19 % below"
   and leaves out an unknown solar gain (#1881).
+- Savings per function: days older than 14 days are worked out once more with the current formula, at their own price. They kept
+  the old figure without the heat that was not needed (#1885).
+- Planner, Today: a warning when the tank is almost empty, with the time of the next run (#1885).
+- Planner, Hot water: a clear text when "Extra hot water" can not be requested (#1885).
 
 ### Tests
 
@@ -41,11 +45,14 @@ All notable changes to this project are documented here. The format is based on
 - `tests/test_1873_advice_conflicts.py`: curve texts against the target and the unit's curve in six languages, emitters, pauses with the pump running (#1873).
 - `tests/test_1875_dcm_acts.py`: no task while DCM controls the room, in six languages; the room sensor at startup; pulses and defrosts (#1875).
 - `tests/test_1883_all_savings.py`: less heat for the controlled hours only, the share of each function, one row per function (#1883).
+- `tests/test_1885_show_savings.py`: kWh and amount of all functions, the price fallback and the empty-tank warning (#1885).
 
 ### Changed
 
 - Savings count less heat too: electricity not needed because the room stays cooler while DCM controls the heating. It is an estimate with its own line in Reports; a warmer room counts against it (#1883).
 - Planner, Savings, "Per function": the built-in functions on Automatic get their own share, hot water and heating apart. Only older blueprint automations were listed (#1883).
+- Savings always show the estimate: kWh and amount of all functions together in the Planner, kWh with its certainty in
+  Reports and Daily Summary. The cards said "No clear difference yet" (#1885).
 
 ## [2.0.0-beta.18] - 2026-12-28
 

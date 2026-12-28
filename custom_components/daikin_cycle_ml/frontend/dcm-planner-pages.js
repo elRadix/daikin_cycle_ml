@@ -86,8 +86,9 @@
       + (ms ? `<div class="dp-hero" data-savings-total><small>${E(L.measured_el)}</small><b>${E(part ? kwh(ms.kwhAll) : whole(ms.cost))}</b>${part ? `<small>${E(F(L.cost_part, { n: ms.days, d: ms.daysAll, v: whole(ms.cost), kwh: kwh(ms.kwh) }))}</small>` : ms.kwh === null ? "" : `<span>${E(kwh(ms.kwh))}</span>`}</div>` : `<p class="dp-note">${E(S.no_cost)}</p>`)
       + bars(m) + `<h3 class="dp-h">${E(L.dcm_saves)}</h3>`
       + K.hero("ok", (said ? ms.saved >= 0 : sv.energy?.good) ? K.C.ok : "#5f6670", said ? F(ms.saved >= 0 ? L.saves_when : L.saves_more, { v: whole(ms.saved), t: L["when_" + sv.sp] }) : sv.energy?.title || L.saves_none,
-        said ? F(L.saves_how, { n: ms.compared }) : sv.energy?.sub || S.no_comparison) + `<div class="dp-gap"></div>`
-      + K.fold(m, "function", L.f_function, parts.ledger.slice(0, 2).map(([name, v]) => name + " " + v).join(" · ") || L.f_function_none, K.old(parts.functions))
+        said ? F(L.saves_how, { n: ms.compared }) : sv.energy?.sub || S.no_comparison)
+      + (said && sv.energy ? `<p class="dp-note">${E(sv.energy.title + ". " + sv.energy.sub)}</p>` : "") + `<div class="dp-gap"></div>`
+      + K.fold(m, "function", L.f_function, parts.ledger.map(([name, v]) => name + " " + v).join(" · ") || L.f_function_none, K.old(parts.functions))
       + K.fold(m, "how", L.f_how, L.f_how_s, K.old(parts.how), !ms);
   }
 

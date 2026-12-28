@@ -333,7 +333,8 @@ errors remain unavailable until enough paired predictions have been scored.
 every 6 h): electricity saved this month against your own frozen baseline,
 at the same weather ([Reports §9](REPORTS.md#9-savings)). Unknown while
 the figure is collecting data, shows no measurable difference or has low
-confidence: a number is only shown when it is measured.
+confidence. The cards show the estimate from the attributes in that case, with
+how certain it is.
 
 | Attribute | Meaning |
 |---|---|
