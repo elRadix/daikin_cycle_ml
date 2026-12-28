@@ -50,7 +50,9 @@ def test_texts_follow_the_data():
     got = _texts(fixture)
     assert "25 december: € 2,14" in got["nl.plan"].replace("\xa0", " ") and "Gisteren €" not in got["nl.plan"].replace("\xa0", " ")
     assert "2 verbonden" in got["nl.settings"] and "Alleen metingen" not in got["nl.settings"]
-    assert "Nog geen duidelijk verschil" in got["nl.savings"] and "Vergeleken dagen: 21" in got["nl.savings"]
+    # #1885: the estimate is always shown, with the amount at the price paid (8.9 × 0.2547)
+    assert "Ongeveer 8,9 kWh meer stroom · € 2,27" in got["nl.savings"].replace("\xa0", " ") and "Vergeleken dagen: 21" in got["nl.savings"]
+    assert "kan nog schuiven" in got["nl.savings"]
     assert "Geen vergelijkbare dagen" not in got["nl.savings"]
 
     # a proven difference is named, more or less; a rejected figure is not
@@ -58,12 +60,12 @@ def test_texts_follow_the_data():
     clear["states"][SAVED]["attributes"]["periods"]["month"] = {**MONTH, "status": "measured", "shown": True, "saved_kwh": 31.6}
     clear["states"][CONTROL]["attributes"]["native_control"].update(function_backends={}, function_connections={})
     got = _texts(clear)
-    assert "About 32 kWh less electricity" in got["en.savings"]
+    assert "About 31.6 kWh less electricity" in got["en.savings"] and "can shift" not in got["en.savings"]
     assert "Readings only" in got["en.settings"]
 
     more = copy.deepcopy(clear)
     more["states"][SAVED]["attributes"]["periods"]["month"]["saved_kwh"] = -31.6
-    assert "About 32 kWh more electricity" in _texts(more)["en.savings"]
+    assert "About 31.6 kWh more electricity" in _texts(more)["en.savings"]
     # #1855: the electricity of the whole period, and the days the cost covers
     part = copy.deepcopy(fixture)
     part["states"][COST]["attributes"]["tariff"]["periods"]["month"].update(kwh_all=408.9, days_all=25)

@@ -368,15 +368,18 @@
       && (!evidence.currency_status || evidence.currency_status === "confirmed");
   }
 
-  function savingsRows(attrs, hass) {
+  /* An amount comes from the ledger when every judged day has a price; else it is kWh × the average price paid (#1885). */
+  function savingsRows(attrs, hass, prices = {}) {
     const ctl = (attrs && attrs.controllers) || {};
     const list = Array.isArray(ctl) ? ctl : Object.keys(ctl).map((k) => Object.assign({ id: k }, ctl[k]));
     const rows = {}, plus = (a, b) => (a === null ? b : b === null ? a : a + b);
     list.forEach((c) => {   /* the built-in function and its older blueprint are one row */
       const name = c.blueprint || c.id || "?", row = rows[name] || (rows[name] = { name, role: c.role || null });
       ["week", "month", "season", "total"].forEach((k) => {
-        const b = c[k] || {}, was = row[k] || { cost: null, kwh: null };
-        row[k] = { cost: plus(was.cost, currencyMatches(b, hass) ? num(b.cost_delta) : null), kwh: plus(was.kwh, num(b.kwh_delta)) };
+        const b = c[k] || {}, was = row[k] || { cost: null, kwh: null }, kwh = num(b.kwh_delta);
+        const priced = currencyMatches(b, hass) && !(num(b.cost_days) < num(b.days_judged)) ? num(b.cost_delta) : null;
+        const price = num((prices[k] || prices.year || prices.month)?.price_paid);
+        row[k] = { cost: plus(was.cost, priced ?? (kwh === null || price === null ? null : kwh * price)), kwh: plus(was.kwh, kwh) };
       });
     });
     return Object.values(rows);
@@ -510,7 +513,7 @@
     if (num(a.start) === null || num(a.end) === null) return notReady(m, "waiting", config, ui);
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];
-    const rows = savingsRows(sv && sv.attributes, hass);
+    const rows = savingsRows(sv && sv.attributes, hass, measuredTariff(hass, ids)?.periods);
     const tl = timeline(a);
     m.tl = tl;
     /* #652 ph3: the Hot water tab, only while a tank reports */
@@ -582,7 +585,7 @@
     }
     m.narrow = !!(ui && ui.narrow);
     m.hour = ui && ui.hour !== undefined && ui.hour !== null ? hourView(tl, ui.hour, a, T, hhmm, cash, lang) : null;
-    m.savings = rows.map((r) => Object.assign(r, { fmt: (b) => (b.cost === null ? T.none : cash(b.cost)) }));
+    m.savings = rows.map((r) => Object.assign(r, { fmt: (b) => (b.cost === null ? b.kwh === null ? T.none : "" : cash(b.cost)) }));
     m.cash = cash;
     m.day = a.day;
     m.hhmm = hhmm;

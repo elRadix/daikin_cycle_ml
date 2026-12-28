@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.21] - Unreleased
+
+### Changed
+
+- Savings always shows the saved kWh, with how certain it is. It said "No measurable difference" or "Collecting" before (#1885).
+
 ## [1.9.20] - Unreleased
 
 ### Changed
