@@ -434,6 +434,18 @@ When a day has no proven price it is kWh × the average price you paid in that
 period. The last 14 days are worked out again at every refresh; older days once,
 when an update changes the formula.
 
+**Three lines that add up** (Planner and Reports, Savings tab) ([#1887](https://github.com/elRadix/daikin_cycle_ml/issues/1887)):
+
+| Line | What it counts |
+|---|---|
+| By the DCM functions | The sum of the functions on Automatic |
+| Outside the DCM functions | The rest: days and hot water that DCM did not control. A minus means more electricity than expected |
+| Whole heat pump | The two together: the period's `saved_kwh` |
+
+`get_report` returns the first line as `data.savings.functions` (`kwh`, and
+`price_paid`: the average price you paid in that period, empty without a proven
+price). The Daily summary's percentage is about the whole heat pump.
+
 ### 9.4 Limits
 
 - A room that is cooler because you lowered the target yourself counts as a

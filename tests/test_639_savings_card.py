@@ -313,12 +313,12 @@ async def test_daily_summary_today_line(hass: HomeAssistant) -> None:
     en = _text(html["en"])
     word = "less" if last["saved_pct"] >= 0 else "more"
     sign = "−" if last["saved_pct"] >= 0 else "+"
-    assert f"Against your baseline: yesterday {sign}{abs(last['saved_pct']):.1f} % ({abs(last['saved_kwh']):.1f} kWh {word})" in en, en
+    assert f"Whole heat pump against your baseline: yesterday {sign}{abs(last['saved_pct']):.1f} % ({abs(last['saved_kwh']):.1f} kWh {word})" in en, en
     tail = f"this month {'' if month['shown'] else '≈ '}{'−' if month['saved_pct'] >= 0 else '+'}{abs(month['saved_pct']):.1f} %"   # #1885
     assert tail in en
-    assert "Tegen je basislijn: gisteren" in _text(html["nl"]) and "Par rapport à votre référence : hier" in _text(html["fr"])
+    assert "Hele warmtepomp tegen je basislijn: gisteren" in _text(html["nl"]) and "Pompe à chaleur entière, par rapport à votre référence : hier" in _text(html["fr"])
     assert "Rispetto al riferimento: ieri" in _text(html["it"])
-    assert "Against your baseline: yesterday" not in _text(html["dated"]) and "Against your baseline:" in _text(html["dated"])
+    assert "Whole heat pump against your baseline: yesterday" not in _text(html["dated"]) and "Against your baseline:" in _text(html["dated"])
     assert "data-sv-today" not in html["none"] and "data-sv-today" not in html["nobase"]
     if _playwright():
         await asyncio.to_thread(_daily_chromium, case("en", attrs), case("nl", attrs))

@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.64.7] - Unreleased
+
+### Changed
+
+- Savings: three lines that add up: by the DCM functions, outside the DCM functions and the whole heat pump. Reports shows the same three (#1887).
+- Savings, Year: the saving and the list per function cover the whole comparison; it showed the whole heat pump only (#1887).
+
 ## [2.64.6] - Unreleased
 
 ### Changed

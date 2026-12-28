@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.9] - Unreleased
+
+### Changed
+
+- Today: the line against your baseline says that it is about the whole heat pump (#1887).
+
 ## [1.9.8] - Unreleased
 
 ### Changed
