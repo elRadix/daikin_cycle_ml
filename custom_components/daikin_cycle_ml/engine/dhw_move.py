@@ -137,6 +137,18 @@ def moved(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: st
     return {mode: out}, None, info
 
 
+def shift(before: Any, after: Any, weekday: str) -> tuple[int, int] | None:
+    """(usual second, moved second) of the block that differs between two schedules on ``weekday``."""
+    for mode, body in before.items():
+        for sched_id, sched in body.items():
+            old, new = (((_val(s) or {}).get("actions") or {}).get(weekday) or {}
+                        for s in (sched, (after.get(mode) or {}).get(sched_id)))
+            gone, came = ([time_s(k) for k, a in one.items() if other.get(k) != a] for one, other in ((old, new), (new, old)))
+            if gone and came and None not in (*gone, *came):
+                return min(t for t in gone if t is not None), min(t for t in came if t is not None)
+    return None
+
+
 def decide(*, now: float, raw: Any, read_ts: float | None, mode: str | None, sched_id: str | None,
            boost: Mapping[str, Any] | None, day_start: float | None,
            held: Mapping[str, Any] | None) -> dict[str, Any]:

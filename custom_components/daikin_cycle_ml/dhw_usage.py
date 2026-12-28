@@ -43,6 +43,7 @@ from .const import (
     MODE_DHW,
     tolerant_on,
 )
+from .control_ledger import price_source, tariff
 from .dhw_forecast_evidence import ForecastEvidence
 from .dhw_history_prefill import HistoryPrefill
 from .dhw_history_repair import HistoryRepair
@@ -301,6 +302,7 @@ class DhwUsage:
         self.schedule_ts = 0.0
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
+        self.moved: tuple[float, float] | None = None   # #1865: a run DCM moved in Onecta (its start now, its usual time)
         self.profile: dict[str, Any] | None = None
         self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
@@ -1312,7 +1314,8 @@ class DhwUsage:
                     original[1], mode=str(cur.get("mode")), sched_id=str(cur.get("id")), weekday=day,
                     from_s=a, to_s=b)[0] is not None,
                 loss_kw=kwh_k * (loss or 0.0), setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, lang=lang,
-                currency=str(self.hass.config.currency or ""), zone=zone)
+                currency=str(self.hass.config.currency or ""), zone=zone, moved=self.moved,
+                priced=price_source(self.coordinator) is not None)
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
         if (span := _later(move)) is not None:
@@ -1376,7 +1379,6 @@ def _num(v: Any) -> float | None:
 
 def _price(hass: HomeAssistant, coordinator: Any) -> float | None:
     """Import price now: the fixed number or the price entity (#658)."""
-    from .control_ledger import price_source, tariff  # pylint: disable=import-outside-toplevel
     src = price_source(coordinator) or {}
     if src.get("kind") == "fixed":
         return float(src["number"])
