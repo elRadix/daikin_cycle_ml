@@ -112,6 +112,23 @@ def test_forecast_cost_requires_finite_inputs(field, bad):
         check.costs([row], [proposed], 1800)
 
 
+@pytest.mark.parametrize("changes", [
+    {"timestamp": iso(T + 1800)},
+    {"unit_load_cost": .31},
+    {"unit_prod_price": .05},
+    {"P_Load": 600},
+    {"P_PV": 100},
+])
+def test_cost_comparison_rejects_different_valid_reference_inputs(changes):
+    row = dict(timestamp=iso(T), unit_load_cost=.30, unit_prod_price=.04,
+               P_Load=500, P_PV=0, P_grid_pos=1700, P_grid_neg=0)
+    assert check.costs([row], [row | {"P_grid_pos": 1500}], 1800) == {
+        "original": .255, "proposed": .225,
+    }
+    with pytest.raises(ValueError, match="unmatched inputs"):
+        check.costs([row], [row | changes], 1800)
+
+
 def test_empty_forecast_cost_is_not_zero_evidence():
     with pytest.raises(ValueError):
         check.costs([], [], 1800)
