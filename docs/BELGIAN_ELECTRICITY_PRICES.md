@@ -17,7 +17,7 @@ You can also select the exact contract price sensor directly in the Home Assista
 - Only a matching **injection price** sensor from the same registered contract/device is linked. A variable injection tariff is not treated as a fixed export price; only an independently verified constant horizon can be used as such.
 - Forecasts with missing, invalid, stale or nonmatching information cannot substantiate optimization or savings. Tomorrow's prices are available when the upstream integration publishes them.
 
-DCM cannot infer which supplier was actually billed for a past day when you change source or reconfigure an existing contract. This addition does not reprice historical costs as measured savings; past monetary evidence stays unverified unless independently established.
+The cost of a finished day counts when the contract in Belgian Electricity Prices did not change since that day began. After you change that contract or its settings, earlier days that already had a cost keep it; a day without one, and the day of the change, stay without an amount. Their electricity use still counts. DCM does not recalculate past days with the new contract.
 
 The provider's tariff type determines whether prices vary by hour, quarter-hour, or remain constant. This connection reads price information only. It does not change supplier contracts or operate the provider's equipment. The native DCM Planner remains usable without EMHASS.
 
