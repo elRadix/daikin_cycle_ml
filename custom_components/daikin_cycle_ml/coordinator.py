@@ -3622,7 +3622,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
                 **self._energy_observation_flags(now, snap, meter_state=captured_meter, source_state=state),
                 unpaired_point=point,
-                backup_w=self._last_buh_meter_w if self.buh_power_sensor else None,
+                backup_w=self._last_buh_meter_w if getattr(self, "buh_power_sensor", None) else None,
                 cop_source=snap.cop_source,
             )
             await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
