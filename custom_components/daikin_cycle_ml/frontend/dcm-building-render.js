@@ -224,7 +224,7 @@
       }
     }
     s += `<rect x="80" y="200" width="200" height="10" fill="url(#dcmFloor)"/>`;
-    for (let i = 0; i < 9; i++) s += `<circle cx="${92 + i * 22}" cy="205" r="1.6" class="pipe"/>`;
+    if (b.floor) for (let i = 0; i < 9; i++) s += `<circle cx="${92 + i * 22}" cy="205" r="1.6" class="pipe"/>`;
     /* heat leaving the house: chevrons, more when the loss is larger */
     const n = b.loss === null ? 0 : Math.min(3, Math.max(1, Math.round(b.loss / 2)));
     for (let i = 0; i < n; i++) s += `<path d="M${40 - i * 10} ${120 + i * 26} l8 8 l-8 8" class="out"/><path d="M${320 + i * 10} ${120 + i * 26} l-8 8 l8 8" class="out"/>`;
@@ -244,13 +244,13 @@
     const estimate = b.turnover === null && b.turnoverEstimate != null;
     const turn = estimate ? b.turnoverEstimate : b.turnover;
     const estimatedNote = estimate ? F(B.turnover_estimated, { t: f(turn, 1) }) : "";
-    let html = `<div class="bh"><div><div class="tk">${E(B.kicker)}</div><div class="bt">${E(B.title)}</div></div>`
+    let html = `<div class="bh"><div><div class="tk">${E(B.kicker)}</div><div class="bt">${E(b.floor ? B.title : B.title_house)}</div></div>`
       + (b.flow ? `<span class="bp" style="color:${flowCol[b.flow]};border-color:${flowCol[b.flow]}">${E(B.flow[b.flow])}</span>` : "") + `</div>`;
     html += scene(b, B, f);
     if (b.capacity !== null) {
       html += `<div class="muted bk">${b.stored === null ? "—" : f(b.stored, 1)} / ${f(b.capacity, 1)} kWh · `
         + `${E(F(b.screedAssumed ? B.screed_assumed : B.screed, { cm: f(b.screed, 1) }))}${b.settled ? "" : " · " + E(B.estimate)}</div>`;
-    } else html += note(B.no_cap);
+    } else if (b.floor) html += note(B.no_cap);
     if (b.balance === null) {
       return html + note(B.not_ready + (m.published ? "" : " " + F(m.T.learning, { n: m.validDays, min: m.minDays }) + "."), COL.watch)
         + (estimate ? note(estimatedNote) : "");
@@ -268,7 +268,7 @@
     if (b.mode === "off") {
       say = b.keeps !== null && b.keeps > 0 ? F(b.keepsFrom === "house" ? B.say.off_house : B.say.off, { t: f(b.indoor, 0), d: duration(B, b.keeps) })
         : b.capacity !== null ? B.say.off_empty : F(B.say.off_none, { loss: f(b.loss, 1) });
-    } else say = F(B.say[b.mode] || B.say.full, { b: f(Math.abs(b.balance), 1) });
+    } else say = F((b.floor ? null : B.say_house[b.mode]) || B.say[b.mode] || (b.floor ? B.say : B.say_house).full, { b: f(Math.abs(b.balance), 1) });
     html += `<div class="say">${E(say)}</div>`;
     html += `<div class="muted">${E(estimate ? estimatedNote
       : b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`

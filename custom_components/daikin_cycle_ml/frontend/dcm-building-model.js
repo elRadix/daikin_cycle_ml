@@ -184,7 +184,10 @@
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
     /* #495 PR 7: live heat balance and the floor battery */
     const hb = at("building_heat_balance"), turnoverAdvice = hl.turnover_advice || {};
+    const emitters = String(profile.heating_system || "unknown");
     m.battery = {
+      /* only radiators or fan coils: no floor that stores the heat */
+      floor: num(hb.capacity_kwh) !== null || /unknown|mixed|underfloor/.test(emitters),
       ok: !!ids.building_heat_balance, mode: hb.mode || null, flow: hb.flow || null,
       balance: val("building_heat_balance"), heat: num(hb.heat_pump_kw), loss: num(hb.house_loss_kw),
       stored: num(hb.stored_kwh), capacity: num(hb.capacity_kwh), level: num(hb.level_pct), settled: !!hb.settled,

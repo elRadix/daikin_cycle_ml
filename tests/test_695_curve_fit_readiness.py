@@ -23,8 +23,9 @@ WIDE = {
 
 
 def _curve_case(bands: dict, outside: float, *, lwt: float = 47, lang: str = "en") -> dict:
+    # #1873: the target is as high as the water, so the setting itself is graded
     case = _settled(_case(lang), outdoor_c=outside, lwt_c=lwt)
-    _set(case, "heating_curve_advice", buckets=bands)
+    _set(case, "heating_curve_advice", buckets=bands, huidige_setpoint=lwt)
     return {**case, "ui": {"bucket": "now"}}
 
 

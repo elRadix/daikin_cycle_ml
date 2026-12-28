@@ -362,7 +362,7 @@
     const C = m.curve, S = m.specs, f = C.fit;
     const p = { n: C.pts.length, a: f ? r1(f.a) : null, b: f ? Math.round(-f.b * 100) / 100 : null, buh: S.buhAbove, max: S.lwtMax, t: LIMITS.design_out_c };
     if (!f || f.spread < LIMITS.curve_spread_k) return v("info", "cv_learning", p);
-    if (Math.abs(f.b) < LIMITS.curve_flat_kk) return v("info", "cv_flat", p);
+    if (Math.abs(f.b) < LIMITS.curve_flat_kk) return v("info", P.curve2.weather(m, p) ? "cv_flat_wd" : "cv_flat", p);
     if (f.b >= 0) return v("watch", "cv_rising", p);
     const end = f.a + f.b * LIMITS.design_out_c;
     p.end = r1(end);
@@ -391,6 +391,8 @@
     const p = { d: r1(d), abs: r1(Math.abs(d)), exp: r1(exp), lwt: r1(L.lwt), out: r1(L.out) };
     if (Math.abs(d) <= LIMITS.curve_dev_k) return v("good", "cl_ok", p);
     if (d < 0 && trk && WAITING.includes(trk.k)) return v("info", "cl_below_wait", p);
+    /* warmer than the line while the target is not: not a setting that is too high */
+    if (d > 0 && L.target !== null && L.target - exp <= LIMITS.curve_dev_k) return v("info", "cl_above_target", Object.assign(p, { target: r1(L.target) }));
     return v("watch", d > 0 ? "cl_above" : "cl_below", p);
   }
 

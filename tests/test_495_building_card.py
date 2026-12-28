@@ -243,7 +243,7 @@ def test_building_card_under_node():
     for lang in ("en", "nl", "fr"):
         B = out["i18n"][lang]["battery"]
         hb = _text(out["cases"]["house_" + lang]["battery"])
-        assert B["say"]["off_house"].split("{d}")[0] in hb and B["no_cap"] in hb
+        assert B["say"]["off_house"].split("{d}")[0] in hb and B["no_cap"] not in hb   # #1873: no floor to set
         assert B["cools"].split("{h}")[0] in hb and ("3.2" in hb or "3,2" in hb) and "7" in hb
         assert B["say"]["off"].split("{t}")[0] not in hb
         assert B["cools"].split("{h}")[0] in _text(out["cases"][lang]["battery"])     # underfloor: line too
