@@ -17,23 +17,20 @@ control to give DCM.
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
 
-## Public testing · v2.0.0-beta.17
+## Public testing · v2.0.0-beta.18
 
-**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.17.md)
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.18.md)
 
 Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
-If beta.17 is not listed, use the [beta.16 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.16/docs/BETA.md) for beta.16.
+If beta.18 is not listed, use the [beta.17 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.17/docs/BETA.md) for beta.17.
 
-**New in beta.17** · Zonneplan One hourly and quarter-hour tariffs, clearer Planner
-health and first-use settings, native read-only battery advice, quieter notifications,
-and improved hot-water forecast evidence. Control still requires independent feedback.
-[See the beta tests](docs/BETA.md#check-in-beta17), [Zonneplan setup](docs/ZONNEPLAN_INTEGRATION.md)
-and [full changelog](CHANGELOG.md#200-beta17---2026-12-26).
+**New in beta.18** · A simpler Planner & Control with one clear answer per tab, requests
+that come on time, P1/P2 as reserve for Onecta, Belgian electricity contracts, and
+hot water that moves only for enough free sun. Control still requires independent feedback.
+[See the beta tests](docs/BETA.md#check-in-beta18), [Belgian prices](docs/BELGIAN_ELECTRICITY_PRICES.md)
+and [full changelog](CHANGELOG.md#200-beta18---2026-12-28).
 
-**On the `beta` branch, for the next beta** · A simpler Planner & Control, requests on time,
-P1/P2 as reserve and Belgian electricity contracts. [What to test](docs/BETA.md#added-since-beta17).
-
-[![Planner Zonneplan hourly rates with synthetic data](docs/images/zonneplan/zonneplan-planner-plan-nl.png)](docs/ZONNEPLAN_INTEGRATION.md)
+[![Planner Today with what the heat pump does now, the day and what comes next](dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](docs/BETA.md#check-in-beta18)
 
 **New installation?** Add Planner & Control and try **Today** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
@@ -50,8 +47,8 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.17-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-18160-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.18-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-18883-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)

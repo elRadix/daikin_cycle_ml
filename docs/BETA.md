@@ -1,15 +1,15 @@
-# Test Daikin Cycle ML v2.0.0-beta.17
+# Test Daikin Cycle ML v2.0.0-beta.18
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta17) · [Added since beta.17](#added-since-beta17) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.17** marked **Pre-release**
+**Check availability first.** Look for **v2.0.0-beta.18** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
 If it is missing, stay on your installed version and use its matching guide
-([beta.16](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.16/docs/BETA.md)).
+([beta.17](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.17/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,13 +32,13 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. In Marketplace, choose **⋮ → Install another version**, select
-   **v2.0.0-beta.17** and confirm. **Include pre-releases** is optional for future
+   **v2.0.0-beta.18** and confirm. **Include pre-releases** is optional for future
    beta updates. For HA 2026.9–2026.10 use HACS **Download** or **Redownload**
    with **Show beta versions**. Marketplace catalog generation every four hours
    and the six-hour HA catalog check can delay new releases.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.17**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.18**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -140,10 +140,11 @@ See the [Belgian Electricity Prices guide](BELGIAN_ELECTRICITY_PRICES.md).
 All-in rates need no extra factor or surcharge, and DCM never changes your actual energy contract.
 Missing or stale published slots remain unknown.
 
-## Added since beta.17
+## Check in beta.18
 
-These features are on the `beta` branch and come with the next beta release. They are not in
-beta.17. What each one changed is in the [changelog](../CHANGELOG.md#unreleased).
+Keep native functions in **Off** or **Advise** while you check these new features. The
+[beta.17 checks](#check-in-beta17) still apply. All changes are in the
+[changelog](../CHANGELOG.md#200-beta18---2026-12-28).
 
 | Test | Where | Can it change the pump? |
 |---|---|---|
@@ -151,6 +152,7 @@ beta.17. What each one changed is in the [changelog](../CHANGELOG.md#unreleased)
 | [X. Requests on time](#x-requests-on-time) | Planner → Today | Only when you approve |
 | [Y. P1/P2 as reserve](#y-p1p2-as-reserve) | Planner → Control → Room | Only when you allow it |
 | [Z. Prices and savings](#z-prices-and-savings) | Planner → Settings, Savings | No |
+| [AA. Hot water and the sun](#aa-hot-water-and-the-sun) | Planner → Hot water | Only when you allow it |
 
 ### W. The new Planner look
 
@@ -192,6 +194,14 @@ price, *Heating at the right hour* looks for hours with a better COP, and it can
 kWh, because there are no cheaper hours.
 
 **Tell us:** your contract type and a price that differs from your bill.
+
+### AA. Hot water and the sun
+
+**What is new:** *Smart hot water* moves a run for the sun only when the sun carries at least a third of
+it. Sun that would charge your home battery hardly counts. In the last hour before a moved run DCM looks
+again, and puts your own time back when the reason is gone. [How it works](CONTROL.md#hot-water-at-the-best-hour).
+
+**Tell us:** a run that moved without a clear reason, or did not come back.
 
 ## Check in beta.17
 
@@ -924,7 +934,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.17]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.18]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
