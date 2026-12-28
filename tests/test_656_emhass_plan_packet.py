@@ -33,13 +33,30 @@ def test_api_packets_compare_with_measured_interval():
     assert (result.paired_slots, result.planned_slots, result.planned_paired_kwh) == (1, 2, 0.5)
 
 
+@pytest.mark.parametrize(("version", "schema"), [("0.21.0", "1.2"), ("0.20.1", "1.1"), ("1.4.0", "1.12")])
+def test_a_newer_release_is_read_by_its_plan_format(version, schema):
+    plan = _parse({**PLAN, "emhass_schema_version": schema}, {**RUN, "emhass_version": version, "schema_version": schema})
+    assert plan == _parse()
+
+
+def test_a_shortened_first_step_is_refused():
+    rows = [{**row, "step_duration_seconds": s} for row, s in zip(PLAN["plan"], (900, 900), strict=True)]
+    assert _parse({**PLAN, "plan": rows}) == _parse()
+    rows[0]["step_duration_seconds"] = 400
+    with pytest.raises(ValueError, match="shortened"):
+        _parse({**PLAN, "plan": rows})
+
+
 @pytest.mark.parametrize(("plan", "run", "message"), [
     ({**PLAN, "status": "no-run"}, RUN, "no successful"),
     (PLAN, {**RUN, "status": "infeasible"}, "no successful"),
     (PLAN, {**RUN, "status": "error"}, "no successful"),
     ({**PLAN, "emhass_schema_version": "2.0"}, RUN, "unsupported"),
     (PLAN, {**RUN, "schema_version": "1.0"}, "unsupported"),
-    (PLAN, {**RUN, "emhass_version": "0.20.1"}, "unsupported"),
+    (PLAN, {**RUN, "schema_version": "1.2"}, "unsupported"),
+    (PLAN, {**RUN, "schema_version": None}, "unsupported"),
+    ({**PLAN, "emhass_schema_version": "2.0"}, {**RUN, "schema_version": "2.0"}, "unsupported"),
+    ({**PLAN, "emhass_schema_version": "1.2"}, RUN, "unsupported"),
     (PLAN, {**RUN, "timestamp": START}, "retry"),
     (PLAN, {**RUN, "action": "perfect-optim"}, "prospective"),
     (PLAN, {**RUN, "infeasible": None}, "prospective"),

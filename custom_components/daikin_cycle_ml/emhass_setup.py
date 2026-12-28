@@ -27,7 +27,7 @@ from . import emhass_validation as check
 from .conditional_fields import conditional_field
 from .const import DOMAIN
 from .emhass_history import history_store
-from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
+from .engine.emhass_plan_packet import _utc_epoch, plan_slots, supported
 
 LINK = "emhass_link"
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
@@ -142,9 +142,7 @@ async def test_connection(
         run = await api.request(hass, cfg, api.RUN)
         packet = await api.request(hass, cfg, api.PLAN)
     if (
-        run.get("emhass_version") != VERSION
-        or run.get("schema_version") != SCHEMA
-        or packet.get("emhass_schema_version") != SCHEMA
+        not supported(run, packet)
         or run.get("status") not in ("ok", "no-run", "infeasible", "error")
         or packet.get("status") not in ("ok", "no-run")
     ):

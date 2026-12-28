@@ -1,13 +1,18 @@
-"""Parse bounded, correlated read-only EMHASS v0.20.0 API responses."""
+"""Parse bounded, correlated read-only EMHASS API responses."""
 
 from collections.abc import Mapping
 from datetime import datetime, timedelta
+import re
 from typing import Any
 
 from .emhass_plan_compare import MAX_HORIZON_S, MAX_SLOT_S, MAX_SLOTS, Plan, Scope, Slot, _finite
 
-SCHEMA = "1.1"
-VERSION = "0.20.0"
+
+def supported(run: Mapping[str, Any], packet: Mapping[str, Any] | None = None) -> bool:
+    """The plan format decides, never the release: EMHASS only adds fields within format 1."""
+    schema = run.get("schema_version")
+    return (isinstance(schema, str) and re.fullmatch(r"1\.[1-9]\d{0,3}", schema) is not None
+            and (packet is None or packet.get("emhass_schema_version") == schema))
 
 
 def _utc_epoch(value: Any) -> float:
@@ -44,6 +49,9 @@ def plan_slots(
         start = _utc_epoch(row.get("timestamp"))
         if slots and start != slots[-1].end:
             raise PlanMappingError("step_seconds", "plan grid differs from explicit timestep")
+        # Format 1.2 can shorten the first step; its watts then cover only a part of the slot.
+        if row.get("step_duration_seconds", step_seconds) != step_seconds:
+            raise ValueError("shortened timestep")
         power = row.get(column)
         if not _finite(power) or not 0 <= power <= 1_000_000:
             raise PlanMappingError("load_index", "missing or invalid configured load power")
@@ -63,9 +71,8 @@ def plan_from_packets(
     """
     if packet.get("status") != "ok" or run.get("status") != "ok":
         raise ValueError("no successful current plan")
-    if (packet.get("emhass_schema_version") != SCHEMA or run.get("schema_version") != SCHEMA
-            or run.get("emhass_version") != VERSION):
-        raise ValueError("unsupported EMHASS plan schema or version")
+    if not supported(run, packet):
+        raise ValueError("unsupported EMHASS plan schema")
     if (run.get("action") not in ("dayahead-optim", "naive-mpc-optim")
             or run.get("infeasible") is not False or run.get("error_message") is not None):
         raise ValueError("run is not a successful prospective optimization")

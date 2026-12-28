@@ -1,4 +1,4 @@
-"""Opt-in EMHASS 0.20.0 transport and local evidence collection."""
+"""Opt-in EMHASS transport and local evidence collection."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from . import emhass_loop
 from . import emhass_shared as shared
 from . import emhass_validation as check
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
-from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets, plan_slots
+from .engine.emhass_plan_packet import _utc_epoch, plan_from_packets, plan_slots, supported
 
 KEY = "daikin_cycle_ml_emhass_connections"
 LIMIT = 2_000_000
@@ -182,8 +182,7 @@ class Bridge:
         sync = cfg["sync"] and topology is not None and started >= self.next_sync
         if sync:
             if (
-                before.get("emhass_version") != VERSION
-                or before.get("schema_version") != SCHEMA
+                not supported(before)
                 or before.get("status") not in ("ok", "no-run", "infeasible", "error")
             ):
                 raise ValueError("wrong server version")
@@ -201,9 +200,7 @@ class Bridge:
         run = await self._request_live(RUN)
         now = time.time()
         # A reachable API can legitimately have no usable plan yet.
-        self.api_connected = (run.get("emhass_version") == VERSION
-                              and run.get("schema_version") == SCHEMA
-                              and packet.get("emhass_schema_version") == SCHEMA)
+        self.api_connected = supported(run, packet)
         plan = plan_from_packets(
             packet, run, scope=self.scope, capture_ts=now, step_seconds=self.step
         )
