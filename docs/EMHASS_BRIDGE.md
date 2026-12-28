@@ -59,8 +59,9 @@ If you only have a whole-home meter, skip the connection and use
 
 ### 2. Open the wizard
 
-You need a running [EMHASS 0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
-server or [Home Assistant app](https://github.com/davidusb-geek/emhass-add-on/releases/tag/v0.20.0)
+You need a running EMHASS [0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
+or [0.21.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.21.0) server or
+[Home Assistant app](https://github.com/davidusb-geek/emhass-add-on/releases)
 with forecasts, tariffs, a trusted HTTPS address and an EMHASS API token.
 
 In **Settings → Devices & services → Daikin Cycle ML**, select **Configure**
@@ -478,7 +479,7 @@ remains available as historical data. This does not indicate an EMHASS API outag
 | Planner message | Meaning and action |
 |---|---|
 | **Connected** | A plan is available. In Monitor, DCM checked the saved temperature limits. With manual mapping, you are responsible for the selected column. |
-| **Preview matched** | A new live run of the same type completed within three minutes of the preview with matching times, electrical power and predicted temperatures for every pump flow. EMHASS 0.20.0 provides no unique run ID. |
+| **Preview matched** | A new live run of the same type completed within three minutes of the preview with matching times, electrical power and predicted temperatures for every pump flow. EMHASS provides no unique run ID. |
 | **Plan unverified** | DCM withheld the plan. Check for changed forecasts, swapped load order, ambiguous temperature limits, competing solves or a skipped preparation action. |
 | **Connected · No current plan** | The API responded. Check for a successful optimization, correct load and interval. A successful connection test can precede the first plan. |
 | **Settings changed · review connection** | The saved EMHASS configuration changed. Reopen the wizard and confirm the mapping before trusting another plan. |
@@ -497,7 +498,7 @@ remains available as historical data. This does not indicate an EMHASS API outag
 | If you see… | Check… |
 |---|---|
 | No EMHASS option | Check that your installed build includes #1318 and that you opened the integration options for the correct pump. |
-| Connection test fails | Check HTTPS, the certificate, the EMHASS token and version 0.20.0. Redirects are rejected. For sync, check both confirmations, load 0 and 30 minutes. |
+| Connection test fails | Check HTTPS, the certificate, the EMHASS token and version: 0.20.0 or 0.21.0. DCM refuses other versions until they are tested, because the plan format can change. Redirects are rejected. For sync, check both confirmations, load 0 and 30 minutes. |
 | Meter missing from the list | In Developer tools → States, check for device class `energy`, state class `total_increasing` and Wh or kWh. The entity needs a unique ID in the entity registry. Template, integration, DCM and utility meter sensors are excluded. |
 | Connected but no plan | Check the latest successful EMHASS run, selected load and interval. A successful API test can occur before the first optimization. |
 | Estimated bars but no exact pairs | A regular cumulative meter may lack exact `sample_utc` boundary timestamps. DCM polls every minute and uses fresh reports within 90 seconds of a boundary for estimates. Missing or stale readings can leave gaps. |
@@ -544,7 +545,7 @@ Skip this section if you use the wizard. Use this alternative to copy a house mo
 Illustrative values only, for a 4-step trial. Replace all values with
 reviewed values for your installation. Repeat the upper bound for **every**
 step in your configured horizon. For example, 24 hours at 30-minute
-resolution requires 48 maximum-temperature values; EMHASS 0.20.0 extends a
+resolution requires 48 maximum-temperature values; EMHASS extends a
 short lower-bound list but not a short upper-bound list.
 
 ```json
@@ -630,7 +631,7 @@ optimizers. Never use a whole-home, estimated or shared meter.
 
 ### Optional automatic model sync
 
-For a **dedicated, isolated EMHASS 0.20.0 instance only**, select both sync
+For a **dedicated, isolated EMHASS instance only**, select both sync
 and isolation in the wizard or set both
 `sync: true` and `isolated_optimizer: true` in the mapping. First disable
 continual publishing, other optimization jobs and dispatch automations on
@@ -723,7 +724,7 @@ Open **Instellingen → Apparaten en diensten → Daikin Cycle ML → Configurer
    Toon uitgeschakelde entiteiten en schakel de EMHASS-sensor van de juiste
    Daikin in. Bekijk `status` en `missing` in **Ontwikkelaarshulpmiddelen →
    Statussen**.
-2. Open **Configuration → Heat topology** in EMHASS 0.20.0 en bewaar eerst je
+2. Open **Configuration → Heat topology** in EMHASS en bewaar eerst je
    huidige configuratie. Gebruik het exportobject als concept. Vervang de
    voorbeeldwaarden, controleer het **elektrische vermogen in W** en geef
    voor elke tijdstap een maximale kamertemperatuur op.
@@ -749,7 +750,7 @@ Dans **Paramètres → Appareils et services → Daikin Cycle ML → Configurer 
    Affichez les entités désactivées et activez le capteur EMHASS du bon appareil
    Daikin. Consultez `status` et `missing` dans **Outils de développement →
    États**.
-2. Dans EMHASS 0.20.0, sauvegardez la configuration actuelle puis ouvrez
+2. Dans EMHASS, sauvegardez la configuration actuelle puis ouvrez
    **Configuration → Heat topology**. Utilisez l'objet exporté comme brouillon.
    Remplacez les valeurs de l'exemple, vérifiez la **puissance électrique en W**
    et renseignez une température ambiante maximale pour chaque pas.
@@ -775,7 +776,7 @@ In **Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura �
    Mostra le entità disabilitate e attiva il sensore EMHASS del dispositivo
    Daikin corretto. Controlla `status` e `missing` in **Strumenti per
    sviluppatori → Stati**.
-2. In EMHASS 0.20.0 salva una copia della configurazione e apri
+2. In EMHASS salva una copia della configurazione e apri
    **Configuration → Heat topology**. Usa l'oggetto esportato come bozza.
    Sostituisci i valori di esempio, verifica la **potenza elettrica in W**
    e imposta una temperatura ambiente massima per ciascun intervallo.

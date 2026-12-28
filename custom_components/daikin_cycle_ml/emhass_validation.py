@@ -9,7 +9,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .emhass_shared import fingerprint
 from .engine.emhass_plan_compare import _finite
-from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
+from .engine.emhass_plan_packet import _utc_epoch, plan_slots, supported
 
 Json = dict[str, Any]
 DRY = "/api/v1/dry-run/"
@@ -62,8 +62,7 @@ def preview(data: Json, action: str, cfg: Json) -> Json:
         or data.get("infeasible") is not False
         or data.get("errors") != []
         or data.get("error_message") is not None
-        or data.get("schema_version") != SCHEMA
-        or data.get("emhass_version") != VERSION
+        or not supported(data)
     ):
         raise ValueError("unsuccessful preview")
     return dict(

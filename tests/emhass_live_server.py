@@ -1,4 +1,4 @@
-"""Loopback-only EMHASS 0.20.0 test server. No dispatch or external forecasts."""
+"""Loopback-only EMHASS test server. No dispatch or external forecasts."""
 
 import asyncio
 import json

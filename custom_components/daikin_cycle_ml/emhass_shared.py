@@ -25,7 +25,7 @@ def fingerprint(value: Any) -> str:
 
 
 def discover(config: Json, dhw: bool) -> Json:
-    """Mirror EMHASS 0.20 source-flow ordering. Never infer identity from watts."""
+    """Mirror EMHASS source-flow ordering. Never infer identity from watts."""
     minutes = config["optimization_time_step"]
     if type(minutes) is not int or minutes not in (5, 10, 15, 30, 60):
         raise ValueError("unsupported grid")

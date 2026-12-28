@@ -33,6 +33,11 @@ def test_api_packets_compare_with_measured_interval():
     assert (result.paired_slots, result.planned_slots, result.planned_paired_kwh) == (1, 2, 0.5)
 
 
+def test_the_next_release_with_its_own_schema_is_read_the_same():
+    plan = _parse({**PLAN, "emhass_schema_version": "1.2"}, {**RUN, "emhass_version": "0.21.0", "schema_version": "1.2"})
+    assert plan == _parse()
+
+
 @pytest.mark.parametrize(("plan", "run", "message"), [
     ({**PLAN, "status": "no-run"}, RUN, "no successful"),
     (PLAN, {**RUN, "status": "infeasible"}, "no successful"),
@@ -40,6 +45,9 @@ def test_api_packets_compare_with_measured_interval():
     ({**PLAN, "emhass_schema_version": "2.0"}, RUN, "unsupported"),
     (PLAN, {**RUN, "schema_version": "1.0"}, "unsupported"),
     (PLAN, {**RUN, "emhass_version": "0.20.1"}, "unsupported"),
+    (PLAN, {**RUN, "emhass_version": "0.21.0"}, "unsupported"),
+    (PLAN, {**RUN, "emhass_version": "0.21.0", "schema_version": "1.2"}, "unsupported"),
+    ({**PLAN, "emhass_schema_version": "1.2"}, RUN, "unsupported"),
     (PLAN, {**RUN, "timestamp": START}, "retry"),
     (PLAN, {**RUN, "action": "perfect-optim"}, "prospective"),
     (PLAN, {**RUN, "infeasible": None}, "prospective"),

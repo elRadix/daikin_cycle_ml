@@ -1,4 +1,4 @@
-"""Parse bounded, correlated read-only EMHASS v0.20.0 API responses."""
+"""Parse bounded, correlated read-only EMHASS API responses."""
 
 from collections.abc import Mapping
 from datetime import datetime, timedelta
@@ -6,8 +6,15 @@ from typing import Any
 
 from .emhass_plan_compare import MAX_HORIZON_S, MAX_SLOT_S, MAX_SLOTS, Plan, Scope, Slot, _finite
 
-SCHEMA = "1.1"
-VERSION = "0.20.0"
+# Releases checked against a real server, each with its own plan schema.
+VERSIONS = {"0.20.0": "1.1", "0.21.0": "1.2"}
+
+
+def supported(run: Mapping[str, Any], packet: Mapping[str, Any] | None = None) -> bool:
+    """A checked release that answers, for the run and its plan, in its own schema."""
+    schema = VERSIONS.get(str(run.get("emhass_version")))
+    return (schema is not None and run.get("schema_version") == schema
+            and (packet is None or packet.get("emhass_schema_version") == schema))
 
 
 def _utc_epoch(value: Any) -> float:
@@ -63,8 +70,7 @@ def plan_from_packets(
     """
     if packet.get("status") != "ok" or run.get("status") != "ok":
         raise ValueError("no successful current plan")
-    if (packet.get("emhass_schema_version") != SCHEMA or run.get("schema_version") != SCHEMA
-            or run.get("emhass_version") != VERSION):
+    if not supported(run, packet):
         raise ValueError("unsupported EMHASS plan schema or version")
     if (run.get("action") not in ("dayahead-optim", "naive-mpc-optim")
             or run.get("infeasible") is not False or run.get("error_message") is not None):

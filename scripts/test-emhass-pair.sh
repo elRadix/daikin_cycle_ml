@@ -16,23 +16,30 @@ trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout "$PAIR_DIR/server.key" -out "$PAIR_DIR/server.crt" 2>/dev/null
 openssl rand -hex 32 > "$PAIR_DIR/token"
 python3 -m pip install --no-deps --target "$PAIR_DIR/deps" aiosqlite==0.22.1
-docker build -t dcm-emhass:0.20.0 - <<'DOCKER'
+# Every release that DCM accepts (VERSIONS in engine/emhass_plan_packet.py).
+EMHASS_VERSIONS="0.20.0 0.21.0"
+for version in $EMHASS_VERSIONS; do
+docker build --build-arg "EMHASS_VERSION=$version" -t "dcm-emhass:$version" - <<'DOCKER'
 FROM python:3.13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir emhass==0.20.0 hypercorn==0.18.0
+ARG EMHASS_VERSION
+RUN pip install --no-cache-dir "emhass==$EMHASS_VERSION" hypercorn==0.18.0
 DOCKER
+done
 docker pull "$HA"
 common=(--cap-drop ALL --user "$(id -u):$(id -g)" -e HOME=/tmp -e PAIR_DIR=/pair
         -v "$PAIR_DIR:/pair:ro" -v "$PWD:/work:ro" -w /work --entrypoint python3)
 mkdir "$PAIR_DIR/replay"
+for version in $EMHASS_VERSIONS; do
 for variant in "" plain; do
-server=$(docker run -e EMHASS_PLAIN="$variant" -d --network none "${common[@]}" dcm-emhass:0.20.0 -B tests/emhass_live_server.py)
+server=$(docker run -e EMHASS_PLAIN="$variant" -d --network none "${common[@]}" "dcm-emhass:$version" -B tests/emhass_live_server.py)
 docker run --rm -e PUMP_REPLAY=/result/plan.json -v "$PAIR_DIR/replay:/result" -e EMHASS_PLAIN="$variant" --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
   docker logs --tail 60 "$server"
   exit 1
 }
 docker rm -f "$server" >/dev/null
 server=
+done
 done
 
 # The optional compatibility run tests the real solver pair on the selected

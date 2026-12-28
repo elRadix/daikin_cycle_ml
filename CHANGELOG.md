@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format is based on
 - Planner, Hot water: a clear text when "Extra hot water" can not be requested (#1885).
 - Planner and Reports, Savings: the same three lines in both cards, so their figures no longer seem to disagree: by the DCM functions, outside the DCM functions and the whole heat pump, in kWh and money. The Daily summary says that its percentage is about the whole heat pump (#1887).
 - Planner, Savings: the chart shows the saved kWh, stacked per function, per day or month. It showed the electricity cost, not the saving (#1889).
+- EMHASS 0.21.0 connects. DCM accepted 0.20.0 only and refused the new version and its new plan format; the error text now names the versions that work (#1891).
 
 ### Tests
 
@@ -50,6 +51,7 @@ All notable changes to this project are documented here. The format is based on
 - `tests/test_1885_show_savings.py`: kWh and amount of all functions, the price fallback and the empty-tank warning (#1885).
 - `tests/test_1887_same_savings.py`: the functions' part in `get_report`, and the same three lines in both cards in six languages (#1887).
 - `tests/test_1889_savings_chart.py`: the series per function on the sensor and the stacked chart per week, month and year (#1889).
+- `tests/test_656_emhass_plan_packet.py`: each EMHASS version only with its own plan format; the Docker pair test runs a real 0.20.0 and 0.21.0 server (#1891).
 
 ### Changed
 

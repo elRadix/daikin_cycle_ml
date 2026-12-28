@@ -255,7 +255,7 @@ async def verify(hass):
         )
         assert await api.request(hass, cfg, "/get-config") == before
         print(
-            "PASS: PV, battery, dynamic prices, dry-run costs, rejected reversed flows + MPC + HA wizard + EMHASS 0.20 | 2 existing loads + HP 2 + DHW 3 | forecast and configuration preserved | scheduled solve, capture and rollback",
+            "PASS: PV, battery, dynamic prices, dry-run costs, rejected reversed flows + MPC + HA wizard + EMHASS | 2 existing loads + HP 2 + DHW 3 | forecast and configuration preserved | scheduled solve, capture and rollback",
             flush=True,
         )
 
