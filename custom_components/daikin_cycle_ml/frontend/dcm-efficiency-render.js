@@ -81,7 +81,7 @@
   const sect = (title, extra) => `<div class="sect">${P.data.esc(title)}${extra ? ` <span class="muted">${P.data.esc(extra)}</span>` : ""}</div>`;
 
   function adviceFooter(a, t, esc, canOpen) {
-    const lvl = a.overall.lvl, count = a.actions.length;
+    const lvl = a.overall.lvl, count = a.open.length;
     const status = `${LVL_ICON[lvl]} ${esc(t["lvl_" + lvl])}${count ? ` · ${count}` : ""}`;
     return `<footer class="eff-footer"><span>${esc(t.tab_advice)}</span>`
       + (canOpen ? `<button class="chip ${lvl}" data-act="todo" type="button" aria-label="${esc(t.tab_advice + " · " + t.todo_open + ": " + t["lvl_" + lvl] + (count ? " · " + count : ""))}">${status}</button>`
@@ -315,7 +315,7 @@
   /* everything that needs attention, from every tab: one diagnosis on
      top with the checks behind it, then the others (#42). Every check of
      the badge count appears exactly once (data-todo). */
-  function renderTodo(a, V, t, f, lang) {
+  function renderTodo(m, a, V, t, f, lang) {
     const esc = P.data.esc, D = P.diagnose.T[lang] || P.diagnose.T.en, dx = a.dx;
     const byKey = Object.fromEntries(a.actions.map((x) => [x.key, x]));
     const hold = P.diagnose.held(a);
@@ -331,9 +331,9 @@
     const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(f.fill(D[d.id + "_t"], d.p))}</div>`
       + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}${toCtl(d)}</div>`
       + (small ? "" : `<div class="db">${esc(D.dx_because)}</div>`) + `<ul>${list(d.because, d.alt)}</ul></div>`;
-    let s = `<div class="todo" id="todo">${sect(D.dx_title, a.actions.length ? String(a.actions.length) : "")}`;
+    let s = `<div class="todo" id="todo">${sect(D.dx_title, a.open.length ? String(a.open.length) : "")}`;
     if (!dx.head && !dx.rest.length) {
-      return s + `<div class="dx good" data-dx="ok"><div class="dh">${LVL_ICON.good} ${esc(D.dx_ok_t)}</div><div class="da">${esc(D.dx_ok_a)}</div></div>`
+      return s + `<div class="dx good" data-dx="ok"><div class="dh">${LVL_ICON.good} ${esc(D.dx_ok_t)}</div><div class="da">${esc(P.control.dcmRoom(m) ? D.dcm_ok : D.dx_ok_a)}</div></div>`
         + `<div class="vd good"><span class="vi">${LVL_ICON.good}</span><span>${esc(t.todo_none)}</span></div></div>`;
     }
     if (dx.head) s += block(dx.head, false);
@@ -413,30 +413,31 @@
   function renderAdvice(m, a, V, t, f, ui, curveEnabled) {
     const A = m.advice, esc = P.data.esc, L = m.live, lang = m.lang in P.i18n ? m.lang : "en";
     /* #42: on hold (no apply) while the main advice says a curve change will not help */
-    const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
+    /* #1875: neither while DCM corrects the room itself */
+    const auto = a.dx.auto.has("advice"), hold = P.diagnose.held(a), still = hold || auto, x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
     const U = P.ui, W = U.design(lang), D = P.diagnose.T[lang], main = a.dx.head;
     const advice = (hold ? D.dx_held + " " : "") + f.fill(V[x.k], x.p);
     let s = U.lead(t.tab_advice + " · " + W.advice, main ? f.fill(D[main.id + "_t"], main.p) : advice,
-      main ? f.fill(D[main.id + "_a"], main.p) : "")
+      main ? f.fill(D[main.id + "_a"], main.p) : a.open.length || !P.control.dcmRoom(m) ? "" : D.dcm_ok)
       + measures(tile(t.room, unit(L.room, f.n1, "°C")) + tile(W.roomTarget, unit(L.roomSp, f.n1, "°C"))
         + tile(t.setpoint_now, unit(A.setpoint, f.n1, "°C")) + tile(t.confidence, unit(A.confidence === null ? null : A.confidence * 100, f.n0, "%")))
       + (curveEnabled ? `<div class="eff-link-row"><b>${esc(W.review)}</b><button type="button" class="ctl" data-act="tab" data-tab="curve">${esc(t.tab_curve)} →</button></div>` : "")
       + eventCoverage(a, V)
-      + U.sec(ui, "advice-evidence", D.dx_title, String(a.actions.length), main?.lvl, renderTodo(a, V, t, f, lang))
+      + U.sec(ui, "advice-evidence", D.dx_title, String(a.open.length), main?.lvl, renderTodo(m, a, V, t, f, lang))
       + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
       + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
-      + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!hold && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
-      + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
+      + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!still && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
+      + tile(t.saving, f.n1(!still && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
       + P.charts.gauge(A.confidence === null ? null : A.confidence * 100, 100, P.charts.C.info) + `</div>`;
     /* #574: a blueprint steers the water temperature: no apply buttons, say so */
-    s += P.control.ownerNote(m) || control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f, ui);
+    s += P.control.ownerNote(m) || control(m, still ? Object.assign({}, x, { k: "held" }) : x, t, f, ui);
     s += sect(t.comfort_guard, L.room !== null ? f.n1(L.room) + " °" + (L.roomSp !== null ? " / " + f.n1(L.roomSp) + " °" : "") : "")
       + verdict(a, "comfort", V, t, f) + sect(t.tracker) + verdict(a, "tracker", V, t, f);
     /* #613: a missing room reading and a missing setpoint are fixed in different places */
     if (L.room === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
     if (L.roomSp === null) s += `<div class="note" data-sp-need="1">🎯 ${esc(t.sp_need)}</div>`;
     else if (L.roomSpSrc === "profile") s += `<div class="note" data-sp-src="profile">🎯 ${esc(f.fill(t.sp_profile, { sp: L.roomSp }))}</div>`;
-    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) || !/^ad_(lower|raise)/.test(x.k) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
+    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) || auto || !/^ad_(lower|raise)/.test(x.k) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
   }
 
   function helpVals(m) {

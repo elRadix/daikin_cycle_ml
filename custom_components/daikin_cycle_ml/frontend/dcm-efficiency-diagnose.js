@@ -96,7 +96,7 @@
     }
     if (is("compressor", "c_short", "c_starts") || is("cycles", "cy_short", "cy_avg_short")) {
       R.push(["cycling", { because: [].concat(pick("compressor", "c_short", "c_starts"), pick("cycles", "cy_short", "cy_avg_short"),
-        pick("tracker", "trk_above", "trk_far_above", "trk_far_above_cold")), p: { out } }]);
+        pick("tracker", "trk_far_above_cold")), p: { out } }]);
     }
     if (is("events", "ev_defrost_bad", "ev_defrost_watch")) {
       R.push(["defrost", { because: ["events"], p: { below: S.defrostBelow } }]);
@@ -120,9 +120,6 @@
     if (!measure && effParts.length) {
       R.push(["eff_low", { because: effParts }]);
     }
-    if (is("tracker", "trk_above", "trk_far_above") && !warm) {
-      R.push(["above_target", { because: [].concat(pick("tracker", "trk_above", "trk_far_above"), pick("curveLive", "cl_above")), p: { out } }]);
-    }
     if (is("curveFit", "cv_rising")) {
       R.push(["curve_shape", { because: ["curveFit"] }]);
     }
@@ -139,12 +136,16 @@
     const own = P.control ? P.control.curveOwner(m) : null;
     const bp = own ? (m.ctl.a.blueprints || {})[own.id] || {} : {};
     const limit = bp.reason_verdict === "at_limit";
+    const dcm = !own && Math.abs(m.live.room - m.live.roomSp) < 2 && P.control && P.control.dcmRoom(m);   /* #1875: 2 K off is no correction any more */
     for (const r of R) {
       if (r[0] !== "curve_high" && r[0] !== "curve_low") continue;
       const up = r[0] === "curve_low";
       if (own && !limit) {
         r[0] = up ? "trim_low" : "trim_high";
         r[1].p = Object.assign({}, r[1].p, { name: own.name });
+        r[1].cap = "info";
+      } else if (dcm) {
+        r[0] = up ? "dcm_low" : "dcm_high";
         r[1].cap = "info";
       } else if (!own && r[1].p.room !== null && m.advice.state === "keep" && !m.advice.suppressed
         && !is("advice", "ad_no_room")) {
@@ -174,12 +175,15 @@
       d.because.forEach((key) => used.add(key));
     }
     const list = order.filter((d) => d.because.length);
+    /* #1875: what DCM corrects itself is a note in every tab, never a task */
+    const auto = new Set(list.filter((d) => /^dcm_/.test(d.id)).flatMap((d) => d.because));
+    for (const x of a.actions) if (auto.has(x.key)) x.lvl = a[x.key].lvl = "info";
     /* a check's own text may name a cause the diagnosis rules out ("the
        curve is probably too low" under "a warmer curve will not help"):
        there it states the fact only */
     for (const d of list) d.alt = ALT[d.id] || {};
     const rest = a.actions.filter((x) => !used.has(x.key));
-    return { head: list[0] || null, more: list.slice(1), rest };
+    return { head: list[0] || null, more: list.slice(1), rest, auto };
   }
 
   const ALT = {
@@ -191,6 +195,8 @@
     /* #611: the trim moves the water, the curve stays: the room is a fact */
     trim_high: { comfort: "alt_room_high", advice: "alt_trim_lower" },
     trim_low: { comfort: "alt_room_low", advice: "alt_trim_raise" },
+    dcm_high: { comfort: "alt_room_high", advice: "alt_dcm" },
+    dcm_low: { comfort: "alt_room_low", advice: "alt_dcm" },
   };
 
   /* advice under the heating curve, in the direction of the headline */
@@ -267,7 +273,7 @@
       buh_lag_t: "The heat pump alone does not reach its target", buh_lag_a: "The water stays below its target with the compressor near its top speed, and the backup heater helps. A warmer curve would only use the heater more: check the heat pump's capacity for this weather and the backup heater's balance temperature.",
       lag_ok_t: "The target is higher than needed", lag_ok_a: "The water stays below its target while the room is comfortable: the curve can come down without losing comfort.",
       eff_low_t: "Efficiency below the datasheet", eff_low_a: "Lower water temperatures, the right ΔT and fewer starts raise the COP. If the trend keeps dropping, have the unit serviced (refrigerant, heat exchanger).",
-      above_target_t: "The water runs above the target", above_target_a: "At {out} °C even the lowest output is more than the house needs: expect on/off runs. Nothing to change unless rooms get too warm.",
+      dcm_high_t: "Room warm: DCM corrects it", dcm_high_a: "DCM controls the room and pauses the heating when it is warm enough. You do not need to do anything. If the room stays too warm for a whole day, look at the heating curve.", dcm_low_t: "Room cool: DCM corrects it", dcm_low_a: "DCM controls the room and brings it back to its target, also after the night or hot water. You do not need to do anything. If the room stays too cool for a whole day, look at the heating curve.", alt_dcm: "The heating-curve advice is {step} °C, but DCM controls the room: nothing to do now.", dcm_ok: "DCM controls the room. You do not need to do anything.",
       curve_shape_t: "Check the curve settings", curve_shape_a: "The water gets warmer when it gets milder outside. Check that the heating runs weather-dependent and the two curve points are not swapped.",
       lw_title: "Heating-curve advice",
       lw_paused: "Advice paused while {what} runs: only heating periods count.",
@@ -317,7 +323,7 @@
       buh_lag_t: "De warmtepomp alleen haalt zijn doel niet", buh_lag_a: "Het water blijft onder zijn doel terwijl de compressor bijna op topsnelheid draait, en de bijverwarming helpt mee. Een warmere stooklijn laat de bijverwarming alleen meer werken: controleer het vermogen van de warmtepomp voor dit weer en de evenwichtstemperatuur van de bijverwarming.",
       lag_ok_t: "Het doel is hoger dan nodig", lag_ok_a: "Het water blijft onder zijn doel terwijl de kamer comfortabel is: de stooklijn kan omlaag zonder comfort te verliezen.",
       eff_low_t: "Rendement onder het datasheet", eff_low_a: "Lagere watertemperaturen, de juiste ΔT en minder starts verhogen de COP. Blijft de trend dalen, laat de unit dan nakijken (koudemiddel, warmtewisselaar).",
-      above_target_t: "Het water draait boven het doel", above_target_a: "Bij {out} °C is zelfs het laagste vermogen meer dan het huis nodig heeft: aan/uit-draaien is te verwachten. Niets aanpassen tenzij kamers te warm worden.",
+      dcm_high_t: "Kamer warm: DCM corrigeert dit", dcm_high_a: "DCM regelt de kamer en pauzeert de verwarming als het warm genoeg is. Je hoeft niets te doen. Blijft de kamer een hele dag te warm, bekijk dan de stooklijn.", dcm_low_t: "Kamer koel: DCM corrigeert dit", dcm_low_a: "DCM regelt de kamer en brengt haar terug naar het doel, ook na de nacht of warm water. Je hoeft niets te doen. Blijft de kamer een hele dag te koel, bekijk dan de stooklijn.", alt_dcm: "Het stooklijnadvies is {step} °C, maar DCM regelt de kamer: nu niets te doen.", dcm_ok: "DCM regelt de kamer. Je hoeft niets te doen.",
       curve_shape_t: "Controleer de stooklijninstellingen", curve_shape_a: "Het water wordt warmer als het buiten zachter wordt. Controleer of de verwarming weersafhankelijk draait en of de twee punten van de stooklijn niet verwisseld zijn.",
       lw_title: "Stooklijnadvies",
       lw_paused: "Advies gepauzeerd zolang {what} loopt: alleen verwarmingsperioden tellen.",
@@ -367,7 +373,7 @@
       buh_lag_t: "La pompe à chaleur seule n'atteint pas sa cible", buh_lag_a: "L'eau reste sous sa cible avec le compresseur presque à sa vitesse maximale, et l'appoint aide. Une loi d'eau plus chaude ne ferait que solliciter davantage l'appoint : vérifiez la puissance de la pompe à chaleur pour ce temps et la température d'équilibre de l'appoint.",
       lag_ok_t: "La cible est plus haute que nécessaire", lag_ok_a: "L'eau reste sous sa cible alors que la pièce est confortable : la loi d'eau peut baisser sans perte de confort.",
       eff_low_t: "Rendement sous la fiche technique", eff_low_a: "Une eau plus fraîche, le bon ΔT et moins de démarrages augmentent le COP. Si la tendance continue de baisser, faites contrôler l'unité (fluide, échangeur).",
-      above_target_t: "L'eau dépasse la cible", above_target_a: "À {out} °C même la puissance minimale dépasse le besoin de la maison : des cycles marche/arrêt sont normaux. Rien à changer sauf si les pièces deviennent trop chaudes.",
+      dcm_high_t: "Pièce chaude : DCM corrige", dcm_high_a: "DCM régule la pièce et met le chauffage en pause quand il fait assez chaud. Vous n'avez rien à faire. Si la pièce reste trop chaude une journée entière, regardez la loi d'eau.", dcm_low_t: "Pièce fraîche : DCM corrige", dcm_low_a: "DCM régule la pièce et la ramène à sa consigne, aussi après la nuit ou l'eau chaude. Vous n'avez rien à faire. Si la pièce reste trop fraîche une journée entière, regardez la loi d'eau.", alt_dcm: "Le conseil de loi d'eau est de {step} °C, mais DCM régule la pièce : rien à faire maintenant.", dcm_ok: "DCM régule la pièce. Vous n'avez rien à faire.",
       curve_shape_t: "Vérifiez les réglages de la loi d'eau", curve_shape_a: "L'eau devient plus chaude quand il fait plus doux dehors. Vérifiez que le chauffage suit la météo et que les deux points de la loi d'eau ne sont pas inversés.",
       lw_title: "Conseil loi d'eau",
       lw_paused: "Conseil en pause pendant {what} : seules les périodes de chauffage comptent.",
@@ -417,7 +423,7 @@
       buh_lag_t: "La sola pompa di calore non raggiunge l'obiettivo", buh_lag_a: "L'acqua resta sotto il suo obiettivo con il compressore quasi alla velocità massima, e la resistenza ausiliaria aiuta. Una curva climatica più calda chiederebbe solo più resistenza: controlla la potenza della pompa di calore per questo clima e la temperatura di equilibrio della resistenza.",
       lag_ok_t: "L'obiettivo è più alto del necessario", lag_ok_a: "L'acqua resta sotto il suo obiettivo mentre la stanza è confortevole: la curva climatica può scendere senza perdere comfort.",
       eff_low_t: "Efficienza sotto la scheda tecnica", eff_low_a: "Acqua più fresca, il giusto ΔT e meno avvii alzano il COP. Se la tendenza continua a scendere, fai controllare l'unità (refrigerante, scambiatore).",
-      above_target_t: "L'acqua supera l'obiettivo", above_target_a: "A {out} °C anche la potenza minima supera il fabbisogno della casa: cicli di accensione e spegnimento sono normali. Niente da cambiare, a meno che le stanze diventino troppo calde.",
+      dcm_high_t: "Stanza calda: DCM corregge", dcm_high_a: "DCM regola la stanza e mette in pausa il riscaldamento quando è abbastanza calda. Non devi fare nulla. Se la stanza resta troppo calda per un giorno intero, guarda la curva climatica.", dcm_low_t: "Stanza fresca: DCM corregge", dcm_low_a: "DCM regola la stanza e la riporta all'obiettivo, anche dopo la notte o l'acqua calda. Non devi fare nulla. Se la stanza resta troppo fresca per un giorno intero, guarda la curva climatica.", alt_dcm: "Il consiglio sulla curva è di {step} °C, ma DCM regola la stanza: ora non c'è nulla da fare.", dcm_ok: "DCM regola la stanza. Non devi fare nulla.",
       curve_shape_t: "Controlla le impostazioni della curva climatica", curve_shape_a: "L'acqua diventa più calda quando fuori è più mite. Controlla che il riscaldamento segua il meteo e che i due punti della curva climatica non siano invertiti.",
       lw_title: "Consiglio curva climatica",
       lw_paused: "Consiglio in pausa durante {what}: contano solo i periodi di riscaldamento.",

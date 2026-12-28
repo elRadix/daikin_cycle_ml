@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.6] - Unreleased
+
+### Fixed
+
+- "Why today?" no longer asks to compare a normal number of defrosts, or the backup heater when it only ran during a
+  defrost; the Efficiency card calls these normal too (#1875).
+
 ## [1.9.5] - Unreleased
 
 ### Fixed

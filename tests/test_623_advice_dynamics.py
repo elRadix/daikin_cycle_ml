@@ -259,7 +259,7 @@ def test_room_from_the_indoor_sensor_of_the_options():
     hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
     attrs = {"Indoor ambient temp. (R1T)": 21.0}
     assert _coord(attrs, hass=hass, ient="sensor.room")._room_now(attrs) == 20.4
-    assert _coord(attrs, hass=hass, ient="sensor.gone")._room_now(attrs) == 21.0
+    assert _coord(attrs, hass=hass, ient="sensor.gone")._room_now(attrs) is None   # #1875: waited for, not replaced
     assert _coord(attrs)._room_now(attrs) == 21.0
 
 

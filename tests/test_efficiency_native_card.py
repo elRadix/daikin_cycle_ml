@@ -71,7 +71,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const r = { ids, lang: m.lang, ok: m.ok, samples: buf.samples.length, live: m.live, fit: m.curve.fit, html: {}, v: {} };
   for (const k of Object.keys(a)) if (a[k] && a[k].lvl && k !== 'overall') r.v[k] = [a[k].lvl, a[k].k];
   if (c.append_live) r.phases = buf.spans;
-  r.overall = a.overall.lvl;
+  r.overall = a.overall.lvl; r.head = a.dx.head ? [a.dx.head.id, a.dx.head.lvl] : null;
   for (const tab of P.render.TABS) {
     r.html[tab] = P.render.render(m, a, c.config || {}, Object.assign({ tab, range: '3h', adv: true, help: true, bucket: '2-4' }, c.ui || {}));
   }
@@ -331,7 +331,7 @@ def test_real_integration_verdicts(out):
 
 
 @pytest.mark.parametrize(("case", "key", "expected"), [
-    ("far_above", "tracker", ["bad", "trk_far_above"]),
+    ("far_above", "tracker", ["info", "trk_far_above"]),
     ("below", "tracker", ["watch", "trk_below"]),
     # #623: one reading below the target, no settled hour: collecting, not judged
     ("below_one_reading", "tracker", ["info", "trk_collecting"]),
@@ -389,7 +389,7 @@ def test_backup_heater_in_a_defrost_is_not_advice(out):
 
 def test_scenario_texts(out):
     live = _text(out["cases"]["far_above"]["html"]["live"])
-    assert "Far above the target (3.5 K)" in live
+    assert "more than the house needs now" in live and "Above the target (3.5 K)" in live
     assert "lower than the datasheet" not in live
     curve = _text(out["cases"]["curve_ok"]["html"]["curve"])
     # weighted fit of the four bands (n 50 / 80 / 90 / 40)

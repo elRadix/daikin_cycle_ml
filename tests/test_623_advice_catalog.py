@@ -14,7 +14,7 @@ fixture. The rules an installer would check:
 - a comfortable room with the water short at top speed: the target is
   higher than the house needs (lag_ok), not a fault;
 - the water far above its target: the minimum output is too high for the
-  demand (above_target), the room is warm and the curve goes down, or the
+  demand (a note, #1875), the room is warm and the curve goes down, or the
   room is cold anyway and the heat does not reach it (no_reach: valves,
   flow, air, sensor place; never a warmer curve);
 - the advice of the Curve tab never contradicts the headline.
@@ -109,7 +109,9 @@ def test_comfortable_room(cat, weather):
         ids = _ids(cat[f"{weather}|ok|{water}"])
         assert not {"lag_ok", "capacity", "buh_lag", "curve_low", "curve_high"} & set(ids), (water, ids)
     # far above the target at the lowest speeds: the demand is below the minimum output
-    assert "above_target" in _ids(cat[f"{weather}|ok|far_above"])
+    # (#1875: a limit of the unit, so a note in the tabs and no diagnosis)
+    assert cat[f"{weather}|ok|far_above"]["v"]["tracker"] == ["info", "trk_far_above"]
+    assert _head(cat[f"{weather}|ok|far_above"]) in (None, "ok")
 
 
 def test_every_case_is_coherent_and_rendered(cat):

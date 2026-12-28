@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.12] - Unreleased
+
+### Fixed
+
+- One consistent advice: water above its target with a comfortable room is a note ("a lower curve does not change this"),
+  no longer a red "Act". With a DCM room function on Automatic a warm or cool room is a note as well, and the card says
+  that you do not need to do anything (#1875).
+- No "set it in the field settings" when the unit already has the advised curve; the cycles of today leave out pulses,
+  as in Daily Summary; no internal codes in the Control tab (#1875).
+
 ## [1.33.11] - Unreleased
 
 ### Fixed

@@ -6761,9 +6761,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     def _room_now(self, attrs: dict[str, Any]) -> float | None:
         """The room temperature the curve advice reads: the indoor sensor
-        of the options, else the controller's own room temperature."""
-        room = read_configured_temperature_c(getattr(self, "hass", None), getattr(self, "indoor_temp_entity", None))
-        return room if room is not None else _safe_float_opt(_stooklijn_room(attrs).get("room_c"))
+        of the options, else the controller's own room temperature.
+
+        #1875: a configured sensor without a reading (startup, unavailable) is
+        waited for, as control does (#1679); the unit's value can be degrees off."""
+        entity = getattr(self, "indoor_temp_entity", None)
+        room = read_configured_temperature_c(getattr(self, "hass", None), entity)
+        return room if room is not None or entity else _safe_float_opt(_stooklijn_room(attrs).get("room_c"))
 
     def _rps_top(self) -> float | None:
         """#623: top compressor speed: the model profile's, else learned."""
@@ -7015,7 +7019,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         cache_ts = getattr(self, '_stooklijn_cache_ts', 0.0)
         cache = getattr(self, '_stooklijn_cache', {})
         if (not force and 0.0 < cache_ts and (now - cache_ts) < 3600.0
-                and cache.get('bucket') == live_bucket and cache.get('reason') != 'dhw_active'):
+                and cache.get('bucket') == live_bucket and cache.get('reason') != 'dhw_active'
+                # #1875: advice made without the room is renewed once the sensor reads
+                and not ((cache.get('room_window') or {'room_c': 0}).get('room_c') is None
+                         and self._room_now(_attrs if isinstance(_attrs, dict) else {}) is not None)):
             return
         if cache and cache.get('bucket') != live_bucket:
             # Do not keep surfacing the previous band's action if SQLite is
