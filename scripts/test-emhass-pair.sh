@@ -16,8 +16,9 @@ trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout "$PAIR_DIR/server.key" -out "$PAIR_DIR/server.crt" 2>/dev/null
 openssl rand -hex 32 > "$PAIR_DIR/token"
 python3 -m pip install --no-deps --target "$PAIR_DIR/deps" aiosqlite==0.22.1
-# Every release that DCM accepts (VERSIONS in engine/emhass_plan_packet.py).
-EMHASS_VERSIONS="0.20.0 0.21.0"
+# The oldest supported release and the newest one on PyPI, so a new release is tested by itself.
+LATEST=$(python3 -c 'import json,urllib.request as u; print(json.load(u.urlopen("https://pypi.org/pypi/emhass/json", timeout=30))["info"]["version"])')
+EMHASS_VERSIONS="0.20.0 $LATEST"
 for version in $EMHASS_VERSIONS; do
 docker build --build-arg "EMHASS_VERSION=$version" -t "dcm-emhass:$version" - <<'DOCKER'
 FROM python:3.13-slim

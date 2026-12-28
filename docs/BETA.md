@@ -883,7 +883,7 @@ See [how to stop and recover](CONTROL.md) and the [device reporting guide](roadm
 ## Connect EMHASS
 
 **No EMHASS?** Skip this section. The built-in Planner works independently.
-If you already use EMHASS 0.20.0 or 0.21.0 with one heat pump, begin by comparing its
+If you already use EMHASS 0.20.0 or newer with one heat pump, begin by comparing its
 plan with the pump's electricity meter.
 
 1. Open **Settings → Devices & services → Daikin Cycle ML → Configure → EMHASS**.

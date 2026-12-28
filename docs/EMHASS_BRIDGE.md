@@ -59,8 +59,8 @@ If you only have a whole-home meter, skip the connection and use
 
 ### 2. Open the wizard
 
-You need a running EMHASS [0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
-or [0.21.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.21.0) server or
+You need a running [EMHASS](https://github.com/davidusb-geek/emhass/releases) server, version 0.20.0
+or newer, or the
 [Home Assistant app](https://github.com/davidusb-geek/emhass-add-on/releases)
 with forecasts, tariffs, a trusted HTTPS address and an EMHASS API token.
 
@@ -482,7 +482,7 @@ remains available as historical data. This does not indicate an EMHASS API outag
 | **Preview matched** | A new live run of the same type completed within three minutes of the preview with matching times, electrical power and predicted temperatures for every pump flow. EMHASS provides no unique run ID. |
 | **Plan unverified** | DCM withheld the plan. Check for changed forecasts, swapped load order, ambiguous temperature limits, competing solves or a skipped preparation action. |
 | **Connected · No current plan** | The API responded. Check for a successful optimization, correct load and interval. A successful connection test can precede the first plan. |
-| **Settings changed · review connection** | The saved EMHASS configuration changed. Reopen the wizard and confirm the mapping before trusting another plan. |
+| **Settings changed · review connection** | The saved EMHASS configuration changed. An EMHASS update can do this too, because it adds new settings. Reopen the wizard and confirm the mapping before trusting another plan. |
 | **⛓️‍💥 Connection broken** | The configured tab stays visible. Check the server, HTTPS certificate and token. DCM retries automatically and hides the upcoming plan until it can read a usable one. |
 
 ### Change or disconnect
@@ -498,7 +498,7 @@ remains available as historical data. This does not indicate an EMHASS API outag
 | If you see… | Check… |
 |---|---|
 | No EMHASS option | Check that your installed build includes #1318 and that you opened the integration options for the correct pump. |
-| Connection test fails | Check HTTPS, the certificate, the EMHASS token and version: 0.20.0 or 0.21.0. DCM refuses other versions until they are tested, because the plan format can change. Redirects are rejected. For sync, check both confirmations, load 0 and 30 minutes. |
+| Connection test fails | Check HTTPS, the certificate, the EMHASS token and version: 0.20.0 or newer. DCM checks the plan format, not the version: every format 1.x from 1.1 on works. Redirects are rejected. For sync, check both confirmations, load 0 and 30 minutes. |
 | Meter missing from the list | In Developer tools → States, check for device class `energy`, state class `total_increasing` and Wh or kWh. The entity needs a unique ID in the entity registry. Template, integration, DCM and utility meter sensors are excluded. |
 | Connected but no plan | Check the latest successful EMHASS run, selected load and interval. A successful API test can occur before the first optimization. |
 | Estimated bars but no exact pairs | A regular cumulative meter may lack exact `sample_utc` boundary timestamps. DCM polls every minute and uses fresh reports within 90 seconds of a boundary for estimates. Missing or stale readings can leave gaps. |
