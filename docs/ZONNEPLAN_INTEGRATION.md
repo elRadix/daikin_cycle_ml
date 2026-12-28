@@ -260,7 +260,7 @@ schedule or vehicle settings.
 No. DCM's built-in Planner uses its own weather, import price, optional PV
 and learned heat-pump model. If you already use EMHASS to coordinate
 household loads, battery and EV, it may remain your household optimizer.
-See the [optional EMHASS bridge](EMHASS_BRIDGE.md) and start in Monitor.
+See the [optional EMHASS bridge](EMHASS_BRIDGE.md) and start by only looking at the plan.
 Check source and load mapping, including the dedicated heat-pump meter.
 An EMHASS plan is not permission for DCM to operate the heat pump.
 Native control requires its own independent feedback, qualification,

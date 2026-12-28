@@ -790,7 +790,7 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 | P1/P2 | Main heating deviation, confirmed by the heat pump's own answer on the bus, or through a trusted gateway. |
 | Onecta | Weather-dependent offset, confirmed by the offset P1/P2 reads on the bus. A cloud command appearing on screen does not prove the unit applied it. |
 
-**Using EMHASS?** Start with [Monitor](EMHASS_BRIDGE.md#quick-start).
+**Using EMHASS?** Start with [looking at the plan](EMHASS_BRIDGE.md#quick-start).
 [Space heating](EMHASS_BRIDGE.md#optional-closed-loop-heating) and
 [hot water](EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) have
 separate requirements. For example, P1/P2 and Onecta tank boosts need an
