@@ -14,11 +14,15 @@ All notable changes to this project are documented here. The format is based on
 - Reports, Compare: totals show no change when one of the two periods has too few days; averages such as the COP still do (#1869).
 - Daily electricity and COP count the backup heater when it has its own power meter; only the live values did. The heat
   booked while the heater runs is right as well. Past days keep their values (#1871).
+- Efficiency, heating curve: the advice no longer contradicts itself. Warm water with a lower target is not "a setting that is too high", a weather-dependent curve in the unit is not "a fixed setpoint", and outdoor bands are compared with the trend line (#1873).
+- Building: today's heating electricity stays visible on days with several runs; pauses in which only the pump runs count as measured (#1873).
+- Building, Thermal battery: no floor texts in a house with only radiators or fan coils (#1873).
 
 ### Tests
 
 - `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).
 - `tests/test_1871_backup_meter_energy.py`: real ticks with two power meters (#1871).
+- `tests/test_1873_advice_conflicts.py`: curve texts against the target and the unit's curve in six languages, emitters, pauses with the pump running (#1873).
 
 ## [2.0.0-beta.18] - 2026-12-28
 

@@ -247,6 +247,13 @@
     return `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>`;
   }
 
-  P.curve2 = { T, STYLE, usable, at, legend, graph, table, why, form, click, block, note };
+  /* the unit's own curve is known and really follows the weather: its two points for the text */
+  function weather(m, p) {
+    const c = (m.curve.two || {}).current_curve;
+    if (!usable(c) || c.low_lwt_c - c.high_lwt_c < P.assess.LIMITS.curve_dev_k) return false;
+    return !!Object.assign(p, { cw: c.low_lwt_c, co: c.low_ambient_c, mw: c.high_lwt_c, mo: c.high_ambient_c });
+  }
+
+  P.curve2 = { T, STYLE, usable, weather, at, legend, graph, table, why, form, click, block, note };
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

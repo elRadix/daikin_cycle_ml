@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.14] - Unreleased
+
+### Fixed
+
+- Thermal battery: with only radiators or fan coils the texts speak of the house, not of a floor (#1873).
+
 ## [1.12.13] - Unreleased
 
 ### Fixed

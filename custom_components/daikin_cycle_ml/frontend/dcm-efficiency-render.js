@@ -393,7 +393,7 @@
   };
   function control(m, x, t, f, ui) {
     const esc = P.data.esc, c = m.control;
-    if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
+    if (!c) return /^ad_(lower|raise)/.test(x.k) ? `<div class="note">🎛️ ${esc(t.ctl_need)}</div>` : "";
     const btn = (v, label, cls, dir) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v ?? ""}"`
       + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null || m.offline || ui.lwtRequest?.state === "pending" ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
@@ -436,7 +436,7 @@
     if (L.room === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
     if (L.roomSp === null) s += `<div class="note" data-sp-need="1">🎯 ${esc(t.sp_need)}</div>`;
     else if (L.roomSpSrc === "profile") s += `<div class="note" data-sp-src="profile">🎯 ${esc(f.fill(t.sp_profile, { sp: L.roomSp }))}</div>`;
-    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
+    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) || !/^ad_(lower|raise)/.test(x.k) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
   }
 
   function helpVals(m) {

@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.11] - Unreleased
+
+### Fixed
+
+- Water above the trend line no longer says the setting is too high when the target is not; a known weather-dependent
+  curve in the unit is not called a fixed setpoint; outdoor bands are compared with "the trend line", not "your curve";
+  no "how to change" notes when the advice is to keep the curve (#1873).
+
 ## [1.33.10] - Unreleased
 
 ### Fixed

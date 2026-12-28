@@ -11,10 +11,10 @@
     pl: {
       title: "Budynek",
       battery: {
-        kicker: "Akumulacja ciepła", title: "Ciepło zmagazynowane w podłodze", outside: "Na zewnątrz", room: "pomieszczenie",
+        kicker: "Akumulacja ciepła", title: "Ciepło zmagazynowane w podłodze", title_house: "Ciepło zmagazynowane w budynku", say_house: { charging: "Pompa dostarcza o {b} kW więcej, niż budynek traci. Budynek magazynuje nadwyżkę i odda ciepło później.", discharging: "Pompa dostarcza o {b} kW mniej, niż budynek traci. Budynek oddaje zmagazynowane ciepło, aby uzupełnić różnicę.", full: "Pompa dostarcza mniej więcej tyle ciepła, ile traci budynek." }, outside: "Na zewnątrz", room: "pomieszczenie",
         flow: { charging: "Ładowanie", discharging: "Oddawanie ciepła", steady: "Stan stabilny" },
         balance: "Bilans cieplny", hp_in: "Moc z pompy ciepła", loses: "Straty ciepła budynku",
-        keeps: "Ciepło w pomieszczeniu wystarczy na", turnover: "Próg taktowania", modes: { charging: "Ładowanie", full: "Podłoga nagrzana", off: "Sprężarka wyłączona", hot_water: "Ciepła woda"  },
+        keeps: "Ciepło w pomieszczeniu wystarczy na", turnover: "Próg taktowania", modes: { charging: "Ładowanie", full: "Naładowano", off: "Sprężarka wyłączona", hot_water: "Ciepła woda"  },
         min: "{n} min", hours: "{h} h {m} min",
         say: {
           off: "Sprężarka jest wyłączona. Podłoga oddaje zmagazynowane ciepło. Temperatura {t} °C w pomieszczeniu powinna się utrzymać jeszcze przez około {d}. Nie trzeba podnosić nastawy termostatu.",
@@ -88,7 +88,7 @@
     de: {
       title: "Gebäude",
       battery: {
-        kicker: "Wärmespeicher", title: "Im Boden gespeicherte Wärme", outside: "Außen", room: "Raum",
+        kicker: "Wärmespeicher", title: "Im Boden gespeicherte Wärme", title_house: "Im Haus gespeicherte Wärme", say_house: { charging: "Die Wärmepumpe liefert {b} kW mehr, als das Haus verliert. Das Haus speichert die Wärme und gibt sie später ab.", discharging: "Die Wärmepumpe liefert {b} kW weniger, als das Haus verliert. Die im Haus gespeicherte Wärme gleicht die Differenz aus.", full: "Die Wärmepumpe deckt gerade den Wärmeverlust." }, outside: "Außen", room: "Raum",
         flow: { charging: "Laden", discharging: "Entladen", steady: "Konstant" },
         balance: "Wärmebilanz", hp_in: "Wärmezufuhr", loses: "Wärmeverlust",
         keeps: "Hält den Raum warm für", turnover: "Taktgrenze", modes: { charging: "Laden", full: "Voll", off: "Verdichter aus", hot_water: "Warmwasser" },
@@ -170,7 +170,7 @@
     en: {
       title: "Building",
       battery: {
-        kicker: "Thermal battery", title: "Heat stored in your floor", outside: "Outside", room: "room",
+        kicker: "Thermal battery", title: "Heat stored in your floor", title_house: "Heat stored in your house", say_house: { charging: "The heat pump gives {b} kW more than the house loses: the house stores it and gives it back later.", discharging: "The heat pump gives {b} kW less than the house loses: heat stored in the house makes up the difference.", full: "The heat pump now gives about what the house loses." }, outside: "Outside", room: "room",
         flow: { charging: "Charging", discharging: "Discharging", steady: "Steady" },
         balance: "Heat balance", hp_in: "Heat pump in", loses: "House loses",
         keeps: "Keeps the room warm for", turnover: "Turnover point", modes: { charging: "Charging", full: "Full", off: "Compressor off", hot_water: "Hot water" },
@@ -262,7 +262,7 @@
     nl: {
       title: "Gebouw",
       battery: {
-        kicker: "Thermische batterij", title: "Warmte opgeslagen in je vloer", outside: "Buiten", room: "kamer",
+        kicker: "Thermische batterij", title: "Warmte opgeslagen in je vloer", title_house: "Warmte opgeslagen in je woning", say_house: { charging: "De warmtepomp levert {b} kW meer dan de woning verliest: de woning slaat het op en geeft het later terug.", discharging: "De warmtepomp levert {b} kW minder dan de woning verliest: warmte die in de woning zit vult het verschil aan.", full: "De warmtepomp levert nu ongeveer wat de woning verliest." }, outside: "Buiten", room: "kamer",
         flow: { charging: "Laadt op", discharging: "Ontlaadt", steady: "Stabiel" },
         balance: "Warmtebalans", hp_in: "Warmtepomp levert", loses: "Woning verliest",
         keeps: "Houdt de kamer warm voor", turnover: "Omslagpunt", modes: { charging: "Opladen", full: "Vol", off: "Compressor uit", hot_water: "Warm water" },
@@ -354,7 +354,7 @@
     fr: {
       title: "Bâtiment",
       battery: {
-        kicker: "Batterie thermique", title: "Chaleur stockée dans votre sol", outside: "Dehors", room: "pièce",
+        kicker: "Batterie thermique", title: "Chaleur stockée dans votre sol", title_house: "Chaleur stockée dans votre logement", say_house: { charging: "La pompe à chaleur donne {b} kW de plus que ce que le logement perd : le logement le stocke et le rend plus tard.", discharging: "La pompe à chaleur donne {b} kW de moins que ce que le logement perd : la chaleur stockée dans le logement comble l'écart.", full: "La pompe à chaleur donne à peu près ce que le logement perd." }, outside: "Dehors", room: "pièce",
         flow: { charging: "En charge", discharging: "En décharge", steady: "Stable" },
         balance: "Bilan thermique", hp_in: "Apport de la PAC", loses: "Le logement perd",
         keeps: "Garde la pièce au chaud", turnover: "Point de bascule", modes: { charging: "Charge", full: "Plein", off: "Compresseur arrêté", hot_water: "Eau chaude" },
@@ -446,7 +446,7 @@
     it: {
       title: "Edificio",
       battery: {
-        kicker: "Batteria termica", title: "Calore accumulato nel pavimento", outside: "Esterno", room: "stanza",
+        kicker: "Batteria termica", title: "Calore accumulato nel pavimento", title_house: "Calore accumulato in casa", say_house: { charging: "La pompa di calore fornisce {b} kW in più di quanti la casa ne disperda: la casa li accumula e li restituirà più tardi.", discharging: "La pompa di calore fornisce {b} kW in meno di quanti la casa ne disperda: il calore accumulato in casa compensa la differenza.", full: "La pompa di calore fornisce circa quanto la casa disperde." }, outside: "Esterno", room: "stanza",
         flow: { charging: "In carica", discharging: "In scarica", steady: "Stabile" },
         balance: "Bilancio termico", hp_in: "Apporto PdC", loses: "La casa disperde",
         keeps: "Mantiene la stanza calda per", turnover: "Punto di svolta", modes: { charging: "In carica", full: "Piena", off: "Compressore spento", hot_water: "Acqua calda" },

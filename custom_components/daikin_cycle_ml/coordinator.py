@@ -5749,7 +5749,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if mode not in ("heating", "dhw", "cooling"):
                 if (getattr(getattr(self, "detector", None), "state", None) == "idle"
                         and not (tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2)))
-                        and _building_day.heat_known_off(attrs) and "heat_el_s" in forecast_acc):
+                        # the pump often keeps running between two runs: a stopped compressor is enough
+                        and (_building_day.heat_known_off(attrs) or _rps_from_attrs(attrs) == 0.0)
+                        and "heat_el_s" in forecast_acc):
                     forecast_acc["heat_el_s"] += min(dt_s, now - day.today)
                 return
             try:
