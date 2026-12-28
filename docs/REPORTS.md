@@ -343,8 +343,10 @@ data:
 
 ## 9. Savings
 
-Savings answer one question: does the heat pump now turn electricity into
-heat better than it did before, at the same weather? They are measured
+Savings answer one question: does the heat pump now use less electricity
+than it did before, at the same weather? Two things count: it turns
+electricity into heat better, and it makes less heat because DCM keeps the
+room from getting warmer than needed. They are measured
 against your own history, never against a datasheet or other homes (#639).
 
 ### 9.1 The frozen baseline
@@ -370,8 +372,16 @@ Each finalised day from the freeze day on gets a `savings` block:
 
 - `el_expected_kwh`: the heat the day delivered divided by the frozen COP at
   the day's outdoor temperature, plus the frozen hot-water kWh of the
-  weekday. `saved_kwh` = expected - used, `saved_pct` the same in per cent.
-  This is the efficiency gain; it does not lean on the house model.
+  weekday, plus `less_heat_kwh`. `saved_kwh` = expected - used, `saved_pct`
+  the same in per cent.
+- `less_heat_kwh`: the electricity not needed because the room was cooler
+  than in the baseline; negative when it was warmer. It counts only for the
+  part of the day a heating function was on Automatic (or a blueprint ran),
+  and it is an estimate from the house's heat loss
+  ([#1883](https://github.com/elRadix/daikin_cycle_ml/issues/1883)). A pause
+  after which the room gets just as warm saves no heat, so hours without
+  heating are not counted as such.
+- `dhw_saved_kwh`: the hot-water part of `saved_kwh`.
 - `cop` against `cop_base`; `starts_avoided` (frozen starts per running hour
   x running hours, minus the starts); `buh_avoided_min` (frozen BUH minutes
   per degree day x degree days, minus the BUH minutes).
@@ -380,7 +390,8 @@ Each finalised day from the freeze day on gets a `savings` block:
   baseline days (`heat_scale`). It moves with the season, so it is not part
   of the saving.
 - `room_kwh`: electricity for a room warmer (+) or cooler (-) than the
-  baseline's room temperature. A cooler house is never counted as a saving.
+  baseline's room temperature over the whole day, whoever set it. Only the
+  controlled part is in the saving (`less_heat_kwh`).
 - `control`: `blueprint` (90 % of the day or more under a blueprint),
   `manual` (10 % or less) or `mixed`, with `control_share`.
 
@@ -412,8 +423,19 @@ The Reports card's **Savings** tab shows the period's figures, a running
 total per day, the best and weakest day and the days not judged with the
 reason; the baseline and the total since it come from the `savings` sensor.
 
+**Per function** (Planner, Savings tab): each function on Automatic, built-in
+or blueprint, gets its share of the day. A hot-water function gets the
+hot-water part, a heating function the rest. Heating functions that ran on
+the same day share it equally.
+
 ### 9.4 Limits
 
+- A room that is cooler because you lowered the target yourself counts as a
+  saving too while a heating function is on Automatic. Another room sensor
+  shifts the figure as well.
+- Fewer showers look like a hot-water saving.
+- Using more of your own solar power or cheaper hours lowers the cost, not
+  the kWh. That is in the Solar tab and in the measured cost, not here.
 - A baseline from the shoulder season judges no cold days until a reset in
   winter; prod-1's own-history baseline (October) left out a -2 °C day.
 - Changes outside the heat pump (insulation, a new occupant, the hot-water

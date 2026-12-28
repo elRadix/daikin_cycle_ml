@@ -355,23 +355,25 @@ def _profile_snapshot(db: sqlite3.Connection, entry: str) -> dict[str, Any]:
     return data
 
 
-def automatic_spans(rows: Iterable[Iterable[Any]], entry: str) -> list[tuple[float, float]]:
-    """#1822: when an authorised function was on Automatic, from the saved revisions
+def automatic_spans(rows: Iterable[Iterable[Any]], entry: str) -> dict[str, list[tuple[float, float]]]:
+    """#1822: when each authorised function was on Automatic, from the saved revisions
     (value, time) in order of time. A span that still runs has no end."""
-    out: list[tuple[float, float]] = []
-    since: float | None = None
+    out: dict[str, list[tuple[float, float]]] = {}
+    since: dict[str, float] = {}
     for raw, ts in rows:
         checksum, payload = json.loads(raw)
         data = json.loads(payload)
         if digest(payload) != checksum or data["entry"] != entry:
             continue
-        on = any(p.get("permit") and p["current"]["mode"] == "act" for p in data["profiles"].values())
-        if on and since is None:
-            since = float(ts)
-        elif not on and since is not None:
-            out.append((since, float(ts)))
-            since = None
-    return [*out, (since, math.inf)] if since is not None else out
+        on = {name for name, p in data["profiles"].items() if p.get("permit") and p["current"]["mode"] == "act"}
+        for name in [*since]:
+            if name not in on:
+                out.setdefault(name, []).append((since.pop(name), float(ts)))
+        for name in on:
+            since.setdefault(name, float(ts))
+    for name, start in since.items():
+        out.setdefault(name, []).append((start, math.inf))
+    return out
 
 
 def _passive(records: dict[str, Any]) -> bool:

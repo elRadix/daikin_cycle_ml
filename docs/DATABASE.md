@@ -148,7 +148,8 @@ prunes it.
   [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
   freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the
   frozen hot water of the weekday), `el_kwh`, `saved_kwh`, `saved_pct`,
-  `cop`, `cop_base`, `heat_expected_kwh`, `room_kwh`, `starts_avoided`,
+  `cop`, `cop_base`, `heat_expected_kwh`, `room_kwh`, `less_heat_kwh`,
+  `dhw_saved_kwh`, `starts_avoided`,
   `buh_avoided_min`, `quality_delta`, `control` / `control_share` and
   `reason` (`checks`, `cooling`, `out_of_range`, `no_model`,
   `base_collecting`). Rewritten when the baseline changes.

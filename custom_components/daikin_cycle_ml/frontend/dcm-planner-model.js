@@ -371,11 +371,15 @@
   function savingsRows(attrs, hass) {
     const ctl = (attrs && attrs.controllers) || {};
     const list = Array.isArray(ctl) ? ctl : Object.keys(ctl).map((k) => Object.assign({ id: k }, ctl[k]));
-    return list.map((c) => {
-      const per = (k) => { const b = c[k] || {}; return { cost: currencyMatches(b, hass) ? num(b.cost_delta) : null, kwh: num(b.kwh_delta) }; };
-      return { name: c.blueprint || c.id || "?", role: c.role || null, week: per("week"), month: per("month"),
-        season: per("season"), total: per("total") };
+    const rows = {}, plus = (a, b) => (a === null ? b : b === null ? a : a + b);
+    list.forEach((c) => {   /* the built-in function and its older blueprint are one row */
+      const name = c.blueprint || c.id || "?", row = rows[name] || (rows[name] = { name, role: c.role || null });
+      ["week", "month", "season", "total"].forEach((k) => {
+        const b = c[k] || {}, was = row[k] || { cost: null, kwh: null };
+        row[k] = { cost: plus(was.cost, currencyMatches(b, hass) ? num(b.cost_delta) : null), kwh: plus(was.kwh, num(b.kwh_delta)) };
+      });
     });
+    return Object.values(rows);
   }
 
   // A scalar is a separate, denomination-checked observation. Dynamic quotes

@@ -16,16 +16,19 @@ Every finished day after the freeze is judged at its own weather:
 
 - ``saved_kwh``: the electricity the frozen heat pump would have used for
   the heat this day delivered (frozen COP at the day's outdoor temperature)
-  plus the frozen hot-water kWh of the weekday, minus what it used. This is
-  the efficiency gain; it does not depend on a house model (prod-1: the
-  linear fit was 15 % off inside its own window, which would have read as
-  a loss with an unchanged COP);
+  plus the frozen hot-water kWh of the weekday, minus what it used, plus
+  ``less_heat_kwh``;
+- ``less_heat_kwh`` (#1883): the electricity not needed because the room was
+  cooler than in the baseline (a warmer room counts against it), for the
+  hours a heating function was in control only. It rests on the difference
+  between two needs of the same fit, not on the fit's level (prod-1: the
+  linear fit was 15 % off inside its own window);
 - ``heat_kwh`` against ``heat_expected_kwh``: the heat the frozen house
   needed at the day's weather and room temperature, scaled by the fit's own
   error over the baseline days (``heat_scale``); a separate figure, because
   it moves with the season (a shoulder-season baseline reads winter days
   high). ``room_kwh``: electricity for a room above (+) or below (-) the
-  baseline room temperature, never counted as a saving.
+  baseline room temperature over the whole day, whoever set it.
 
 A day colder or warmer than the frozen COP bands (one band of margin) is
 not judged: the baseline never saw that weather.
@@ -233,8 +236,9 @@ def in_range(cop_m: Mapping[str, Any], t_out: float) -> bool:
     return bool(edges) and min(edges) - BAND_K <= t_out < max(edges) + 2 * BAND_K
 
 
-def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float) -> dict[str, Any]:
-    """The ``savings`` block of one qualifying day."""
+def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float, heat_share: float = 0.0) -> dict[str, Any]:
+    """The ``savings`` block of one qualifying day. ``heat_share``: the part of
+    the day a function that controls the heating was active."""
     out: dict[str, Any] = {"v": SAVINGS_VERSION, "freeze_day": base.get("freeze_day"),
                            "control_share": share, "control": control_tag(share)}
     fit, cop_m = base.get("fit") or {}, base.get("cop") or {}
@@ -250,7 +254,6 @@ def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float) -> dict[s
     if cop_x <= 0 or (heat_el > 0 and heat_th <= 0):   # no heat measured: nothing to judge
         return {**out, "reason": "no_model"}
     dhw_x = de.dhw_at(base.get("dhw") or {}, int(v["weekday"])) or 0.0
-    expected = heat_th / cop_x + dhw_x
     actual = heat_el + float(v["dhw_el"])
     day_s, sun, scale = float(v.get("day_s") or 86400.0), _num(v.get("sun_h")), _num(base.get("heat_scale"))
     need = de.need_kwh(fit, _num(v.get("t_in")), t_out, sun, day_s)
@@ -258,12 +261,15 @@ def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float) -> dict[s
     heat_x = need * scale if need is not None and scale is not None else None
     room = ((need - need_base_room) * scale / cop_x
             if need is not None and need_base_room is not None and scale is not None else None)
+    less_heat = -room * heat_share if room is not None else 0.0
+    expected = heat_th / cop_x + dhw_x + less_heat
     hdd = _num(v.get("hdd"))
     sph, bph, q0 = _num(base.get("starts_per_h")), _num(base.get("buh_per_hdd")), _num(base.get("quality"))
     return {**out, "reason": None,
             "el_expected_kwh": round(expected, 3), "el_kwh": round(actual, 3),
             "saved_kwh": round(expected - actual, 3),
             "saved_pct": round(100.0 * (expected - actual) / expected, 1) if expected >= de.MIN_NEED_KWH else None,
+            "less_heat_kwh": round(less_heat, 3), "dhw_saved_kwh": round(dhw_x - float(v["dhw_el"]), 3),
             "heat_th_kwh": round(heat_th, 3), "heat_el_kwh": round(heat_el, 3),
             "heat_expected_kwh": _r(heat_x, 3), "room_kwh": _r(room, 3),
             "cop": round(heat_th / heat_el, 2) if heat_el > 0 and heat_th > 0 else None,
@@ -314,7 +320,7 @@ def aggregate(blocks: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "saved_kwh": _r(x - a, 1) if judged else None, "saved_pct": pct,
         "heat_expected_kwh": _r(hx, 1) if heat_days else None, "heat_kwh": _r(ha, 1) if heat_days else None,
         "heat_delta_pct": round(100.0 * (ha - hx) / hx, 1) if heat_days and hx >= de.MIN_NEED_KWH else None,
-        "room_kwh": tot("room_kwh"),
+        "room_kwh": tot("room_kwh"), "less_heat_kwh": tot("less_heat_kwh"),
         "cop": _r(th / el, 2) if el > 0 else None, "cop_base": _r(th / el_base, 2) if el_base > 0 else None,
         "cop_gain": _r(th / el - th / el_base, 2) if el > 0 and el_base > 0 else None,
         "starts_avoided": tot("starts_avoided"), "buh_avoided_min": tot("buh_avoided_min"),
