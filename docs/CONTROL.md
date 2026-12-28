@@ -117,9 +117,8 @@ administrator sees the same page without the buttons.
 ![Comfort trim with the P1/P2 and Onecta connections that can confirm its change](images/control/guide/connections.png)
 
 **Show more info by default** remembers the choice per user in
-the current browser when local storage is available. You can reopen
-**Take a tour** from the footer. For support, use **Settings → Support
-summary**. Review the text and choose **Copy locally**. A null value means
+the current browser when local storage is available. **Take a tour**
+and the **Support summary** are under **Settings → Help**. Review the text and choose **Copy locally**. A null value means
 the report cannot establish that fact. This preview is separate from the
 full diagnostics download. Nothing is sent automatically.
 

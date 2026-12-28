@@ -4,7 +4,7 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [Belgian prices](#belgian-electricity-prices) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
 **Check availability first.** Look for **v2.0.0-beta.18** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
@@ -75,9 +75,9 @@ If you still use the optional beta.4 LWT fine-tuning YAML, [update that card](..
    testing changes and check the pump locally. Follow [migration and recovery](CONTROL.md#existing-installations).
    If you run a device reporter, [update its field checks](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
 
-**Fixed tariff?** Use the native profile; no blueprint import is needed. A flat tariff
-does not show a cheaper hour. A separately eligible fixed-rate efficiency window
-needs its own authorization, measured COP and heat-arrival evidence. If an old
+**Fixed tariff?** Use *Heating at the right hour* in **Control**; no blueprint import is needed. There is no
+cheaper hour, so DCM looks for hours with a better COP. That needs its own permission, a measured COP
+and proof that the heat reaches the room. If an old
 automation is present, prevent competing writes and confirm a safe local fallback.
 
 ## Check that it works
@@ -101,9 +101,8 @@ pump and allow up to 15 minutes for the first plan.
 
 ## Connect Zonneplan One
 
-Beta.17 adds modern Zonneplan One hourly and quarter-hourly import tariffs
-and a detected source overview. Verify it is installed before following this
-section. The integration is read-only for Zonneplan equipment.
+DCM reads the hourly and quarter-hourly import tariffs of Zonneplan One and
+shows which of its sources it found (since beta.17). The integration is read-only for Zonneplan equipment.
 
 1. Install Zonneplan One separately in Home Assistant, then select your own
    electricity contract and matching **Current quarter hourly electricity
@@ -153,11 +152,25 @@ Keep native functions in **Off** or **Advise** while you check these new feature
 | [Y. P1/P2 as reserve](#y-p1p2-as-reserve) | Planner → Control → Room | Only when you allow it |
 | [Z. Prices and savings](#z-prices-and-savings) | Planner → Settings, Savings | No |
 | [AA. Hot water and the sun](#aa-hot-water-and-the-sun) | Planner → Hot water | Only when you allow it |
+| [BB. Automatic sooner](#bb-automatic-sooner) | Planner → Control | Only when you allow it |
+
+**Little time?** Do W and Z. They send nothing to the heat pump as long as you only look.
 
 ### W. The new Planner look
 
 **What is new:** every tab starts with one clear answer, and the details wait behind a line.
-The tab *Plan* is now part of **Today**. The gear at the top opens **Settings**.
+The button with the sliders at the top opens **Settings**.
+
+| Looking for | Now under |
+|---|---|
+| The tab *Plan*, the graph per hour | **Today → Details → Hour by hour** |
+| *Planner health check* and the prices of today | **Today → Details → Data and sources** |
+| *Battery tonight* | **Today → Details → Hour by hour** |
+| The hot-water week, the best time and the tank target | **Hot water → Details** |
+| *Room start/stop* | **Control → Room** |
+| *Smart hot water* | **Control → Hot water** |
+| *Cheap-hours preheat* and *Efficient Heating Timing* | **Control → Heating at the right hour** |
+| A function that is off or does not suit your model | **Control → Off or not for your model** |
 
 | Today | Hot water | Savings | Control |
 |---|---|---|---|
@@ -193,6 +206,10 @@ mild-weather guard while Onecta does not answer. It is off by default and needs 
 price, *Heating at the right hour* looks for hours with a better COP, and it can work with a power limit. **Savings** then compares in
 kWh, because there are no cheaper hours.
 
+The month in **Savings** counts the electricity of every finished day. Below it you read how many days have a known cost.
+Days of the last two weeks without an amount are filled in within a few hours. On the day you choose another
+contract the cost stays empty.
+
 **Tell us:** your contract type and a price that differs from your bill.
 
 ### AA. Hot water and the sun
@@ -201,7 +218,23 @@ kWh, because there are no cheaper hours.
 it. Sun that would charge your home battery hardly counts. In the last hour before a moved run DCM looks
 again, and puts your own time back when the reason is gone. [How it works](CONTROL.md#hot-water-at-the-best-hour).
 
+A day with only small use, such as washing hands, now counts as a quiet day and no longer as an empty home.
+
 **Tell us:** a run that moved without a clear reason, or did not come back.
+
+### BB. Automatic sooner
+
+**What is new:**
+
+- The heating does not have to run before a function can get **Automatic**. Days that DCM already stored count.
+- **Solar boost** can get **Automatic** on the same sunny day. DCM first judges one of its own suggestions.
+- A power limit no longer blocks *Smart hot water*, *Solar boost* and *Heating at the right hour*. They may run
+  while the heat pump and your usual house load together stay below the limit.
+
+1. Open **Control** and read the line below each function that still advises.
+2. Compare that reason with what you see at home.
+
+**Tell us:** a function that keeps waiting for a reason that is not true.
 
 ## Check in beta.17
 
@@ -211,15 +244,15 @@ features. The [beta.16 checks](#check-in-beta16) still apply.
 | Test | Where | Can it change the pump? |
 |---|---|---|
 | [R. Planner readiness](#r-planner-readiness) | Planner → Today, Settings | No |
-| [S. Zonneplan prices and sources](#s-zonneplan-prices-and-sources) | Today, Plan, Settings | No |
-| [T. Battery tonight](#t-battery-tonight) | Planner → Today | No |
+| [S. Zonneplan prices and sources](#s-zonneplan-prices-and-sources) | Planner → Today, Settings | No |
+| [T. Battery tonight](#t-battery-tonight) | Planner → Today → Details | No |
 | [U. Advice and notifications](#u-advice-and-notifications) | Control, Logbook, Efficiency | No |
 | [V. Hot water and connection evidence](#v-hot-water-and-connection-evidence) | Hot water, Configure | No when inspecting |
 
 ### R. Planner readiness
 
-Open Settings even before the first complete plan. Inspect Planner health for
-missing, stale and partial inputs. A qualified heat-loss estimate can support
+Settings opens even before the first complete plan. Inspect **Today → Details → Data and
+sources → Planner health check** for missing, stale and partial inputs. A qualified heat-loss estimate can support
 a provisional steady demand without a learned thermal-storage model; this does
 not imply a learned capacity or grant control. A continuously running pump need
 not be stopped to train the model. Compare a selected hour with weather, solar,
@@ -228,7 +261,7 @@ price and comfort evidence. Missing data remains unknown, not zero.
 ### S. Zonneplan prices and sources
 
 Follow [Connect Zonneplan One](#connect-zonneplan-one). Compare the active source
-quote with Today and the time-weighted average in Plan for your actual contract.
+quote with Today and the time-weighted average in **Hour by hour** for your actual contract.
 Wait for the next natural tariff boundary; an expired quote must not stay current.
 Check the selected meter, PV, battery, EV and gas sources without adding duplicate
 meters. Forecast gaps should be visible rather than fabricated. For PV planning,
@@ -238,7 +271,7 @@ configure a separate forecast source; Zonneplan measured PV is not a forecast.
 
 ### T. Battery tonight
 
-Compare the read-only overnight options with the observed capacity, reserve,
+Open **Today → Details → Hour by hour**. Compare the read-only overnight options with the observed capacity, reserve,
 round-trip losses and household energy inputs. Both choices use the same end
 stock; no battery or EV service is called. If required evidence is missing,
 DCM explains why the comparison is unavailable. A verified price is not proof
@@ -279,7 +312,7 @@ native function. All earlier [beta.15 tests](#check-in-beta15) still apply.
 
 ### N. Room readings and learning
 
-Compare Today → Now with Price, weather and heat-pump details. Both use the
+Compare the room in **Today** with **Details → Data and sources → Price, weather and heat pump details**. Both use the
 same validated room reading and target. If the rest-of-day COP, cost or heat
 estimate is blank, read the learning reason. The house model needs valid inputs
 and three suitable compressor-off nights; a continuously running heat pump may
@@ -589,8 +622,9 @@ panels and the battery. The COP was 2.9.
 
 1. Look at the line **Why** with the time of the next run, under **Hot water → Details**, before and after a run.
 2. Compare the measured kWh with your own meter and solar app.
-3. Want DCM to move the run? Set **Smart hot water** to **Ask** first. It needs
-   Daikin Onecta 6.2 or newer, and it puts your own time back after the run.
+3. Want DCM to move the run? Set **Control → Hot water** to **Ask** first. It needs
+   Daikin Onecta 6.2 or newer, and it puts your own time back after the run, or
+   earlier when [the sun is gone](#aa-hot-water-and-the-sun).
    [How it works](CONTROL.md#hot-water-at-the-best-hour).
 
 **Tell us:** a best time that would leave you without hot water, or a measured
@@ -618,7 +652,7 @@ another temperature and give the unit its own curve back.
 
 ### 4. Stop heating when the room is warm
 
-**What is new:** **Room start/stop** works with any room sensor and without a
+**What is new:** **Room start/stop** (*Room* in the Control tab) works with any room sensor and without a
 Daikin room thermostat. It switches space heating off when the room is warm
 enough and on again when it cools. It learns from the last 14 days how fast
 your room cools and warms up, so that it does not stop for a few minutes only.
@@ -652,7 +686,7 @@ list and stays in the Logbook.
 
 ### 6. Get messages you understand
 
-**What is new:** **Settings** (the gear) has a Notifications section: destination, kinds,
+**What is new:** **Settings** has a Notifications section: destination, kinds,
 language and a test message. A message says what changed, with the temperatures
 behind it, and opens your Planner card directly. A message about an automatic
 change has a button to undo it.
@@ -739,7 +773,7 @@ the card says why a day is left out.
 
 **Read the effective mode first.** For a first test, choose one function,
 such as Comfort Trim, save **Advise** and watch its recommendations.
-Check the connection, the limits and the reason under **More info**. Saving a preference alone gives no authority to write.
+Check the connection, the limits and the reason on the page of the function. Saving a preference alone gives no authority to write.
 
 | Mode | What to expect |
 |---|---|
@@ -750,11 +784,12 @@ Check the connection, the limits and the reason under **More info**. Saving a pr
 
 ### Which functions can I test?
 
-Select the **settings icon** beside one function in **Control**. Check the device,
-the owner and **Effective status**. **Control owner not verified** means DCM
-cannot establish who has authority. Keep the existing fallback available.
-Expand **Technical details** or the advice counter for observations and
-the last decision. A learning counter is progress toward a check, never permission.
+Tap a function in **Control**. Functions that are off are under **Off or not for your model**.
+The line below the name says what DCM does or why it waits. Under **Connection** you see the
+device and the observation days so far. **More info** shows what is controlled and what confirms it.
+Reaching the observation days is progress toward a check, never permission.
+Who controls your heat pump now is under **Checks and older automations**. Keep your existing
+fallback available.
 
 | What DCM controls and advises | Quiet Hours settings (hybrid, example) |
 |---|---|
@@ -763,11 +798,11 @@ the last decision. A learning counter is progress toward a check, never permissi
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|
 | **Comfort trim** | Check the main or own room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
-| **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts can use a fresh verified native plan, without EMHASS, with an independent equipment-enforced limit and readback. The EMHASS path still needs its verified tank interval. Verify the original schedule or target. |
-| **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has scored one of its own suggestions. | Compare available power with the forecast. Verify the original target when the window ends. |
-| **Heating timing** | Cheap Hours Preheat uses dynamic prices. Efficient Heating Timing uses fixed-rate efficiency evidence. Both use the same P1/P2 or Onecta profile. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
-| **Room start/stop** | Check the room sensor, the *Space heating on/off* connection, minimum run and rest times and the frost limit. It works through Onecta or P1/P2 and needs no signed reports. | Check local heating demand and the original state before changing owner. |
-| **Mild-weather guard** | A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on, with the limits of Room start/stop. Use one of the two. | Confirm that heating or the original quiet option is back. |
+| **Hot water** (Smart hot water) | It moves the run to a better hour, for the sun only when the sun carries at least a third of it. Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts can use a fresh verified native plan, without EMHASS, with an independent equipment-enforced limit and readback. The EMHASS path still needs its verified tank interval. Verify the original schedule or target. |
+| **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has judged one of its own suggestions, which can happen on the same sunny day. | Compare available power with the forecast. Verify the original target when the window ends. |
+| **Heating at the right hour** (Cheap-hours preheat, Efficient Heating Timing) | With changing prices it looks for cheap hours. With a fixed price, also from a price sensor, it looks for hours with a better COP. It shares the heating target with Solar boost and Comfort trim: allow one of the three. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
+| **Room** (Room start/stop) | Check the room sensor, the *Space heating on/off* connection, minimum run and rest times and the frost limit. It works through Onecta or P1/P2 and needs no signed reports. With both, P1/P2 can be the [reserve](#y-p1p2-as-reserve). | Check local heating demand and the original state before changing owner. |
+| **Mild-weather guard** | A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on, with the limits of Room start/stop. Use one of the two. With Onecta and P1/P2, P1/P2 can be the reserve. | Confirm that heating or the original quiet option is back. |
 | **Learning-phase guard** | A native guard pauses new adjustments internally. It has no Ask mode and sends no equipment command. | Wait for two fresh readings outside learning. Check linked automations separately for an imported guard. |
 | **Heating-curve sync** | A verified P1/P2 split hybrid needs an explicit request, four independent point readings, a seven-day interval and sufficient write budget. | Check every curve point locally if confirmation fails. All-electric field settings are unsupported. Imported scripts have no Ask mode. |
 | **Quiet Hours** | Verify a P1/P2 split hybrid, local interval, room comfort, outdoor threshold and time for a full hold. | Check the original quiet option and [review the schedule after upgrading](#quiet-hours). |
@@ -785,7 +820,7 @@ control the installation together.
 
 1. On upgrade, an enrolled schedule stays with the old owner until it has
    stopped and the original selector value is confirmed. Never force a handoff.
-2. Open **Control** and select the settings icon beside **Quiet Hours**. Check the transferred
+2. Open **Control** and tap **Quiet Hours**. Check the transferred
    interval, room target, switching margin, outdoor threshold and minimum hold.
 3. Off stays Off. Other requests migrate to Advise. The new profile inherits
    no permission. Any later activation requires fresh qualification and
@@ -793,7 +828,7 @@ control the installation together.
 
 ### Check the control route
 
-1. Open the settings icon of the function and look for **Connections to review**. If feedback is missing
+1. Tap the function in **Control** and look under **Connection** for **Connections to review**. If feedback is missing
    or ambiguous, DCM cannot identify one independent reading. Leave the field
    empty if only a writable number appears. Use **Check connections**.
 2. An administrator can open **Settings → Devices & services → Daikin Cycle ML
@@ -862,7 +897,7 @@ plan with the pump's electricity meter.
 
 | Choose the connection | Compare planned and measured usage |
 |---|---|
-| [![EMHASS setup menu for one pump](images/emhass/menu.png)](images/emhass/menu.png) | [![EMHASS interval comparison in Planner](images/emhass/matched.png)](images/emhass/matched.png) |
+| [![EMHASS setup menu for one pump](images/emhass/menu.png)](images/emhass/menu.png) | [![EMHASS plan next to the metered use in the Planner](images/emhass/matched.png)](images/emhass/matched.png) |
 
 Open **Planner → EMHASS** after setup. Compare a completed interval with
 meter readings. A planned slot alone does not confirm heating or savings.
@@ -902,6 +937,11 @@ does not authorize NCO to control the pump.
 - Boiler handling for a heat pump with an external boiler now needs `Bivalent Operation` to report
   `ON`. This was not tested on a real installation with a boiler:
   leave the functions on **Advise** there.
+- The return of a moved hot-water run when the sun is gone was tested with simulations, not yet seen on a real
+  installation. It needs a plan of the last 30 minutes, enough hot water and at least 15 minutes before your own time.
+- The switch to P1/P2 during a real Onecta outage has not been reported yet ([test Y](#y-p1p2-as-reserve)).
+- *Heating at the right hour* and *Solar boost* ask only while the heating runs. When Home Assistant restarts between your approval and the
+  start, DCM asks again.
 - Smart hot water does not compare the cost when the prices of the coming hours
   are unknown. It then uses solar power and COP.
 - **Changed from outside** in the footer can also appear after a change by
