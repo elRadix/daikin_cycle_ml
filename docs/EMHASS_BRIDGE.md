@@ -297,7 +297,8 @@ Thermal inertia can still cause overshoot.
    The tank plan shows electrical watts. A tank-only interval must match the
    reviewed forecast, include at least 0.1 kWh and have at least a minute left.
    Missing or mixed plans block the boost, including fallback to a local boost.
-3. In **Control**, open **Smart Hot Water → Extra**. Use **Auto** with
+3. In **Control**, open **Hot water** and choose
+   **Extra reheat besides the schedule** as the strategy. Use **Auto** with
    one supported endpoint or choose the method below. On a new installation,
    [request Automatic and review the paired device](CONTROL.md#automatic-control-by-function).
    If a linked profile already offers Ask, use it for the first supervised trial.
@@ -307,7 +308,7 @@ Thermal inertia can still cause overshoot.
    A changed plan, expired interval or lost plan also ends the request.
    The same interval cannot trigger another boost.
 
-**Read a tank slot.** From 12:00 to 12:30 the plan assigns all 634 W to
+**Read a tank slot.** From 19:00 to 19:30 the plan assigns all 634 W to
 hot water and 0 W to space heating. That gives 0.317 kWh of planned electricity
 over half an hour. Check **Control** for execution and the meter for actual use.
 
@@ -472,7 +473,7 @@ If only the browser loses its Home Assistant connection, the tab instead hides
 current requests, upcoming slots and forecast costs. The last received comparison
 remains available as historical data. This does not indicate an EMHASS API outage.
 
-![Broken chain on the EMHASS tab and Connection broken in the card header](images/emhass/disconnected.png)
+![Broken chain on the EMHASS tab and the label Connection broken](images/emhass/disconnected.png)
 
 | Planner message | Meaning and action |
 |---|---|

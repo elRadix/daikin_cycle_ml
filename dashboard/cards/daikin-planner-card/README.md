@@ -12,7 +12,7 @@ wait behind a line that you can open.
 | **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
 | **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
 
-The gear opens **Settings**. The coloured label next to the title says who
+The button with the sliders opens **Settings**. The coloured label next to the title says who
 controls the heat pump.
 
 **Pause DCM** in *Control*, and **Undo** in the
@@ -123,7 +123,7 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 | Understand the timing | **Today** → **Details** → **Hour by hour**. Select a slot to compare price, solar and weather. |
 | Check whether the tank heated | **Hot water**. Open the details to compare the schedule with observed heating. |
 | Compare costs and see what happened | **Savings** for measured costs and estimates, **Logbook** for individual recommendations and outcomes. |
-| Change comfort preferences or check inputs | **Settings** using the gear in the header. |
+| Change comfort preferences or check inputs | **Settings** using the button in the header. |
 | Undo a change, or give everything back for a while | **Logbook** → open the change → **Undo**, or **Control** → **Pause DCM**. |
 | See who can change the pump | **Control** → **Control readiness**. [Review a change and its return](../../../docs/CONTROL.md). |
 | Compare an external plan with the meter | **EMHASS** appears after [setup](../../../docs/EMHASS_BRIDGE.md). A broken chain (⛓️‍💥) means the configured connection needs attention. |
@@ -329,9 +329,9 @@ A recommendation alone never changes equipment settings.
 
 | Goal | Function | What the Planner looks for |
 |---|---|---|
-| Run heating more efficiently | Efficient Heating Timing | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
-| Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
-| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. A nearly empty tank waits for a later time only when the learned pattern expects no use before that run is done; the Hot water tab says which of the two applies. |
+| Run heating more efficiently | Heating at the right hour | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
+| Use spare PV for space heating | Solar boost | Forecast solar left after other uses, within the comfort limits. |
+| Time hot-water reheating | Hot water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. A nearly empty tank waits for a later time only when the learned pattern expects no use before that run is done; the Hot water tab says which of the two applies. |
 
 To see which price the Planner uses, open **Settings → Sensors**. A
 detected provider can preview price windows, but does not replace a manually
@@ -451,7 +451,7 @@ in **Settings** or **Configure → Energy**.
   blueprint, enabled state and registry references. Later edits stay in Home
   Assistant and do not replace the first copy. Removing the DCM entry also
   removes its database. The copy cannot activate or restore an automation.
-- **Settings** (header gear): the planner's own settings, grouped: comfort or savings,
+- **Settings** (button in the header): the planner's own settings, grouped: comfort or savings,
   electricity price (sensors and the price formula), solar and battery,
   grid peak, hot water and sensors, with the same labels, help and ranges
   as Configure → Energy. A **comfort profile** sets how far the plan may
