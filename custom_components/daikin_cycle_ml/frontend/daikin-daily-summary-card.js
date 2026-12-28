@@ -235,7 +235,7 @@
       live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Starty dzisiaj",
       runtime_today: "Czas pracy dzisiaj", cop_today: "COP dzisiaj", quality_today: "Dzisiejsza jakość cykli",
       buh_today: "Grzałka", defrost_today: "Odszraniania",
-      alerts_today: "Dzisiejsze alerty", no_alerts: "Brak dzisiejszych alertów",
+      alerts_today: "Dzisiejsze alerty", no_alerts: "Brak dzisiejszych alertów", alerts_unavailable: "Dzisiejsze alerty są niedostępne",
       first_run: "Pierwszy cykl wciąż trwa. Ocena jakości i dane cyklu pojawią się po jego zakończeniu.",
       alert_original: "Oryginalny tekst, wtedy nie zapisano go w Twoim języku.",
       defrost_counts: "Źródło: {native} · zaobserwowane przez DCM: {computed}",
@@ -305,7 +305,7 @@
       buh_today: "Heizstab", defrost_today: "Abtauen",
       defrost_counts: "Quelle: {native} · Von DCM erkannt: {computed}",
       defrost_regressed: "Der Zähler ist heute gesunken. Die Tageszahl bleibt vorerst unbekannt.",
-      alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
+      alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen", alerts_unavailable: "Heutige Warnungen nicht verfügbar",
       alert_original: "Ursprünglicher Text, damals nicht in deiner Sprache gespeichert.",
       first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
       sv_line: "Gegenüber deiner Referenz: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh weniger)", sv_more: "{p} % ({k} kWh mehr)", sv_month: "diesen Monat {p} %", sv_nodiff: "diesen Monat kein messbarer Unterschied", sv_collect: "diesen Monat noch in der Sammelphase",
@@ -373,7 +373,7 @@
       buh_today: "Backup heater", defrost_today: "Defrosts",
       defrost_counts: "Source: {native} · DCM observed: {computed}",
       defrost_regressed: "The counter went down today. The daily total is temporarily unknown.",
-      alerts_today: "Today's alerts", no_alerts: "No alerts today",
+      alerts_today: "Today's alerts", no_alerts: "No alerts today", alerts_unavailable: "Today’s alerts are unavailable",
       alert_original: "Original text, not stored in your language at the time.",
       first_run: "The first cycle is still running. Quality and per-cycle numbers appear when it ends.",
       sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
@@ -441,7 +441,7 @@
       buh_today: "Bijverwarming", defrost_today: "Ontdooiingen",
       defrost_counts: "Bron: {native} · DCM telde: {computed}",
       defrost_regressed: "De teller is vandaag gedaald. Het dagtotaal is voorlopig onbekend.",
-      alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag",
+      alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag", alerts_unavailable: "Meldingen van vandaag zijn niet beschikbaar",
       alert_original: "Oorspronkelijke tekst, destijds niet in jouw taal bewaard.",
       first_run: "De eerste cyclus loopt nog. Kwaliteit en cijfers per cyclus verschijnen zodra hij stopt.",
       sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
@@ -509,7 +509,7 @@
       buh_today: "Appoint", defrost_today: "Dégivrages",
       defrost_counts: "Source : {native} · Détectés par DCM : {computed}",
       defrost_regressed: "Le compteur a baissé aujourd’hui. Le total du jour reste provisoirement inconnu.",
-      alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui",
+      alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui", alerts_unavailable: "Alertes du jour indisponibles",
       alert_original: "Texte d'origine, pas enregistré dans votre langue à l'époque.",
       first_run: "Le premier cycle est toujours en cours. La qualité et les chiffres par cycle apparaissent à sa fin.",
       sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
@@ -577,7 +577,7 @@
       buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
       defrost_counts: "Fonte: {native} · Rilevati da DCM: {computed}",
       defrost_regressed: "Il contatore è diminuito oggi. Il totale del giorno è temporaneamente sconosciuto.",
-      alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
+      alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi", alerts_unavailable: "Avvisi di oggi non disponibili",
       alert_original: "Testo originale, allora non salvato nella tua lingua.",
       first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
       sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
@@ -1085,7 +1085,15 @@
 
   function buildModel(hass, config, now) {
     const ids = resolveEntities(hass, config);
-    const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    const offline = hass.connected === false;
+    const raw = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    // Keep archived days and model identity readable during transport loss,
+    // but do not present cached daily counters or retained unavailable attributes as live.
+    const st = (role) => {
+      const entity = raw(role);
+      return entity?.state === "unavailable" || (offline && !["daily_summary_recent", "hp_specs", "cycle_state"].includes(role))
+        ? null : entity;
+    };
     const at = (role) => (st(role) && st(role).attributes) || {};
     const lang = pickLang(hass, config, at("cycle_state"));
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
@@ -1100,7 +1108,7 @@
     const alertsA = at("alerts_today");
     const stamp = now || Date.now();
     const timeZone = hass?.config?.time_zone;
-    const hybrid = hybridToday(summary.hybrid_activity, stamp, timeZone);
+    const hybrid = offline ? null : hybridToday(summary.hybrid_activity, stamp, timeZone);
     const last = at("last_cycle");
     const lastEnd = nonnegative(last.end_ts);
     const lastEpisode = hybrid && last.mode === "heating" && lastEnd !== null && lastEnd <= stamp / 1000
@@ -1127,6 +1135,7 @@
         defrostLearning: at("defrost_count_today").defrost_learning,
         last_cycle_known: num(st("last_cycle") && st("last_cycle").state) !== null,
         alerts: Array.isArray(alertsA.alerts) ? alertsA.alerts : [],
+        alertsUnavailable: offline || raw("alerts_today")?.state === "unavailable",
         sv: svToday(at("savings")),
       },
     };
@@ -1526,7 +1535,9 @@
     s += window.DcmDefrostLearning?.render(td.defrostLearning, m.lang, m.now / 1000, m.timeZone) || "";
     if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang, m.timeZone);
     s += `<div class="sect">${esc(t.alerts_today)}${td.alerts.length ? ` · ${td.alerts.length}` : ""}</div>`;
-    if (!td.alerts.length) {
+    if (td.alertsUnavailable) {
+      s += `<div class="note" role="status">${esc(t.alerts_unavailable)}</div>`;
+    } else if (!td.alerts.length) {
       s += `<div class="note ok">✅ ${esc(t.no_alerts)}</div>`;
     } else {
       const shown = ui.allAlerts ? td.alerts : td.alerts.slice(0, ALERTS_SHOWN);
@@ -1900,7 +1911,7 @@
         const st = id && this._hass.states[id];
         return st ? id + "@" + (st.last_updated || st.last_changed || st.state) : "-";
       });
-      return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
+      return parts.join("|") + "#" + (this._hass.connected === false) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
     }
 
     _draw() {

@@ -52,6 +52,7 @@ PEAK_KEYS: dict[str, tuple[str, ...]] = {
     "dsmr_reader": ("current_average_demand", "maximum_demand_current_month"),
     "homewizard": ("active_power_average_w", "monthly_power_peak_w"),
 }
+MONTH_PEAK_KEYS = ("maximum_demand_current_month", "monthly_power_peak_w")
 CONF_NOT_USED = "energy_not_used"   # lines the user says are not used
 CONF_WEATHER = "weather_entity"      # const.CONF_WEATHER_ENTITY (#547)
 # user overrides: option "energy_<line>" (an entity; litres for the tank)
@@ -279,11 +280,15 @@ def _multi_battery(batteries: Sequence[Mapping[str, Any]], entities: Sequence[Ma
 
 def p1_peak(entities: Sequence[Mapping[str, Any]]) -> str | None:
     """The P1 meter's quarter-hour average demand (DSMR, HomeWizard)."""
+    fallback = None
     for e in _by_platform(entities, PEAK_KEYS):
         eid = str(e["entity_id"])
-        if any(eid.endswith(k) or e.get("translation_key") == k for k in PEAK_KEYS[str(e["platform"])]):
+        keys = PEAK_KEYS[str(e["platform"])]
+        if any(k in MONTH_PEAK_KEYS and (eid.endswith(k) or e.get("translation_key") == k) for k in keys):
             return eid
-    return None
+        if fallback is None and any(eid.endswith(k) or e.get("translation_key") == k for k in keys):
+            fallback = eid
+    return fallback
 
 
 def _line(status: str, source: str | None = None, **data: Any) -> dict[str, Any]:

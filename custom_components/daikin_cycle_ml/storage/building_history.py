@@ -52,7 +52,8 @@ _I_INDOOR = FEATURE_NAMES.index("indoor_temp_avg")
 
 async def _heat_samples(conn: Any) -> list[Any]:
     async with conn.execute(
-        "SELECT ts, mode, boiler_active, flow_lmin, r1t, r4t FROM cop_samples ORDER BY ts"
+        "SELECT ts, mode, boiler_active, flow_lmin, r1t, r4t FROM cop_samples WHERE ts <= ? ORDER BY ts",
+        (time.time(),),
     ) as cur:
         return list(await cur.fetchall())
 
@@ -251,7 +252,8 @@ async def _room(conn: Any, tz: dt.tzinfo | None = None) -> dict[str, dict[str, f
     out: dict[str, dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "s": 0.0})
     async with conn.execute(
         "SELECT c.start_ts, c.end_ts, f.vector_json FROM cycles c "
-        "JOIN features f ON f.cycle_id = c.id WHERE c.end_ts IS NOT NULL"
+        "JOIN features f ON f.cycle_id = c.id WHERE c.end_ts <= ? AND c.start_ts <= c.end_ts",
+        (time.time(),),
     ) as cur:
         rows = await cur.fetchall()
     for r in rows:

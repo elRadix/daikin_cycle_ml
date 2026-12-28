@@ -202,7 +202,10 @@
 
   function buildModel(hass, config, ui, resp) {
     const ids = resolveEntities(hass, config);
-    const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    const st = (role) => {
+      const entity = (ids[role] && hass.states[ids[role]]) || null;
+      return entity?.state === "unavailable" ? null : entity;
+    };
     const at = (role) => (st(role) && st(role).attributes) || {};
     const lang = pickLang(hass, config, at("cycle_state"));
     const T = (P.i18n && (P.i18n[lang] || P.i18n.en)) || {};

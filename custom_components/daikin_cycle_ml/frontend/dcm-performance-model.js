@@ -225,7 +225,8 @@
 
   function buildModel(hass, config, now) {
     const ids = resolveEntities(hass, config);
-    const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    const st = (role) => (hass.connected !== false || ["hp_specs", "cycle_state", "building_peak_load", "building_heat_loss"].includes(role))
+      ? (ids[role] && hass.states[ids[role]]) || null : null;
     const at = (role) => (st(role) && st(role).attributes) || {};
     const isOn = (role) => !!(st(role) && on(st(role).state));
     const lang = pickLang(hass, config, at("cycle_state"));

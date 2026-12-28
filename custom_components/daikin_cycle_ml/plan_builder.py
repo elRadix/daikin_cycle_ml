@@ -71,7 +71,7 @@ CAPACITY_FLOOR_KW = 2.5
 BASE_LOAD_KW = 0.5          # the rest of the house while the heat pump runs
 FLAT_LIST_S = 23 * 3600.0   # a whole day, also when summer time starts
 MIN_HP_KW = 0.5
-MONTH_PEAK_KEYS = ("maximum_demand_current_month", "monthly_power_peak_w")
+MONTH_PEAK_KEYS = ed.MONTH_PEAK_KEYS
 
 
 def _num(v: Any) -> float | None:
@@ -351,15 +351,24 @@ def _room(hass: HomeAssistant, coordinator: Any) -> tuple[float | None, float | 
 def capacity(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
     """#643: the quarter-hour demand the plan may not exceed (kW) and where it comes from."""
     opt = _num((getattr(coordinator, "options", None) or {}).get(CONF_CAPACITY_LIMIT_KW))
-    if opt is not None and opt > 0:
+    if opt is not None and math.isfinite(opt) and opt > 0:
         return {"limit_kw": opt, "source": "option"}
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("p1_peak") or {})
     eid = str(line.get("entity") or "")
-    st = hass.states.get(eid) if eid.split(".")[-1].endswith(MONTH_PEAK_KEYS) else None
-    v = _num(st.state) if st is not None else None
-    if st is None or v is None:
+    reg = er.async_get(hass).async_get(eid)
+    if reg is not None and reg.disabled:
         return None
-    kw = v / 1000.0 if str(st.attributes.get("unit_of_measurement") or "W") == "W" else v
+    renamed_peak = (reg is not None and reg.translation_key in MONTH_PEAK_KEYS
+                    and reg.translation_key in ed.PEAK_KEYS.get(reg.platform, ()))
+    peak = renamed_peak or eid.split(".")[-1].endswith(MONTH_PEAK_KEYS)
+    st = hass.states.get(eid) if peak else None
+    v = _num(st.state) if st is not None else None
+    if st is None or v is None or not math.isfinite(v) or v < 0:
+        return None
+    unit = st.attributes.get("unit_of_measurement") or "W"
+    if unit not in ("W", "kW"):
+        return None
+    kw = v / 1000.0 if unit == "W" else v
     return {"limit_kw": max(kw, CAPACITY_FLOOR_KW), "source": "month_peak", "entity": eid}
 
 

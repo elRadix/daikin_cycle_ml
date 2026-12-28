@@ -21,12 +21,12 @@ async def _mk_db(tmp_path):
 
 
 def _mid_day_now() -> float:
-    """Noon today (local), avoiding midnight-boundary flakiness in CI."""
+    """Noon yesterday (local), avoiding future/midnight flakiness in CI."""
     lt = time.localtime()
     today_start = time.mktime(
         (lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)
     )
-    return today_start + 12 * 3600
+    return today_start - 12 * 3600
 
 
 # 1. db count method exists and works

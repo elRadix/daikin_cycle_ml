@@ -1263,7 +1263,7 @@ class DhwUsage:
         items = dsch.reheats(parsed)
         if not items:
             items = dsch.pattern(runs, lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).weekday(),
-                                 _sec_of_day)
+                                 _sec_of_day, zone=dt_util.get_default_time_zone())
         local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         today = dt_util.start_of_local_day(local_date)
         tomorrow = dt_util.start_of_local_day(local_date + timedelta(days=1))

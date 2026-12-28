@@ -3338,13 +3338,15 @@ class CycleDB:
         # long run is visible in daily_summary BEFORE it closes.
         # cap_ts = min(now, day_end) bounds pro-rata so past days
         # do not accrue runtime beyond their own day boundary.
-        cap_ts = min(time.time(), end_ts)
+        now = time.time()
+        cap_ts = min(now, end_ts)
         sql = (
             "SELECT start_ts, end_ts, duration_s, mode, dT_max, rps_avg, "
             "quality_score, quality_version, buh_used, defrost_used, is_transient FROM cycles "
-            "WHERE start_ts < ? AND COALESCE(end_ts, ?) > ?"
+            "WHERE start_ts < ? AND start_ts <= ? AND COALESCE(end_ts, ?) > ? "
+            "AND (end_ts IS NULL OR (end_ts <= ? AND start_ts <= end_ts))"
         )
-        params: list[Any] = [end_ts, cap_ts, start_ts]
+        params: list[Any] = [end_ts, now, cap_ts, start_ts, now]
         if modes:
             sql += " AND COALESCE(mode,'unknown') IN ("
             sql += ",".join("?" * len(modes)) + ")"
@@ -3497,13 +3499,17 @@ class CycleDB:
             return 0
         days = await self._summary_cycle_days()
         written = 0
+        failed = False
         for day in days:
             try:
-                n = await self.async_rollup_day(day)
+                n = await self.async_rollup_day(day, preserve_history=True)
                 if n > 0:
                     written += 1
             except Exception:
                 _LOGGER.exception("backfill rollup failed for day=%s", day)
+                failed = True
+        if failed:
+            return written  # retry missing days on startup; retain existing history
         try:
             await self.async_set_model_state(
                 DAILY_SUMMARY_BACKFILL_KEY,
@@ -3808,16 +3814,14 @@ class CycleDB:
             d = dict(r)
             n = d.get("cycles") or 0
             runs = d.get("runs") or 0
+            # #436: runtime / runs on the day (rows before v33: cycles).
+            # A continuing run contributes even on a day without any starts.
+            d["duration_avg"] = round(d["total_duration_s"] / (runs or n), 2) if runs or n else None
             if n > 0:
-                # #436: runtime / runs on the day (rows before v33: cycles)
-                d["duration_avg"] = round(
-                    d["total_duration_s"] / (runs or n), 2
-                )
                 d["quality_avg"] = round(d["quality_sum"] / n, 2)
                 d["dt_max_avg"] = round(d["dt_max_sum"] / n, 3)
                 d["rps_avg"] = round(d["rps_sum"] / n, 3)
             else:
-                d["duration_avg"] = None
                 d["quality_avg"] = None
                 d["dt_max_avg"] = None
                 d["rps_avg"] = None
@@ -4037,7 +4041,8 @@ class CycleDB:
         cur = await conn.execute(
             "SELECT c.id, f.vector_json FROM cycles AS c "
             "LEFT JOIN features AS f ON f.cycle_id = c.id "
-            "WHERE c.end_ts IS NOT NULL ORDER BY c.end_ts DESC, c.id DESC LIMIT 1"
+            "WHERE c.end_ts <= ? AND c.start_ts <= c.end_ts ORDER BY c.end_ts DESC, c.id DESC LIMIT 1",
+            (time.time(),),
         )
         row = await cur.fetchone()
         if row is None:
@@ -4581,12 +4586,13 @@ class CycleDB:
         return int(row[0]) if row else 0
 
     async def async_count_cycles_since(self, since_ts: float) -> int:
-        """Count cycles with end_ts >= since_ts."""
+        """Count valid completed cycles between since_ts and now."""
         if self._conn is None:
             return 0
         try:
             cur = await self._conn.execute(
-                "SELECT COUNT(*) FROM cycles WHERE end_ts >= ?", (float(since_ts),)
+                "SELECT COUNT(*) FROM cycles WHERE end_ts >= ? AND end_ts <= ? AND start_ts <= end_ts",
+                (float(since_ts), time.time()),
             )
             row = await cur.fetchone()
             await cur.close()
@@ -4595,13 +4601,13 @@ class CycleDB:
             return 0
 
     async def async_avg_duration_since(self, since_ts: float) -> float | None:
-        """Average duration_s of cycles with end_ts >= since_ts, or None."""
+        """Average duration_s of valid completed cycles between since_ts and now, or None."""
         if self._conn is None:
             return None
         try:
             cur = await self._conn.execute(
-                "SELECT AVG(duration_s) FROM cycles WHERE end_ts >= ?",
-                (float(since_ts),),
+                "SELECT AVG(duration_s) FROM cycles WHERE end_ts >= ? AND end_ts <= ? AND start_ts <= end_ts",
+                (float(since_ts), time.time()),
             )
             row = await cur.fetchone()
             await cur.close()
@@ -4648,8 +4654,8 @@ class CycleDB:
             cur = await self._conn.execute(
                 "SELECT SUM(defrost_s) FROM cycles "
                 "WHERE defrost_used = 1 AND start_ts >= ? "
-                "AND end_ts IS NOT NULL AND defrost_s >= 0",
-                (float(since_ts),),
+                "AND end_ts <= ? AND start_ts <= end_ts AND defrost_s >= 0",
+                (float(since_ts), time.time()),
             )
             row = await cur.fetchone()
             await cur.close()
@@ -4673,11 +4679,12 @@ class CycleDB:
         return [(float(a), float(b)) for a, b in rows]
 
     async def async_count_alerts_since(self, since_ts: float) -> int:
-        """Count alerts with ts >= since_ts."""
+        """Count alerts between since_ts and now."""
         conn = self._require()
+        # Keep legacy malformed timestamps visible (without a displayed date).
         async with conn.execute(
-            "SELECT COUNT(*) FROM alerts WHERE ts >= ?",
-            (float(since_ts),),
+            "SELECT COUNT(*) FROM alerts WHERE ts >= ? AND (typeof(ts) = 'text' OR ts <= ?)",
+            (float(since_ts), time.time()),
         ) as cur:
             row = await cur.fetchone()
         return int(row[0]) if row else 0
@@ -4685,12 +4692,12 @@ class CycleDB:
     async def async_fetch_alerts_since(
         self, since_ts: float, *, limit: int = 30,
     ) -> list[dict[str, Any]]:
-        """Fetch alerts with ts >= since_ts, newest first."""
+        """Fetch alerts between since_ts and now, newest first."""
         conn = self._require()
         async with conn.execute(
             "SELECT ts, alert_type, severity, message, aggregated_count, texts "
-            "FROM alerts WHERE ts >= ? ORDER BY ts DESC LIMIT ?",
-            (float(since_ts), int(limit)),
+            "FROM alerts WHERE ts >= ? AND (typeof(ts) = 'text' OR ts <= ?) ORDER BY ts DESC LIMIT ?",
+            (float(since_ts), time.time(), int(limit)),
         ) as cur:
             rows = await cur.fetchall()
         return [dict(r) for r in rows]

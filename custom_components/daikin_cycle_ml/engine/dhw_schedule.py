@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -197,23 +197,30 @@ def current(parsed: Mapping[str, Any] | None) -> dict[str, Any] | None:
 
 
 def pattern(runs: Sequence[Mapping[str, Any]], weekday_of: Callable[[float], int],
-            sec_of_day: Callable[[float], int]) -> list[dict[str, Any]]:
-    """Learned reheats: start slots (30 min) seen on ``MIN_SEEN`` days or more."""
+            sec_of_day: Callable[[float], int], *, zone: tzinfo = UTC) -> list[dict[str, Any]]:
+    """Learned reheats: start slots (30 min) seen on ``MIN_SEEN`` distinct local days."""
     seen: dict[tuple[str, int], list[float]] = defaultdict(list)
-    for r in runs:
-        slot = sec_of_day(r["start_ts"]) // SLOT_S * SLOT_S
-        seen[(WEEKDAYS[weekday_of(r["start_ts"])], slot)].append(float(r.get("kwh") or 0.0))
+    seen_days: dict[tuple[str, int], set[date]] = defaultdict(set)
     by_slot: dict[int, list[float]] = defaultdict(list)
-    for (_d, slot), kw in seen.items():
-        by_slot[slot] += kw
-    out = [{"weekday": d, "time_s": slot, "source": "runs", "n": len(kw), "kwh": round(sum(kw) / len(kw), 2)}
+    by_slot_days: dict[int, set[date]] = defaultdict(set)
+    for r in runs:
+        stamp = r["start_ts"]
+        slot = sec_of_day(stamp) // SLOT_S * SLOT_S
+        key = (WEEKDAYS[weekday_of(stamp)], slot)
+        day = datetime.fromtimestamp(stamp, zone).date()
+        heat = float(r.get("kwh") or 0.0)
+        seen[key].append(heat)
+        seen_days[key].add(day)
+        by_slot[slot].append(heat)
+        by_slot_days[slot].add(day)
+    out = [{"weekday": d, "time_s": slot, "source": "runs", "n": len(seen_days[d, slot]), "kwh": round(sum(kw) / len(kw), 2)}
            for (d, slot), kw in sorted(seen.items(), key=lambda x: (WEEKDAYS.index(x[0][0]), x[0][1]))
-           if len(kw) >= MIN_SEEN]
+           if len(seen_days[d, slot]) >= MIN_SEEN]
     if out:
         return out
     # too few weeks for a weekday pattern: the same slot on MIN_SEEN days, any weekday
-    return [{"weekday": "daily", "time_s": slot, "source": "runs", "n": len(kw), "kwh": round(sum(kw) / len(kw), 2)}
-            for slot, kw in sorted(by_slot.items()) if len(kw) >= MIN_SEEN]
+    return [{"weekday": "daily", "time_s": slot, "source": "runs", "n": len(by_slot_days[slot]), "kwh": round(sum(kw) / len(kw), 2)}
+            for slot, kw in sorted(by_slot.items()) if len(by_slot_days[slot]) >= MIN_SEEN]
 
 
 def cop_model(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
