@@ -4,7 +4,7 @@ Use the electricity price, smart meter, solar and battery data already
 available in Home Assistant to help DCM plan your heat pump. You do not need
 EMHASS, a Zonneplan script, a separate login in DCM or an API token in DCM.
 
-This guide describes DCM beta.17. Check the installed version and [release
+This guide describes DCM beta.18. Check the installed version and [release
 availability](https://github.com/elRadix/daikin_cycle_ml/releases) first. If your
 installed beta does not offer a shown field or section yet, consult its matching
 [beta guide](BETA.md) and wait for a published update containing it.
