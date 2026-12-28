@@ -87,7 +87,8 @@ def hygiene_clear(schedule: Mapping[str, Any], start: float, end: float, zone: d
 
 def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float | None:
     made = _num(schedule.get("ts"))
-    if made is None or not 0 <= now - made <= SCHEDULE_FRESH_S:
+    if (made is None or not 0 <= now - made <= SCHEDULE_FRESH_S
+            or (schedule.get("current") or {}).get("enabled") is False):
         return None
     found: list[float] = []
     for day in _date_range(now, now + MAX_LOOK_S, tz):

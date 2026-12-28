@@ -320,10 +320,16 @@ class Provider:
 
     def reporting(self, state: State) -> bool:
         """A write waits for the next cloud poll: it may not replace a newer change in the app."""
-        from .native_liveness import ALIVE_S, reported
+        from .native_liveness import ALIVE_S, current
 
         now = time.time()
-        return 0 <= now - reported(self.hass, state, now) <= ALIVE_S
+        try:
+            # Age alone cannot prove a device report. A retained value or
+            # one written by an operator/automation cannot authorize a write.
+            _, seen = current(self.hass, state.entity_id, now)
+        except Blocked:
+            return False
+        return 0 <= now - seen <= ALIVE_S
 
     def raw_reading(self) -> Any:
         if isinstance(self.route, ReviewedRoute):

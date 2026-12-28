@@ -341,8 +341,8 @@ async def test_cross_midnight_pro_rata(tmp_path) -> None:
     """Cycle 23:00 -> 00:30 next day -> both days get pro-rata share."""
     db = await _mk_fresh_db(tmp_path)
     try:
-        # Use a specific day for determinism
-        lt = time.localtime()
+        # Both synthetic closed runs must be historical.
+        lt = time.localtime(time.time() - 2 * 86400)
         day1_start = time.mktime(
             (lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)
         )

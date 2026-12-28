@@ -119,7 +119,7 @@ class DefrostEvidence:
                  and sample.ts - p.ts <= 600}
         coil = list(coils.values()) if len(coils) >= 3 and max(coils) - min(coils) >= 60 and sample.ts - max(coils) <= GAP_S else []
         preheat = [p.thermal_kw for p in self.recent if p.thermal_kw is not None and p.thermal_kw > 0
-                   and p.compressor and p.mode == "heating"]
+                   and p.compressor and p.mode == "heating" and sample.ts - p.ts <= 600]
         self.active = {"source": sample.source, "start": sample.ts,
                        "exposure_s": self.exposure_s, "heating_exposure_s": self.heating_exposure_s,
                        "prior_mode": prev.mode, "coil_min_c": min(coil, default=None),
@@ -130,6 +130,9 @@ class DefrostEvidence:
                        "electric_kwh": 0.0, "heat_removed_kwh": 0.0, "buh_electric_kwh": 0.0,
                        "recovery_s": None, "recovery_electric_kwh": None}
         self.exposure_s = self.heating_exposure_s = None
+        # A reversal ends this pre-event evidence window. A subsequent event
+        # needs its own thermal/coil observations, not those before this one.
+        self.recent.clear()
 
     def _event_tick(self, prev: Observation, sample: Observation, dt: float) -> None:
         row = self.active

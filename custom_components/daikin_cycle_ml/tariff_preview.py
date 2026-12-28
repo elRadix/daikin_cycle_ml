@@ -255,18 +255,20 @@ def _registered(hass: HomeAssistant, feed: Feed) -> bool:
 
 def _preview_signature(hass: HomeAssistant, coordinator: Any) -> tuple[Any, ...]:
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines", {})
+    candidates = _feeds(hass)
     return (hass.config.country, hass.config.currency, lines.get("import_price", {}).get("status"),
-            tuple(lines.get("grid", {}).get("imports") or ()))
+            tuple(lines.get("grid", {}).get("imports") or ()),
+            frozenset(candidates), frozenset(_linked_feeds(hass, lines, candidates)))
 
 
 async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> dict[str, Any]:
     """Select a single compatible source; do not switch on a data outage."""
-    signature = _preview_signature(hass, coordinator)
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines", {})
     line = lines.get("import_price", {})
     if line.get("status") != "missing":
         coordinator._auto_tariff_feed = None
         return {}
+    signature = _preview_signature(hass, coordinator)
     candidates = _feeds(hass)
     linked = _linked_feeds(hass, lines, candidates)
     best = _choose(candidates, linked)

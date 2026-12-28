@@ -63,8 +63,13 @@ def _day(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
+def _historical_noon() -> float:
+    """An elapsed local day, independent of midnight or the fixture clock."""
+    return time.mktime(time.strptime(_day(time.time() - 86400), "%Y-%m-%d")) + 12 * 3600
+
+
 async def test_rollup_day_single_cycle(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode="heating")
     n = await db.async_rollup_day(_day(today))
     assert n == 1
@@ -75,7 +80,7 @@ async def test_rollup_day_single_cycle(db):
 
 
 async def test_rollup_day_multiple_modes(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode="heating")
     await _insert_cycle(db, end_ts=today + 60, mode="dhw")
     n = await db.async_rollup_day(_day(today))
@@ -92,7 +97,7 @@ async def test_rollup_day_empty(db):
 
 
 async def test_rollup_day_idempotent(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode="heating")
     await _insert_cycle(db, end_ts=today + 60, mode="heating")
     day = _day(today)
@@ -105,7 +110,7 @@ async def test_rollup_day_idempotent(db):
 
 
 async def test_rollup_day_null_mode_maps_to_unknown(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode=None)
     n = await db.async_rollup_day(_day(today))
     assert n == 1
@@ -119,7 +124,7 @@ async def test_rollup_day_invalid_day_string(db):
 
 
 async def test_rollup_day_modes_filter(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode="heating")
     await _insert_cycle(db, end_ts=today + 60, mode="dhw")
     n = await db.async_rollup_day(_day(today), modes=("heating",))
@@ -146,7 +151,7 @@ async def test_rollup_day_null_metrics(db):
 
 
 async def test_rollup_day_buh_defrost_counted(db):
-    today = time.time()
+    today = _historical_noon()
     await _insert_cycle(db, end_ts=today, mode="heating", buh_used=1, defrost_used=1)
     await _insert_cycle(db, end_ts=today + 60, mode="heating", buh_used=0, defrost_used=0)
     n = await db.async_rollup_day(_day(today))
@@ -160,7 +165,7 @@ async def test_rollup_day_buh_defrost_counted(db):
 
 
 async def test_maintenance_rolls_up_before_prune(db):
-    day_ts = time.time() - 100 * 86400.0
+    day_ts = _historical_noon() - 100 * 86400.0
     await _insert_cycle(db, end_ts=day_ts, mode="heating")
     await db.async_run_maintenance(
         cycle_retention_days=90,
@@ -173,7 +178,7 @@ async def test_maintenance_rolls_up_before_prune(db):
 
 
 async def test_maintenance_replace_semantics_no_double_count(db):
-    day_ts = time.time() - 100 * 86400.0
+    day_ts = _historical_noon() - 100 * 86400.0
     await _insert_cycle(db, end_ts=day_ts, mode="heating")
     day = time.strftime("%Y-%m-%d", time.localtime(day_ts))
     await db.async_rollup_day(day)
@@ -187,7 +192,7 @@ async def test_maintenance_replace_semantics_no_double_count(db):
 
 
 async def test_maintenance_return_shape_preserved(db):
-    day_ts = time.time() - 100 * 86400.0
+    day_ts = _historical_noon() - 100 * 86400.0
     await _insert_cycle(db, end_ts=day_ts, mode="heating")
     await _insert_cycle(db, end_ts=day_ts + 60, mode="dhw")
     out = await db.async_run_maintenance(
@@ -203,7 +208,7 @@ async def test_maintenance_return_shape_preserved(db):
 
 
 async def test_backfill_populates_from_existing_cycles(db):
-    now = time.time()
+    now = _historical_noon()
     d1 = now - 2 * 86400.0
     d2 = now - 1 * 86400.0
     await _insert_cycle(db, end_ts=d1, mode="heating")
@@ -216,7 +221,7 @@ async def test_backfill_populates_from_existing_cycles(db):
 
 
 async def test_backfill_guard_prevents_rerun(db):
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     n1 = await db.async_backfill_daily_summary()
     assert n1 == 1
@@ -236,7 +241,7 @@ async def test_backfill_empty_db(db):
 
 
 async def test_backfill_survives_rollup_exception(db):
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     orig = db.async_rollup_day
 
@@ -252,14 +257,15 @@ async def test_backfill_survives_rollup_exception(db):
     )
 
     flag = await db.async_get_model_state(DAILY_SUMMARY_BACKFILL_KEY)
-    assert flag
+    assert flag is None
+    assert await db.async_backfill_daily_summary() == 1
 
 
 # ---------- commit 8: coverage of exception handlers ----------
 
 
 async def test_maintenance_rollup_exception_preserves_cycles(db):
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(
         db,
         end_ts=now - 100 * 86400.0,
@@ -284,7 +290,7 @@ async def test_maintenance_rollup_exception_preserves_cycles(db):
 
 
 async def test_backfill_read_guard_exception(db):
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     orig = db.async_get_model_state
 
@@ -300,7 +306,7 @@ async def test_backfill_read_guard_exception(db):
 
 
 async def test_backfill_write_guard_exception(db):
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     orig = db.async_set_model_state
 
@@ -317,7 +323,7 @@ async def test_backfill_write_guard_exception(db):
 
 async def test_maintenance_multiple_days(db):
     """Cover multi-iteration loop in async_run_maintenance (533->530)."""
-    now = time.time()
+    now = _historical_noon()
     day_a = now - 100 * 86400.0
     day_b = now - 101 * 86400.0
     await _insert_cycle(db, end_ts=day_a, mode="heating")
@@ -336,7 +342,7 @@ async def test_maintenance_multiple_days(db):
 
 async def test_backfill_multi_day_all_zero(db):
     """Cover 533->530 when n==0 across a multi-day loop."""
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     await _insert_cycle(db, end_ts=now - 2 * 86400.0, mode="heating")
     orig = db.async_rollup_day
@@ -354,7 +360,7 @@ async def test_backfill_multi_day_all_zero(db):
 
 async def test_backfill_multi_day_mixed_zero_positive(db):
     """Cover both if-branches across the same multi-day loop."""
-    now = time.time()
+    now = _historical_noon()
     await _insert_cycle(db, end_ts=now - 86400.0, mode="heating")
     await _insert_cycle(db, end_ts=now - 2 * 86400.0, mode="heating")
     orig = db.async_rollup_day
