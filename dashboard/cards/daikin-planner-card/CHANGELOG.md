@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.64.8] - Unreleased
+
+### Changed
+
+- Savings: the chart shows what DCM saved, stacked per function: per day for a week or month, per month for a year. A loss stands below the zero line. It showed the electricity cost per month (#1889).
+- Savings: the figures behind the chart are in a list, so a phone or screen reader has them too (#1889).
+
 ## [2.64.7] - Unreleased
 
 ### Changed

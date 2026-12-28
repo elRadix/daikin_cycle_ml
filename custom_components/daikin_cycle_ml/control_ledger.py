@@ -133,6 +133,16 @@ def _currency_aggregate(rows: Sequence[Mapping[str, Any]], currency: str) -> dic
             "days_unpriced_currency": sum(row.get("cost_delta") is not None for row in rows) - len(known)}
 
 
+def _series(rows: Sequence[Mapping[str, Any]], since: str) -> dict[str, dict[str, float]]:
+    """The saved kWh per day since ``since`` and per month: the Planner's stacked chart (#1889)."""
+    judged = [r for r in rows if r["kwh_delta"] is not None]
+    months: dict[str, float] = {}
+    for r in judged:
+        months[r["day"][:7]] = months.get(r["day"][:7], 0.0) + float(r["kwh_delta"])
+    return {"daily": {r["day"]: round(float(r["kwh_delta"]), 2) for r in judged if r["day"] >= since},
+            "monthly": {k: round(v, 2) for k, v in sorted(months.items())[-12:]}}
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], controllers: Mapping[str, Mapping[str, Any]],
@@ -188,11 +198,13 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
         await coordinator.db.async_set_model_state(REVISION_KEY, {"revision": REVISION})
     ledger = await store.fetch(conn, "0000-00-00", today)
     last = final[-1] if final else today
+    since = min(pr.period_bounds(t, pr.period_key(t, last, ssm), ssm)[0] for t in ("week", "month"))
     out: dict[str, Any] = {}
     for name in sorted({r["controller"] for r in ledger}):
         mine = [r for r in ledger if r["controller"] == name]
         entry: dict[str, Any] = {"blueprint": mine[-1]["blueprint"], "role": mine[-1]["role"],
-                                 "first_day": mine[0]["day"], "last_day": mine[-1]["day"]}
+                                 "first_day": mine[0]["day"], "last_day": mine[-1]["day"],
+                                 **_series(mine, since)}
         for ptype in PERIODS:
             lo, hi = pr.period_bounds(ptype, pr.period_key(ptype, last, ssm), ssm)
             entry[ptype] = _currency_aggregate([r for r in mine if lo <= r["day"] <= hi], hass.config.currency)

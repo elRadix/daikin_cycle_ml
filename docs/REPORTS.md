@@ -442,6 +442,12 @@ when an update changes the formula.
 | Outside the DCM functions | The rest: days and hot water that DCM did not control. A minus means more electricity than expected |
 | Whole heat pump | The two together: the period's `saved_kwh` |
 
+The chart in the Planner stacks the saved kWh per function: per day for a week
+or month, per month for a year. A loss stands below the zero line. The
+`savings` sensor has the figures per controller in `daily` (the current week
+and month) and `monthly` (the last 12 months)
+([#1889](https://github.com/elRadix/daikin_cycle_ml/issues/1889)).
+
 `get_report` returns the first line as `data.savings.functions` (`kwh`, and
 `price_paid`: the average price you paid in that period, empty without a proven
 price). The Daily summary's percentage is about the whole heat pump.

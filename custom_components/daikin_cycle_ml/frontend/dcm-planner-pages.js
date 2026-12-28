@@ -62,16 +62,46 @@
 
   /* ---------- Savings ---------- */
 
-  function bars(m) {
-    const rows = (P.model.measuredTariff(m.hass, m.ids)?.months || []).filter((r) => fin(r.cost) && r.cost >= 0 && /^\d{4}-\d{2}$/.test(r.key)).slice(-6);
-    if (rows.length < 2) return "";
-    const L = P.words(m.lang), C = P.look.C, top = Math.max(1, ...rows.map((r) => r.cost)), fmt = new Intl.DateTimeFormat(m.lang, { month: "short", timeZone: "UTC" });
-    const money = new Intl.NumberFormat(m.lang, { style: "currency", currency: m.hass.config.currency, maximumFractionDigits: 0 }), x0 = 8 + (6 - rows.length) * 58;
-    return `<svg class="dp-strip" viewBox="0 0 348 150" role="img" aria-label="${E(L.months)}">` + rows.map((r, i) => {
-      const x = x0 + i * 58, h = Math.max(2, 88 * r.cost / top), last = i === rows.length - 1;
-      return `<rect x="${x}" y="${(122 - h).toFixed(1)}" width="40" height="${h.toFixed(1)}" rx="5" fill="${last ? C.water : C.past}"/><text class="${last ? "nw" : "ax"}" x="${x + 20}" y="${(114 - h).toFixed(1)}" text-anchor="middle">${E(money.format(r.cost))}</text>`
-        + `<text class="ax" x="${x + 20}" y="142" text-anchor="middle">${E(fmt.format(new Date(r.key + "-15T00:00:00Z")).replace(".", ""))}</text>`;
-    }).join("") + "</svg>";
+  /* One colour per function, in the order of the stack: checked for colour-blind readers, light and dark. */
+  const STACK = { room_temp_climate_start_stop: "#f47230", smart_hot_water: "#257de0", damped_lwt_comfort_trim: "#1baf7a",
+    solar_boost: "#c98500", cheap_hours_preheat: "#d55181", mild_weather_turnover_guard: "#6a4ce2" };
+
+  /* What each function saved, per day of the week or month, or per month of the year (#1889). */
+  function stack(m) {
+    const at = m.hass?.states?.[m.ids?.savings]?.attributes?.periods, year = m.sv.sp === "year", key = String(at?.[year ? "month" : m.sv.sp]?.key || "");
+    const iso = (t) => new Date(t).toISOString().slice(0, 10), L = P.words(m.lang), order = Object.keys(STACK), [y, n] = [+key.slice(0, 4), +key.slice(-2)];
+    if (!/^\d{4}-W?\d{2}$/.test(key) || (year && !m.sv.energy?.fk)) return null;
+    let slots;
+    if (year) slots = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
+    else {   // week 1 has 4 January in it
+      const jan4 = Date.UTC(y, 0, 4), first = key.includes("W") ? jan4 + ((n - 1) * 7 - (new Date(jan4).getUTCDay() + 6) % 7) * 864e5 : Date.UTC(y, n - 1, 1);
+      slots = Array.from({ length: key.includes("W") ? 7 : new Date(Date.UTC(y, n, 0)).getUTCDate() }, (_, i) => iso(first + i * 864e5));
+    }
+    const rank = (r) => (order.indexOf(r.name) + 1 || 99), field = year ? "monthly" : "daily";
+    const rows = m.savings.filter((r) => slots.some((d) => fin(r[field][d]))).sort((a, b) => rank(a) - rank(b));
+    if (!rows.length) return null;
+    const names = rows.map((r) => P.views.controllerLabel(m, r.name)), color = rows.map((r) => STACK[r.name] || P.look.C.grid), num = (v, d = 1) => P.model.fmt(v, d, m.lang);
+    const date = (d, opt) => new Intl.DateTimeFormat(m.lang, { ...opt, timeZone: "UTC" }).format(new Date(d.length === 7 ? d + "-15" : d)).replace(".", "");
+    const days = slots.map((d) => rows.map((r, i) => ({ i, v: r[field][d] })).filter((x) => fin(x.v))), side = (sign) => days.map((l) => l.reduce((t, x) => t + (x.v * sign > 0 ? x.v : 0), 0));
+    const up = Math.max(...side(1), 0), down = Math.min(...side(-1), 0), step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => (up - down) / s <= 4) || 1000;
+    const top = Math.max(step, Math.ceil(up / step - 1e-9) * step), low = Math.floor(down / step + 1e-9) * step, py = (v) => 14 + 120 * (top - v) / (top - low), w = 316 / slots.length, bw = Math.min(30, w * 0.72);
+    let svg = "";
+    for (let v = low; v <= top + 1e-9; v += step) svg += `<line x1="30" x2="346" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}" stroke="var(--dp-line)" stroke-width="${Math.abs(v) < 1e-9 ? 2 : 1}"/><text class="ax" x="25" y="${(py(v) + 4).toFixed(1)}" text-anchor="end">${E(num(Math.abs(v) < 1e-9 ? 0 : v, step < 1 ? 1 : 0))}</text>`;
+    const sum = (l) => l.reduce((t, x) => t + x.v, 0), parts = (l) => l.map((x) => names[x.i] + " " + num(x.v)).join(" · ");
+    slots.forEach((d, i) => {
+      const x = 30 + w * i, tick = year || slots.length === 7 || i === 0 || (i + 1) % 5 === 0 && i < 30;
+      let plus = 0, minus = 0, g = "";
+      days[i].forEach(({ i: r, v }) => {   // a loss stands below the zero line, never hidden
+        const from = v > 0 ? plus : minus, to = from + v, h = Math.abs(py(to) - py(from));
+        if (v > 0) plus = to; else minus = to;
+        if (h >= 0.4) g += `<rect x="${(x + (w - bw) / 2).toFixed(1)}" y="${(Math.min(py(from), py(to)) + (h > 3 ? 0.75 : 0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(h > 3 ? h - 1.5 : h).toFixed(1)}" rx="1.5" fill="${color[r]}"/>`;
+      });
+      if (days[i].length) svg += `<g><title>${E(date(d, year ? { month: "long" } : { day: "numeric", month: "short" }) + ": " + num(sum(days[i])) + " kWh. " + parts(days[i]))}</title><rect x="${x.toFixed(1)}" y="14" width="${w.toFixed(1)}" height="120" fill="transparent"/>${g}</g>`;
+      if (tick) svg += `<text class="ax" x="${(x + w / 2).toFixed(1)}" y="150" text-anchor="middle">${E(date(d, year ? { month: "narrow" } : slots.length === 7 ? { weekday: "short" } : { day: "numeric" }))}</text>`;
+    });
+    const title = year ? L.saved_months : L.saved_days;
+    const list = slots.map((d, i) => [d, days[i]]).filter(([, l]) => l.length).reverse().map(([d, l]) => [date(d, year ? { month: "short" } : { weekday: "short", day: "numeric", month: "short" }), num(sum(l)) + " kWh" + (l.length > 1 ? " (" + parts(l) + ")" : "")]);
+    return { title, svg: `<div data-savings-stack><h3 class="dp-h" style="text-transform:none">${E(title)} (kWh)</h3><svg class="dp-strip" viewBox="0 0 348 156" role="img" aria-label="${E(title + ", kWh")}">${svg}</svg>${P.look.legend(names.map((x, i) => [color[i], x]))}</div>`, list };
   }
 
   function savings(m) {
@@ -81,15 +111,16 @@
     // Whole amounts read faster; the cents stay in "How is this worked out?".
     const whole = (v) => (Math.abs(v) < 3 ? m.cash(Math.abs(v)) : new Intl.NumberFormat(m.lang, { style: "currency", currency: m.hass.config.currency, maximumFractionDigits: 0 }).format(Math.abs(v)));
     // A cost over some of the days never stands beside the kWh as if both were the whole period.
-    const part = ms?.kwhAll > 0 && ms.daysAll > ms.days;
+    const saved = stack(m), part = ms?.kwhAll > 0 && ms.daysAll > ms.days;
     return `<div class="dp-sw"><h3 class="dp-h" style="text-transform:none">${E(title.charAt(0).toUpperCase() + title.slice(1))}</h3>${K.seg(S.period, sv.periods.map((k) => [`data-sp="${k}"`, S.per[k], k === sv.sp]))}</div>`
       + (ms ? `<div class="dp-hero" data-savings-total><small>${E(L.measured_el)}</small><b>${E(part ? kwh(ms.kwhAll) : whole(ms.cost))}</b>${part ? `<small>${E(F(L.cost_part, { n: ms.days, d: ms.daysAll, v: whole(ms.cost), kwh: kwh(ms.kwh) }))}</small>` : ms.kwh === null ? "" : `<span>${E(kwh(ms.kwh))}</span>`}</div>` : `<p class="dp-note">${E(S.no_cost)}</p>`)
-      + bars(m) + `<h3 class="dp-h">${E(L.dcm_saves)}</h3>`
+      + `<h3 class="dp-h">${E(L.dcm_saves)}</h3>`
       + K.hero("ok", (said ? ms.saved >= 0 : sv.energy?.good) ? K.C.ok : "#5f6670", said ? F(ms.saved >= 0 ? L.saves_when : L.saves_more, { v: whole(ms.saved), t: L["when_" + sv.sp] }) : sv.energy?.title || L.saves_none,
         said ? F(L.saves_how, { n: ms.compared }) : sv.energy?.sub || S.no_comparison)
       + (said && sv.energy ? `<p class="dp-note">${E(sv.energy.title + ". " + sv.energy.sub)}</p>` : "")
+      + (saved ? saved.svg : "")
       + (sv.energy?.split.length ? `<div class="dp-gap"></div><div data-savings-split>${K.table(sv.energy.split)}<p class="dp-note">${E(L.split_note)}</p></div>` : "") + `<div class="dp-gap"></div>`
-      + K.fold(m, "function", L.f_function, parts.ledger.map(([name, v]) => name + " " + v).join(" · ") || L.f_function_none, K.old(parts.functions))
+      + (saved ? K.fold(m, "days", L.saved_list, saved.title, `<div class="dp-days">${K.table(saved.list)}</div>`) : "") + K.fold(m, "function", L.f_function, parts.ledger.map(([name, v]) => name + " " + v).join(" · ") || L.f_function_none, K.old(parts.functions))
       + K.fold(m, "how", L.f_how, L.f_how_s, K.old(parts.how), !ms);
   }
 
