@@ -52,8 +52,8 @@ def test_colder_month_is_not_worse():
 
 def test_worse_heat_pump_grades_watch_and_act():
     worse = _period(cop_bands={"2": [510.0, 150.0, 10], "4": [510.0, 150.0, 10]},
-                    cop_el_kwh=360.0, quality_mean=72.0, run_mean_min=100.0, cycles=300, buh_min=600.0)
-    v = rc.compare(worse, _period(), "nl18")["verdicts"]
+                    cop_el_kwh=360.0, quality_mean=72.0, run_mean_min=30.0, cycles=600, buh_min=600.0)
+    v = rc.compare(worse, _period(run_mean_min=45.0, cycles=300), "nl18")["verdicts"]   # #1877: only short runs are graded
     assert v["cop"] == "act"                 # -15 % at matching weather
     assert v["el_per_dd"] == "act"           # +20 % per degree day
     assert v["quality_mean"] == "watch"      # -8 points

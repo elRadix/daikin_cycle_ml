@@ -255,17 +255,34 @@ async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
     return out
 
 
+async def _ledger_currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str]) -> dict[str, str]:
+    """Days whose import price the cost ledger proved. The export price must come from the same
+    provider entry, which has one currency (#1877)."""
+    sources = (control_ledger.price_source(coordinator), _export_source(coordinator))
+    registry = er.async_get(hass)
+    entries = [registry.async_get(s["entity"]) if s and s["kind"] == "entity" else None for s in sources]
+    providers = {e.config_entry_id if e is not None else None for e in entries}
+    if not days or None in providers or len(providers) != 1:
+        return {}
+    stored = await coordinator.db.async_get_model_state(price_cost_tracker.STATE_KEY)
+    ledger = (stored.get("days") or {}) if isinstance(stored, dict) else {}
+    currency = hass.config.currency
+    return {d: currency for d in days if currency and (ledger.get(d) or {}).get("currency") == currency}
+
+
 async def _prove_values(hass: HomeAssistant, coordinator: Any, old: Mapping[str, Any],
                         tz: dt.tzinfo) -> dict[str, dict[str, Any]]:
-    """Add the currency to recent stored values the recorder can still prove; the value itself never changes."""
+    """Add the currency to recent stored values the recorder or the cost ledger can prove; the value itself never changes."""
     todo = [d for d in sorted(old)[-RECENT_DAYS:] if old[d].get("value") and not old[d].get("currency")]
     if not todo:
         return {}
     proven = await _currencies(hass, coordinator, todo, tz)
     imp, exp = await _prices(hass, coordinator, todo, tz) if proven else ({}, {})
-    return {d: {**old[d], **ss.priced_in(currency)} for d, currency in proven.items()
+    ledger = await _ledger_currencies(hass, coordinator, [d for d in todo if d not in proven])
+    same = {d: currency for d, currency in proven.items()
             if (value := ss.value_of(old[d]["green_kwh"], old[d]["direct_kwh"], imp[d], exp[d])) is not None
             and math.isclose(value, old[d]["value"], abs_tol=0.011)}
+    return {d: {**old[d], **ss.priced_in(currency)} for d, currency in {**same, **ledger}.items()}
 
 
 async def day_blocks(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],

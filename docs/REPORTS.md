@@ -262,6 +262,10 @@ Verdicts:
 | Starts per running hour | up less than 20 % | 20-50 % more | more than 50 % more |
 | Backup-heater share | up less than 1 point | 1-5 points | more than 5 points |
 
+Runs of 45 minutes or more on average are always good, and so are the
+starts that match them: milder weather or a paused heating shortens long
+runs without short cycling.
+
 The overall verdict is the worst of these. When either period has data on
 fewer than 80 % of its days, every verdict reads **incomplete**: the
 numbers are shown, never judged as if the period were full.
