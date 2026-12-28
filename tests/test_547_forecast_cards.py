@@ -132,6 +132,12 @@ def test_building_today_row_in_every_language():
         weather={"tomorrow": {"hours": [(3600.0, -5.0, 50.0)] * 24, "covered_s": 86400.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
     cases["today_weather_only"] = _with_forecast(bl._live("en", emitters="underfloor"), _forecast(
         weather={"rest": {"hours": [(3600.0, -5.0, 50.0)] * 12, "covered_s": 43200.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
+    # #1879: the electricity stays hidden below 90 % measured, and the card says so
+    hidden = _forecast()
+    hidden["attributes"].update(building_heating_so_far_kwh=None, building_heating_delta_pct=None, heating_electricity_coverage_pct=82.4)
+    unknown = {**hidden, "attributes": {**hidden["attributes"], "heating_electricity_coverage_pct": None}}
+    cases |= {f"hidden_{lang}": _with_forecast(bl._live(lang, emitters="underfloor"), hidden) for lang in LANGS}
+    cases["hidden_unknown"] = _with_forecast(bl._live("en", emitters="underfloor"), unknown)
     cases["none"] = _with_forecast(bl._live("en", emitters="underfloor"), None)
     cases["learning"] = bl._live("en", emitters="underfloor")       # the fixture's own state: still learning
     proc = subprocess.run(["node", "-e", bl.RUNNER], capture_output=True, text=True, timeout=120, check=False,
@@ -149,6 +155,9 @@ def test_building_today_row_in_every_language():
         assert t["t_thermal"] in txt and "8,1 kWh" not in txt and "8.1 kWh" not in txt
         pop = c["pops"]["today"]
         assert t["src_persistence"] in pop and "{" not in pop
+        assert t["t_el_wait"].split("{p}")[0] not in txt
+        assert t["t_el_wait"].replace("{p}", "82") in _text(out["cases"][f"hidden_{lang}"]["html"])
+    assert "shown from 90" not in out["cases"]["hidden_unknown"]["html"]
     assert out["T"]["en"]["src_forecast"] in out["cases"]["weather"]["pops"]["today"]
     assert out["T"]["en"]["src_persistence"] in out["cases"]["today_weather_only"]["pops"]["today"]
     for name in ("none", "learning"):

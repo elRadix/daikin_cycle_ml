@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.15] - Unreleased
+
+### Fixed
+
+- Live: a dash for the electricity used today comes with the reason: how much of the day is measured, and that the value shows from 90 % (#1879).
+
 ## [1.12.14] - Unreleased
 
 ### Fixed
