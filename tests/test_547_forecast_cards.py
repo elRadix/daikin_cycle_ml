@@ -132,6 +132,12 @@ def test_building_today_row_in_every_language():
         weather={"tomorrow": {"hours": [(3600.0, -5.0, 50.0)] * 24, "covered_s": 86400.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
     cases["today_weather_only"] = _with_forecast(bl._live("en", emitters="underfloor"), _forecast(
         weather={"rest": {"hours": [(3600.0, -5.0, 50.0)] * 12, "covered_s": 43200.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
+    # #1879: below 90 % measured the electricity stays visible; how much was measured is only in the explanation
+    low = _forecast()
+    low["attributes"].update(building_heating_delta_pct=None, heating_thermal_so_far_kwh=40.4, heating_thermal_coverage_pct=97.3, heating_electricity_coverage_pct=82.4)
+    unknown = {**low, "attributes": {**low["attributes"], "building_heating_so_far_kwh": None}}
+    cases |= {f"low_{lang}": _with_forecast(bl._live(lang, emitters="underfloor"), low) for lang in LANGS}
+    cases["unknown"] = _with_forecast(bl._live("en", emitters="underfloor"), unknown)
     cases["none"] = _with_forecast(bl._live("en", emitters="underfloor"), None)
     cases["learning"] = bl._live("en", emitters="underfloor")       # the fixture's own state: still learning
     proc = subprocess.run(["node", "-e", bl.RUNNER], capture_output=True, text=True, timeout=120, check=False,
@@ -144,11 +150,13 @@ def test_building_today_row_in_every_language():
         txt = _text(c["html"])
         assert 'data-pop="today"' in c["html"] and t["t_today"] in txt
         assert t["t_heat"] in txt and ("22,1" in txt or "22.1" in txt)
-        assert t["t_cov"].replace("{p}", "93") in txt
         assert "+15 %" in txt                                          # 22.1 against 19.2 kWh expected
         assert t["t_thermal"] in txt and "8,1 kWh" not in txt and "8.1 kWh" not in txt
         pop = c["pops"]["today"]
         assert t["src_persistence"] in pop and "{" not in pop
+        part = _text(out["cases"][f"low_{lang}"]["html"])
+        assert ("22,1" in part or "22.1" in part) and "82 %" not in part and "97 %" not in part
+        assert "82 %" in out["cases"][f"low_{lang}"]["pops"]["today"]
     assert out["T"]["en"]["src_forecast"] in out["cases"]["weather"]["pops"]["today"]
     assert out["T"]["en"]["src_persistence"] in out["cases"]["today_weather_only"]["pops"]["today"]
     for name in ("none", "learning"):

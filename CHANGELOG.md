@@ -26,6 +26,8 @@ All notable changes to this project are documented here. The format is based on
   "Watch" any more. Milder weather or a paused heating is not short cycling (#1877).
 - Reports, Solar tab: a day whose price currency is already proven for the heat cost counts in the money saved as well,
   when both prices come from the same provider (#1877).
+- Building, Live: the electricity used today is always shown again against the forecast. A dash replaced it
+  below 90 % measured. How much of the day is measured is in the explanation (tap). The comparison in percent still needs the full day (#1879).
 
 ### Tests
 

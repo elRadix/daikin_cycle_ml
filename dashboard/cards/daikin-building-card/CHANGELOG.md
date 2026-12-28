@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.15] - Unreleased
+
+### Fixed
+
+- Live: the electricity used today is always shown. How much of the day is measured moved to the explanation behind a tap (#1879).
+
 ## [1.12.14] - Unreleased
 
 ### Fixed

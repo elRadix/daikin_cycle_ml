@@ -4697,8 +4697,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # Building electricity is recorded/inferred, not automatically a
         # metered total. A missing heating observation cannot become zero.
         el_coverage = acc.get("heat_el_s")
-        el_shown = (complete and el_coverage is not None and el_coverage > 0
-                    and _heat_loss_engine.MIN_HEAT_COVERAGE * elapsed <= el_coverage <= elapsed + 1e-6)
+        # Any measured part is shown with its coverage; only the comparison needs the full day (#1879).
+        el_shown = complete and el_coverage is not None and 0 < el_coverage <= elapsed + 1e-6
         el_complete = el_shown and el_coverage is not None and elapsed - UPDATE_INTERVAL_SECONDS <= el_coverage
         res["building_heating_so_far_kwh"] = res.get("heating_so_far_kwh") if el_shown else None
         res["building_heating_delta_pct"] = res.get("heating_delta_pct") if el_complete else None
