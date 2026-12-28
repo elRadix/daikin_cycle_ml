@@ -42,6 +42,7 @@ class Conditions:
     tank_request: str = ""
     boost_limit_c: float | None = None
     restore_schedule: bool = False
+    regret: bool = False
     tank_own_c: float | None = None  # what the unit aims for while DCM may hold a target over its curve
     tank_held_c: float | None = None  # the bridge's trusted actual RAM intent, separately from unit confirmation
     stop_only: bool = False  # reviewed room route: DCM ends its own stops, never someone else's

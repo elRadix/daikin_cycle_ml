@@ -511,6 +511,10 @@ The cheapest hour wins. When hours cost about the same, the one with the most
 own solar power wins. Every day is worked out again, so the hour can differ
 from day to day.
 
+The sun alone moves a run only when it carries at least a third of it. Solar power
+that would otherwise charge your home battery is not lost, so it counts only for
+what storing it would cost (about 15 %), unless the battery fills up later that day.
+
 When you allow **Smart hot water**, DCM moves that day's block in the Onecta
 schedule, at most three hours before the run:
 
@@ -518,7 +522,10 @@ schedule, at most three hours before the run:
    app is not overwritten.
 2. It moves the block. Its length and temperature stay the same.
 3. It fetches the schedule again. Only that counts as confirmed.
-4. After the block has ended it puts your own schedule back and confirms that.
+4. In the last hour before the run it compares again. When the sun or the price
+   it was moved for is gone, your own time comes back, as long as there is enough
+   hot water and at least 15 minutes are left.
+5. After the block has ended it puts your own schedule back and confirms that.
 
 Daikin allows a limited number of calls per day for the whole account. DCM only
 moves a time when enough are left to put your own time back as well, next to

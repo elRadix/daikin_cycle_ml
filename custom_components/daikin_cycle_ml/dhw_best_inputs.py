@@ -13,6 +13,7 @@ from .engine.dhw_comfort import _num
 
 SOLAR_FRESH_S = 2 * 3600.0
 REFRESH_S = 3600.0
+RECHECK_S = 900.0           # a moved run is compared more often in the hour before it starts
 
 
 def _battery(coordinator: Any) -> bool:
@@ -61,6 +62,9 @@ def due(hass: HomeAssistant, coordinator: Any, judged: float, now: float | None 
     if not plan:
         return False
     own, _ = solar(coordinator, now)
+    moved = getattr(getattr(coordinator, "dhw_tank", None), "moved", None)
+    if moved is not None and 0 < min(moved) - now <= REFRESH_S and now - judged >= RECHECK_S:
+        return True
     known = bool(own) or price(coordinator, now)(plan["usual_ts"] - plan["usual_ts"] % 3600) is not None
     missing = bool(own) and not plan["solar_known"] and any(h <= plan["usual_ts"] < h + 86400 for h in own)
     return known and (now - judged >= REFRESH_S or missing and now - judged >= 300)

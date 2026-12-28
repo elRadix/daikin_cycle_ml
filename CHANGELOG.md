@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Smart hot water no longer moves a run for a little sun. The sun must carry at least a third of the run, and solar
+  power that would otherwise charge the home battery counts only for the storage loss. When the sun or the price is
+  gone from the forecast in the last hour before a moved run, your own time comes back (#1865).
 - Planner *Savings*: with a *Belgian Electricity Prices* contract, new days have their cost again. Every day after the
   update was left without an amount. A day counts when the contract was not changed since that day began; days of
   the last two weeks are filled in by themselves (#1863).

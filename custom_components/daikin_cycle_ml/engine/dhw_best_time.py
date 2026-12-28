@@ -4,7 +4,9 @@ Pure module (no Home Assistant imports). Every start time of the reheat's own
 day is worked out in the same way: the heat the tank will need by then, the COP the unit
 reached at that outdoor temperature, how much of the run the solar panels can
 carry after the house, and what the rest costs. Cheapest first; at the same
-price the start with the most own solar power; then the best COP.
+price the start with the most own solar power; then the best COP. Solar power that
+would otherwise charge the battery is not lost, so it only counts for what
+storing it costs. The sun alone moves a run when it carries a good part of it.
 
 A later start is only offered when hardly any hot water is expected before the
 moved run ends. An earlier start pays for the heat the tank loses while waiting.
@@ -20,12 +22,14 @@ from .dhw_boost import BOOST_MIN, MOVE_LEAD_S, _reheats_ahead, _sod, _weekday, t
 from .dhw_extra import SOLAR_MARGIN
 from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, civil_stamp, cop_at, hhmm
 
-HOUR = 3600.0
+HOUR, DAY_S = 3600.0, 86400.0
 RUN_H = (0.25, 5.0)         # a run shorter or longer than this is not a normal reheat
 MAINS_C = 15.0              # an empty tank holds mains water
 QUIET_KWH = 0.5             # washing hands is no reason to keep the reheat where it is
 MIN_GAIN_COST = 0.05        # money: less is not worth a changed schedule
 MIN_GAIN_SOLAR = 0.3        # kWh more own solar at no extra cost
+MIN_SOLAR_SHARE = 1 / 3     # ... and at least this part of the run (#1865)
+STORED_LOSS = 0.15          # what a home battery loses between charging and use
 SAME_COST = 0.02            # starts this close in price are chosen on solar power
 TEXTS = {
     "en": "Move the {reheat} hot-water reheat to {start}: {solar} of {kwh} kWh from your own solar panels (at {reheat}: {solar_r}), COP {cop}{money}.",
@@ -89,21 +93,25 @@ def run(start: float, *, heat: float, cop: float, hours: float, solar: Mapping[f
         cost += need * tariff
         if export_rate is not None:
             cost -= min(need, export.get(bucket, 0.0) * share / SOLAR_MARGIN) * max(0.0, tariff - export_rate)
-    return {"ts": start, "cop": round(cop, 2), "kwh": round(kwh, 3), "solar_kwh": round(own, 3),
+    free = own
+    if any(start - HOUR < h < start + DAY_S for h in export):
+        # The battery still fills from what would be sold later; the rest it would have kept.
+        free = min(own, sum(v for h, v in export.items() if start - HOUR < h < start + DAY_S) / SOLAR_MARGIN)
+        free += (own - free) * STORED_LOSS
+    return {"ts": start, "cop": round(cop, 2), "kwh": round(kwh, 3), "solar_kwh": round(own, 3), "free_kwh": round(free, 3),
             "cost": round(cost, 3) if known else None}
 
 
 def _better(row: Mapping[str, Any], usual: Mapping[str, Any]) -> bool:
     """Worth a changed schedule: cheaper, or as cheap with more solar or less electricity."""
+    more = row["free_kwh"] - usual["free_kwh"] >= MIN_GAIN_SOLAR and row["free_kwh"] >= MIN_SOLAR_SHARE * row["kwh"]
     if usual["cost"] is not None:
         # Heating earlier costs a little standing loss; more own solar is worth that much.
-        more = row["solar_kwh"] - usual["solar_kwh"] >= MIN_GAIN_SOLAR
         if row["cost"] is None or row["cost"] > usual["cost"] + (SAME_COST if more else 0.005):
             return False
         if usual["cost"] - row["cost"] >= MIN_GAIN_COST:
             return True
-    return bool(row["solar_kwh"] - usual["solar_kwh"] >= MIN_GAIN_SOLAR
-                or usual["kwh"] - row["kwh"] >= MIN_GAIN_KWH and row["cop"] - usual["cop"] >= MIN_GAIN_COP)
+    return bool(more or usual["kwh"] - row["kwh"] >= MIN_GAIN_KWH and row["cop"] - usual["cop"] >= MIN_GAIN_COP)
 
 
 def _pick(rows: Sequence[dict[str, Any]], usual: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -113,8 +121,8 @@ def _pick(rows: Sequence[dict[str, Any]], usual: Mapping[str, Any]) -> dict[str,
     if usual["cost"] is not None:
         low = min(r["cost"] for r in good)
         good = [r for r in good if r["cost"] <= low + SAME_COST]
-    most = max(r["solar_kwh"] for r in good)
-    good = [r for r in good if r["solar_kwh"] >= most - 0.05]
+    most = max(r["free_kwh"] for r in good)
+    good = [r for r in good if r["free_kwh"] >= most - 0.05]
     return min(good, key=lambda r: (r["kwh"], abs(r["ts"] - usual["ts"]) if r["solar_kwh"] else r["ts"]))
 
 
@@ -125,8 +133,13 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          export_rate: float | None = None, draws: Sequence[tuple[float, float]] = (),
          fits: Callable[[str, int, int], bool] = lambda *_: True, loss_kw: float = 0.0,
          setpoint_c: float | None = None, loss_k_per_h: float | None = None, max_c: float | None = None,
-         lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW, zone: tzinfo | None = None) -> dict[str, Any]:
-    """The next reheat worth moving, and every start of that day for the card."""
+         lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW, zone: tzinfo | None = None,
+         moved: tuple[float, float] | None = None, priced: bool = False) -> dict[str, Any]:
+    """The next reheat worth moving, and every start of that day for the card.
+
+    ``moved`` is a run that already moved: (its start now, its usual time). ``stay`` then tells
+    whether that is still worth it; it is left out while the sun or a ``priced`` cost is unknown.
+    """
     ahead = _reheats_ahead(items, days, now, zone)
     nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days, zone))} if ahead else None
     if model is None or not ahead:
@@ -143,13 +156,23 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         return {**run(ts, heat=heat, cop=cop_at(model, out), hours=hours, solar=solar, export=export, price=price,
                       export_rate=export_rate), "t_out": round(out, 1), "start": hhmm(_sod(ts, days, zone))}
 
+    def heat_at(ts: float, i: int) -> float:
+        if tank is None:
+            return kwh_heat
+        # After an earlier run in between, the tank is back at its target.
+        since, temp = (ahead[i - 1], tank["target_c"]) if i else (now, tank["tank_c"])
+        return tank_heat(ts, since=since, tank_c=temp, target_c=tank["target_c"], kwh_k=tank["kwh_k"],
+                         loss_k_per_h=loss_k_per_h or 0.0, draws=draws, missing=None if i else missing)
+
+    stay: dict[str, bool] = {}
+    if moved is not None and ahead[0] == moved[0] and solar:
+        need = heat_at(moved[1], 0)
+        here, back = (at(ts, moved[1], need, run_hours(need, kw)) for ts in moved)
+        if here and back and not (priced and None in (here["cost"], back["cost"])):
+            stay["stay"] = _better(here, back)
+
     for i, reheat in enumerate(ahead):
-        need = kwh_heat
-        if tank is not None:
-            # After an earlier run in between, the tank is back at its target.
-            since, temp = (ahead[i - 1], tank["target_c"]) if i else (now, tank["tank_c"])
-            need = tank_heat(reheat, since=since, tank_c=temp, target_c=tank["target_c"], kwh_k=tank["kwh_k"],
-                             loss_k_per_h=loss_k_per_h or 0.0, draws=draws, missing=None if i else missing)
+        need = heat_at(reheat, i)
         hours = run_hours(need, kw)
         usual = at(reheat, reheat, need, hours)
         if usual is None:
@@ -196,5 +219,5 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         boost["text"] = TEXTS[code].format(
             reheat=boost["reheat"], start=boost["start"], solar=f"{best['solar_kwh']:.1f}", kwh=f"{best['kwh']:.1f}",
             solar_r=f"{usual['solar_kwh']:.1f}", cop=f"{best['cop']:.1f}", money=money)
-        return {"boost": boost, "reason": None, "next_reheat": nxt, "compare": compare}
-    return {"boost": None, "reason": "no_gain", "next_reheat": nxt, "compare": first}
+        return {"boost": boost, "reason": None, "next_reheat": nxt, "compare": compare, **stay}
+    return {"boost": None, "reason": "no_gain", "next_reheat": nxt, "compare": first, **stay}

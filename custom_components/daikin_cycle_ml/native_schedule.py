@@ -27,9 +27,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .engine import dhw_move
+from .engine import dhw_boost, dhw_move
 from .engine.control_budget import ACCOUNT_KEEP
 from .engine.dhw_comfort import hygiene_clear
+from .engine.dhw_schedule import WEEKDAYS, civil_stamp
 from .native_journal import Journal, digest, encode
 from .native_liveness import current, is_current
 from .native_profiles import HOT
@@ -43,6 +44,7 @@ SETTLE_S = 40
 RETRY_S = 60
 PROVEN_S = 120
 OVERDUE_S = 7200
+RECHECK_S = 3600          # a moved run is judged once more in the last hour before it starts
 REFUSED_S = 3600          # Daikin did not take a change: leave it alone for an hour
 SLOW_RETRY_S = 1800       # after ten tries Daikin is down: do not use up the daily calls
 # Fetch, move, fetch, and the same for the way back, with two spare fetches.
@@ -225,6 +227,27 @@ def refusal(hass: HomeAssistant, target: str, coordinator: Any, move: dict[str, 
     return "" if clear else "disinfection_unverified"
 
 
+def _moved(state: dict[str, Any]) -> tuple[float, float] | None:
+    """The run DCM moved and that is confirmed: (its start now, its usual time)."""
+    if not state or state["pending"] or state["returning"] or not state["count"]:
+        return None
+    zone = dt_util.get_default_time_zone()
+    day = dt_util.start_of_local_day(dt_util.as_local(dt_util.utc_from_timestamp(state["until"])))
+    step = state["changes"][0]
+    found = dhw_move.shift(step["before"], step["after"], WEEKDAYS[day.weekday()])
+    start, usual = (civil_stamp(day.timestamp(), s, zone) for s in (found[1], found[0])) if found else (None, None)
+    return (start, usual) if start is not None and usual is not None else None
+
+
+def regret(coordinator: Any, now: float) -> bool:
+    """Shortly before a moved run: the sun or price it was moved for is gone and the usual time can still be kept (#1865)."""
+    moved = coordinator.dhw_tank.moved
+    plan = coordinator.dhw_schedule
+    water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+    return bool(moved and (plan.get("move_plan") or {}).get("stay") is False and now - plan["ts"] <= RECHECK_S / 2
+                and dhw_boost.MOVE_LEAD_S < min(moved) - now <= RECHECK_S and water.get("status") == "enough")
+
+
 def _journal(journal: Journal, key: str) -> dict[str, Any]:
     with closing(sqlite3.connect(journal.path.as_uri() + "?mode=ro", uri=True)) as db:
         row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
@@ -274,6 +297,7 @@ async def prepare(runtime: Any) -> None:
     if sent != cloud.sent:
         cloud.sent, cloud.tries, cloud.next_try = sent, 0, 0
     cloud.held = bool(state)
+    tank.moved = _moved(state)
     if _due(cloud, HOT in runtime.live.answers, now, left(hass, found[0], now), reserve(hass, found[0], now)):
         await _fetch(hass, cloud, found[0])
 
