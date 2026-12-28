@@ -241,7 +241,7 @@ def _moved(state: dict[str, Any]) -> tuple[float, float] | None:
 
 def regret(coordinator: Any, now: float) -> bool:
     """Shortly before a moved run: the sun or price it was moved for is gone and the usual time can still be kept (#1865)."""
-    moved = coordinator.dhw_tank.moved
+    moved = getattr(getattr(coordinator, "dhw_tank", None), "moved", None)
     plan = coordinator.dhw_schedule
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     return bool(moved and (plan.get("move_plan") or {}).get("stay") is False and now - plan["ts"] <= RECHECK_S / 2
