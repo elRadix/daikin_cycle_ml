@@ -38,7 +38,7 @@
     const n = data?.learning_v2?.showers, facts = [fin(n) && n >= 1 ? F(L.showers, { n: P.model.fmt(Math.floor(n), 0, m.lang) }) : "", fin(goal) ? F(L.tank_goal, { t: P.model.fmt(goal, 0, m.lang) + "°" }) : "",
       !fin(c.tankC) && c.history ? F(T.waterComfort.lastReading, { temp: c.history.temperature, time: c.history.time }) : ""].filter(Boolean).join(" ");
     const smart = P.control.nativeStatus(m)?.functions?.smart_hot_water;
-    const best = P.besttime?.view(m.hass?.connected === false ? null : data?.schedule?.move_plan, m.lang), when = (ts) => (dayOf(m, ts) === dayOf(m, now) ? m.hhmm(ts) : F(L.tomorrow_at, { t: m.hhmm(ts) }));
+    const best = P.besttime?.view(m.hass?.connected === false || m.hw?.state === "unavailable" ? null : data?.schedule?.move_plan, m.lang), when = (ts) => (dayOf(m, ts) === dayOf(m, now) ? m.hhmm(ts) : F(L.tomorrow_at, { t: m.hhmm(ts) }));
     const later = normal && dayOf(m, normal.start) !== dayOf(m, now + 86400) && dayOf(m, normal.start) !== dayOf(m, now);
     const day = (ts) => new Intl.DateTimeFormat(m.lang, { weekday: "long", ...(m.hass?.config?.time_zone ? { timeZone: m.hass.config.time_zone } : {}) }).format(ts * 1000);
     const next = normal ? K.row("drop", C.water, later ? day(normal.start) + " " + m.hhmm(normal.start) : when(normal.start),

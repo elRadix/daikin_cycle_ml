@@ -54,7 +54,7 @@ async def test_failsafe_does_not_restore_after_manual_mode_change(hass, monkeypa
                   operation="climate.set_hvac_mode", attribute="hvac_mode")
     state = State("binding", phase="standalone", changes=[change], count=1, last=SLOW)
     runtime = SimpleNamespace(hass=hass, journal=None, entry=SimpleNamespace(entry_id="pump"),
-                              supervised={ROOM: 0})
+                              supervised={ROOM: 0}, current=lambda: True)
     monkeypatch.setattr(native_self_check, "_held", lambda *_: ("raw", state))
     returning = Mock()
     monkeypatch.setattr(native_self_check, "_returning", returning)

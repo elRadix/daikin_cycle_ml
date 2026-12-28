@@ -1677,7 +1677,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 errors["base"] = "pair_" + (match["reason"] if match else "changed")
             else:
                 try:
-                    feedback = native_pairing.feedback_for(self.hass, backend, operation, target)
+                    feedback = native_pairing.feedback_for(self.hass, backend, operation, target, entry_id=self.config_entry.entry_id)
                     if user_input.get("feedback", feedback) != feedback:
                         raise ValueError("feedback changed")
                     pick = {"backend": backend, "operation": operation, "target": target, "feedback": feedback}

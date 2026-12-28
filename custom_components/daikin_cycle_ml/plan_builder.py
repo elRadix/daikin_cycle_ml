@@ -111,8 +111,12 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
         return [(start, float(src["number"]))], "fixed"
     ent = str(src["entity"])
     past = await _points(hass, ent, start)
+    if price_source(coordinator) != src:
+        return [], None
     st = hass.states.get(ent)
     reg = er.async_get(hass).async_get(ent)
+    if reg is not None and reg.disabled:
+        return [], None
     if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
         now = time.time()
         quotes = _be_import(hass, ent, now)
@@ -173,7 +177,7 @@ def published_prices(hass: HomeAssistant, coordinator: Any) -> list[tuple[float,
         return []
     ent = str(src["entity"])
     st, reg = hass.states.get(ent), er.async_get(hass).async_get(ent)
-    if st is None or reg is None or st.state in ("unavailable", "unknown"):
+    if st is None or reg is None or reg.disabled or st.state in ("unavailable", "unknown"):
         return []
     if reg.platform == be_electricity_prices.DOMAIN:
         return sorted(_quote_steps(_be_import(hass, ent, time.time())).items())
@@ -204,6 +208,8 @@ def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) 
     entity = str(src["entity"])
     state = hass.states.get(entity)
     reg = er.async_get(hass).async_get(entity)
+    if reg is not None and reg.disabled:
+        return None
     if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
         now = time.time()
         return next((v for a, b, v in _be_import(hass, entity, now) if a <= now < b), None)
@@ -272,6 +278,8 @@ def export_price(hass: HomeAssistant, coordinator: Any, *, now: float | None = N
     if _estimated_zonneplan_export(hass, entity):
         return None
     reg = er.async_get(hass).async_get(entity)
+    if reg is not None and reg.disabled:
+        return None
     if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
         return _be_export_flat(hass, coordinator, entity, time.time() if now is None else now)
     rate = _num(st.state) if st is not None else None

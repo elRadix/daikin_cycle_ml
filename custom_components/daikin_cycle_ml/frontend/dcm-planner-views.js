@@ -95,7 +95,7 @@
     if (row.kind !== "dhw_reheat" || raw?.moved !== false) return "proposal";
     // A reheat the optimizer did not move can come from learned usage.
     // Only the independently reported, fresh next Daikin reheat proves a schedule.
-    return m.waterComfort?.normal?.start === row.start ? "scheduled" : "forecast";
+    return Number.isFinite(row.start) && m.waterComfort?.normal?.start === row.start ? "scheduled" : "forecast";
   }
 
   const JOINT_REASONS = [
@@ -242,7 +242,7 @@
   /* Only consume the tracker’s observed history and the explicit solar
      counterfactual. Estimates are never counted as realised savings. */
   function attrs(hass, id) {
-    const st = id && hass.states[id];
+    const st = id && hass?.states?.[id];
     return st && st.state !== "unavailable" ? st.attributes || {} : {};
   }
 
@@ -609,7 +609,7 @@
   /* The kWh against the owner's own earlier days, always shown (#1885): all functions together, or the whole
      period when no function is listed. */
   function energySaving(m, sp) {
-    const M = P.model, L = P.words(m.lang), a = m.hass?.states?.[m.ids?.savings]?.attributes, row = a?.periods?.[sp === "year" ? "since_freeze" : sp];
+    const M = P.model, L = P.words(m.lang), a = attrs(m.hass, m.ids?.savings), row = a?.periods?.[sp === "year" ? "since_freeze" : sp];
     // "Since the start" is this year's figure only when the comparison started this year.
     const per = sp === "year" && String(a?.baseline?.freeze_day).slice(0, 4) !== String(a?.periods?.month?.key).slice(0, 4) ? null : row, days = M.num(per?.days);
     const fk = sp !== "year" ? sp : per ? "total" : null;   // the same days for the functions and the whole heat pump

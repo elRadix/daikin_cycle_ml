@@ -54,7 +54,7 @@ def signature(rows: list[Json], mapping: Json) -> str:
     return fingerprint(result)
 
 
-def preview(data: Json, action: str, cfg: Json) -> Json:
+def require_successful_preview(data: Json, action: str) -> None:
     if (
         data.get("dry_run") is not True
         or data.get("action") != action
@@ -65,6 +65,10 @@ def preview(data: Json, action: str, cfg: Json) -> Json:
         or not supported(data)
     ):
         raise ValueError("unsuccessful preview")
+
+
+def preview(data: Json, action: str, cfg: Json) -> Json:
+    require_successful_preview(data, action)
     return dict(
         revision=cfg["revision"],
         action=action,
@@ -113,7 +117,26 @@ def monitor(config: Json, mapping: Json, rows: list[Json]) -> bool:
 
 def costs(original: list[Json], proposed: list[Json], step: int) -> Json:
     """Meter-side import cost less export revenue on identical forecast grids."""
+    if not original or not proposed:
+        raise ValueError("missing cost forecast")
     for a, b in zip(original, proposed, strict=True):
+        if not all(
+            _finite(row.get(k))
+            for row in (a, b)
+            for k in ("unit_load_cost", "unit_prod_price", "P_Load", "P_PV", "P_grid_pos", "P_grid_neg")
+        ):
+            raise ValueError("invalid cost forecast")
+        for row in (a, b):
+            if (
+                row["P_grid_pos"] < -1e-6
+                or row["P_grid_neg"] > 1e-6
+                or row.get("step_duration_seconds", step) != step
+                or (
+                    "step_effective_start" in row
+                    and _utc_epoch(row["step_effective_start"]) != _utc_epoch(row["timestamp"])
+                )
+            ):
+                raise ValueError("invalid cost grid or flow")
         if any(
             a[k] != b[k]
             for k in ("timestamp", "unit_load_cost", "unit_prod_price", "P_Load", "P_PV")
@@ -121,7 +144,7 @@ def costs(original: list[Json], proposed: list[Json], step: int) -> Json:
             raise ValueError("unmatched inputs")
 
     def net(rows: list[Json]) -> float:
-        return round(
+        result = round(
             sum(
                 r["P_grid_pos"] * r["unit_load_cost"] + r["P_grid_neg"] * r["unit_prod_price"]
                 for r in rows
@@ -130,5 +153,8 @@ def costs(original: list[Json], proposed: list[Json], step: int) -> Json:
             / 3600000,
             6,
         )
+        if not _finite(result):
+            raise ValueError("nonfinite cost forecast")
+        return result
 
     return {"original": net(original), "proposed": net(proposed)}

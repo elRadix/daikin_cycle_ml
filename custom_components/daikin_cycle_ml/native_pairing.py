@@ -78,7 +78,7 @@ def _review(hass: HomeAssistant) -> Review:
 
 
 def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operation: str, *,
-                chosen: str = "") -> list[str]:
+                chosen: str = "", entry_id: str = "") -> list[str]:
     """Only independent siblings with an operation-specific registry identity.
 
     chosen: a connection stays the same while its sensor has no values yet, just after a start."""
@@ -123,15 +123,21 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
                      and (r.entity_id == chosen or has_value(hass, r, *labels)))
                 and r.entity_id not in ids and not is_heating(r)
                 and r.device_id != scope[0]]
-    # The separate sensors of ESPAltherma 2.0 come before its combined one.
+    # Reject unusable or separately owned devices before preferring split
+    # sensors. A disabled/foreign split bit must not hide this unit's own
+    # combined report (nor its independently reviewed bus answer).
+    def usable(r: er.RegistryEntry) -> bool:
+        identity = installation_entity_identity(hass, r.entity_id, "mqtt")
+        return bool(identity and (not entry_id or not shared_device(hass, entry_id, identity[0])))
+
+    readings = [r for r in readings if usable(r)]
     readings = [r for r in readings if not is_combined(r)] or readings
-    return [r.entity_id for r in preferred(readings) or own
-            if installation_entity_identity(hass, r.entity_id, "mqtt")]
+    return [r.entity_id for r in preferred(readings) or [r for r in own if usable(r)]]
 
 
-def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str) -> str:
+def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str, *, entry_id: str = "") -> str:
     row = er.async_get(hass).async_get(target)
-    candidates = _candidates(hass, row, backend, operation) if row else []
+    candidates = _candidates(hass, row, backend, operation, entry_id=entry_id) if row else []
     require(len(candidates) == 1, "independent_feedback_required")
     return candidates[0]
 
@@ -213,7 +219,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
                       and not any(word in (r.entity_id + " " + r.unique_id).lower()
                                   for word in ("additional", "zone_2", "zone2", "_add_"))]
         require(candidates == [row], "ambiguous_ram_target")
-    require(_candidates(hass, row, backend, operation, chosen=sensor) == [sensor], "independent_feedback_required")
+    require(_candidates(hass, row, backend, operation, chosen=sensor, entry_id=entry.entry_id) == [sensor], "independent_feedback_required")
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
@@ -293,7 +299,7 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
         if not _matches(row, backend, operation):
             continue
         target = row.entity_id
-        siblings = _candidates(hass, row, backend, operation)
+        siblings = _candidates(hass, row, backend, operation, entry_id=entry.entry_id)
         sensor = siblings[0] if len(siblings) == 1 else ""
         state = hass.states.get(sensor) if sensor else None
         age = _age(hass, state)

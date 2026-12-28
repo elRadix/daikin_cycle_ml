@@ -279,7 +279,7 @@
         const user = this._hass.user;
         const hwReg = ids.dhw_usage && this._hass.entities && this._hass.entities[ids.dhw_usage];
         const hwEntry = hwReg && (hwReg.config_entry_id || dcmDiagEntry(this._hass, { dhw_usage: ids.dhw_usage }));
-        const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
+        const boostEntry = this._hass.connected !== false && user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
         const cycle = ids.cycle_state && this._hass.states[ids.cycle_state];
         const liveFlags = ["source_stale", "defrost_active", "dhw_active"]
           .map((key) => this._hass.states[cycle?.attributes?.entity_map?.binary_sensor?.[key]]?.state);
@@ -478,7 +478,7 @@
 
       async _extraHotWater(action) {
         const boost = this._m?.extraBoost, entry = this._m?.extraBoostEntry;
-        if (!entry || !boost || this._m.tab !== "water" || this._boostFeedback?.state === "busy") return;
+        if (this._hass?.connected === false || !entry || !boost || this._m.tab !== "water" || this._boostFeedback?.state === "busy") return;
         const allowed = {preview: boost.canPreview, request: boost.canRequest, cancel: boost.canCancel};
         if (!Object.hasOwn(allowed, action) || allowed[action] !== true ||
             (action === "cancel" && !boost.requestId)) return;

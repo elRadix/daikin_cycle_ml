@@ -417,9 +417,13 @@ async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     if entry is None or entry.domain != DOMAIN:
         return fallback
     state = hass.data.setdefault(check.STATE, {})
+    active: set[str] = hass.data.setdefault(check.STATE + "_active_requests", set())
     key = entry.entry_id
-    if state.get(key) == "checking":
+    if state.get(key) == "checking" or key in active:
         return {"payload": payload, "status": "busy"}
+    # Revocation deliberately changes the visible state before waiting for
+    # a writer. Keep the operation fence until that writer has unwound.
+    active.add(key)
     state[key] = "checking"
     try:
         cfg = await settings(hass, entry)
@@ -452,8 +456,7 @@ async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
                 raise ValueError("DHW time grid changed")
             if call.data.get("compare"):
                 base = await api.request(hass, cfg, check.DRY + action, payload)
-                if base.get("status") != "ok" or base.get("dry_run") is not True:
-                    raise ValueError("missing reference")
+                check.require_successful_preview(base, action)
                 result["forecast_cost"] = proof["forecast_cost"] = check.costs(
                     base["plan"], data["plan"], cfg["step_seconds"]
                 )
@@ -468,11 +471,16 @@ async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
             if state.get(key)!="checking":
                 return fallback
             await proof_store.async_save(proof)
+            # Revocation can mark this entry inactive while the write awaits.
+            # The revoker owns removal; never revive a revoked lease.
+            if state.get(key) != "checking":
+                return fallback
             state[key] = "pending"
         return result
     except ERRORS:
         state[key] = "review"
         return {"payload": payload, "status": "review"}
     finally:
+        active.discard(key)
         if state.get(key) == "checking":
             state[key] = "review"

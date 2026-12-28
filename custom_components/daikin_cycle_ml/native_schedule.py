@@ -31,6 +31,7 @@ from .engine import dhw_boost, dhw_move
 from .engine.control_budget import ACCOUNT_KEEP
 from .engine.dhw_comfort import hygiene_clear
 from .engine.dhw_schedule import WEEKDAYS, civil_stamp
+from .native_decisions import finite
 from .native_journal import Journal, digest, encode
 from .native_liveness import current, is_current
 from .native_profiles import HOT
@@ -63,6 +64,7 @@ class Cloud:
     tries: int = 0
     next_try: float = 0
     proof: str = ""          # exactly what Daikin showed then
+    proof_edits: int = 0     # local edit generation when Daikin confirmed the bytes
     edits: int = 0           # schedule writes through Home Assistant, by DCM or anyone else
     edited: float = 0
     claimed: float = 0       # the last fetch: a move may follow it, so its calls are taken
@@ -154,7 +156,9 @@ def observe(hass: HomeAssistant, target: str, select: str, now: float) -> tuple[
     cloud = _cloud(hass, target)
 
     def live(state: State | None) -> bool:
-        return bool(state and state.state not in ("unknown", "unavailable") and not state.attributes.get("restored")
+        return bool(state and state.state not in ("unknown", "unavailable")
+                    and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
+                    and not state.context.user_id and not state.context.parent_id
                     and is_current(hass, state, now))
 
     require(live(hass.states.get(target)), "target_offline")
@@ -173,7 +177,8 @@ def observe(hass: HomeAssistant, target: str, select: str, now: float) -> tuple[
 def _same(hass: HomeAssistant, target: str, cloud: Cloud) -> bool:
     """Is the schedule at hand the very one Daikin showed? A time stamp alone proves nothing."""
     found = dhw_move.entity_schedules(cloud.tank.schedule_raw)
-    return bool(cloud.proof and found and found[0] == target and cloud.proof == _mark(hass, target, found[1]))
+    return bool(cloud.proof and cloud.proof_edits == cloud.edits and found and found[0] == target
+                and cloud.proof == _mark(hass, target, found[1]))
 
 
 def proven(hass: HomeAssistant, target: str, now: float) -> bool:
@@ -242,9 +247,12 @@ def _moved(state: dict[str, Any]) -> tuple[float, float] | None:
 def regret(coordinator: Any, now: float) -> bool:
     """Shortly before a moved run: the sun or price it was moved for is gone and the usual time can still be kept (#1865)."""
     moved = getattr(getattr(coordinator, "dhw_tank", None), "moved", None)
-    plan = coordinator.dhw_schedule
+    plan = getattr(coordinator, "dhw_schedule", None) or {}
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
-    return bool(moved and (plan.get("move_plan") or {}).get("stay") is False and now - plan["ts"] <= RECHECK_S / 2
+    stamp: Any = plan.get("ts")
+    sample: Any = water.get("tank_sample_ts")
+    return bool(moved and (plan.get("move_plan") or {}).get("stay") is False and finite(stamp, sample)
+                and 0 <= now - stamp <= RECHECK_S / 2 and 0 <= now - sample <= PROVEN_S
                 and dhw_boost.MOVE_LEAD_S < min(moved) - now <= RECHECK_S and water.get("status") == "enough")
 
 
@@ -263,7 +271,7 @@ def _journal(journal: Journal, key: str) -> dict[str, Any]:
 def _due(cloud: Cloud, answered: bool, now: float, free: int | None, spend: int) -> bool:
     if now < cloud.next_try:
         return False
-    if not cloud.held and spend < 2 or free is not None and free < (1 if cloud.sent else 2):
+    if (not cloud.held and spend < 2) or (free is not None and free < (1 if cloud.sent else 2)):
         return False        # no calls for a new move, or none left today for the way back
     if cloud.sent:
         return now - cloud.sent >= SETTLE_S
@@ -324,6 +332,7 @@ async def _fetch(hass: HomeAssistant, cloud: Cloud, target: str) -> None:
         _LOGGER.debug("Onecta schedule not fetched (%s)", type(error).__name__)
     else:
         cloud.proven, cloud.wanted, cloud.proof = time.time(), False, _mark(hass, target, found[1])
+        cloud.proof_edits = edits
     # Each attempt is a call of the daily limit, so wait a little longer every time.
     cloud.next_try = time.time() + (RETRY_S * cloud.tries if cloud.tries <= 10 else SLOW_RETRY_S)
 

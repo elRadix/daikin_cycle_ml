@@ -97,7 +97,9 @@ def decide(day_plan: Mapping[str, Any] | None, *, now: float, defrost: bool, sol
     w = cur or nxt
     if w is None:
         return {"want": None, "reason": "done" if ws else "no_action", "window": None}
-    save = _num(p.get("saving_cost")) or 0.0
+    # Aggregate plan savings include DHW moves; heating advice may only
+    # claim the space-heating comparison. Keep legacy plans readable.
+    save = _num(house.get("saving_cost", p.get("saving_cost"))) or 0.0
     # Source type alone says nothing about whether this window is cheap or dear.
     level = "cheap" if w["kind"] == "preheat" else "expensive"
     rows = [r for r in p.get("price") or () if (h := _num(r.get("ts"))) is not None

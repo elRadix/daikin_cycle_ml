@@ -7,6 +7,7 @@ decoded. No command, MQTT publish, discovery, or retained data is accepted.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from collections import deque
@@ -353,8 +354,22 @@ async def synchronize(runtime: Any) -> None:
     observers[pair.binding] = runtime.raw_p1p2 = receiver
     try:
         receiver.unsub.append(mqtt.async_subscribe_connection_status(hass, receiver.connection))
-        receiver.unsub.append(await mqtt.async_subscribe(hass, topic, receiver.receive, qos=0))
+        unsubscribe = await mqtt.async_subscribe(hass, topic, receiver.receive, qos=0)
+        if receiver.closed or runtime.raw_p1p2 is not receiver or not runtime.current():
+            # Unload may have closed the observer while subscribe was awaiting
+            # the transport. Its newly acquired handle still needs disposal.
+            unsubscribe()
+            if runtime.raw_p1p2 is receiver:
+                close(runtime)
+            return
+        receiver.unsub.append(unsubscribe)
         receiver.connection(mqtt.is_connected(hass))
+    except asyncio.CancelledError:
+        # Do not strand an observer or its first subscription when HA cancels
+        # the setup task. A newer observer, if any, must stay registered.
+        if runtime.raw_p1p2 is receiver:
+            close(runtime)
+        raise
     except (HomeAssistantError, KeyError):
         # Keep the unavailable observer registered: a configured raw route
         # cannot silently fall back to stale or weaker state observations.

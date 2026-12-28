@@ -14,8 +14,8 @@ from homeassistant.helpers import entity_registry as er
 
 from .native_liveness import current
 from .native_provider import require
-from .native_unit import is_heating
 from .native_unit import heating as valve_heating
+from .native_unit import is_heating
 
 SPACE_BIT = "espaltherma_space_heating_operation_onoff"
 SPACE_MODE = "espaltherma_iu_operation_mode"
@@ -67,7 +67,8 @@ def heating(hass: HomeAssistant, row: er.RegistryEntry, state: State, now: float
     require(state.state in ("on", "off"), "invalid_readback")
     if state.state == "off":
         for peer in er.async_entries_for_device(er.async_get(hass), row.device_id or ""):
-            if (peer.domain, peer.unique_id) == ("sensor", SPACE_MODE) and not peer.disabled_by:
+            if ((peer.domain, peer.unique_id) == ("sensor", SPACE_MODE) and not peer.disabled_by
+                    and (peer.platform, peer.config_entry_id) == (row.platform, row.config_entry_id)):
                 mode = hass.states.get(peer.entity_id)
                 if mode and mode.state not in ("unknown", "unavailable"):
                     value = current(hass, peer.entity_id, now)[0].state.strip().lower()
