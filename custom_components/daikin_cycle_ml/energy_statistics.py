@@ -356,6 +356,24 @@ def _currency_history(acc: Mapping[str, Any]) -> dict[str, Any]:
     return proof
 
 
+def _reprove(res: dict[str, Any], proof: dict[str, Any], ledger: Mapping[str, Any], currency: str,
+             blocks: Mapping[str, Mapping[str, Any]]) -> None:
+    """Count a total whose currency was never proven again, from the days the
+    price ledger holds in ``currency``; without this one old day blocks it for good.
+    shortcut: the ledger keeps 400 days; keep the proven part apart when it must span more."""
+    days = {d: r for d, r in ledger.items() if r.get("currency") == currency and d <= res["through"]
+            and r.get("expected_hours") in (None, r.get("priced_hours"))}
+    for key in [k for k, v in proof.items() if v is None]:
+        waiting = res.get(f"pending_{key}") or {}
+        if key == "heat_cost":
+            vals = [_finite(r.get("cost")) for d, r in days.items() if d not in waiting]
+        else:
+            vals = [et.day_item(d, blocks.get(d), None, r.get("price_mean"), None)["avoided_cost"]
+                    for d, r in days.items() if d not in waiting]
+        if known := [v for v in vals if v is not None]:
+            res[key], res[f"days_{key}"], proof[key] = round(sum(known), 4), len(known), currency
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], tz: dt.tzinfo) -> dict[str, Any]:
@@ -397,6 +415,8 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     green = await _green_for_totals(hass, m, new, final, tz, acc)
     items = [et.day_item(d, blocks.get(d), ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("el_kwh"),
                          prices[d], green[d]) for d in new]
+    ledger = await db.async_get_model_state(STATE_KEY)
+    ledger_days: Mapping[str, Any] = (ledger.get("days") or {}) if isinstance(ledger, dict) else {}
     priced: Mapping[str, Any] = {}
     recovered_currency: list[str | None] = []
     if src is not None and src["kind"] != "fixed":
@@ -409,8 +429,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
                 and (scope := _avoidance_scope(hass, src, d, tz)) is not None
             ):
                 pending_avoided[d] = {"scope": scope, "saved_kwh": saved}
-        ledger = await db.async_get_model_state(STATE_KEY)
-        priced = (ledger.get("days") or {}) if isinstance(ledger, dict) else {}
+        priced = ledger_days
         for it in items:
             row = priced.get(it["day"]) or {}
             it["heat_cost"] = row.get("cost") if _complete_cost(row) else None
@@ -468,8 +487,6 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         _record_currency(proof, "avoided_cost", retry_currency)
     for row_currency in recovered_currency:
         _record_currency(proof, "heat_cost", row_currency)
-    if proof:
-        res["monetary_currency"] = proof
     if recovered:
         res["heat_cost"] = round(res["heat_cost"] + sum(recovered), 4)
         res["days_heat_cost"] += len(recovered)
@@ -477,6 +494,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         res["pending_heat_cost"] = pending
     else:
         res.pop("pending_heat_cost", None)
+    if proof:
+        if hass.config.currency == currency:
+            _reprove(res, proof, ledger_days, currency, blocks)
+        res["monetary_currency"] = proof
     if res != stored:
         await db.async_set_model_state(TOTALS_KEY, res)
     out = {**res, "price": src, "meters": m}

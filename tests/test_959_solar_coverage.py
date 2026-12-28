@@ -94,4 +94,4 @@ async def test_old_solar_report_is_unknown_and_recorder_gap_retries(hass: HomeAs
                           n_days_in_period=2)["solar"]
     assert period["coverage_complete"] is False
     assert period["days"] == 1 and period["missing_days"] == 1
-    assert "solar_kwh" not in period
+    assert period["solar_kwh"] == repaired[DAY]["solar_kwh"]     # #1869: the known day, marked incomplete

@@ -417,8 +417,10 @@
     const kwh = (v) => f(v, 1) + " " + T.kwh;
     let h = "";
     if (!p && (!so.sensor || so.reason)) h += `<div class="note" data-so="none">${E(S.why[so.reason] || S.why.no_solar)}</div>`;
-    if (p && p.coverage_complete === false) h += `<div class="note" data-so="incomplete">${E(S.why.incomplete)}</div>`;
-    if (p && p.coverage_complete !== false) {
+    const known = p && (p.coverage_complete !== false || Number.isFinite(p.hp_kwh));
+    if (p && p.coverage_complete === false) h += `<div class="note" data-so="incomplete">${E(known && p.missing_days > 0
+      ? fill(S.partial_days, { n: p.days, d: p.days + p.missing_days }) : S.why.incomplete)}</div>`;
+    if (known) {
       h += `<div class="note" data-so="${p.green_pct === null ? "low" : "share"}">${E(p.green_pct === null ? S.low
         : fill(S.head, { p: f(p.green_pct, 0), kwh: f(p.green_kwh, 1), hp: f(p.hp_kwh, 1) }))}</div>`;
       const money = (v) => (m.currency ? new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v) : f(v, 2));

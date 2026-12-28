@@ -34,6 +34,9 @@ METRICS: dict[str, bool | None] = {
     "ua_w_k": False, "heat_delta_pct": None, "el_delta_pct": False, "forecast_wape_pct": False,
 }
 EXPECT_METRICS = ("ua_w_k", "heat_delta_pct", "el_delta_pct", "forecast_wape_pct")
+# Totals: they say nothing when the two periods do not hold about as many days.
+TOTALS = ("el_kwh", "th_kwh", "runtime_h", "cycles", "runs", "dd", "buh_min", "defrost_count", "defrost_min",
+          "alerts_total", "ml_anomalies")
 MIN_DD = 10.0          # below this a period is too mild to normalise per degree day
 MIN_MATCHED_BANDS = 2  # weather-matched COP needs at least two shared outdoor bands
 
@@ -160,6 +163,9 @@ def compare(cur: Mapping[str, Any] | None, ref: Mapping[str, Any] | None, scheme
     if mc:
         metrics["cop_matched"] = {**_delta(mc["cur"], mc["ref"]), "bands": mc["bands"]}
     partial = running or is_partial(cur) or is_partial(ref)
+    if partial:
+        for k in TOTALS:
+            metrics[k].update(delta=None, delta_pct=None)
     return {"metrics": metrics, "verdicts": verdicts(metrics, partial),
             "partial": partial, "running": running, "available": True}
 
