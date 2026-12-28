@@ -1,5 +1,6 @@
 {
   "common": {
+    "emhass_plain_http": "Cette connexion n’est pas chiffrée. Utilisez-la uniquement dans votre propre réseau.",
     "trim_unchanged": "Aucune modification",
     "trim_on": "Activé",
     "trim_off": "Désactivé",
@@ -1012,7 +1013,7 @@
                 "title": "Installation existante · une pompe à chaleur",
                 "description": "DCM détecte la charge et le pas de temps. La programmation reste active. Monitor exige des limites distinctes. La régulation exige une simulation confirmée.",
                 "data": {
-                    "origin": "Adresse HTTPS",
+                    "origin": "Adresse EMHASS",
                     "token": "Jeton API EMHASS",
                     "meter": "Compteur électrique de la pompe à chaleur",
                     "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
@@ -1033,7 +1034,7 @@
                     "profile": "Inclure le puisage appris"
                 },
                 "data_description": {
-                    "origin": "Utilisez une adresse HTTPS de confiance sans chemin. Vérifiez toute suggestion avant de saisir le jeton.",
+                    "origin": "Commencez par http:// dans votre réseau domestique, ou par https://. N’ajoutez rien après le port. Vérifiez une adresse proposée avant de saisir le jeton.",
                     "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
                     "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
                     "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
@@ -1056,13 +1057,13 @@
             },
             "emhass_review": {
                 "title": "Vérifier la pompe à chaleur",
-                "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Puissance de la pompe à chaleur {power}\n\n`{mapping}`\n\nValeurs initiales et proposées\n\n`{changes}`"
+                "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Puissance de la pompe à chaleur {power}\n\n`{mapping}`\n\nValeurs initiales et proposées\n\n`{changes}`\n\n{notice}"
             },
             "emhass_test": {
                 "title": "Tester la connexion et configurer",
-                "description": "Vérifiez l’adresse HTTPS et confirmez que le compteur mesure uniquement cette pompe à chaleur. Suivant teste la connexion sans lancer de calcul. Réservez la synchronisation à un optimiseur isolé sans publication ni commande. Laissez les deux capteurs d’étude vides pour la comparaison historique.",
+                "description": "Vérifiez l’adresse EMHASS et confirmez que le compteur mesure uniquement cette pompe à chaleur. Suivant teste la connexion sans lancer de calcul. Réservez la synchronisation à un optimiseur isolé sans publication ni commande. Laissez les deux capteurs d’étude vides pour la comparaison historique.",
                 "data_description": {
-                    "origin": "Utilisez une adresse HTTPS de confiance sans chemin. Vérifiez toute suggestion avant de saisir le jeton.",
+                    "origin": "Commencez par http:// dans votre réseau domestique, ou par https://. N’ajoutez rien après le port. Vérifiez une adresse proposée avant de saisir le jeton.",
                     "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
                     "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
                     "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
@@ -1075,7 +1076,7 @@
                     "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif."
                 },
                 "data": {
-                    "origin": "Adresse HTTPS",
+                    "origin": "Adresse EMHASS",
                     "token": "Jeton API EMHASS",
                     "meter": "Compteur électrique de la pompe à chaleur",
                     "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
@@ -1090,7 +1091,7 @@
             },
             "emhass_confirm": {
                 "title": "Connexion réussie",
-                "description": "Confirmez {origin}, charge {load}, compteur {meter}. Synchronisation active = {sync}. Enregistrer active le capteur EMHASS. La synchronisation remplace le dernier plan. Si EMHASS n’a pas encore généré de plan, seule la connexion a été testée, pas la charge ni le pas de temps."
+                "description": "Confirmez {origin}, charge {load}, compteur {meter}. Synchronisation active = {sync}. Enregistrer active le capteur EMHASS. La synchronisation remplace le dernier plan. Si EMHASS n’a pas encore généré de plan, seule la connexion a été testée, pas la charge ni le pas de temps.\n\n{notice}"
             },
             "emhass_disconnect": {
                 "title": "Déconnecter",
@@ -1209,9 +1210,9 @@
             "native_pairing_confirm_required": "Confirmez le raccordement avant d’enregistrer.",
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
-            "emhass_shared_failed": "Vérifiez HTTPS, EMHASS 0.20.0 ou plus récent, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
+            "emhass_shared_failed": "Vérifiez l’adresse, EMHASS 0.20.0 ou plus récent, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
             "emhass_mapping": "Le plan EMHASS actuel ne correspond pas à ce réglage.",
-            "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 ou plus récent et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes.",
+            "emhass_failed": "Vérifiez l’adresse, le jeton, EMHASS 0.20.0 ou plus récent et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes.",
             "pair_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
             "pair_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
             "pair_stale": "La dernière mesure date de plus de 120 s. Vous pouvez associer dès maintenant. DCM attend une nouvelle mesure avant toute modification.",

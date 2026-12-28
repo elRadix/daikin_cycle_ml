@@ -1,5 +1,6 @@
 {
   "common": {
+    "emhass_plain_http": "Diese Verbindung ist nicht verschlüsselt. Nutze sie nur in deinem eigenen Netzwerk.",
     "trim_unchanged": "Keine Änderungen",
     "trim_on": "Ein",
     "trim_off": "Aus",
@@ -1012,7 +1013,7 @@
         "title": "Bestehende Installation · eine Wärmepumpe",
         "description": "DCM erkennt die Heizlast und das Intervall. Dein bestehender Zeitplan bleibt maßgeblich. Überwachen erfordert unterschiedliche Temperaturgrenzen. Native Einschränkungen erfordern eine passende Vorschau.",
         "data": {
-          "origin": "HTTPS-Adresse",
+          "origin": "EMHASS-Adresse",
           "token": "EMHASS-API-Token",
           "meter": "Stromzähler der Wärmepumpe",
           "dedicated_meter_confirmed": "Dieser Zähler misst nur diese Wärmepumpe",
@@ -1033,7 +1034,7 @@
           "profile": "Erlernten Warmwasserverbrauch einbeziehen"
         },
         "data_description": {
-          "origin": "Verwende die vertrauenswürdige HTTPS-Serveradresse ohne Pfad. Prüfe jede vorgeschlagene Adresse, bevor du deinen Token eingibst.",
+          "origin": "Beginne mit http:// in deinem Heimnetz oder mit https://. Lass alles nach dem Port weg. Prüfe eine vorgeschlagene Adresse, bevor du deinen Token eingibst.",
           "token": "Gib den EMHASS-Token ein, mindestens 16 Zeichen. Verwende keinen Home-Assistant-Token.",
           "meter": "Wähle einen kumulativen Energiesensor in Wh oder kWh. Meldungen mindestens einmal pro Minute ergeben die besten Schätzungen.",
           "dedicated_meter_confirmed": "Zähler für das ganze Haus, die Solarerzeugung und die Batterie ausschließen.",
@@ -1056,13 +1057,13 @@
       },
       "emhass_review": {
         "title": "Einstellungen der Wärmepumpe prüfen",
-        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Eigene Leistung der Wärmepumpe {power}\n\n`{mapping}`\n\nUrsprüngliche und vorgeschlagene Werte\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Eigene Leistung der Wärmepumpe {power}\n\n`{mapping}`\n\nUrsprüngliche und vorgeschlagene Werte\n\n`{changes}`\n\n{notice}"
       },
       "emhass_test": {
         "title": "Verbindung testen und einrichten",
-        "description": "Prüfe die HTTPS-Adresse und bestätige, dass der gewählte Zähler nur diese Wärmepumpe misst. Weiter testet die Verbindung, ohne eine Berechnung zu starten. Aktiviere die Synchronisierung nur auf einem isolierten Optimierer ohne Ausführung oder Veröffentlichung. Lass beide Studiensensoren leer für den automatischen historischen Vergleich.",
+        "description": "Prüfe die EMHASS-Adresse und bestätige, dass der gewählte Zähler nur diese Wärmepumpe misst. Weiter testet die Verbindung, ohne eine Berechnung zu starten. Aktiviere die Synchronisierung nur auf einem isolierten Optimierer ohne Ausführung oder Veröffentlichung. Lass beide Studiensensoren leer für den automatischen historischen Vergleich.",
         "data_description": {
-          "origin": "Verwende die vertrauenswürdige HTTPS-Serveradresse ohne Pfad. Prüfe jede vorgeschlagene Adresse, bevor du deinen Token eingibst.",
+          "origin": "Beginne mit http:// in deinem Heimnetz oder mit https://. Lass alles nach dem Port weg. Prüfe eine vorgeschlagene Adresse, bevor du deinen Token eingibst.",
           "token": "Gib den EMHASS-Token ein, mindestens 16 Zeichen. Verwende keinen Home-Assistant-Token.",
           "meter": "Wähle einen kumulativen Energiesensor in Wh oder kWh. Meldungen mindestens einmal pro Minute ergeben die besten Schätzungen.",
           "dedicated_meter_confirmed": "Zähler für das ganze Haus, die Solarerzeugung und die Batterie ausschließen.",
@@ -1075,7 +1076,7 @@
           "witness": "Mit einer Referenz koppeln, um Ausführung, Komfort und Tarif nach dem Intervall zu prüfen."
         },
         "data": {
-          "origin": "HTTPS-Adresse",
+          "origin": "EMHASS-Adresse",
           "token": "EMHASS-API-Token",
           "meter": "Stromzähler der Wärmepumpe",
           "dedicated_meter_confirmed": "Dieser Zähler misst nur diese Wärmepumpe",
@@ -1090,7 +1091,7 @@
       },
       "emhass_confirm": {
         "title": "Verbindung erfolgreich",
-        "description": "Bestätige {origin}, Last {load}, Zähler {meter}. Laufzeit-Synchronisierung aktiviert = {sync}. Das Speichern aktiviert den EMHASS-Sensor. Die Synchronisierung ersetzt den letzten Plan des Optimierers. Wenn EMHASS noch nicht gelaufen ist, wurde nur die Verbindung getestet, nicht die Last oder der Zeitschritt."
+        "description": "Bestätige {origin}, Last {load}, Zähler {meter}. Laufzeit-Synchronisierung aktiviert = {sync}. Das Speichern aktiviert den EMHASS-Sensor. Die Synchronisierung ersetzt den letzten Plan des Optimierers. Wenn EMHASS noch nicht gelaufen ist, wurde nur die Verbindung getestet, nicht die Last oder der Zeitschritt.\n\n{notice}"
       },
       "emhass_disconnect": {
         "title": "Trennen",
@@ -1209,9 +1210,9 @@
       "native_pairing_confirm_required": "Bestätige vor dem Speichern die physische Verbindung.",
       "invalid_profile": "Diese Werte wurden nicht gespeichert: {problem}",
       "trim_limits": "Prüfe die Schrittweiten und stelle sicher, dass die minimale Wassertemperatur das Maximum nicht überschreitet.",
-      "emhass_shared_failed": "Prüfe HTTPS, EMHASS 0.20.0 oder neuer, Zähler und eine gespeicherte Wärmepumpentopologie. Anreichern braucht ein erlerntes Modell.",
+      "emhass_shared_failed": "Prüfe die Adresse, EMHASS 0.20.0 oder neuer, Zähler und eine gespeicherte Wärmepumpentopologie. Anreichern braucht ein erlerntes Modell.",
       "emhass_mapping": "Der aktuelle EMHASS-Plan passt nicht zu dieser Einstellung.",
-      "emhass_failed": "Prüfe HTTPS-Adresse, Token, EMHASS 0.20.0 oder neuer, eigenen Zähler und Einstellungen. Die Synchronisierung erfordert einen isolierten Optimierer mit Last 0 und 30-Minuten-Zeitfenstern.",
+      "emhass_failed": "Prüfe Adresse, Token, EMHASS 0.20.0 oder neuer, eigenen Zähler und Einstellungen. Die Synchronisierung erfordert einen isolierten Optimierer mit Last 0 und 30-Minuten-Zeitfenstern.",
       "pair_missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
       "pair_ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
       "pair_stale": "Der letzte Messwert ist älter als 120 s. Du kannst ihn jetzt verbinden. DCM wartet auf einen neuen Messwert, bevor es etwas ändert.",

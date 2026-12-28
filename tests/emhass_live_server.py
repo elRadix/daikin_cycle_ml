@@ -105,6 +105,7 @@ async def run():
     await w.state_files.write_params(paths, paths["config_path"], params)
     setup = Config()
     setup.bind = ["127.0.0.1:18443"]
+    setup.insecure_bind = ["127.0.0.1:18444"]     # plain HTTP, as EMHASS runs at most homes (#1896)
     setup.certfile = str(base / "server.crt")
     setup.keyfile = str(base / "server.key")
     await serve(w.app, setup)

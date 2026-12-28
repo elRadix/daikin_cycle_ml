@@ -52,7 +52,8 @@
     "offset_shadow_disabled": "Disabled",
     "offset_shadow_waiting": "Waiting for distinct fresh reports",
     "offset_shadow_correlated": "Last step correlated; not proof",
-    "offset_shadow_unconfirmed": "No usable reading or unconfirmed step"
+    "offset_shadow_unconfirmed": "No usable reading or unconfirmed step",
+    "emhass_plain_http": "This connection is not encrypted. Use it only in your own network."
   },
   "config": {
     "step": {
@@ -1012,7 +1013,7 @@
         "title": "Existing installation · one heat pump",
         "description": "DCM detects the heating load and interval. Your existing schedule stays in charge. Monitor requires distinct temperature limits. Native restrictions require a matched preview.",
         "data": {
-          "origin": "HTTPS address",
+          "origin": "EMHASS address",
           "token": "EMHASS API token",
           "meter": "Heat pump electricity meter",
           "dedicated_meter_confirmed": "This meter measures only this heat pump",
@@ -1033,7 +1034,7 @@
           "profile": "Include learned hot water use"
         },
         "data_description": {
-          "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
+          "origin": "Start with http:// inside your home network, or with https://. Leave out anything after the port. Check a suggested address before you enter your token.",
           "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
           "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
           "dedicated_meter_confirmed": "Exclude whole-home, solar production and battery meters.",
@@ -1056,13 +1057,13 @@
       },
       "emhass_review": {
         "title": "Review heat pump settings",
-        "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Dedicated heat pump power {power}\n\n`{mapping}`\n\nOriginal and proposed values\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Dedicated heat pump power {power}\n\n`{mapping}`\n\nOriginal and proposed values\n\n`{changes}`\n\n{notice}"
       },
       "emhass_test": {
         "title": "Test connection and configure",
-        "description": "Review the HTTPS address and confirm that the selected meter measures only this heat pump. Next tests the connection without starting a solve. Enable sync only on an isolated optimizer with no dispatch or publishing. Leave both study sensors blank for the automatic historical comparison.",
+        "description": "Review the EMHASS address and confirm that the selected meter measures only this heat pump. Next tests the connection without starting a solve. Enable sync only on an isolated optimizer with no dispatch or publishing. Leave both study sensors blank for the automatic historical comparison.",
         "data_description": {
-          "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
+          "origin": "Start with http:// inside your home network, or with https://. Leave out anything after the port. Check a suggested address before you enter your token.",
           "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
           "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
           "dedicated_meter_confirmed": "Exclude whole-home, solar production and battery meters.",
@@ -1075,7 +1076,7 @@
           "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval."
         },
         "data": {
-          "origin": "HTTPS address",
+          "origin": "EMHASS address",
           "token": "EMHASS API token",
           "meter": "Heat pump electricity meter",
           "dedicated_meter_confirmed": "This meter measures only this heat pump",
@@ -1090,7 +1091,7 @@
       },
       "emhass_confirm": {
         "title": "Connection successful",
-        "description": "Confirm {origin}, load {load}, meter {meter}. Runtime sync enabled = {sync}. Saving enables the EMHASS sensor. Sync replaces the optimizer’s latest plan. If EMHASS has not run yet, only the connection was tested, not the load or timestep."
+        "description": "Confirm {origin}, load {load}, meter {meter}. Runtime sync enabled = {sync}. Saving enables the EMHASS sensor. Sync replaces the optimizer’s latest plan. If EMHASS has not run yet, only the connection was tested, not the load or timestep.\n\n{notice}"
       },
       "emhass_disconnect": {
         "title": "Disconnect",
@@ -1209,9 +1210,9 @@
       "native_pairing_confirm_required": "Confirm the physical connection before saving.",
       "invalid_profile": "These values were not saved: {problem}",
       "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
-      "emhass_shared_failed": "Check HTTPS, EMHASS 0.20.0 or newer, meter and one saved heat pump topology. Enrich needs a learned model.",
+      "emhass_shared_failed": "Check the address, EMHASS 0.20.0 or newer, meter and one saved heat pump topology. Enrich needs a learned model.",
       "emhass_mapping": "The current EMHASS plan does not match this setting.",
-      "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0 or newer, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots.",
+      "emhass_failed": "Check the address, token, EMHASS 0.20.0 or newer, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots.",
       "pair_missing": "No independent sensor. Keep advice or check another adapter.",
       "pair_ambiguous": "Several sensors match. Check for duplicate devices.",
       "pair_stale": "Last reading is older than 120 s. You can connect it now. DCM waits for a new reading before it changes anything.",

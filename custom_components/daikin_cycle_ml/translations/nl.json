@@ -52,7 +52,8 @@
     "offset_shadow_disabled": "Uitgeschakeld",
     "offset_shadow_waiting": "Wachten op afzonderlijke verse metingen",
     "offset_shadow_correlated": "Laatste stap correleert; geen bewijs",
-    "offset_shadow_unconfirmed": "Geen bruikbare meting of onbevestigde stap"
+    "offset_shadow_unconfirmed": "Geen bruikbare meting of onbevestigde stap",
+    "emhass_plain_http": "Deze verbinding is niet versleuteld. Gebruik ze alleen in je eigen netwerk."
   },
   "config": {
     "step": {
@@ -1012,7 +1013,7 @@
         "title": "Bestaande installatie · één warmtepomp",
         "description": "DCM herkent de verwarmingslast en het interval. Je bestaande planning blijft actief. Monitor vereist unieke temperatuurgrenzen. Regeling vereist een bevestigd plan.",
         "data": {
-          "origin": "HTTPS-adres",
+          "origin": "EMHASS-adres",
           "token": "EMHASS API-token",
           "meter": "Elektriciteitsmeter warmtepomp",
           "dedicated_meter_confirmed": "Deze meter meet alleen deze warmtepomp",
@@ -1033,7 +1034,7 @@
           "profile": "Geleerd warmwaterverbruik meenemen"
         },
         "data_description": {
-          "origin": "Gebruik het vertrouwde HTTPS-adres zonder pad. Controleer het voorgestelde adres voordat je het token invoert.",
+          "origin": "Begin met http:// binnen je thuisnetwerk, of met https://. Laat alles na de poort weg. Controleer een voorgesteld adres voordat je het token invoert.",
           "token": "Gebruik het EMHASS-token van minstens 16 tekens. Gebruik geen Home Assistant-token.",
           "meter": "Kies een oplopende energiemeter in Wh of kWh. Een meting per minuut of vaker geeft de beste schatting.",
           "dedicated_meter_confirmed": "Sluit de hoofdmeter, zonnepanelen en batterij uit.",
@@ -1056,13 +1057,13 @@
       },
       "emhass_review": {
         "title": "Warmtepomp controleren",
-        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Vermogen van de warmtepomp {power}\n\n`{mapping}`\n\nHuidige en voorgestelde waarden\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Vermogen van de warmtepomp {power}\n\n`{mapping}`\n\nHuidige en voorgestelde waarden\n\n`{changes}`\n\n{notice}"
       },
       "emhass_test": {
         "title": "Verbinding testen en instellen",
-        "description": "Controleer het HTTPS-adres en bevestig dat de meter alleen deze warmtepomp meet. Volgende test de verbinding zonder optimalisatie. Synchroniseer alleen met een aparte optimizer zonder publicatie of aansturing. Laat beide studiesensoren leeg voor de automatische historische vergelijking.",
+        "description": "Controleer het EMHASS-adres en bevestig dat de meter alleen deze warmtepomp meet. Volgende test de verbinding zonder optimalisatie. Synchroniseer alleen met een aparte optimizer zonder publicatie of aansturing. Laat beide studiesensoren leeg voor de automatische historische vergelijking.",
         "data_description": {
-          "origin": "Gebruik het vertrouwde HTTPS-adres zonder pad. Controleer het voorgestelde adres voordat je het token invoert.",
+          "origin": "Begin met http:// binnen je thuisnetwerk, of met https://. Laat alles na de poort weg. Controleer een voorgesteld adres voordat je het token invoert.",
           "token": "Gebruik het EMHASS-token van minstens 16 tekens. Gebruik geen Home Assistant-token.",
           "meter": "Kies een oplopende energiemeter in Wh of kWh. Een meting per minuut of vaker geeft de beste schatting.",
           "dedicated_meter_confirmed": "Sluit de hoofdmeter, zonnepanelen en batterij uit.",
@@ -1075,7 +1076,7 @@
           "witness": "Combineer met de referentie om achteraf de uitvoering, het comfort en het tarief te controleren."
         },
         "data": {
-          "origin": "HTTPS-adres",
+          "origin": "EMHASS-adres",
           "token": "EMHASS API-token",
           "meter": "Elektriciteitsmeter warmtepomp",
           "dedicated_meter_confirmed": "Deze meter meet alleen deze warmtepomp",
@@ -1090,7 +1091,7 @@
       },
       "emhass_confirm": {
         "title": "Verbinding geslaagd",
-        "description": "Bevestig {origin}, last {load}, meter {meter}. Synchronisatie actief = {sync}. Opslaan activeert de EMHASS-sensor. Synchronisatie vervangt het laatste plan. Als EMHASS nog geen plan heeft gemaakt, is alleen de verbinding getest, niet de verwarmingslast of tijdstap."
+        "description": "Bevestig {origin}, last {load}, meter {meter}. Synchronisatie actief = {sync}. Opslaan activeert de EMHASS-sensor. Synchronisatie vervangt het laatste plan. Als EMHASS nog geen plan heeft gemaakt, is alleen de verbinding getest, niet de verwarmingslast of tijdstap.\n\n{notice}"
       },
       "emhass_disconnect": {
         "title": "Verbinding verbreken",
@@ -1209,9 +1210,9 @@
       "native_pairing_confirm_required": "Bevestig de fysieke aansluiting vóór je opslaat.",
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
       "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
-      "emhass_shared_failed": "Controleer HTTPS, EMHASS 0.20.0 of nieuwer, meter en de opgeslagen warmtepomp. Enrich vereist een geleerd model.",
+      "emhass_shared_failed": "Controleer het adres, EMHASS 0.20.0 of nieuwer, meter en de opgeslagen warmtepomp. Enrich vereist een geleerd model.",
       "emhass_mapping": "Het huidige EMHASS-plan komt niet overeen met deze instelling.",
-      "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0 of nieuwer, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten.",
+      "emhass_failed": "Controleer het adres, token, EMHASS 0.20.0 of nieuwer, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten.",
       "pair_missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
       "pair_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
       "pair_stale": "Laatste meting is ouder dan 120 s. Je kunt nu koppelen. DCM wacht op een nieuwe meting voordat het iets wijzigt.",
