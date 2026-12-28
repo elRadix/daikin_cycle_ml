@@ -74,7 +74,7 @@
     const rows = [];
     if (m.installer) {
       const col = m.installer === "close" ? COL.good : COL.watch;
-      rows.push([T.installer, F(T.inst[m.installer], { p: pct(f, m.peak.diff) }), col]);
+      rows.push([T.installer, P.model.installerText(m, f), col]);
     }
     if (rows.length) {
       html += `<div class="vds">` + rows.map(([k, v, col]) => `<div class="vd"><i class="dot" style="background:${col}"></i>`

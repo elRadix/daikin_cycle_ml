@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.64.4] - Unreleased
+
+### Fixed
+
+- Settings, "Rules and numbers": internal data for the price choice is no longer listed (#1881).
+- Settings: no "default null" for a setting without a default (#1881).
+
 ## [2.64.3] - Unreleased
 
 ### Fixed

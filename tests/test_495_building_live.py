@@ -128,6 +128,21 @@ def _text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
 
+for _name, _patch in (("no_sun", {"gains_w": 600, "solar_w": None}), ("no_gains", {"gains_w": None, "solar_w": None}),
+                      ("sun", {"gains_w": 600, "solar_w": 900})):
+    _c = CASES[_name] = _live()
+    next(v for k, v in _c["states"].items() if _c["entities"].get(k, {}).get("translation_key") == "building_heat_loss")[
+        "attributes"].update(_patch)
+
+
+def test_room_text_leaves_out_an_unknown_gain(out):
+    """#1881: "up to — W from the sun" while the solar gain is not known."""
+    room = {k: out["cases"][k]["pops"]["room"] for k in ("sun", "no_sun", "no_gains")}
+    assert "600 W from people and appliances, up to 900 W from the sun." in room["sun"]
+    assert room["no_sun"].endswith("600 W from people and appliances.")
+    assert "Free heat" not in room["no_gains"] and "—" not in "".join(room.values())
+
+
 def test_texts_complete_in_every_language(out):
     ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))  # noqa: E731
     en = out["T"]["en"]

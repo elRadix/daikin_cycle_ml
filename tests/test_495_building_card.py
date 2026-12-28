@@ -130,6 +130,8 @@ for (const [name, c] of Object.entries(D.cases)) {
   out.cases[name] = res;
 }
 out.inst = [M.installerVerdict(-10), M.installerVerdict(-30), M.installerVerdict(40), M.installerVerdict(null)];
+out.instText = [['below', -19.4], ['above', 22], ['close', 8], ['close', -8]].map(([installer, diff]) =>
+  M.installerText({ installer, peak: { diff }, T: P.i18n.en }, P.render.fmt('en')));
 out.esc = P.render.render(M.buildModel({ states: {}, entities: {} }, {}, {}), { title: '<script>x</script>' });
 process.stdout.write(JSON.stringify(out));
 """
@@ -239,6 +241,8 @@ def test_building_card_under_node():
     title = out["cases"]["title"]
     assert "My &lt;b&gt;" in title["overview"] and "&lt;script&gt;" in out["esc"]
     assert out["inst"] == ["close", "below", "above", None]
+    assert out["instText"] == ["The measured peak is 19 % below the calculation", "The measured peak is 22 % above the calculation",
+                               "Close to the measured value (+8 %)", "Close to the measured value (-8 %)"]    # #1881
     # #655: "keeps warm" from the whole house on radiators, the cooling line on every system
     for lang in ("en", "nl", "fr"):
         B = out["i18n"][lang]["battery"]

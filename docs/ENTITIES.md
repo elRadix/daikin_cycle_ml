@@ -111,7 +111,7 @@ With separate main and backup power meters, the live total is unknown whenever e
 | Key | Unit | Meaning |
 |---|---|---|
 | `cop_today` | COP | Heating COP today, from every COP sample since midnight |
-| `cop_combined_today` | COP | Heating, hot water and cooling together today |
+| `cop_combined_today` | COP | Heating, hot water and cooling together today: the day's heat divided by its electricity (hybrid: mean of the samples without the boiler) |
 | `cop_mean_day`, `cop_mean_week`, `cop_mean_month` | COP | Mean **heating** COP over 24 h, 7 and 30 days (hot water and cooling are left out of the state and have their own sensors), from the hourly table (incomplete and outlier hours left out, so the counts differ from `cop_today`); `by_mode` per mode |
 | `cop_heating_day` / `_week` / `_month` | COP | Heating COP per period (own mode only) |
 | `cop_dhw_day` / `_week` / `_month` | COP | Hot-water COP per period |

@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.13] - Unreleased
+
+### Fixed
+
+- COP today is the heat divided by the electricity shown next to it, as in Reports (#1881).
+- Settings: no "default null" for a setting without a default (#1881).
+
 ## [1.33.12] - Unreleased
 
 ### Fixed

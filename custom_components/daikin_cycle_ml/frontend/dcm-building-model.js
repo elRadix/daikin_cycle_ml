@@ -122,6 +122,12 @@
     return Math.abs(pct) <= 15 ? "close" : pct < 0 ? "below" : "above";
   }
 
+  /* "19 % below", never "-19 % below"; only "close" keeps the sign (#1881) */
+  function installerText(m, f) {
+    const d = m.installer === "close" ? m.peak.diff : Math.abs(m.peak.diff);
+    return fill(m.T.inst[m.installer], { p: (m.installer === "close" && d > 0 ? "+" : "") + f(d, 0) + " %" });
+  }
+
   /* the chart: points (kW against K) and the fitted line at the mean sun */
   function chart(points, hl) {
     const pts = (Array.isArray(points) ? points : [])
@@ -247,6 +253,6 @@
   }
 
   Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, BINARY, PROFILE, GROUPS, FORM, MIN_DAYS, esc, num, fill, pickLang,
-    resolveEntities, entryOf, profileRequest, installerVerdict, chart, buildModel } });
+    resolveEntities, entryOf, profileRequest, installerVerdict, installerText, chart, buildModel } });
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();
