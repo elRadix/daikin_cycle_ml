@@ -62,6 +62,29 @@ async def test_recorded_states_in_the_declared_unit_prove_the_day(hass, monkeypa
     assert await proven(_priced()) == {}
 
 
+async def test_a_belgian_contract_counts_from_its_last_change(hass, monkeypatch) -> None:
+    """#1863: no day had a proven cost once the contract was selected in the Planner."""
+    from homeassistant.helpers import entity_registry as er
+    from tests.test_1555_plan_inputs import _contract
+    registry = er.async_get(hass)
+    old = _contract(hass, [RATE] * 24, [RATE] * 24)
+    price = registry.async_update_entity(old, new_entity_id="sensor.price")
+    hass.states.async_set("sensor.price", str(RATE), hass.states.get(old).attributes)
+    contract = hass.config_entries.async_get_entry(price.config_entry_id)
+    src = {"kind": "entity", "entity": "sensor.price", "all_in": True}
+    _audited_history(hass, monkeypatch, _rows(DAY_ROWS))
+
+    async def proven(changed: float) -> dict[str, str]:
+        for item, ts in ((price, LO - H), (contract, changed)):
+            object.__setattr__(item, "modified_at", dt.datetime.fromtimestamp(ts, dt.UTC))
+        return await pct._verified_day_currencies(hass, src, [DAY], dt.UTC, _priced())
+
+    assert await proven(LO - H) == {DAY: "EUR"}
+    assert await proven(LO + H) == {}                                # maybe another contract that day
+    src["entity"] = "sensor.gone"
+    assert await proven(LO - H) == {}
+
+
 async def test_quote_intervals_with_an_outage_stay_strict(hass, monkeypatch) -> None:
     hass.config.currency = "EUR"
     src = {"kind": "entity", "entity": _registered_price(hass).entity_id}

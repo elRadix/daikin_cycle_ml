@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner *Savings*: with a *Belgian Electricity Prices* contract, new days have their cost again. Every day after the
+  update was left without an amount. A day counts when the contract was not changed since that day began; days of
+  the last two weeks are filled in by themselves (#1863).
 - Planner rejects nonfinite/boolean tariffs at configuration and runtime, excludes invalid historical battery SoC from learning, and refreshes on selected feed-in tariff updates (#1853).
 - Building and ML: missing heat-up inputs stay unknown, local-day heat and room history/reconstruction respect the HA timezone, and incompatible learned floor-storage state is withheld. Diagnostics only inspect the selected installation's database (#1853).
 - Hot-water and reversal evidence no longer treats reconstructed/held samples or reverse-cycle mixing as genuine water use or reheat, cross-midnight draws cannot validate a false quiet day, and incomplete oil-overlap closure stays unconfirmed (#1853).
