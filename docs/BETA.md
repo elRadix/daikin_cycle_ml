@@ -882,38 +882,27 @@ See [how to stop and recover](CONTROL.md) and the [device reporting guide](roadm
 
 ## Connect EMHASS
 
-**No EMHASS?** Skip this section. The built-in Planner works independently.
-If you already use EMHASS 0.20.0 or newer with one heat pump, begin by comparing its
-plan with the pump's electricity meter.
+**No EMHASS?** Skip this part. The built-in Planner works without it.
 
-1. Open **Settings → Devices & services → Daikin Cycle ML → Configure → EMHASS**.
-   Choose **Existing installation · one heat pump**.
-2. Check the trusted HTTPS address, enter your EMHASS API token privately and
-   select a cumulative **Wh or kWh meter dedicated to this pump**. A whole-home
-   meter or live W reading cannot measure pump consumption for this comparison.
-3. With one saved pump and house model, select **Monitor**. Keep the existing
-   schedule running and optional control switches off. Review the detected
-   load and meter before saving.
+You need EMHASS 0.20.0 or newer and an electricity meter in Wh or kWh that measures only the heat pump.
 
-| Choose the connection | Compare planned and measured usage |
+1. Open **Settings → Devices & services → Daikin Cycle ML** and press the gear next to your heat pump.
+2. Choose **EMHASS → Existing installation · one heat pump**.
+3. Fill in the HTTPS address, the EMHASS API token and the meter.
+4. **Who makes the plan?** Choose **DCM** to only look at the EMHASS plan. In 2.0.0-beta.18, choose **Monitor**.
+5. Press **Next**, check the loads and the meter, and press **Submit**.
+6. Open **Planner & Control → EMHASS** after the next EMHASS run.
+
+| Choose the connection | Compare planned and measured use |
 |---|---|
 | [![EMHASS setup menu for one pump](images/emhass/menu.png)](images/emhass/menu.png) | [![EMHASS plan next to the metered use in the Planner](images/emhass/matched.png)](images/emhass/matched.png) |
 
-Open **Planner → EMHASS** after setup. Compare a completed interval with
-meter readings. A planned slot alone does not confirm heating or savings.
-If the tab is missing, check setup for the selected pump. A broken chain
-means the connection needs attention. Check the server, certificate and
-token before changing the schedule.
+**Want the heat pump to follow the EMHASS plan?** Choose **EMHASS** at step 4. Then connect your EMHASS automation once and turn on
+the functions under **Control**. The [EMHASS guide](EMHASS_BRIDGE.md#quick-start) shows every step.
 
-![EMHASS connection warning and retry information](images/emhass/disconnected.png)
+**Do you see a broken chain?** DCM cannot reach EMHASS. Check the server, the certificate and the token.
 
-**Want to use DCM's learned values?** Enrich supplies heating inputs for an
-existing model. Append is for a plan without an existing pump model.
-Thermal battery targets a single compatible thermal load. These options
-require a one-time change to the scheduled request. Check the preview for
-duplicate loads and preserve your solar, battery and EV settings. Follow the
-[illustrated EMHASS walkthrough](EMHASS_BRIDGE.md) first. Connecting EMHASS
-does not authorize NCO to control the pump.
+![EMHASS connection warning](images/emhass/disconnected.png)
 
 ## Known limitations
 

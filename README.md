@@ -303,7 +303,7 @@ Start at the [documentation index](docs/README.md).
 | [EMHASS power feedback](docs/EMHASS_BRIDGE.md#optional-closed-loop-heating) | Optionally request a native Comfort Trim when measured pump power and room comfort agree. Off by default. |
 | [Belgian Electricity Prices](docs/BELGIAN_ELECTRICITY_PRICES.md) | Select or switch installed Belgian contracts in the Planner; all-in hourly/quarter-hour prices. |
 | [Zonneplan One](docs/ZONNEPLAN_INTEGRATION.md) | Step-by-step beta setup, hourly and quarter-hour tariff examples, source selection, battery/PV/EV/gas, and read-only limits. |
-| [Optional EMHASS bridge](docs/EMHASS_BRIDGE.md) | Choose Monitor, Enrich, Append or Thermal battery for one pump. Connect an existing schedule and check the Planner with screenshots. |
+| [Optional EMHASS bridge](docs/EMHASS_BRIDGE.md) | Connect EMHASS in seven steps with pictures. Look at its plan, or let the heat pump follow it. |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | No cycles, wrong COP, empty cards, logs |
 | [Diagnostics](docs/DIAGNOSTICS.md) | What the diagnostics file contains and how it is anonymised |
 | [Database](docs/DATABASE.md) | Tables, retention, migrations, backup |
