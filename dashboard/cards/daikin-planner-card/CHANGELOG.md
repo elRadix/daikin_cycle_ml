@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.64.5] - Unreleased
+
+### Changed
+
+- Savings, "Per function": the built-in functions are in the list. A function and its older blueprint are one row (#1883).
+
 ## [2.64.4] - Unreleased
 
 ### Fixed

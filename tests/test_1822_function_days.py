@@ -27,9 +27,9 @@ def test_spans_need_automatic_and_a_permission() -> None:
     rows = [(_saved("e", "act", False), 10), (broken, 15), (_saved("other", "act", True), 17),
             (_saved("e", "act", True), 20), (_saved("e", "act", True), 25), (_saved("e", "ask", True), 30),
             (_saved("e", "act", True), 40)]
-    assert np.automatic_spans(rows, "e") == [(20, 30), (40, math.inf)]
-    assert np.automatic_spans(rows[:-1], "e") == [(20, 30)]
-    assert np.automatic_spans([], "e") == []
+    assert np.automatic_spans(rows, "e") == {np.ROOM: [(20, 30), (40, math.inf)]}
+    assert np.automatic_spans(rows[:-1], "e") == {np.ROOM: [(20, 30)]}
+    assert np.automatic_spans([], "e") == {}
 
 
 async def test_past_days_with_a_function_are_not_without_control(hass: HomeAssistant) -> None:
@@ -48,7 +48,16 @@ async def test_past_days_with_a_function_are_not_without_control(hass: HomeAssis
     rows = {r["day"]: r["data"] for r in await rb.store.fetch_days(conn, "2026-12-01", "2026-12-02", "all")}
     assert rows["2026-12-01"]["savings"]["control"] == "blueprint"            # also in the stored report
     assert after["baseline"] == before["baseline"]
-    assert [d["saved_kwh"] for d in after["days"]] == [d["saved_kwh"] for d in before["days"]]
+    # #1883: only the controlled days change, by the heat that was not needed
+    changed = {a["day"]: a["saved_kwh"] - b["saved_kwh"] for a, b in zip(after["days"], before["days"], strict=True)
+               if a["saved_kwh"] != b["saved_kwh"]}
+    assert set(changed) == {"2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"}   # it starts at 22:00
+    for day in ("2026-12-01", "2026-12-02"):
+        assert changed[day] == pytest.approx(rows[day]["savings"]["less_heat_kwh"], abs=2e-3)
+    # and the function has its own line, with what those days saved
+    mine = after["controllers"][np.ROOM]
+    assert mine["blueprint"] == np.ROOM and mine["total"]["days"] == 4
+    assert mine["first_day"] == "2026-11-29" and mine["last_day"] == "2026-12-02"
 
 
 @pytest.mark.parametrize("effective, requested, expected", [

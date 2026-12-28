@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.20] - Unreleased
+
+### Changed
+
+- Savings counts the heat that was not needed because the room stayed cooler while DCM controls the heating, on its own line (#1883).
+
 ## [1.9.19] - Unreleased
 
 ### Fixed

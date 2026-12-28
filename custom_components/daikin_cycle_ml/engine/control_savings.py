@@ -1,4 +1,4 @@
-"""#652 phase 1: what each blueprint gained, per day (the control ledger).
+"""#652 phase 1: what each function gained, per day (the control ledger).
 
 One row per controller and finalised day on which it controlled. Its
 ``kwh_delta`` (positive = saved, negative = lost, never hidden) comes from:
@@ -9,13 +9,16 @@ One row per controller and finalised day on which it controlled. Its
   temperature (the Carnot factor cancels in the ratio);
 - ``measured``: the day's saving against the frozen baseline (#639) times
   the share of the day the controller ran, after the modelled parts; when
-  more blueprints ran that day the rest is split between them (``shared``);
+  more functions ran that day the rest is split between them (``shared``).
+  #1883: a hot-water function gets the hot-water part, a heating function
+  the heating part with the heat that was not needed (``less_heat_kwh``);
 - ``none``: the day was not judged (its ``reason``); the row still counts
   the actions.
 
 ``cost_delta`` is ``kwh_delta`` x the day's import price when one is known
-(fixed tariff or the mean of a price entity). Inactive blueprints write no
-rows; nothing is extrapolated over time a blueprint did not run.
+(fixed tariff or the mean of a price entity). A built-in function comes in as a
+controller with ``spans`` (its time on Automatic). Inactive functions write no
+rows; nothing is extrapolated over time a function did not run.
 
 Pure module: no Home Assistant imports.
 """
@@ -27,11 +30,13 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import savings as sv
+from .control_tracker import BLUEPRINT_ROLES, DHW_ROLES
 
 KELVIN = 273.15
 MIN_LIFT_K = 5.0            # below this the Carnot ratio is not meaningful
 HIGH_DAYS, MEDIUM_DAYS = 28, 14
 MODELLED_ROLES = frozenset({"lwt_offset"})
+HEAT_ROLES = frozenset({"lwt_offset", "start_stop", "turnover_guard", "curve", "solar_boost", "price_shift"})
 METHODS = ("modelled", "measured", "shared", "none")
 
 
@@ -46,6 +51,17 @@ def _bounds(day: str, tz: dt.tzinfo | None) -> tuple[float, float]:
     d = dt.date.fromisoformat(day)
     return (dt.datetime.combine(d, dt.time(), tzinfo=tz).timestamp(),
             dt.datetime.combine(d + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp())
+
+
+def spans(c: Mapping[str, Any], now: float) -> list[tuple[float, float]]:
+    """When a controller ran: the times of a built-in function, or a blueprint's reports."""
+    return list(c["spans"]) if "spans" in c else sv.spans_of({"": c}, now)
+
+
+def built_in(automatic: Mapping[str, Sequence[tuple[float, float]]]) -> dict[str, dict[str, Any]]:
+    """#1883: the built-in functions that heat the house or the water, as controllers."""
+    return {name: {"blueprint": name, "role": role, "spans": times} for name, times in automatic.items()
+            if (role := BLUEPRINT_ROLES.get(name)) in HEAT_ROLES | DHW_ROLES}
 
 
 def mean_value(actions: Sequence[Mapping[str, Any]], start: float, end: float) -> float | None:
@@ -85,7 +101,7 @@ def day_rows(day: str, controllers: Mapping[str, Mapping[str, Any]], *, block: M
     start, end = _bounds(day, tz)
     active: list[tuple[str, Mapping[str, Any], float]] = []
     for name, c in sorted(controllers.items()):
-        share = sv.control_share(day, sv.spans_of({name: c}, now), tz)
+        share = sv.control_share(day, spans(c, now), tz)
         if share > 0:
             active.append((name, c, share))
     rows: list[dict[str, Any]] = []
@@ -101,7 +117,7 @@ def day_rows(day: str, controllers: Mapping[str, Mapping[str, Any]], *, block: M
     el, lwt = _num(h.get("el_kwh")), _num(h.get("lwt_mean"))
     modelled = 0.0
     for r, (_, c, _share) in zip(rows, active, strict=True):
-        if r["role"] not in MODELLED_ROLES:
+        if r["role"] not in MODELLED_ROLES or "spans" in c:   # built-in: no offsets here, so measured
             continue
         off = mean_value(c.get("actions") or (), start, end)
         gain = (carnot_gain(el, lwt, t_out, off) if el and lwt is not None and t_out is not None
@@ -113,14 +129,17 @@ def day_rows(day: str, controllers: Mapping[str, Mapping[str, Any]], *, block: M
             r["reason"] = "no_offset" if off is None else "no_heating"
     rest = [r for r in rows if r["method"] == "none" and r["reason"] is None]
     judged = block is not None and block.get("reason") is None
+    less, water = (float((block or {}).get(k) or 0.0) for k in ("less_heat_kwh", "dhw_saved_kwh"))
     for r, (_, _, share) in zip(rows, active, strict=True):
         if r not in rest:
             continue
         if not judged:
             r["reason"] = (block or {}).get("reason") or "no_baseline"
             continue
-        part = (float((block or {})["saved_kwh"]) * share - modelled) / len(rest)
-        r.update(kwh_delta=round(part, 3), method="measured" if len(rest) == 1 else "shared")
+        same = sum((o["role"] in DHW_ROLES) == (r["role"] in DHW_ROLES) for o in rest)
+        gain = (water * share if r["role"] in DHW_ROLES     # less heat is already for the controlled hours
+                else (float((block or {})["saved_kwh"]) - water - less) * share + less - modelled)
+        r.update(kwh_delta=round(gain / same, 3), method="measured" if same == 1 else "shared")
     for r in rows:
         r["cost_delta"] = round(r["kwh_delta"] * price, 3) if r["kwh_delta"] is not None and price is not None else None
     return rows

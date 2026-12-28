@@ -40,6 +40,12 @@ All notable changes to this project are documented here. The format is based on
 - `tests/test_1871_backup_meter_energy.py`: real ticks with two power meters (#1871).
 - `tests/test_1873_advice_conflicts.py`: curve texts against the target and the unit's curve in six languages, emitters, pauses with the pump running (#1873).
 - `tests/test_1875_dcm_acts.py`: no task while DCM controls the room, in six languages; the room sensor at startup; pulses and defrosts (#1875).
+- `tests/test_1883_all_savings.py`: less heat for the controlled hours only, the share of each function, one row per function (#1883).
+
+### Changed
+
+- Savings count less heat too: electricity not needed because the room stays cooler while DCM controls the heating. It is an estimate with its own line in Reports; a warmer room counts against it (#1883).
+- Planner, Savings, "Per function": the built-in functions on Automatic get their own share, hot water and heating apart. Only older blueprint automations were listed (#1883).
 
 ## [2.0.0-beta.18] - 2026-12-28
 

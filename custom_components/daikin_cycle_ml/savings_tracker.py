@@ -29,6 +29,7 @@ from . import (backtest_runner, control_ledger, cooldown_learner, energy_statist
                native_profiles, price_cost_tracker,
                solar_tracker)
 from .dhw_usage import DB_ERRORS
+from .engine import control_savings as cs
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .engine import solar_share as ss
@@ -144,8 +145,11 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
 
     revisions = await conn.execute_fetchall("SELECT value_json, updated_ts FROM model_state WHERE key GLOB ? "
                                             "ORDER BY updated_ts", (native_profiles.KEY + ".revision.*",))
-    spans = sv.spans_of(ctrls, now) + await hass.async_add_executor_job(
+    automatic = await hass.async_add_executor_job(
         native_profiles.automatic_spans, revisions, coordinator.entry.entry_id)   # #1822: the built-in functions too
+    spans = sv.spans_of(ctrls, now) + [s for times in automatic.values() for s in times]
+    ctrls |= cs.built_in(automatic)                                              # #1883: each with its own saving
+    heat = [s for c in ctrls.values() if c.get("role") in cs.HEAT_ROLES for s in cs.spans(c, now)]
     solar = await solar_tracker.day_blocks(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #641
     blocks: dict[str, dict[str, Any]] = {}
     updates: list[tuple[str, str, dict[str, Any]]] = []
@@ -153,7 +157,7 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
         want: dict[str, Any] | None = None
         if base is not None and day >= str(base["freeze_day"]):
             v, why = sv.day_values(day, by_day[day], scheme)
-            want = (sv.judge(v, base, sv.control_share(day, spans, tz)) if v is not None
+            want = (sv.judge(v, base, sv.control_share(day, spans, tz), sv.control_share(day, heat, tz)) if v is not None
                     else {"v": sv.SAVINGS_VERSION, "freeze_day": base["freeze_day"], "reason": why})
             blocks[day] = want
         data = by_day[day][pr.ALL]["data"]
@@ -180,7 +184,7 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
     by_control = {t: sv.aggregate([b for b in blocks.values() if b.get("control") == t]) for t in sv.CONTROL_TAGS}
     ledger = await control_ledger.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                                 blocks=blocks, controllers=ctrls, today=today, now=now,
-                                                tz=tz, ssm=ssm)   # #652: savings per blueprint
+                                                tz=tz, ssm=ssm)   # #652: savings per function
     await price_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz,   # #643 PR 2
                                           exclude=price_cost_tracker.shifted_days(coordinator, tz))
     await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,

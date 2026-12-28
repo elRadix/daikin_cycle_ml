@@ -189,7 +189,7 @@
       cost: { partial: "Only {n} of {total} hours could be priced.", partial_days: "{n} days have partial cost coverage.", currency_excluded: "{n} days excluded: currency unknown or different.", y: "On {day} the heat pump used {kwh} kWh for {cost} ({paid} per kWh).", heat: "That is {v} per kWh of heat.", saved: "At its usual hours it would have cost {normal}: {v} saved by running at cheaper hours.", lost: "At its usual hours it would have cost {normal}: {v} more than usual.", cheap: "{p} % of it was bought in the cheapest quarter of the hours.", month: "This month: {cost} over {n} days.", month_saved: "This month: {cost} over {n} days, {v} saved against the usual hours ({d} days compared).", month_lost: "This month: {cost} over {n} days, {v} more than at the usual hours ({d} days compared)." },
       sv_head: "Per function", sv_none: "No function has saved or cost anything yet.",
       sv_cols: { name: "Function", week: "Week", month: "Month", season: "Season", total: "Total" },
-      sv_kwh: "kWh", sv_basis: "Figures are modelled per action, then checked against your measured days.",
+      sv_kwh: "kWh", sv_basis: "Estimated against your own earlier days in the same weather. Less heat because the room is cooler counts too.",
     },
     pl: {
       heatingSchedule: { eco: "Onecta · Niższa temperatura (Eco) {target} °C do {until}. Prośby o dodatkowe ciepło są wstrzymane.", comfort: "Onecta · Wyższa temperatura (Komfort) {target} °C do {until}. Korzystanie z zapasu ciepła jest wstrzymane.", unknown: "Harmonogram ogrzewania Onecta jest niedostępny. Zmiany ogrzewania są ograniczone." },
@@ -372,7 +372,7 @@
       cost: { partial: "Cenę można było przypisać tylko {n} z {total} godzin.", partial_days: "{n} dni ma niepełne dane o kosztach.", currency_excluded: "Pominięto {n} dni: waluta nieznana lub inna.", y: "{day} pompa ciepła zużyła {kwh} kWh za {cost} ({paid} za kWh).", heat: "To {v} za kWh ciepła.", saved: "W zwykłych godzinach kosztowałoby to {normal}: praca w tańszych godzinach oszczędziła {v}.", lost: "W zwykłych godzinach kosztowałoby to {normal}: o {v} więcej niż zwykle.", cheap: "{p} % kupiono w najtańszej ćwiartce godzin.", month: "W tym miesiącu: {cost} w ciągu {n} dni.", month_saved: "W tym miesiącu: {cost} w ciągu {n} dni, oszczędność {v} wobec zwykłych godzin (porównano {d} dni).", month_lost: "W tym miesiącu: {cost} w ciągu {n} dni, o {v} więcej niż w zwykłych godzinach (porównano {d} dni)." },
       sv_head: "Według funkcji", sv_none: "Żadna funkcja nie przyniosła jeszcze oszczędności ani kosztów.",
       sv_cols: { name: "Funkcja", week: "Tydzień", month: "Miesiąc", season: "Sezon", total: "Razem" },
-      sv_kwh: "kWh", sv_basis: "Wartości są modelowane dla każdego działania, a potem porównywane ze zmierzonymi dniami.",
+      sv_kwh: "kWh", sv_basis: "Szacunek względem Twoich wcześniejszych dni przy tej samej pogodzie. Liczy się też mniej ciepła dzięki chłodniejszemu pomieszczeniu.",
     },
     nl: {
       heatingSchedule: { eco: "Onecta · Lager doel (Eco) op {target} °C tot {until}. Extra verwarming is gepauzeerd.", comfort: "Onecta · Hoger doel (Comfort) op {target} °C tot {until}. Uitrollen is gepauzeerd.", unknown: "Onecta-verwarmingsschema niet beschikbaar. Verwarmingsaanpassingen zijn beperkt." },
@@ -555,7 +555,7 @@
       cost: { partial: "Slechts {n} van {total} uren konden worden geprijsd.", partial_days: "Voor {n} dagen zijn de kosten onvolledig.", currency_excluded: "{n} dagen niet meegeteld: onbekende of afwijkende valuta.", y: "Op {day} verbruikte de warmtepomp {kwh} kWh voor {cost} ({paid} per kWh).", heat: "Dat is {v} per kWh warmte.", saved: "Op zijn gewone uren had het {normal} gekost: {v} bespaard door op goedkopere uren te draaien.", lost: "Op zijn gewone uren had het {normal} gekost: {v} meer dan gewoonlijk.", cheap: "{p} % ervan is gekocht in het goedkoopste kwart van de uren.", month: "Deze maand: {cost} over {n} dagen.", month_saved: "Deze maand: {cost} over {n} dagen, {v} bespaard tegenover de gewone uren ({d} dagen vergeleken).", month_lost: "Deze maand: {cost} over {n} dagen, {v} meer dan op de gewone uren ({d} dagen vergeleken)." },
       sv_head: "Per functie", sv_none: "Nog geen functie heeft iets bespaard of gekost.",
       sv_cols: { name: "Functie", week: "Week", month: "Maand", season: "Seizoen", total: "Totaal" },
-      sv_kwh: "kWh", sv_basis: "De cijfers zijn per actie berekend en daarna getoetst aan je gemeten dagen.",
+      sv_kwh: "kWh", sv_basis: "Geschat met je eigen eerdere dagen bij hetzelfde weer. Minder warmte door een koelere kamer telt ook mee.",
     },
     fr: {
       heatingSchedule: { eco: "Onecta · Consigne basse Éco à {target} °C jusqu’à {until}. Surplus de chauffage suspendu.", comfort: "Onecta · Consigne haute Confort à {target} °C jusqu’à {until}. Réduction de chauffage suspendue.", unknown: "Programme de chauffage Onecta indisponible. Réglages du chauffage limités." },
@@ -738,7 +738,7 @@
       cost: { partial: "Seules {n} heures sur {total} ont pu être chiffrées.", partial_days: "Les coûts sont incomplets pour {n} jours.", currency_excluded: "{n} jours exclus : devise inconnue ou différente.", y: "Le {day}, la pompe à chaleur a consommé {kwh} kWh pour {cost} ({paid} par kWh).", heat: "Soit {v} par kWh de chaleur.", saved: "Aux heures habituelles, cela aurait coûté {normal} : {v} économisés en tournant aux heures moins chères.", lost: "Aux heures habituelles, cela aurait coûté {normal} : {v} de plus que d'habitude.", cheap: "{p} % ont été achetés dans le quart des heures le moins cher.", month: "Ce mois-ci : {cost} sur {n} jours.", month_saved: "Ce mois-ci : {cost} sur {n} jours, {v} économisés par rapport aux heures habituelles ({d} jours comparés).", month_lost: "Ce mois-ci : {cost} sur {n} jours, {v} de plus qu'aux heures habituelles ({d} jours comparés)." },
       sv_head: "Par fonction", sv_none: "Aucune fonction n'a encore économisé ou coûté quoi que ce soit.",
       sv_cols: { name: "Fonction", week: "Semaine", month: "Mois", season: "Saison", total: "Total" },
-      sv_kwh: "kWh", sv_basis: "Les chiffres sont calculés par action, puis vérifiés sur vos jours mesurés.",
+      sv_kwh: "kWh", sv_basis: "Estimé par rapport à vos jours précédents à météo égale. Moins de chaleur grâce à une pièce plus fraîche compte aussi.",
     },
     it: {
       heatingSchedule: { eco: "Onecta · Obiettivo basso Eco a {target} °C fino alle {until}. Riscaldamento extra sospeso.", comfort: "Onecta · Obiettivo alto Comfort a {target} °C fino alle {until}. Riduzione del riscaldamento sospesa.", unknown: "Programma di riscaldamento Onecta non disponibile. Regolazioni limitate." },
@@ -921,7 +921,7 @@
       cost: { partial: "È stato possibile calcolare il costo per {n} ore su {total}.", partial_days: "Per {n} giorni i costi sono incompleti.", currency_excluded: "{n} giorni esclusi: valuta sconosciuta o diversa.", y: "Il {day} la pompa di calore ha usato {kwh} kWh per {cost} ({paid} al kWh).", heat: "Cioè {v} per kWh di calore.", saved: "Alle sue ore abituali sarebbe costato {normal}: {v} risparmiati funzionando nelle ore più economiche.", lost: "Alle sue ore abituali sarebbe costato {normal}: {v} in più del solito.", cheap: "Il {p} % è stato comprato nel quarto di ore più economico.", month: "Questo mese: {cost} in {n} giorni.", month_saved: "Questo mese: {cost} in {n} giorni, {v} risparmiati rispetto alle ore abituali ({d} giorni confrontati).", month_lost: "Questo mese: {cost} in {n} giorni, {v} in più che alle ore abituali ({d} giorni confrontati)." },
       sv_head: "Per funzione", sv_none: "Nessuna funzione ha ancora risparmiato o costato qualcosa.",
       sv_cols: { name: "Funzione", week: "Settimana", month: "Mese", season: "Stagione", total: "Totale" },
-      sv_kwh: "kWh", sv_basis: "Le cifre sono calcolate per azione, poi verificate sui giorni misurati.",
+      sv_kwh: "kWh", sv_basis: "Stimato rispetto ai tuoi giorni precedenti con lo stesso meteo. Conta anche il minor calore di una stanza più fresca.",
     },
     de: {
       heatingSchedule: { eco: "Onecta · Niedriges Eco-Ziel {target} °C bis {until}. Zusätzliches Heizen ausgesetzt.", comfort: "Onecta · Hohes Comfort-Ziel {target} °C bis {until}. Absenkung des Heizens ausgesetzt.", unknown: "Onecta-Heizzeitplan nicht verfügbar. Anpassungen eingeschränkt." },
@@ -1104,7 +1104,7 @@
       cost: { partial: "Die Kosten konnten für {n} von {total} Stunden berechnet werden.", partial_days: "Für {n} Tage sind die Kosten unvollständig.", currency_excluded: "{n} Tage ausgeschlossen: unbekannte oder abweichende Währung.", y: "Am {day} hat die Wärmepumpe {kwh} kWh für {cost} verbraucht ({paid} je kWh).", heat: "Also {v} je kWh Wärme.", saved: "Zu ihren üblichen Zeiten hätte es {normal} gekostet: {v} gespart durch Betrieb in den günstigeren Stunden.", lost: "Zu ihren üblichen Zeiten hätte es {normal} gekostet: {v} mehr als üblich.", cheap: "{p} % wurden im günstigsten Viertel der Stunden gekauft.", month: "Diesen Monat: {cost} in {n} Tagen.", month_saved: "Diesen Monat: {cost} in {n} Tagen, {v} gespart gegenüber den üblichen Zeiten ({d} Tage verglichen).", month_lost: "Diesen Monat: {cost} in {n} Tagen, {v} mehr als zu den üblichen Zeiten ({d} Tage verglichen)." },
       sv_head: "Pro Funktion", sv_none: "Noch hat keine Funktion etwas gespart oder gekostet.",
       sv_cols: { name: "Funktion", week: "Woche", month: "Monat", season: "Saison", total: "Gesamt" },
-      sv_kwh: "kWh", sv_basis: "Die Zahlen werden pro Aktion berechnet und dann an den gemessenen Tagen geprüft.",
+      sv_kwh: "kWh", sv_basis: "Geschätzt gegen deine früheren Tage bei gleichem Wetter. Weniger Wärme durch einen kühleren Raum zählt mit.",
     },
   };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();

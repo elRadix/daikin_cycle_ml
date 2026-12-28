@@ -346,7 +346,7 @@
     const kv = (label, v, dec, u) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`);
     h += `<div class="kvs">` + kv(S.expected, p.el_expected_kwh, 1, T.kwh) + kv(S.used, p.el_kwh, 1, T.kwh)
       + (p.shown ? kv(S.saved, p.saved_kwh, 1, T.kwh) : "") + kv(S.cop, p.cop, 2, "") + kv(S.cop_base, p.cop_base, 2, "")
-      + kv(S.starts, p.starts_avoided, 0, "") + kv(S.buh, p.buh_avoided_min, 0, T.min) + kv(S.room, p.room_kwh, 1, T.kwh) + `</div>`;
+      + kv(S.starts, p.starts_avoided, 0, "") + kv(S.buh, p.buh_avoided_min, 0, T.min) + kv(S.room, p.less_heat_kwh, 1, T.kwh) + `</div>`;
     const cd = p.control_days || {};
     if (p.days) h += `<div class="muted">${E(fill(S.control, { b: cd.blueprint || 0, mx: cd.mixed || 0, mn: cd.manual || 0 }))}</div>`;
     /* per day: the saving and its running total */
