@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.12.4] - Unreleased
+
+### Fixed
+
+- Settings: no "default null" for a setting without a default (#1881).
+
 ## [1.12.3] - Unreleased
 
 ### Fixed

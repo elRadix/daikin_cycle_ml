@@ -159,7 +159,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.6";
+  const CARD_VERSION = "1.9.7";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";

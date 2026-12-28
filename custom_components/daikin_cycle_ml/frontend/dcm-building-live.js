@@ -37,7 +37,9 @@
       p_floor_d: " Budynek traci więcej ciepła, niż dostarcza pompa. Podłoga oddaje zmagazynowane ciepło.",
       p_rad: "Woda o temperaturze {lwt} °C oddaje ciepło w grzejnikach i wraca z temperaturą {ret} °C. Grzejniki wymagają zwykle cieplejszej wody niż ogrzewanie podłogowe. Obniżenie krzywej o 1 °C zwiększa COP o około 2–3 %.",
       p_fc: "Wentylator przepuszcza powietrze przez wymiennik z wodą o temperaturze {lwt} °C. Klimakonwektor szybko ogrzewa, a latem chłodzi. Gromadzi niewiele ciepła.",
-      p_room: "W pomieszczeniu jest {room} °C (nastawa {sp} °C). Zyski ciepła wynoszą około {gains} W od osób i urządzeń oraz do {solar} W od słońca.",
+      p_room: "W pomieszczeniu jest {room} °C (nastawa {sp} °C).",
+      p_gains: " Zyski ciepła wynoszą około {gains} W od osób i urządzeń{sun}.",
+      p_sun: " oraz do {solar} W od słońca",
       p_walls_learn: "Trwa wyznaczanie strat ciepła. Zebrano {n} z {min} dni ogrzewania z prawidłowymi danymi. Gdy wynik będzie znany, długość strzałek będzie odpowiadać wielkości strat.",
       p_walls: "Straty ciepła wynoszą {ua} W na stopień różnicy temperatur (± {sig}). Przy {out} °C na zewnątrz odpowiada to teraz {loss} kW. Dla temperatury obliczeniowej {design} °C budynek potrzebuje {peak} kW.",
       p_out: "Na zewnątrz jest {out} °C. Powyżej {limit} °C budynek może obyć się bez ogrzewania. Powyżej {turn} °C minimalna moc pompy przekracza zapotrzebowanie, więc urządzenie zaczyna taktować. Dzisiejsze stopniodni: {dd}.",
@@ -75,7 +77,9 @@
       p_floor_d: " Das Haus verliert mehr Wärme, als die Wärmepumpe liefert. Der Boden gibt Wärme ab.",
       p_rad: "Das Wasser gibt bei {lwt} °C Wärme an den Raum ab und fließt mit {ret} °C zurück. Heizkörper benötigen wärmeres Wasser als eine Fußbodenheizung. Pro Grad Absenkung der Heizkurve steigt der COP um etwa 2–3 %.",
       p_fc: "Ein Gebläse führt Raumluft über einen Wärmetauscher mit {lwt} °C warmem Wasser. Das heizt oder kühlt schnell, speichert aber kaum Wärme.",
-      p_room: "Raum {room} °C (Soll {sp} °C). Zusätzliche Wärme: etwa {gains} W von Personen und Geräten, bis zu {solar} W von der Sonne.",
+      p_room: "Raum {room} °C (Soll {sp} °C).",
+      p_gains: " Zusätzliche Wärme: etwa {gains} W von Personen und Geräten{sun}.",
+      p_sun: ", bis zu {solar} W von der Sonne",
       p_walls_learn: "Wärmeverlust wird erlernt: {n} von {min} gültigen Heiztagen. Danach wächst die Pfeilgröße mit dem Verlust.",
       p_walls: "Dein Haus verliert {ua} W pro °C (± {sig}). Bei {out} °C außen sind das derzeit {loss} kW. Am kältesten Tag ({design} °C) benötigt es {peak} kW.",
       p_out: "Außen {out} °C. Über {limit} °C entfällt der Heizbedarf. Über {turn} °C liefert selbst die niedrigste Verdichterdrehzahl zu viel Wärme und das Gerät taktet. Gradtage heute: {dd}.",
@@ -116,7 +120,9 @@
       p_floor_s: " Heat supplied and heat loss are roughly in balance.",
       p_rad: "Water at {lwt} °C gives its heat to the room and comes back at {ret} °C. Radiators need warmer water than a floor: every °C lower on the heating curve raises the COP by about 2–3 %.",
       p_fc: "A fan blows room air over a coil with water at {lwt} °C: quick heat (and cooling in summer), but almost no storage.",
-      p_room: "Room {room} °C (setpoint {sp} °C). Free heat: about {gains} W from people and appliances, up to {solar} W from the sun.",
+      p_room: "Room {room} °C (setpoint {sp} °C).",
+      p_gains: " Free heat: about {gains} W from people and appliances{sun}.",
+      p_sun: ", up to {solar} W from the sun",
       p_walls_learn: "Still learning the heat loss: {n} of {min} valid heating days. The arrows grow with the loss once it is known.",
       p_walls: "Your house loses {ua} W per °C (± {sig}). At {out} °C outside that is {loss} kW now; on the coldest day ({design} °C) it needs {peak} kW.",
       p_out: "Outside {out} °C. Above {limit} °C the house needs no heat; above {turn} °C even the lowest compressor speed gives too much and the unit starts and stops. Degree days today: {dd}.",
@@ -157,7 +163,9 @@
       p_floor_s: " De aangevoerde warmte en het warmteverlies zijn ongeveer in evenwicht.",
       p_rad: "Water van {lwt} °C geeft zijn warmte af aan de kamer en komt terug op {ret} °C. Radiatoren hebben warmer water nodig dan een vloer: elke °C lager op de stooklijn verhoogt de COP met ongeveer 2–3 %.",
       p_fc: "Een ventilator blaast kamerlucht over een batterij met water van {lwt} °C: snel warm (en koeling in de zomer), maar bijna geen opslag.",
-      p_room: "Kamer {room} °C (setpoint {sp} °C). Gratis warmte: ongeveer {gains} W van mensen en apparaten, tot {solar} W van de zon.",
+      p_room: "Kamer {room} °C (setpoint {sp} °C).",
+      p_gains: " Gratis warmte: ongeveer {gains} W van mensen en apparaten{sun}.",
+      p_sun: ", tot {solar} W van de zon",
       p_walls_learn: "Het warmteverlies wordt nog geleerd: {n} van {min} geldige stookdagen. De pijlen groeien mee zodra het bekend is.",
       p_walls: "Je woning verliest {ua} W per °C (± {sig}). Bij {out} °C buiten is dat nu {loss} kW; op de koudste dag ({design} °C) is {peak} kW nodig.",
       p_out: "Buiten {out} °C. Boven {limit} °C heeft de woning geen warmte nodig; boven {turn} °C geeft zelfs het laagste toerental te veel en gaat de unit pendelen. Graaddagen vandaag: {dd}.",
@@ -198,7 +206,9 @@
       p_floor_s: " La chaleur fournie et les déperditions sont à peu près en équilibre.",
       p_rad: "L'eau à {lwt} °C cède sa chaleur à la pièce et revient à {ret} °C. Les radiateurs demandent une eau plus chaude qu'un sol : chaque °C de moins sur la loi d'eau augmente le COP d'environ 2–3 %.",
       p_fc: "Un ventilateur souffle l'air de la pièce sur une batterie à {lwt} °C : chaleur rapide (et rafraîchissement l'été), mais presque pas de stockage.",
-      p_room: "Pièce {room} °C (consigne {sp} °C). Chaleur gratuite : environ {gains} W des occupants et appareils, jusqu'à {solar} W du soleil.",
+      p_room: "Pièce {room} °C (consigne {sp} °C).",
+      p_gains: " Chaleur gratuite : environ {gains} W des occupants et appareils{sun}.",
+      p_sun: ", jusqu'à {solar} W du soleil",
       p_walls_learn: "Les déperditions sont encore en apprentissage : {n} sur {min} jours de chauffage valides. Les flèches grandissent dès qu'elles sont connues.",
       p_walls: "Votre logement perd {ua} W par °C (± {sig}). À {out} °C dehors cela fait {loss} kW ; le jour le plus froid ({design} °C) il faut {peak} kW.",
       p_out: "Dehors {out} °C. Au-dessus de {limit} °C le logement n'a pas besoin de chauffage ; au-dessus de {turn} °C même la vitesse minimale du compresseur donne trop et l'unité fait des cycles. Degrés-jours aujourd'hui : {dd}.",
@@ -239,7 +249,9 @@
       p_floor_s: " Il calore fornito e quello disperso sono più o meno in equilibrio.",
       p_rad: "L'acqua a {lwt} °C cede il calore alla stanza e torna a {ret} °C. I radiatori richiedono acqua più calda di un pavimento: ogni °C in meno sulla curva climatica alza il COP di circa il 2–3 %.",
       p_fc: "Un ventilatore soffia l'aria della stanza su una batteria con acqua a {lwt} °C: calore rapido (e raffrescamento d'estate), ma quasi nessun accumulo.",
-      p_room: "Stanza {room} °C (setpoint {sp} °C). Calore gratuito: circa {gains} W da persone e apparecchi, fino a {solar} W dal sole.",
+      p_room: "Stanza {room} °C (setpoint {sp} °C).",
+      p_gains: " Calore gratuito: circa {gains} W da persone e apparecchi{sun}.",
+      p_sun: ", fino a {solar} W dal sole",
       p_walls_learn: "La dispersione è ancora in apprendimento: {n} di {min} giorni di riscaldamento validi. Le frecce crescono quando è nota.",
       p_walls: "La tua casa perde {ua} W per °C (± {sig}). Con {out} °C fuori sono {loss} kW ora; nel giorno più freddo ({design} °C) servono {peak} kW.",
       p_out: "Esterna {out} °C. Sopra {limit} °C la casa non ha bisogno di calore; sopra {turn} °C anche la velocità minima del compressore dà troppo e l'unità si accende e spegne. Gradi giorno oggi: {dd}.",
@@ -550,13 +562,14 @@
       }
       case "rad": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing || L.dt === null || L.dt <= 0) ? t.p_water_unknown : F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
       case "fc": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing) ? t.p_water_unknown : F(t.p_fc, { lwt: f(L.lwt, 1) });
-      case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
+      case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1) })
+        + (m.fit.gains == null ? "" : F(t.p_gains, { gains: f(m.fit.gains, 0), sun: m.fit.solar == null ? "" : F(t.p_sun, { solar: f(m.fit.solar, 0) }) }));
       case "walls":
         if (!m.published) return F(t.p_walls_learn, { n: m.validDays, min: m.minDays });
         return F(t.p_walls, { ua: f(m.ua, 0), sig: f(m.fit.sigma, 0), out: f(L.out, 1), loss: f(b.loss, 1), design: f(m.peak.design, 0), peak: f(m.peak.kw, 1) })
           + (m.specific.w_m2 !== null ? " " + f(m.specific.w_m2, 0) + " W/m²" + (m.specific.cls ? ": " + m.T.cls[m.specific.cls] : "") + "." : "")
           + (m.specific.suspect ? " " + F(m.T.area_check, { a: f(m.specific.checkedArea, 0) }) : "")
-          + (m.installer ? " " + m.T.installer + ": " + F(m.T.inst[m.installer], { p: (m.peak.diff > 0 ? "+" : "") + f(m.peak.diff, 0) + " %" }) : "");
+          + (m.installer ? " " + m.T.installer + ": " + P.model.installerText(m, f) : "");
       case "out": return F(t.p_out, { out: f(L.out, 1), limit: f(b.limit, 1), turn: f(b.turnover, 1), dd: f(m.dd.today, 1) });
       case "pv": {
         if (L.pv === null) return t.p_pv_none;

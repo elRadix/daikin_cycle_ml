@@ -1,5 +1,12 @@
 # Changelog · Building card (native)
 
+## [1.12.16] - Unreleased
+
+### Fixed
+
+- The measured peak is "19 % below" the calculation, no longer "-19 % below"; the room text leaves out an unknown solar gain (#1881).
+- Settings: no "default null" for a setting without a default (#1881).
+
 ## [1.12.15] - Unreleased
 
 ### Fixed

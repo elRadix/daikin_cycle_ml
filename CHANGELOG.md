@@ -28,6 +28,10 @@ All notable changes to this project are documented here. The format is based on
   when both prices come from the same provider (#1877).
 - Building, Live: the electricity used today is always shown again against the forecast. A dash replaced it
   below 90 % measured. How much of the day is measured is in the explanation (tap). The comparison in percent still needs the full day (#1879).
+- COP today (`cop_combined_today`, Efficiency and Daily Summary) is the day's heat divided by its electricity, as in Reports. It
+  was the plain mean of the samples and could differ from the kWh next to it. Hybrids keep the mean without the boiler (#1881).
+- Card settings list only rules with a name and show no "default null"; Building says "19 % below" instead of "-19 % below"
+  and leaves out an unknown solar gain (#1881).
 
 ### Tests
 

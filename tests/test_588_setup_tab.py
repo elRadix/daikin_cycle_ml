@@ -168,6 +168,17 @@ async def test_setup_panel_from_the_integration(hass):
     assert cleared == {"good_dt_threshold_k": None, "indoor_temp_sensor": None}
 
 
+async def test_no_internal_rules_or_empty_default(hass):
+    """#1881: "[object Object]" and "default null kW" in the settings."""
+    cases = await _responses(hass)
+    for name, c in cases.items():
+        c["data"]["rules"].update(be_price_contracts=[{"id": "a"}], be_price_previous_export="sensor.injection_a")
+        if name.endswith("_efficiency"):
+            c["data"]["fields"][0].update(set=True, value=5, default=None, unit="kW")
+    for name, html in _node(cases)["html"].items():
+        assert "be_price" not in html and "[object" not in html and "null kW" not in html, name
+
+
 def test_every_card_mounts_the_setup_tab():
     assert CARD_FILES[0] == "dcm-setup.js"
     for card, f in CARD_JS.items():

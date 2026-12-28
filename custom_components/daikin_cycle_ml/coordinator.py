@@ -4336,12 +4336,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _LOGGER.exception("energy_acc restore failed")
             return False
 
+    def _cop_combined_from_energy(self, now: float) -> dict[str, Any]:
+        """Today's COP from the day's heat and electricity, as reports do (#1881).
+
+        The mean of the samples stays where the heat may include a boiler's.
+        """
+        cache = self._cop_today_cache
+        if ("cop" not in cache or self._energy_day_key != self._report_day(now)
+                or self._is_hybrid_install() or self._unattributed_heat_modes()):
+            return cache
+        energy = self.energy_snapshot.values()
+        el, th = (sum(m[k] for m in energy) for k in ("el", "th"))
+        return {**cache, "cop": round(th / el, 2)} if el >= 0.1 and th > 0 else cache
+
     def _publish_cop_history(self, now: float, snap: DataSnapshot) -> None:
         """Publish recorded values independently of live acquisition (#1267)."""
         # A busy DB or a late refresh can span local midnight.
         if self._cop_today_cache_day_start == _forecast_day(self.hass, now).today:
             snap.cop_today = self._cop_today_heating_cache
-            snap.cop_combined_today = self._cop_today_cache
+            snap.cop_combined_today = self._cop_combined_from_energy(now)
         snap.spf_state = self._spf_state_cache
         snap.cop_hourly_day = self._cop_hourly_cache.get("day", {})
         snap.cop_hourly_week = self._cop_hourly_cache.get("week", {})

@@ -372,7 +372,7 @@
     } else {
       input = `<input type="text" list="dsl-${esc(f.domain)}" data-sf="${esc(f.key)}" value="${esc(f.value || "")}" placeholder="${esc(f.domain)}.…"${dis}>`;
     }
-    const note = f.kind === "number" && f.set && String(f.value) !== String(f.default) ? `<small>${esc(fill(T.dflt, { v: f.default + (f.unit ? " " + f.unit : "") }))}</small>` : "";
+    const note = f.kind === "number" && f.set && f.default != null && String(f.value) !== String(f.default) ? `<small>${esc(fill(T.dflt, { v: f.default + (f.unit ? " " + f.unit : "") }))}</small>` : "";
     return `<label><span>${esc(f.label)}</span>${input}${f.help ? `<small>${esc(f.help)}</small>` : ""}${note}</label>`;
   }
   /* the panel; st = { data, error, form: { msg, err, busy } } */
@@ -386,7 +386,8 @@
       .map((c) => `<span class="dsc">${esc(c)}</span>`).join("");
     const checks = d.checks.map((c) => `<span class="i ${c.status}" aria-hidden="true">${ICON[c.status]}</span><span class="n">${esc(T.ck[c.key] || c.key)}</span>`
       + `<span class="s">${esc(T.st[c.status])}</span>` + (hint(c, T) ? `<span class="h">${esc(hint(c, T))}</span>` : "")).join("");
-    const rules = Object.entries(d.rules || {}).map(([k, v]) => {
+    /* a rule without a label is data for a card, not text for the user (#1881) */
+    const rules = Object.entries(d.rules || {}).filter(([k]) => T.rl[k]).map(([k, v]) => {
       let val = v;
       if (k === "heat_loss_days" && Array.isArray(v)) val = `${v[0] || 0} / ${v[1]}`;
       if (k === "phases" && v) val = v + "~";
