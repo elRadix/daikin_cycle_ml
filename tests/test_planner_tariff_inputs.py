@@ -39,7 +39,7 @@ async def test_history_gap_preserves_unknown_and_dynamic_quote_bounds(dynamic: b
     attrs = {"raw_tomorrow": QUOTES} if dynamic else {}
     hass = SimpleNamespace(states={entity: SimpleNamespace(state="-0.1", attributes=attrs)})
     coord = SimpleNamespace(energy_setup={"lines": {"import_price": {"entity": entity}}})
-    reg = SimpleNamespace(platform="nordpool") if dynamic else None
+    reg = SimpleNamespace(platform="nordpool", disabled=False) if dynamic else None
     with (
         patch.object(pb, "_points", AsyncMock(return_value=data)),
         patch.object(pb.er, "async_get", return_value=SimpleNamespace(async_get=lambda _: reg)),
