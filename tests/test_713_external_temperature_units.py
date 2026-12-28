@@ -85,11 +85,12 @@ def test_configured_live_consumers_are_unit_independent(room, room_unit, outdoor
     ("NaN", "°C"), ("inf", "°F"), ("-inf", "K"), ("68", "%"), ("68", ""),
     (None, None),
 ])
-def test_invalid_configured_reading_falls_back_to_native_controller(raw, unit):
+def test_invalid_configured_reading_is_not_replaced_where_dcm_decides(raw, unit):
     c = _coord(_state(ROOM, raw, unit) if raw is not None else None,
                _state(OUTDOOR, raw, unit) if raw is not None else None)
     assert _replay(c) == {
-        "advice_room": 20.0, "cycle_room_sum": 0.0, "cycle_room_samples": 0,
+        # #1875: nor does the curve advice (a fixed 20.0 asked for 3 K warmer water)
+        "advice_room": None, "cycle_room_sum": 0.0, "cycle_room_samples": 0,
         # #1679: control never takes the unit's own value for a configured sensor
         "blueprint_room": None, "card_room": 20.0, "forecast_outdoor": 10.0, "battery_outdoor": 10.0,
         # #1566: the learned building values leave the room unknown (was the unit's
@@ -105,7 +106,7 @@ def test_explicit_sensor_room_policy_remains_sensor_only():
     assert actual["building_room"] is None
     assert actual["building_room_seconds"] == 0.0
     assert actual["building_outdoor"] == pytest.approx(-17.7777778)
-    assert actual["advice_room"] == 20.0
+    assert actual["advice_room"] is None
 
 
 @pytest.mark.parametrize(("raw", "unit"), [(True, "°C"), (10 ** 400, "°F"), (20, [])])

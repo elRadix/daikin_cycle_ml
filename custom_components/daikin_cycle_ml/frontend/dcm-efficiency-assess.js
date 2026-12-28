@@ -129,12 +129,12 @@
     Object.assign(p, { gap: r1(wg), abs: r1(wa) });
     if (wa <= LIMITS.track_ok_k) return v("good", "trk_on", p);
     if (wg < 0 && part) return v("info", "trk_held", p);
-    if (wa <= LIMITS.track_bad_k) return v("watch", wg > 0 ? "trk_above" : "trk_below", p);
-    /* far above with a cold room (its hour): the heat does not get out of the
-       water, not a low demand; never "a lower curve helps" (#623) */
+    if (wa <= LIMITS.track_bad_k) return v(wg > 0 ? "info" : "watch", wg > 0 ? "trk_above" : "trk_below", p);
+    /* cold room (its hour): the heat stays in the water (#623); else the lowest output is above the need: no task (#1875) */
     const rm = L.room1h !== null && L.room1h !== undefined ? L.room1h : L.room;
     const coldRoom = rm !== null && L.roomSp !== null && rm - L.roomSp < -LIMITS.room_ok_k;
-    return v("bad", wg > 0 ? (coldRoom ? "trk_far_above_cold" : "trk_far_above") : "trk_far_below", p);
+    if (wg > 0 && !coldRoom) return v("info", "trk_far_above", p);
+    return v("bad", wg > 0 ? "trk_far_above_cold" : "trk_far_below", p);
   }
   /* #466: the installer sets the target ΔT (card option target_dt, default
      5 K). Low = 60 % of it, high = 3 K above. These bands describe
@@ -471,9 +471,8 @@
       curve: ["curveFit", "curveLive", "carnot", "balance", "events"],
       advice: ["advice", "comfort", "tracker"],
     };
-    /* one list of what needs attention (watch / bad) over every tab, each
-       check once, at the first tab that shows it: the header badge, the
-       tab dots and the Advice tab's to-do list all read it */
+    /* one list of what needs attention (watch / bad), each check once, at the
+       first tab that shows it: badge, tab dots and to-do list read it */
     const seen = new Set();
     a.actions = [];
     for (const tab of ["live", "today", "eff", "curve", "advice"]) {
@@ -485,12 +484,13 @@
       }
     }
     a.actions.sort((x, y) => RANK[y.lvl] - RANK[x.lvl]);
+    /* #42: one diagnosis over all of them; what DCM corrects itself becomes a note (#1875) */
+    a.dx = P.diagnose.diagnose(m, a);
     a.tabLvl = {};
     for (const tab of Object.keys(a.tabs)) a.tabLvl[tab] = worst(a.tabs[tab].map((k) => a[k])).lvl;
-    a.overall = a.actions.length ? a.actions[0] : worst(Object.keys(a.tabs).flatMap((t) => a.tabs[t]).map((k) => a[k]));
-    /* #42: one diagnosis over all of them (dcm-efficiency-diagnose.js) */
-    a.dx = P.diagnose ? P.diagnose.diagnose(m, a) : { head: null, more: [], rest: a.actions };
-    a.lwt = P.diagnose ? P.diagnose.lwtAdvice(m, a, a.dx) : [];
+    a.open = a.actions.filter((x) => x.lvl !== "info");
+    a.overall = a.open[0] || worst(Object.keys(a.tabs).flatMap((t) => a.tabs[t]).map((k) => a[k]));
+    a.lwt = P.diagnose.lwtAdvice(m, a, a.dx);
     return a;
   }
 

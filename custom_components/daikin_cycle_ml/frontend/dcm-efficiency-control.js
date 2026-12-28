@@ -54,6 +54,11 @@
     return auto && (ctrl.role === "lwt_offset" || ctrl.role === "curve") ? { id: auto, name: c.names[auto] || auto } : null;
   }
 
+  /* #1875: DCM itself controls the room (Automatic and in effect) */
+  function dcmRoom(m) {
+    return m?.ctl?.a.native_control?.function_modes?.room_temp_climate_start_stop === "act";
+  }
+
   /* Only the backend resolves actuator aliases and scopes these conflicts. */
   function wouldTurnOff(bps, auto) {
     return ((bps || {})[auto] || {}).activation_conflicts || [];
@@ -131,8 +136,10 @@
     const money = (m) => (!m ? "" : [m.kwh !== undefined && m.kwh !== null ? f.fill("{v} kWh", { v: m.kwh }) : "",
       Number.isFinite(m.cost) && currencyMatches(c, m) ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
     const items = list.map((r) => {
-      const name = esc(c.names[r.automation] || r.automation);
-      if (!live(r)) return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(f.fill(T.none, { why: r.reason_none || "" }))}</span></li>`;
+      const own = c.names[r.automation], name = esc((own !== r.automation && own) || t.names[r.blueprint] || r.automation);
+      /* #1875: an internal code (no_spare) is no reason to read */
+      const why = /^[a-z]+(_[a-z]+)+$/.test(r.reason_none || "") ? "" : r.reason_none;
+      if (!live(r)) return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(why ? f.fill(T.none, { why }) : T.none.replace(/ \(\{why\}\)/, ""))}</span></li>`;
       const save = money(r.expected), lost = money(r.lost);
       const facts = [r.best_time ? f.fill(T.when, { t: r.best_time === "now" ? T.now : r.best_time }) : "", save ? f.fill(T.saves, { v: save }) : "", lost ? f.fill(T.lost, { v: lost }) : "",
         f.fill(T.conf, { c: T.cl[r.confidence] || r.confidence }), r.expires_ts ? f.fill(T.until, { t: f.time(r.expires_ts * 1000) }) : ""].filter(Boolean);
@@ -443,7 +450,7 @@
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { GUIDE, CATALOG, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, navigate, advice } });
+  Object.assign(P, { control: { GUIDE, CATALOG, catalog, unitBad, STYLE, model, level, curveOwner, dcmRoom, wouldTurnOff, render, ownerNote, click, forecast, logList, navigate, advice } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -647,11 +647,11 @@ def _attrs_last_cycle(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str,
 
 def _attrs_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     cycles = c.store.cycles_today(_now())
-    durations = [cy.get("duration_s") for cy in cycles]
     short_runs = c.store.get("short_runs_today", 0)
     # #605: stored flags may be "0"/"1" strings (a "0" is truthy)
     transient = [cy for cy in cycles if _is_transient_int(cy.get("is_transient"))]
     non_transient = [cy for cy in cycles if not _is_transient_int(cy.get("is_transient"))]
+    durations = [cy.get("duration_s") for cy in non_transient]   # #1875: a pulse is no run
     avg_dur = _avg(durations)
     avg_off = _avg_off_time(cycles)
     max_dur = _max_or_none(durations)

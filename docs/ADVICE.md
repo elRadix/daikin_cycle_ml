@@ -99,6 +99,12 @@ the card (`room_entity`) is judged on its own last hour.
 | comfortable | far above | The lowest output is more than the house needs: expect on/off runs | keep |
 | warm | any | Lower the curve (saves energy, about 6 % per °C) | cooler |
 
+Water above its target in a comfortable room is a limit of the unit, not a
+fault: a note in the tabs, no action. When DCM's own room function is on
+Automatic, a warm or cool room is a note as well: DCM corrects it and you do
+not need to do anything. A heat pump that cannot keep up, heat that does not
+reach the room and faults still ask for your attention.
+
 A blueprint that steers the water (comfort trim, curve sync) corrects the
 room itself: the card then says so instead of a step by hand.
 

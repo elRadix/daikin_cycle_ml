@@ -242,7 +242,8 @@
   function note(two, t) {
     if (!two) return "";
     const cur = usable(two.current_curve) ? two.current_curve : null;
-    const txt = usable(two) ? fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,
+    const same = cur && ["low_lwt_c", "low_ambient_c", "high_lwt_c", "high_ambient_c"].every((k) => cur[k] === two[k]);
+    const txt = usable(two) ? fill(same ? t.c2_same : t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,
       d: two.fit_days ?? two.days, now: cur ? fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" }) : fill(t.c2_wait, { d: two.days || 0 });
     return `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>`;
   }

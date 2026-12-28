@@ -456,7 +456,7 @@
         starts: val("compressor_starts_today"), startsHour: num(at("compressor_starts_today").starts_last_hour),
         defrosts: val("defrost_count_today"), defrostLearning: at("defrost_count_today").defrost_learning, defrost_s: durationSeconds(st("defrost_duration_today")),
         duty: val("duty_cycle_today"), dutyBand: at("duty_cycle_today").band || null,
-        cycles: val("cycles_today"), shortRuns: num(at("cycles_today").short_runs),
+        cycles: num(at("cycles_today").non_transient_cycles_today) ?? val("cycles_today"), shortRuns: num(at("cycles_today").short_runs),
         avgRun: num(at("cycles_today").avg_duration_min),
         shortPattern: isOn("short_cycling_pattern"), highRate: isOn("high_cycle_rate"),
         /* #547: expected so far / today, the delta and tomorrow */

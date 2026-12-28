@@ -17,12 +17,18 @@ All notable changes to this project are documented here. The format is based on
 - Efficiency, heating curve: the advice no longer contradicts itself. Warm water with a lower target is not "a setting that is too high", a weather-dependent curve in the unit is not "a fixed setpoint", and outdoor bands are compared with the trend line (#1873).
 - Building: today's heating electricity stays visible on days with several runs; pauses in which only the pump runs count as measured (#1873).
 - Building, Thermal battery: no floor texts in a house with only radiators or fan coils (#1873).
+- Efficiency and Daily Summary: one consistent advice. Water above its target with a comfortable room is a note, not a
+  red "Act"; while DCM controls the room, a warm or cool room is no task for you and the card says so (#1875).
+- Heating-curve advice waits for the configured room sensor after a restart. It used the unit's own room value until then
+  and could ask for 3 °C warmer water for up to an hour (#1875).
+- The average, longest and shortest cycle of today leave out pulses of a mode change (#1875).
 
 ### Tests
 
 - `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).
 - `tests/test_1871_backup_meter_energy.py`: real ticks with two power meters (#1871).
 - `tests/test_1873_advice_conflicts.py`: curve texts against the target and the unit's curve in six languages, emitters, pauses with the pump running (#1873).
+- `tests/test_1875_dcm_acts.py`: no task while DCM controls the room, in six languages; the room sensor at startup; pulses and defrosts (#1875).
 
 ## [2.0.0-beta.18] - 2026-12-28
 

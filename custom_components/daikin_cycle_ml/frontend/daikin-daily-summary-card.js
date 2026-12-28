@@ -159,7 +159,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.5";
+  const CARD_VERSION = "1.9.6";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -186,6 +186,7 @@
     alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute", "dzisiejsze_alerty"],
     runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute", "dzisiejszy_czas_pracy_grzalki"],
     defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute", "dzisiejsza_liczba_odszranian"],
+    defrost_duration_today: ["defrost_duration_today", "ontdooiingsduur_vandaag", "duree_de_degivrage_aujourd_hui", "durata_sbrinamenti_oggi", "abtaudauer_heute", "dzisiejszy_czas_odszraniania"],
     savings: ["savings", "besparing", "economies", "risparmio", "einsparung", "oszczednosci"],
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "solar", "energia_sloneczna"],
   };
@@ -1131,6 +1132,8 @@
         runtime_s: durationSeconds(st("runtime_compressor_today")),
         cop: num(st("cop_combined_today") && st("cop_combined_today").state),
         buh_s: durationSeconds(st("runtime_buh_today")),
+        buh_out_s: num(at("runtime_buh_today").outside_defrost_s),
+        defrost_s: durationSeconds(st("defrost_duration_today")),
         defrosts: defrostCounts(st("defrost_count_today")),
         defrostLearning: at("defrost_count_today").defrost_learning,
         last_cycle_known: num(st("last_cycle") && st("last_cycle").state) !== null,
@@ -1492,12 +1495,14 @@
     const td = m.today, d = td.defrosts, words = findings[m.lang] || findings.en;
     const rows = [];
     const add = (label, value, index) => rows.push(`<li data-daily-finding><b>${esc(label)} · ${esc(value)}</b> ${esc(words[index])}</li>`);
-    if (td.buh_s > 0) add(t.buh_today, f.dur(td.buh_s / 60), 1);
+    /* #1875: normal defrosts and the heater inside them need no look, as in the Efficiency card (defrost_watch_pct) */
+    const often = !(td.defrost_s !== null && td.runtime_s > 0) || td.defrost_s / td.runtime_s > 0.1;
+    if ((td.buh_out_s ?? td.buh_s) > 0) add(t.buh_today, f.dur(td.buh_s / 60), 1);
     if (d.native !== undefined) add(t.defrost_today, f.n0(d.native) + " / " + f.n0(d.computed), 2);
     // Match the quality scale. Do not diagnose short cycling from the score alone.
     if (td.quality !== null && td.quality >= 0 && td.quality < 40 && td.cycles > 0 && !td.hybrid)
       add(t.quality_today, f.n0(td.quality), 3);
-    if (d.native === undefined && d.value > 0) add(t.defrost_today, f.n0(d.value), 4);
+    if (d.native === undefined && d.value > 0 && often) add(t.defrost_today, f.n0(d.value), 4);
     return rows.length ? `<details class="note"><summary>${esc(words[0])} · ${rows.length}</summary><ul>${rows.join("")}</ul></details>` : "";
   }
 
