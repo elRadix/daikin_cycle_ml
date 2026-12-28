@@ -1,5 +1,6 @@
 {
   "common": {
+    "emhass_plain_http": "Questa connessione non è cifrata. Usala solo nella tua rete.",
     "trim_unchanged": "Nessuna modifica",
     "trim_on": "Attivo",
     "trim_off": "Disattivo",
@@ -1012,7 +1013,7 @@
         "title": "Impianto esistente · una pompa di calore",
         "description": "DCM rileva il carico e l’intervallo. La programmazione resta attiva. Monitor richiede limiti distinti. Il controllo richiede una simulazione confermata.",
         "data": {
-          "origin": "Indirizzo HTTPS",
+          "origin": "Indirizzo EMHASS",
           "token": "Token API EMHASS",
           "meter": "Contatore elettrico della pompa di calore",
           "dedicated_meter_confirmed": "Il contatore misura solo questa pompa",
@@ -1033,7 +1034,7 @@
           "profile": "Includi prelievi appresi"
         },
         "data_description": {
-          "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
+          "origin": "Inizia con http:// nella rete di casa, oppure con https://. Non aggiungere nulla dopo la porta. Controlla un indirizzo suggerito prima di inserire il token.",
           "token": "Usa il token EMHASS di almeno 16 caratteri. Non usare un token Home Assistant.",
           "meter": "Scegli un contatore cumulativo in Wh o kWh. Almeno una lettura al minuto migliora le stime.",
           "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
@@ -1056,13 +1057,13 @@
       },
       "emhass_review": {
         "title": "Verifica pompa di calore",
-        "description": "{origin} · {meter}\n\nModalità: {mode} · NCO: {nco} · Potenza della pompa di calore {power}\n\n`{mapping}`\n\nValori iniziali e proposti\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nModalità: {mode} · NCO: {nco} · Potenza della pompa di calore {power}\n\n`{mapping}`\n\nValori iniziali e proposti\n\n`{changes}`\n\n{notice}"
       },
       "emhass_test": {
         "title": "Verifica la connessione e configura",
-        "description": "Controlla l’indirizzo HTTPS e conferma che il contatore misuri solo questa pompa di calore. Avanti verifica la connessione senza avviare calcoli. Sincronizza solo con un ottimizzatore isolato senza pubblicazione né comandi. Lascia vuoti entrambi i sensori dello studio per il confronto storico.",
+        "description": "Controlla l’indirizzo EMHASS e conferma che il contatore misuri solo questa pompa di calore. Avanti verifica la connessione senza avviare calcoli. Sincronizza solo con un ottimizzatore isolato senza pubblicazione né comandi. Lascia vuoti entrambi i sensori dello studio per il confronto storico.",
         "data_description": {
-          "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
+          "origin": "Inizia con http:// nella rete di casa, oppure con https://. Non aggiungere nulla dopo la porta. Controlla un indirizzo suggerito prima di inserire il token.",
           "token": "Usa il token EMHASS di almeno 16 caratteri. Non usare un token Home Assistant.",
           "meter": "Scegli un contatore cumulativo in Wh o kWh. Almeno una lettura al minuto migliora le stime.",
           "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
@@ -1075,7 +1076,7 @@
           "witness": "Abbina al riferimento per verificare esecuzione, comfort e tariffa dopo l’intervallo."
         },
         "data": {
-          "origin": "Indirizzo HTTPS",
+          "origin": "Indirizzo EMHASS",
           "token": "Token API EMHASS",
           "meter": "Contatore elettrico della pompa di calore",
           "dedicated_meter_confirmed": "Il contatore misura solo questa pompa",
@@ -1090,7 +1091,7 @@
       },
       "emhass_confirm": {
         "title": "Connessione riuscita",
-        "description": "Conferma {origin}, carico {load}, contatore {meter}. Sincronizzazione attiva = {sync}. Il salvataggio attiva il sensore EMHASS. La sincronizzazione sostituisce l’ultimo piano. Se EMHASS non ha ancora generato un piano, è stata verificata solo la connessione, non il carico o l’intervallo."
+        "description": "Conferma {origin}, carico {load}, contatore {meter}. Sincronizzazione attiva = {sync}. Il salvataggio attiva il sensore EMHASS. La sincronizzazione sostituisce l’ultimo piano. Se EMHASS non ha ancora generato un piano, è stata verificata solo la connessione, non il carico o l’intervallo.\n\n{notice}"
       },
       "emhass_disconnect": {
         "title": "Disconnetti",
@@ -1209,9 +1210,9 @@
       "native_pairing_confirm_required": "Conferma il collegamento prima di salvare.",
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",
       "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
-      "emhass_shared_failed": "Controlla HTTPS, EMHASS 0.20.0 o successivo, contatore e pompa salvata. Enrich richiede un modello appreso.",
+      "emhass_shared_failed": "Controlla l’indirizzo, EMHASS 0.20.0 o successivo, contatore e pompa salvata. Enrich richiede un modello appreso.",
       "emhass_mapping": "Il piano EMHASS attuale non corrisponde a questa impostazione.",
-      "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 o successivo e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti.",
+      "emhass_failed": "Verifica l’indirizzo, token, EMHASS 0.20.0 o successivo e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti.",
       "pair_missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
       "pair_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
       "pair_stale": "L’ultima misura ha più di 120 s. Puoi collegarlo ora. DCM attende una nuova misura prima di modificare qualcosa.",

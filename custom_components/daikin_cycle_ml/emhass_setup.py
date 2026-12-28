@@ -55,11 +55,17 @@ def origins(hass: HomeAssistant) -> list[str]:
     """Inspect only HA-discovered metadata. Never probe arbitrary LAN hosts."""
     devices: Any = dr.async_get(hass).devices
     # HA 2026.9 iterates entries directly. Older registries iterate IDs.
-    candidates = [
-        device.configuration_url
+    found_devices = [
+        device
         for device in (devices.values() if isinstance(devices, Mapping) else devices)
         if "emhass" in f"{device.name} {device.model} {device.manufacturer}".lower()
     ]
+    candidates = [device.configuration_url for device in found_devices]
+    # The Supervisor gives each app its ID as host name, with "-" for "_".
+    candidates.extend(
+        f"http://{key[1].replace('_', '-')}:5000"
+        for device in found_devices for key in device.identifiers if key[0] == "hassio"
+    )
     candidates.extend(
         entry.data.get("url") for entry in hass.config_entries.async_entries("emhass")
     )

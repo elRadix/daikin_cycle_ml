@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 - EMHASS, room heating: Room start/stop follows planned rests and heating between its own limits. Frost limit, cold room,
   shortest run and shortest rest go first (#1893).
 - EMHASS, hot water: Smart hot water moves the run to the hour EMHASS planned, when that leaves enough hot water (#1893).
+- EMHASS: an address with `http://` works inside your home network, and DCM suggests the address of the EMHASS app. EMHASS has
+  no HTTPS of its own, so many people could not connect. The wizard says that such a connection is not encrypted (#1896).
 - EMHASS guide: rewritten in plain English as seven steps, with new pictures of the wizard and the EMHASS tab (#1893).
 
 ### Removed

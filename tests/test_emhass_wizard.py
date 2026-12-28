@@ -36,7 +36,7 @@ async def test_ui(hass, monkeypatch):
     old = dict(entry.options)
     meter(hass)
     reg = dr.async_get(hass)
-    for i, url in enumerate([CFG["origin"], None, "http://invalid"]):
+    for i, url in enumerate([CFG["origin"], None, "http://emhass.example.org"]):
         reg.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={("demo", str(i))},
@@ -44,12 +44,19 @@ async def test_ui(hass, monkeypatch):
             configuration_url=url,
         )
     assert ui.origins(hass) == [CFG["origin"]]
+    app = reg.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("hassio", "5b918bf2_emhass")}, name="EMHASS",
+        configuration_url="homeassistant://app/5b918bf2_emhass",
+    )
+    assert ui.origins(hass) == ["http://5b918bf2-emhass:5000", CFG["origin"]]      # the installed app (#1896)
+    reg.async_remove_device(app.id)
     with monkeypatch.context() as patch:
         from types import SimpleNamespace
 
         devices = [
             SimpleNamespace(
-                name="EMHASS", model=None, manufacturer=None, configuration_url=CFG["origin"]
+                name="EMHASS", model=None, manufacturer=None, configuration_url=CFG["origin"],
+                identifiers=set(),
             )
         ]
         patch.setattr(dr, "async_get", lambda _: SimpleNamespace(devices=devices))
@@ -68,6 +75,7 @@ async def test_ui(hass, monkeypatch):
     wire.side_effect = [run, plan]
     ok = await flow.async_configure(first["flow_id"], user_input=values)
     assert ok["step_id"] == "emhass_confirm" and CFG["token"] not in str(ok)
+    assert ok["description_placeholders"]["notice"] == ""
     assert [c.args[2] for c in wire.await_args_list] == [api.RUN, api.RUN, api.PLAN]
     wire.side_effect = TimeoutError()
     done = await flow.async_configure(first["flow_id"], user_input={})
@@ -108,7 +116,7 @@ async def test_ui_rejects_mapping_that_current_plan_cannot_supply(hass, monkeypa
     monkeypatch.setattr(api, "request", wire)
     result = await start(hass, c.entry)
     values = {k: v for k, v in CFG.items() if k != "revision"}
-    values.update(load_index=load, step_seconds=step)
+    values.update(load_index=load, step_seconds=step, origin="http://homeassistant.local:5000")
     flow = hass.config_entries.options
     mismatch = await flow.async_configure(result["flow_id"], user_input=values)
     assert mismatch["step_id"] == "emhass_test"
@@ -120,6 +128,7 @@ async def test_ui_rejects_mapping_that_current_plan_cannot_supply(hass, monkeypa
     wire.side_effect = [{**run, "status": "no-run"}, {**plan, "status": "no-run"}]
     ok = await flow.async_configure(result["flow_id"], user_input=values)
     assert ok["step_id"] == "emhass_confirm"
+    assert ok["description_placeholders"]["notice"].startswith("This connection is not encrypted")      # #1896
     assert [call.args[2] for call in wire.await_args_list] == [api.RUN, api.PLAN] * 2
     await hass.config_entries.async_remove(c.entry.entry_id)
 

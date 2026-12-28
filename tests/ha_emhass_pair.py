@@ -107,7 +107,7 @@ async def verify(hass):
     form = await flow.async_step_emhass_existing()
     inputs = form["data_schema"](
         dict(
-            origin="https://127.0.0.1:18443",
+            origin="http://127.0.0.1:18444" if os.environ.get("EMHASS_PLAIN") else "https://127.0.0.1:18443",
             token=token,
             meter="sensor.test_hp",
             dedicated_meter_confirmed=True,

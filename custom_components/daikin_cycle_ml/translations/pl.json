@@ -1,5 +1,6 @@
 {
   "common": {
+    "emhass_plain_http": "To połączenie nie jest szyfrowane. Używaj go tylko we własnej sieci.",
     "trim_unchanged": "Bez zmian",
     "trim_on": "Włączone",
     "trim_off": "Wyłączone",
@@ -1012,7 +1013,7 @@
         "title": "Istniejąca instalacja · jedna pompa ciepła",
         "description": "DCM wykrywa obciążenie grzewcze i przedział. Nadal obowiązuje Twój harmonogram. Tryb monitorowania wymaga różnych granic temperatury. Ograniczenia sterowania wbudowanego wymagają zgodnego podglądu.",
         "data": {
-          "origin": "Adres HTTPS",
+          "origin": "Adres EMHASS",
           "token": "Token API EMHASS",
           "meter": "Licznik prądu pompy ciepła",
           "dedicated_meter_confirmed": "Ten licznik mierzy tylko tę pompę ciepła",
@@ -1033,7 +1034,7 @@
           "profile": "Uwzględnij wyuczone zużycie CWU"
         },
         "data_description": {
-          "origin": "Podaj zaufany adres serwera HTTPS bez ścieżki. Przed wpisaniem tokenu sprawdź proponowany adres.",
+          "origin": "Zacznij od http:// w sieci domowej albo od https://. Pomiń wszystko po numerze portu. Przed wpisaniem tokenu sprawdź proponowany adres.",
           "token": "Wpisz token EMHASS, co najmniej 16 znaków. Nie używaj tokenu Home Assistant.",
           "meter": "Wybierz narastający czujnik energii w Wh lub kWh. Najlepsze szacunki daje odczyt co najmniej raz na minutę.",
           "dedicated_meter_confirmed": "Nie wybieraj liczników całego domu, produkcji słonecznej ani baterii.",
@@ -1056,13 +1057,13 @@
       },
       "emhass_review": {
         "title": "Sprawdź ustawienia pompy ciepła",
-        "description": "{origin} · {meter}\n\nTryb: {mode} · NCO: {nco} · Osobny pomiar mocy pompy ciepła {power}\n\n`{mapping}`\n\nWartości pierwotne i proponowane\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nTryb: {mode} · NCO: {nco} · Osobny pomiar mocy pompy ciepła {power}\n\n`{mapping}`\n\nWartości pierwotne i proponowane\n\n`{changes}`\n\n{notice}"
       },
       "emhass_test": {
         "title": "Sprawdź połączenie i skonfiguruj",
-        "description": "Sprawdź adres HTTPS i potwierdź, że wybrany licznik mierzy tylko tę pompę ciepła. Następny krok sprawdza połączenie bez uruchamiania obliczeń. Synchronizację włącz tylko na osobnym optymalizatorze bez sterowania i publikowania. Pozostaw oba czujniki badania puste, aby używać automatycznego porównania historycznego.",
+        "description": "Sprawdź adres EMHASS i potwierdź, że wybrany licznik mierzy tylko tę pompę ciepła. Następny krok sprawdza połączenie bez uruchamiania obliczeń. Synchronizację włącz tylko na osobnym optymalizatorze bez sterowania i publikowania. Pozostaw oba czujniki badania puste, aby używać automatycznego porównania historycznego.",
         "data_description": {
-          "origin": "Podaj zaufany adres serwera HTTPS bez ścieżki. Przed wpisaniem tokenu sprawdź proponowany adres.",
+          "origin": "Zacznij od http:// w sieci domowej albo od https://. Pomiń wszystko po numerze portu. Przed wpisaniem tokenu sprawdź proponowany adres.",
           "token": "Wpisz token EMHASS, co najmniej 16 znaków. Nie używaj tokenu Home Assistant.",
           "meter": "Wybierz narastający czujnik energii w Wh lub kWh. Najlepsze szacunki daje odczyt co najmniej raz na minutę.",
           "dedicated_meter_confirmed": "Nie wybieraj liczników całego domu, produkcji słonecznej ani baterii.",
@@ -1075,7 +1076,7 @@
           "witness": "Razem z czujnikiem odniesienia potwierdza po przedziale wykonanie, komfort i taryfę."
         },
         "data": {
-          "origin": "Adres HTTPS",
+          "origin": "Adres EMHASS",
           "token": "Token API EMHASS",
           "meter": "Licznik prądu pompy ciepła",
           "dedicated_meter_confirmed": "Ten licznik mierzy tylko tę pompę ciepła",
@@ -1090,7 +1091,7 @@
       },
       "emhass_confirm": {
         "title": "Połączono pomyślnie",
-        "description": "Potwierdź {origin}, obciążenie {load}, licznik {meter}. Synchronizacja włączona = {sync}. Zapisanie włącza czujnik EMHASS. Synchronizacja zastępuje ostatni plan optymalizatora. Jeśli EMHASS jeszcze nie pracował, sprawdzono tylko połączenie, a nie obciążenie lub krok czasu."
+        "description": "Potwierdź {origin}, obciążenie {load}, licznik {meter}. Synchronizacja włączona = {sync}. Zapisanie włącza czujnik EMHASS. Synchronizacja zastępuje ostatni plan optymalizatora. Jeśli EMHASS jeszcze nie pracował, sprawdzono tylko połączenie, a nie obciążenie lub krok czasu.\n\n{notice}"
       },
       "emhass_disconnect": {
         "title": "Rozłącz",
@@ -1209,9 +1210,9 @@
       "native_pairing_confirm_required": "Przed zapisaniem potwierdź fizyczne połączenie.",
       "invalid_profile": "Nie zapisano tych wartości: {problem}",
       "trim_limits": "Sprawdź wielkość kroków i upewnij się, że minimalna temperatura wody nie przekracza maksymalnej.",
-      "emhass_shared_failed": "Sprawdź HTTPS, EMHASS 0.20.0 lub nowszy, licznik i jeden zapisany układ pompy ciepła. Uzupełnianie wymaga wyuczonego modelu.",
+      "emhass_shared_failed": "Sprawdź adres, EMHASS 0.20.0 lub nowszy, licznik i jeden zapisany układ pompy ciepła. Uzupełnianie wymaga wyuczonego modelu.",
       "emhass_mapping": "Aktualny plan EMHASS nie zgadza się z tym ustawieniem.",
-      "emhass_failed": "Sprawdź adres HTTPS, token, EMHASS 0.20.0 lub nowszy, osobny licznik i ustawienia. Synchronizacja wymaga osobnego optymalizatora z obciążeniem 0 i przedziałami 30-minutowymi.",
+      "emhass_failed": "Sprawdź adres, token, EMHASS 0.20.0 lub nowszy, osobny licznik i ustawienia. Synchronizacja wymaga osobnego optymalizatora z obciążeniem 0 i przedziałami 30-minutowymi.",
       "pair_missing": "Brak niezależnego czujnika. Pozostań przy zaleceniach lub sprawdź inne połączenie.",
       "pair_ambiguous": "Pasuje kilka czujników. Sprawdź, czy urządzenia się nie powtarzają.",
       "pair_stale": "Ostatni odczyt ma ponad 120 s. Możesz już połączyć. Przed każdą zmianą DCM czeka na nowy odczyt.",

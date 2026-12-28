@@ -83,7 +83,9 @@ def test_yaml():
     opts = {"daikin_cycle_ml": {"emhass": {"a": CFG}}}
     assert CONFIG_SCHEMA(opts)["daikin_cycle_ml"]["emhass"]["a"]["sync"] is False
     for changes in (
-        dict(origin="http://local"),
+        dict(origin="http://emhass.example.org:5000"),
+        dict(origin="ftp://homeassistant.local"),
+        dict(origin="http://"),
         dict(origin="https://u@host/"),
         dict(origin="https://host/path"),
         dict(origin="https://host:99999"),
@@ -104,6 +106,25 @@ def test_yaml():
     ):
         with pytest.raises(vol.Invalid):
             b.CONNECTION(CFG | changes)
+
+
+@pytest.mark.parametrize("host", [
+    "192.168.1.20:5000", "10.0.0.4", "127.0.0.1:5000", "100.101.102.103:5000", "[fd00::1]:5000", "localhost:5000",
+    "homeassistant.local:5000", "5b918bf2-emhass:5000", "nas.home.arpa", "EMHASS.lan",
+])
+def test_plain_http_stays_at_home(host):
+    """#1896: EMHASS answers on plain HTTP, so an address inside the home network is fine."""
+    assert b._origin(f"http://{host}/") == f"http://{host}"
+
+
+@pytest.mark.parametrize("host", [
+    "8.8.8.8", "134744072", "0x08080808", "[2001:4860:4860::8888]", "[::ffff:8.8.8.8]", "224.0.0.251", "239.1.1.1",
+    "8.8.2056", "fritz.box", "local.example.org", "example.org.",
+])
+def test_plain_http_never_leaves_home(host):
+    with pytest.raises(vol.Invalid):
+        b._origin(f"http://{host}")
+    assert b._origin(f"https://{host}") == f"https://{host}"
 
 
 async def test_transport(hass, monkeypatch):

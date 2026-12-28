@@ -1749,6 +1749,14 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
     async def async_step_emhass(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="emhass", menu_options=["emhass_existing", "emhass_test", "emhass_disconnect"])
 
+    async def _emhass_notice(self, cfg: dict[str, Any]) -> str:
+        """Say that plain HTTP is not encrypted. Nothing to say with HTTPS (#1896)."""
+        from homeassistant.helpers.translation import async_get_translations
+        if cfg["origin"].startswith("https:"):
+            return ""
+        messages = await async_get_translations(self.hass, await own_language(self.hass), "common", [DOMAIN])
+        return messages[f"component.{DOMAIN}.common.emhass_plain_http"]
+
     async def async_step_emhass_existing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self.config_entry
         errors = {}
@@ -1763,7 +1771,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 info=cfg["shared"]
                 return self.async_show_form(step_id="emhass_review", data_schema=vol.Schema({}),last_step=True,
                     description_placeholders={"origin":cfg["origin"],"meter":cfg["meter"],"mode":info["mode"],
-                        "mapping":json.dumps(info["mapping"]),"changes":diff,"nco":str(info["nco"]), "power":info.get("power", "—")})
+                        "mapping":json.dumps(info["mapping"]),"changes":diff,"nco":str(info["nco"]), "power":info.get("power", "—"),
+                        "notice":await self._emhass_notice(cfg)})
         current=user_input or await emhass_setup.settings(self.hass,entry) or {}
         return self.async_show_form(step_id="emhass_existing", errors=errors,
             data_schema=emhass_setup.shared_form(self.hass,entry,current),last_step=False)
@@ -1799,7 +1808,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             return self.async_create_entry(title="", data=options)
         return self.async_show_form(step_id="emhass_confirm", data_schema=vol.Schema({}), last_step=True,
             description_placeholders={"origin": cfg["origin"], "meter": cfg["meter"],
-                                      "load": str(cfg["load_index"]), "sync": str(cfg["sync"])})
+                                      "load": str(cfg["load_index"]), "sync": str(cfg["sync"]),
+                                      "notice": await self._emhass_notice(cfg)})
 
     async def async_step_emhass_disconnect(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:

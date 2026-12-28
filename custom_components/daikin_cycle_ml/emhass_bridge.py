@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import replace
@@ -33,11 +35,26 @@ PLAN = "/api/v1/plan"
 SOLVE = "/action/dayahead-optim"
 
 
+# The names EMHASS itself treats as local: public DNS does not hand them out.
+LOCAL = (".localhost", ".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain")
+
+
+def local(host: str) -> bool:
+    """Plain HTTP shows the token to the network, so it may only stay inside the home (#1896)."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        if "." in host:
+            return host.endswith(LOCAL)
+        return not re.fullmatch(r"\d+|0x[0-9a-f]*", host)     # a number is a public IP address in disguise
+    return not ip.is_global and not ip.is_multicast
+
+
 def _origin(value: str) -> str:
     url = urlsplit(value)
     if (
-        url.scheme != "https"
-        or not url.hostname
+        not url.hostname
+        or not (url.scheme == "https" or (url.scheme == "http" and local(url.hostname)))
         or url.username is not None
         or url.path not in ("", "/")
         or url.port == 0
@@ -46,8 +63,8 @@ def _origin(value: str) -> str:
         or not value.isprintable()
         or " " in value
     ):
-        raise vol.Invalid("Use a bare HTTPS origin")
-    return "https://" + url.netloc
+        raise vol.Invalid("Use a bare HTTPS origin, or HTTP inside your own network")
+    return f"{url.scheme}://{url.netloc}"
 
 
 def _mapping(cfg: dict[str, Any]) -> dict[str, Any]:

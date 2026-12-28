@@ -24,6 +24,7 @@ flowchart LR
 > [!NOTE]
 > The question **Who makes the plan?** comes with the first beta after 2.0.0-beta.18.
 > In 2.0.0-beta.18 you set each option yourself. See [Your own choice](#your-own-choice).
+> That beta also needs an `https://` address. The next one accepts `http://` inside your home network.
 > [Install the beta](BETA.md#install-the-beta). The pictures show example data.
 
 **Go to:** [Steps](#quick-start) · [Your own choice](#your-own-choice) · [How DCM follows the plan](#how-dcm-follows-the-plan) ·
@@ -34,7 +35,7 @@ flowchart LR
 ### Step 1. Check what you need
 
 - [ ] EMHASS 0.20.0 or newer, with a plan that already works
-- [ ] An HTTPS address for EMHASS with a certificate Home Assistant trusts
+- [ ] The address of EMHASS. Inside your home network, `http://` is fine
 - [ ] The EMHASS API token
 - [ ] An electricity meter in Wh or kWh that measures **only** the heat pump
 
@@ -60,7 +61,7 @@ There is no newest version limit. DCM checks the format of the plan, not the ver
 
 | Field | What to fill in |
 |---|---|
-| **HTTPS address** | The address of your EMHASS server, such as `https://emhass.example.org:5000`. Leave out anything after the port. Not in the list? Type it and press **Add custom item**. |
+| **EMHASS address** | [Which address do I use?](#which-address-do-i-use) Not in the list? Type it and press **Add custom item**. |
 | **EMHASS API token** | The token of EMHASS, at least 16 characters. Not a Home Assistant token. |
 | **Heat pump electricity meter** | The meter of the heat pump in Wh or kWh. Not a live value in W. |
 | **This meter measures only this heat pump** | Tick this after you checked it. DCM cannot see how your meter is wired. |
@@ -68,6 +69,20 @@ There is no newest version limit. DCM checks the format of the plan, not the ver
 | **Independent baseline sensor** and **Execution and comfort witness** | Leave empty. They are for a [savings study](#results-and-evidence). |
 
 ![The form with example values filled in](images/emhass/shared.png)
+
+#### Which address do I use?
+
+| EMHASS runs | Example |
+|---|---|
+| As an app in Home Assistant | `http://5b918bf2-emhass:5000`. DCM suggests it when it finds the app. |
+| On another computer, or in Docker | `http://192.168.1.20:5000`, with the IP address of that computer |
+| Behind your own proxy with a certificate | `https://emhass.example.org` |
+
+- Leave out anything after the port, such as `/api/v1/plan`.
+- `http://` works only inside your home network: IP addresses such as `192.168.x.x` or `10.x.x.x`, names without a dot, and names that end in `.local`, `.lan`, `.home`, `.home.arpa` or `.internal`. Tailscale IP addresses work too.
+- `http://` is not encrypted. Someone who can listen on your network can read the EMHASS token. The last page of the wizard reminds you. `https://` is safer.
+- Another name, such as `emhass.fritz.box`? Use the IP address.
+- `https://` needs a certificate that Home Assistant trusts. A certificate you made yourself does not work.
 
 ### Step 4. Choose who makes the plan
 
@@ -344,7 +359,7 @@ You see the tab as soon as EMHASS is connected in the wizard. After **Disconnect
 | **Plan unverified** | The plan is not the one DCM tested. Check whether another job also starts EMHASS and whether the DCM action ran. |
 | **Connected · No current plan** | EMHASS answers, but has no plan for now. Check the last EMHASS run. |
 | **Settings changed · review connection** | The EMHASS settings changed. An EMHASS update can do this too. Open the wizard and save again. |
-| **⛓️‍💥 Connection broken** | DCM cannot reach EMHASS. Check the server, the certificate and the token. DCM keeps trying. |
+| **⛓️‍💥 Connection broken** | DCM cannot reach EMHASS. Check the server, the address, the certificate and the token. DCM keeps trying. |
 
 ![The EMHASS tab with Connection broken](images/emhass/disconnected.png)
 
@@ -352,7 +367,7 @@ You see the tab as soon as EMHASS is connected in the wizard. After **Disconnect
 
 | Problem | Check |
 |---|---|
-| The connection test fails | The address starts with `https://`, the certificate is trusted, the token is right and EMHASS is 0.20.0 or newer. |
+| The connection test fails | The [address](#which-address-do-i-use) is right, the token is right and EMHASS is 0.20.0 or newer. With `https://`, Home Assistant must trust the certificate. An address that sends you on to another address does not work. |
 | The wizard does not accept your settings | EMHASS has one heat pump and one house under **Heat topology**. With **EMHASS** or **Enrich**, DCM must have learned your house. That takes some heating days. Choose **DCM** until then. |
 | Your meter is not in the list | It has device class `energy`, state class `total_increasing` and unit Wh or kWh. Meters made with a template or a helper do not count. |
 | Connected, but no plan | The last EMHASS run succeeded and the load number is right. |
@@ -489,7 +504,7 @@ above, configure one mapping per DCM config entry in Home Assistant's
 `configuration.yaml`, then restart Home Assistant. Replace the sample entry ID
 with the actual config entry ID, available from the HA template function
 `config_entry_id('sensor.daikin_cycle_ml_emhass')`. Store the **EMHASS** API
-token in `secrets.yaml`. Use a trusted HTTPS origin with a valid certificate.
+token in `secrets.yaml`. Use HTTPS with a valid certificate, or HTTP [inside your home network](#which-address-do-i-use).
 DCM sends the token only to that origin and refuses redirects.
 
 ```yaml

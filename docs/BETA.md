@@ -888,7 +888,7 @@ You need EMHASS 0.20.0 or newer and an electricity meter in Wh or kWh that measu
 
 1. Open **Settings → Devices & services → Daikin Cycle ML** and press the gear next to your heat pump.
 2. Choose **EMHASS → Existing installation · one heat pump**.
-3. Fill in the HTTPS address, the EMHASS API token and the meter.
+3. Fill in the [EMHASS address](EMHASS_BRIDGE.md#which-address-do-i-use), the EMHASS API token and the meter. 2.0.0-beta.18 needs an `https://` address.
 4. **Who makes the plan?** Choose **DCM** to only look at the EMHASS plan. In 2.0.0-beta.18, choose **Monitor**.
 5. Press **Next**, check the loads and the meter, and press **Submit**.
 6. Open **Planner & Control → EMHASS** after the next EMHASS run.
