@@ -313,6 +313,7 @@ class Bridge:
         end = _utc_epoch(a["end"])
         if (
             end != start + self.step
+            or not start.is_integer()
             or a["entry_id"] != self.scope.entry
             or a["revision"] != self.scope.revision
             or a["meter"] != self.cfg["meter"]
@@ -327,6 +328,16 @@ class Bridge:
         if stamp > now or (role != "baseline" and stamp < end):
             raise ValueError("premature or future evidence")
         if a["complete"] is not True or a["reset"] is not False:
+            if (
+                role == "meter"
+                and (start in self.readings or start in self.history.rows)
+                and (a["complete"] is False or a["reset"] is True)
+            ):
+                # A correction from the mapped interval producer invalidates
+                # both exact pairing and its historical reference value.
+                self.conflicts.add(start)
+                self.history.rows.pop(int(start), None)
+                self.history.dirty = True
             # An explicit correction from the same bound study/run retracts
             # old confirmation. Unavailable or unrelated reports do not.
             if (
@@ -357,7 +368,7 @@ class Bridge:
             or record is None
             or record.disabled
             or record.unique_id != self.cfg["counter_id"]
-            or record.platform in ("daikin_cycle_ml", "integration", "utility_meter")
+            or record.platform in ("daikin_cycle_ml", "integration", "utility_meter", "template")
             or state.attributes.get("state_class") != "total_increasing"
             or state.attributes.get("device_class") != "energy"
             or state.attributes.get("restored")
@@ -423,11 +434,14 @@ class Bridge:
                 pass
         try:
             start, value, stamp = self.meter(now)
+            remembered = self.history.rows.get(int(start))
+            if remembered is not None and remembered[1] and remembered[0] != value:
+                self.conflicts.add(start)
             if start not in self.conflicts:
                 self.history.add(start,value,True)
             if start in self.frozen:
                 sample = (value, stamp)
-                if self.readings.setdefault(start, sample) != sample:
+                if self.readings.setdefault(start, sample)[0] != value:
                     self.conflicts.add(start)
         except (KeyError, TypeError, ValueError, OverflowError):
             pass
@@ -436,11 +450,14 @@ class Bridge:
                 start, observed, proof, _ = self.evidence("witness", now)
                 if start not in self.readings or start not in self.baselines:
                     return
+                if (
+                    proof["study"] != self.baselines[start][2]
+                    or _utc_epoch(proof["generated_at"]) != self.frozen[start][0].generated_ts
+                ):
+                    return
                 self.verified.discard(start)
                 if (
                     abs(observed - self.readings[start][0]) < 1e-8
-                    and proof["study"] == self.baselines[start][2]
-                    and _utc_epoch(proof["generated_at"]) == self.frozen[start][0].generated_ts
                     and proof["executed"] is True
                     and proof["exclusive"] is True
                     and proof["matched_conditions"] is True
@@ -458,6 +475,7 @@ class Bridge:
         if now < self.last_clock:
             self.baselines.clear()
             self.frozen.clear()
+            self.conflicts.clear()
             self.counter = self.latest = None
             self.history.reset_sample()
             self.synced_at = None
@@ -467,7 +485,9 @@ class Bridge:
         self.baselines = {k: v for k, v in self.baselines.items() if k >= now - 86400}
         self.readings = {k: v for k, v in self.readings.items() if k in self.frozen}
         self.verified.intersection_update(self.frozen)
-        self.conflicts.intersection_update(self.frozen)
+        # Keep conflicts for all admissible measurement intervals, including
+        # history collected before a prospective plan was available.
+        self.conflicts = {k for k in self.conflicts if k >= now - 86400}
         if now >= self.last_clock:
             self.last_clock = now
             self.observe(now)
@@ -585,7 +605,13 @@ class Bridge:
                 if snapshot!=self.history.plans:
                     self.history.plans=snapshot
                     self.history.dirty=True
-            await self.history.flush()
+            try:
+                await self.history.flush()
+            except (OSError, RuntimeError):
+                # A failed local checkpoint must not leave the previous
+                # captured report eligible for native control.
+                status = "unavailable"
+                self.forecast_cost = None
             upcoming = [
                 {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w,
                  "heating_watts": self.heating[slot.start], **self.directives.get(slot.start, {})}

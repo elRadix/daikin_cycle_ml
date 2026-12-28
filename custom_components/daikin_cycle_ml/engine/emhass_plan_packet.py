@@ -50,7 +50,10 @@ def plan_slots(
         if slots and start != slots[-1].end:
             raise PlanMappingError("step_seconds", "plan grid differs from explicit timestep")
         # Format 1.2 can shorten the first step; its watts then cover only a part of the slot.
-        if row.get("step_duration_seconds", step_seconds) != step_seconds:
+        if (
+            row.get("step_duration_seconds", step_seconds) != step_seconds
+            or ("step_effective_start" in row and _utc_epoch(row["step_effective_start"]) != start)
+        ):
             raise ValueError("shortened timestep")
         power = row.get(column)
         if not _finite(power) or not 0 <= power <= 1_000_000:

@@ -151,14 +151,14 @@ def persisted(journal: Any) -> dict[str, Any] | None:
     from .native_profiles import HOT
 
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
-        data = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
-        receipt = db.execute("SELECT value_json FROM model_state WHERE key=?", (FLEET_PREFIX+HOT,)).fetchone()
-    if data:
-        row = json.loads(data[0])
+        # Both rows are committed together; use one SQLite read snapshot too.
+        rows = dict(db.execute("SELECT key,value_json FROM model_state WHERE key IN (?,?)", (KEY, FLEET_PREFIX+HOT)))
+    if data := rows.get(KEY):
+        row = json.loads(data)
         if isinstance(row, dict) and row.get("source") == "native":
             # A missing or mismatched journal is uncertainty, not permission to replay.
             if row.get("native_request"):
-                outcome = reconcile(row, receipt[0] if receipt else None)
+                outcome = reconcile(row, rows.get(FLEET_PREFIX+HOT))
                 if outcome == "recovery":
                     row["native_recovery"] = True
                 elif outcome == "application_confirmed":

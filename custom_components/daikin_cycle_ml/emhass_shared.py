@@ -130,6 +130,8 @@ def start_cost(source: Json, mapping: Json, learned: Json) -> Json:
         return {}
     added: Json = {}
     if source.get("treat_as_semi_cont") is False and not source.get("min_power"):
+        if source.get("min_power") == 0:
+            return {}  # an explicit user choice, not a missing value
         low = learned["heat_pump"].get("observed_input_low_w")
         if not _finite(low) or not 0 < low < source["nominal_power"]:
             return {}
@@ -226,7 +228,7 @@ def attach_draw(graph: Json, mapping: Json, learned: Json) -> None:
         mapping["step_seconds"] != 1800
         or draw["step_s"] != 1800
         or len(draw["profile"]) != 48
-        or any(c["target"] == tank for c in graph.get("consumers", []))
+        or any(c["target"] == tank or c.get("id") == "dcm_dhw" for c in graph.get("consumers", []))
     ):
         raise ValueError("unsupported tank demand")
     graph.setdefault("consumers", []).append(
@@ -242,21 +244,27 @@ def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
         return False
     if entry is None or GUARD not in entry.options:
         return True
-    report = getattr(getattr(entry, "runtime_data", None), "emhass_report", None) or {}
+    coordinator = getattr(entry, "runtime_data", None)
+    bridge = getattr(coordinator, "emhass_active_bridge", None)
+    report = getattr(coordinator, "emhass_report", None) or {}
     now = time.time()
-    if (
-        report.get("status") != "captured"
-        or report.get("shared_status") != "ready"
-        or report.get("validation") != "matched"
-        or report["mapping"]["revision"] != entry.options[GUARD]
-        or not 0 <= now - report["as_of"] <= 120
-    ):
-        return False
-    return any(
-        slot["start_utc"] <= now < slot["end_utc"]
-        and (
+    try:
+        if (
+            not bridge
+            or bridge.closed
+            or report.get("status") != "captured"
+            or report.get("shared_status") != "ready"
+            or report.get("validation") != "matched"
+            or report["mapping"]["entry_id"] != entry_id
+            or not report["mapping"]["revision"] == entry.options[GUARD]
+            == entry.options["emhass_link"] == bridge.cfg["revision"]
+            or not 0 <= now - report["as_of"] <= 120
+        ):
+            return False
+        (slot,) = [s for s in report["plan"] if s["start_utc"] <= now < s["end_utc"]]
+        return bool(
             (change > 0 and slot["heating_watts"] > 0)
             or (change < 0 and slot["heating_watts"] == 0)
         )
-        for slot in report["plan"]
-    )
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False

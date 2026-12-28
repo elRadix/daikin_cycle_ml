@@ -24,6 +24,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .native_journal import KEY as JOURNAL_KEY
+from .native_journal import digest
 from .native_trim_discovery import InstalledTrim, device_belongs_to
 from .storage.migration import _per_entry_db_path
 
@@ -135,7 +136,9 @@ def _handoff_toggle(stored: str, expected: str, journal: str | None, automation:
     try:
         old = json.loads(stored)["record"]
         body = json.loads(expected)["record"]
-        _, raw = json.loads(journal or "")
+        checksum, raw = json.loads(journal or "")
+        if not isinstance(raw, str) or digest(raw) != checksum:
+            return False
         row = json.loads(raw)
         legacy = json.loads(row["original"])
     except (ValueError, KeyError, TypeError):

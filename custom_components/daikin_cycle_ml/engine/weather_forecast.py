@@ -22,7 +22,10 @@ CLOUD_SUN_LOSS = 0.75       # full overcast keeps a quarter of the clear-sky sun
 def _num(v: Any) -> float | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
-    f = float(v)
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
     return f if math.isfinite(f) else None
 
 

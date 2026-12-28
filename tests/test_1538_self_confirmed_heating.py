@@ -220,7 +220,7 @@ async def test_a_mode_without_the_bit_confirms_nothing_and_heating_returns(hass,
 
 async def test_the_failsafe_leaves_everything_else_alone(hass, tmp_path):
     s = await held(hass, tmp_path)
-    runtime = NS(hass=hass, journal=s.journal, entry=NS(entry_id="one"), supervised={ROOM: time.time()})
+    runtime = NS(hass=hass, journal=s.journal, entry=NS(entry_id="one"), supervised={ROOM: time.time()}, current=lambda: True)
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
     assert not await check.rescue(runtime, "holding")
     runtime.supervised[ROOM] = time.time() - 60
@@ -233,7 +233,7 @@ async def test_the_failsafe_leaves_everything_else_alone(hass, tmp_path):
 async def test_the_failsafe_tries_again_after_a_failure(hass, monkeypatch):
     change = dict(entity="climate.x", before="heat", after="off", operation="climate.set_hvac_mode", attribute="hvac_mode")
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
-    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={ROOM: 0})
+    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={ROOM: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     assert not await check.rescue(runtime, "lost")          # the controller is not there

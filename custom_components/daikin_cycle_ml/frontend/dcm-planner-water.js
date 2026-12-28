@@ -220,13 +220,13 @@
     const scheduled = plan.scheduled_reheat || {};
     const scheduledAt = timestamp(scheduled.start_ts), scheduledAsOf = timestamp(scheduled.as_of);
     const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
-    const normal = connected && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
+    const normal = connected && st.state !== "unavailable" && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
         target: temperature(temp(scheduled.target_c)), short: temp(scheduled.target_c) === null ? null : temperature(temp(scheduled.target_c), 0).replace(/ °[CF]$/, "°"), fallback: true} : null;
     // A native setpoint event does not imply a run duration. Retain an
     // overlapping window only when the schedule source reports both bounds.
     const scheduledEnd = timestamp(scheduled.end_ts);
-    const normalWindow = connected && scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
+    const normalWindow = connected && st.state !== "unavailable" && scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
       && scheduledEnd > now && scheduledAsOf !== null && scheduledAsOf <= now && now < scheduleExpiry
       ? {start: scheduledAt, end: scheduledEnd} : null;
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
@@ -263,12 +263,13 @@
     const a = st.attributes || {}, num = P.model.num, f = P.model.fill, T = T0.w;
     if (a.reason === "no_tank" || (num(a.tank_c) === null && !a.profile)) return null;
     const fmt = (v, d) => (num(v) === null ? T0.none : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d }));
-    const sa = a.setpoint_advice || null, sched = a.schedule || {}, prof = a.profile || null;
+    const sourceAvailable = hass.connected !== false && st.state !== "unavailable";
+    const sa = sourceAvailable ? a.setpoint_advice || null : null, sched = sourceAvailable ? a.schedule || {} : {}, prof = a.profile || null;
     const days = weekdayNames(lang);
     const sp = sa ? num(sa.setpoint_c) : null;
     const prov = PROVISIONAL[lang] || PROVISIONAL.en;
     const tiles = [
-      { k: T.tank_now, v: num(a.tank_c) === null ? T0.none : fmt(a.tank_c, 1) + " °C",
+      { k: T.tank_now, v: !sourceAvailable || num(a.tank_c) === null ? T0.none : fmt(a.tank_c, 1) + " °C",
         sub: sp === null ? null : f(T.setpoint, { sp: fmt(sp, 0), src: T.src[sa.setpoint_source] || "" }) },
       { k: T.drawn, v: num(a.kwh_drawn ?? st.state) === null ? T0.none : fmt(a.kwh_drawn ?? st.state, 2) + " kWh",
         sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) + (num(a.draws_provisional) > 0 ? ` (${prov[0]})` : "") },
@@ -304,9 +305,9 @@
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
-      sch: scheduleModel(hass, a, T, lang, hhmm),
+      sch: scheduleModel(hass, sourceAvailable ? a : {...a, schedule: null}, T, lang, hhmm),
       planned: !!(P.besttime && P.besttime.view(sched.move_plan, lang)),
-      bestTime: P.besttime ? (narrow) => P.besttime.render(hass.connected === false ? null : sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
+      bestTime: P.besttime ? (narrow) => P.besttime.render(hass.connected === false || st.state === "unavailable" ? null : sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
     };
   }
 
@@ -523,7 +524,7 @@
   // Opening the official importer is a manual setup step, never a service call.
 
   function extraBoost(sensor, labels, hass, lang, now, preview, mutation) {
-    const caps = sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
+    const caps = hass.connected !== false && sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
     if (!caps || !labels) return null;
     const pending = ["scheduled", "ask_pending", "waiting_readback", "active", "return_pending", "recovery"].includes(caps.state);
     const plan = mutation || (!pending && preview && ["preview", "unavailable", "satisfied"].includes(preview.state) ? preview : caps);
@@ -558,7 +559,7 @@
       blocker: !isPending && caps.can_request !== true && ["native_queue_unavailable", "native_queue_emhass"].includes(caps.act_blocked)
         && plan.reason !== caps.act_blocked ? labels.reasons[caps.act_blocked] : null,
       partial: state === "preview" && !expired && plan.partial === true,
-      expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
+      expires: (["preview", "scheduled", "ask_pending"].includes(state)) && !expired ? deadline : null,
       queueSupported: typeof caps.can_request === "boolean" || typeof caps.can_cancel === "boolean",
       canPreview: caps.can_preview === true && !isPending && !pending,
       canRequest: caps.can_request === true && !isPending && !pending && !mutation,
@@ -1001,7 +1002,7 @@
     const axis = dayAxis(now, dayFormat);
     const sch = w?.data?.schedule, current = sch?.current;
     // A schedule can contain only setpoint changes, not heating durations.
-    const scheduleFresh = m.hass?.connected !== false && current && current.enabled !== false && !sch.error
+    const scheduleFresh = m.hass?.connected !== false && m.hw?.state !== "unavailable" && current && current.enabled !== false && !sch.error
       && Number.isFinite(sch.ts) && sch.ts <= now && now - sch.ts < 6 * 3600;
     const currentDay = scheduleFresh ? current.days?.[weekdayOf(m.hass || {}, now)] : null;
     const entries = Array.isArray(currentDay) ? currentDay.filter((entry) => entry

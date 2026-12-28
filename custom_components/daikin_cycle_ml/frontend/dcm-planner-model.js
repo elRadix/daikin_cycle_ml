@@ -37,6 +37,8 @@
     const x = typeof v === "number" ? v : parseFloat(String(v));
     return isFinite(x) ? x : null;
   };
+  const validTime = ts => Number.isFinite(ts) && Math.abs(ts) < 8640000000000;
+  const validInterval = row => validTime(row?.start) && validTime(row?.end) && row.end > row.start;
   const fill = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : m));
 
   function pickLang(hass, config) {
@@ -115,15 +117,15 @@
     let f;
     try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz || undefined }); }
     catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false }); }
-    const hhmm = (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
+    const hhmm = (ts) => validTime(ts) ? f.format(new Date(ts * 1000)).replace(/^24/, "00") : "—";
     let offset, day;
     hhmm.day = ts => {
       day ??= new Intl.DateTimeFormat(lang, {timeZone: f.resolvedOptions().timeZone, month:"short", day:"numeric"});
-      return day.format(ts * 1000);
+      return validTime(ts) ? day.format(ts * 1000) : "—";
     };
     hhmm.offset = (ts) => {
       offset ??= new Intl.DateTimeFormat("en-GB", { timeZone: f.resolvedOptions().timeZone, timeZoneName: "shortOffset" });
-      return offset.formatToParts(ts * 1000).find(part => part.type === "timeZoneName").value.replace("GMT", "UTC");
+      return validTime(ts) ? offset.formatToParts(ts * 1000).find(part => part.type === "timeZoneName").value.replace("GMT", "UTC") : "";
     };
     return hhmm;
   }
@@ -226,10 +228,11 @@
     const start = num(a.start), end = num(a.end), now = num(a.now);
     const span = end - start;
     const x = (ts) => Math.max(0, Math.min(1, (ts - start) / span));
-    const idx = (rows) => (Array.isArray(rows) ? rows : []).map((r, i) => Object.assign({ i }, r));
-    const price = idx(a.price).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), level: r.level || null }));
+    const idx = (rows) => (Array.isArray(rows) ? rows : []).filter(r => validTime(r?.ts)).map((r, i) => ({...r, i}));
+    const rawPrice = idx(a.price);
+    const price = rawPrice.map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), level: r.level || null }));
     const displayPrice = price.map((r, i) => {
-      const pastValue = num(a.price[i].past_v);
+      const pastValue = num(rawPrice[i].past_v);
       return { ...r, v: r.v ?? pastValue, historical: r.v === null && pastValue !== null };
     });
     const displayValues = displayPrice.map((r) => r.v).filter((v) => v !== null);
@@ -247,9 +250,9 @@
     const tank = pts(a.tank), tankPlan = pts(a.tank_plan), room = pts(a.room_plan);
     const hp = (Array.isArray(a.hp_plan) ? a.hp_plan : []).map((r) => ({ ts: num(r.ts), x: x(num(r.ts)), kw: num(r.kw) }))
       .filter((r) => r.ts !== null && r.kw !== null);
-    const runs = (Array.isArray(a.runs) ? a.runs : []).map((r) => ({ x0: x(num(r.start)), x1: x(num(r.end)), mode: r.mode,
+    const runs = (Array.isArray(a.runs) ? a.runs : []).filter(validInterval).map((r) => ({ x0: x(num(r.start)), x1: x(num(r.end)), mode: r.mode,
       defrost: !!r.defrost, start: num(r.start), end: num(r.end) }));
-    const plan = (Array.isArray(a.actions) ? a.actions : []).filter((ac) => PLANNED.includes(ac.kind))
+    const plan = (Array.isArray(a.actions) ? a.actions : []).filter((ac) => validInterval(ac) && PLANNED.includes(ac.kind))
       .map((ac) => ({ kind: ac.kind, x0: x(num(ac.start)), x1: x(num(ac.end)), start: num(ac.start), end: num(ac.end) }));
     const temps = t_out.map((r) => r.v).filter((v) => v !== null);
     const tv = tank.concat(tankPlan).map((p) => p.v);
@@ -375,7 +378,7 @@
     const rows = {}, plus = (a, b) => (a === null ? b : b === null ? a : a + b);
     list.forEach((c) => {   /* the built-in function and its older blueprint are one row */
       const name = c.blueprint || c.id || "?", row = rows[name] || (rows[name] = { name, role: c.role || null, daily: {}, monthly: {} });
-      ["daily", "monthly"].forEach((k) => Object.entries(c[k] || {}).forEach(([d, v]) => { if (num(v) !== null) row[k][d] = (row[k][d] || 0) + v; }));
+      ["daily", "monthly"].forEach((k) => Object.entries(c[k] || {}).forEach(([d, v]) => { if (num(v) !== null) row[k][d] = (row[k][d] || 0) + num(v); }));
       ["week", "month", "season", "total"].forEach((k) => {
         const b = c[k] || {}, was = row[k] || { cost: null, kwh: null }, kwh = num(b.kwh_delta);
         const priced = currencyMatches(b, hass) && !(num(b.cost_days) < num(b.days_judged)) ? num(b.cost_delta) : null;
@@ -429,7 +432,9 @@
     const costSafe = priceSafe && evidence.cost_status === "confirmed";
     const action = ac => costSafe || !ac ? ac : {...ac, saving_cost: null};
     const result = {...raw};
-    result.price = Array.isArray(raw.price) ? raw.price.map(r => {
+    if (Array.isArray(raw.actions)) result.actions = raw.actions.filter(validInterval);
+    if (raw.next && !validInterval(raw.next)) result.next = null;
+    result.price = Array.isArray(raw.price) ? raw.price.filter(r => validTime(r?.ts)).map(r => {
       const trusted = priceSafe && verifiedSlots.has(r.ts);
       const past = priceSafe && kind === "dynamic" && num(raw.now) !== null
         && Number.isFinite(r.ts) && r.ts + 3600 <= raw.now && historicalSlots.has(r.ts);
@@ -443,8 +448,8 @@
     if (!priceSafe && kind === "fixed") result.tariff_preview = null;
     if (!costSafe) {
       result.saving_cost = null;
-      result.actions = Array.isArray(raw.actions) ? raw.actions.map(action) : raw.actions;
-      result.next = action(raw.next);
+      result.actions = Array.isArray(result.actions) ? result.actions.map(action) : result.actions;
+      result.next = action(result.next);
       if (raw.house) result.house = {...raw.house, flat_cost: null, plan_cost: null, saving_cost: null};
       if (raw.estimates) result.estimates = {...raw.estimates, heating_cost: null};
     }
@@ -501,7 +506,7 @@
       }
     }
     const planUnavailable = !st || st.state === "unavailable"
-      || num(st.attributes?.start) === null || num(st.attributes?.end) === null;
+      || !validInterval(st.attributes);
     if (planUnavailable) return notReady(m, m.emhass ? "external" : st ? "waiting" : "no_entity", config, ui);
     const a = planAttributes(st.attributes || {}, hass);
     m.planAttributes = a;
@@ -514,7 +519,7 @@
     if (num(a.start) === null || num(a.end) === null) return notReady(m, "waiting", config, ui);
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];
-    const rows = savingsRows(sv && sv.attributes, hass, measuredTariff(hass, ids)?.periods);
+    const rows = savingsRows(sv?.state !== "unavailable" ? sv?.attributes : null, hass, measuredTariff(hass, ids)?.periods);
     const tl = timeline(a);
     m.tl = tl;
     /* #652 ph3: the Hot water tab, only while a tank reports */

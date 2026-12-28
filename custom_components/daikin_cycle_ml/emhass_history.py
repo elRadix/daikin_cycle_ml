@@ -37,9 +37,29 @@ class History:
 
     async def load(self) -> None:
         data = await self.store.async_load() or {}
-        if data.get("revision") == self.revision:
-            self.plans=data.get("plans",[])
-            self.rows = {int(k): (v[0], v[1]) for k, v in data["rows"].items()}
+        if isinstance(data, dict) and data.get("revision") == self.revision:
+            plans = data.get("plans", [])
+            if isinstance(plans, list):
+                self.plans = [
+                    row for row in plans
+                    if isinstance(row, list) and len(row) == 4 and all(_finite(v) for v in row)
+                ]
+            rows = data.get("rows", {})
+            if not isinstance(rows, dict):
+                return
+            for key, value in rows.items():
+                try:
+                    start = int(key)
+                except (TypeError, ValueError):
+                    continue
+                if (
+                    isinstance(value, (tuple, list))
+                    and len(value) == 2
+                    and _finite(value[0])
+                    and 0 <= value[0] <= 1000
+                    and type(value[1]) is bool
+                ):
+                    self.rows[start] = (value[0], value[1])
 
     async def flush(self) -> None:
         async with self._write_lock:
@@ -56,7 +76,8 @@ class History:
             pass
 
     def add(self, start: float, kwh: float, exact: bool) -> None:
-        if self.rows.get(int(start)) == (kwh, exact):
+        old = self.rows.get(int(start))
+        if old == (kwh, exact) or (old is not None and old[1] and not exact):
             return
         self.rows[int(start)] = (kwh, exact)
         newest = max(self.rows)

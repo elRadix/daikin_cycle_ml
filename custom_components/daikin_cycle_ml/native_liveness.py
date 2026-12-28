@@ -61,7 +61,9 @@ def _peers(hass: HomeAssistant, row: er.RegistryEntry) -> Iterator[float]:
 def reported(hass: HomeAssistant, state: State, now: float) -> float:
     """When this value was last known to be true: its own report, or else the controller's newest one."""
     own = state.last_reported.timestamp()
-    if 0 <= now - own <= ALIVE_S:
+    # A clock rollback makes the old report future-dated; a different
+    # entity's current report cannot repair that contradictory timestamp.
+    if own > now or now - own <= ALIVE_S:
         return own
     row = er.async_get(hass).async_get(state.entity_id)
     if row and row.platform == "mqtt" and row.device_id:

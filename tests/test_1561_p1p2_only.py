@@ -186,7 +186,7 @@ async def test_rescue_reads_the_offset_of_the_bridge(hass, monkeypatch, shown, s
     change = dict(entity="climate.x", before=0.0, after=1.0, operation="climate.set_temperature",
                   attribute="temperature")
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
-    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0})
+    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     hass.states.async_set("climate.x", "heat", {"temperature": shown})

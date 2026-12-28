@@ -179,6 +179,7 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     wire.side_effect = [CONFIG, {}, dry, dry, CONFIG]
     assert (await get(compare=True))["forecast_cost"] == dict(original=12.24, proposed=12.24)
     wire.side_effect = [CONFIG, run, packet, run]
+    coord.emhass_active_bridge = obj
     coord.emhass_report = await obj.update(None)
     clock(freezer, T + 1)
     assert sh.permits(hass, entry.entry_id, 1)

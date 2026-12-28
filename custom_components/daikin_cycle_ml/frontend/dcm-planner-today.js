@@ -108,7 +108,7 @@
     const ts = M.num(a.ts) ?? snapshotNow;
     const clockNow = M.num(ctx.ui && ctx.ui.clock) ?? Date.now() / 1000;
     const now = Math.max(snapshotNow ?? clockNow, clockNow);
-    const stale = m.hass?.connected === false || ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
+    const stale = m.hass?.connected === false || ts === null || ts > clockNow + 30 || (snapshotNow !== null && snapshotNow > clockNow + 30) || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
     const valid = (p) => p.planned && p.start !== null && p.end !== null && p.start < p.end && p.end > now;
     const expired = p => M.actionInputsExpired(tl, p, now);
     const inputsExpired = m.planned.some(p => valid(p) && expired(p)) || !!(m.next && valid(m.next) && expired(m.next));

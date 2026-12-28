@@ -176,7 +176,7 @@
       m: ["Beraten", "Fragen", "Automatische Aktionen", "Aus und gestoppt", "Planung"] },
   };
   const LANGUAGE_NAMES = { en: "English",
-  pl: "English", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
+  pl: "Polski", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
 
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
@@ -649,7 +649,11 @@
         const on = shown(f, card._stg.draft).split(",");
         card._stg.draft[key] = f.options.filter((o) => (o === choice ? el.checked : on.includes(o))).join(",");
       } else card._stg.draft[key] = el.checked ? "on" : "off";
-    } else card._stg.draft[key] = el.value;
+    } else {
+      // Number inputs report an empty string while a user types an incomplete
+      // value (e.g. "1e"). That is invalid input, not a deliberate reset.
+      card._stg.draft[key] = el.type === "number" && el.validity?.badInput ? "NaN" : el.value;
+    }
     card._stg.note = null;
     if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }

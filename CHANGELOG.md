@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native control: recheck the loaded installation and actual setting after saving a return request, dispose of late MQTT subscriptions, and reject future-dated feedback. Disabled or separately owned feedback can no longer hide a valid sensor for this heat pump (#1900).
+- Native hot water: require current forecast and reserve evidence before undoing a moved run, invalidate a schedule proof when an edit starts, and read the queued request and its receipt together. Foreign mode sensors and corrupt saved migration records no longer misrepresent control or recovery (#1900).
+- Planner: avoid overlapping hot-water runs and negative reheat demand, do not treat incomplete or DST-misaligned prices as a full day, and stop using disabled or switched price and battery inputs. Keep heating savings distinct from warm water and reject malformed forecasts (#1900).
+- Planner cards: reject invalid or future timelines, show unavailable evidence separately from valid history, expire approval previews on time, block requests when disconnected, and validate settings input and savings values before presenting or sending them (#1900).
+- EMHASS: preserve measured intervals, retract corrected measurements, reject mismatched or retired plan evidence, avoid accepting failed comparison plans or stale revoked previews, and validate recovered or malformed plan data. The existing DCM control and safety rules still apply (#1900).
+
 - Reports, Solar tab: yesterday, the week or month that just ended and a date range show their solar at once; it used to appear when the day was final, two days later (#1869).
 - Reports, Solar tab: a period with missing meter readings shows the total of the known days and how many days that is ("Totals of 80 of 94 days"). One missing day used to hide a whole year (#1869).
 - `heat_cost_total` and `avoided_cost_total` count the days with a proven currency. One older day without that proof used to keep them unknown for good (#1869).
@@ -59,6 +65,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- 300 targeted regression audit contracts covering NCO, native functions, Planner calculations and all tabs, and EMHASS. New synthetic and integration fixtures verify corrected behavior without changing an installed heat pump (#1900).
 - `tests/test_1893_emhass_follow.py`: fewer starts, room heating, hot-water hour and the one question of the wizard.
 - `tests/test_1877_reports_fair.py`: verdict on long and short runs, solar currency from the cost ledger (#1877).
 - `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).

@@ -91,7 +91,7 @@ def test_the_bridge_never_vouches_for_itself(hass, site):
 async def test_only_dcms_own_change_is_put_back(hass, monkeypatch, shown, sent):
     change = dict(entity="number.x", before=0.0, after=1.0, operation="number.set_value", attribute="value")
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
-    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0})
+    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     hass.states.async_set("number.x", shown)

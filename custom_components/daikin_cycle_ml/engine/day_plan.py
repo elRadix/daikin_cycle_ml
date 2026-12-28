@@ -157,7 +157,11 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
         if (chosen := (best_time or {}).get(at)) is not None:
             # #1581: solar, price and COP over the whole run were compared before
             start = chosen["start"]
-            moved = start != at and now <= start < hours[-1] + H
+            moved = (start != at and now <= start < hours[-1] + H
+                     and not any(start < reserved + H and reserved < start + H
+                                 for reserved in occupied - {at}))
+            if moved:
+                occupied.add(start)
             out.append({"kind": "dhw_reheat", "start": start if moved else at, "end": (start if moved else at) + H,
                         "moved": moved, "planned": at, "saving_cost": chosen["saving_cost"] if moved else 0.0,
                         "saving_kwh": chosen["saving_kwh"] if moved else 0.0, "basis": "modelled", "by": "best_time"})
@@ -261,7 +265,14 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
         ks.append(k)
     seen = len(ks)
     # A gap in the shown hours also ends the look ahead.
-    more = list(ahead) if first + seen == len(hours) else []
+    more = []
+    if first + seen == len(hours) and seen:
+        expected = hours[-1] + H
+        for item in ahead:
+            if item[0] != expected:
+                break
+            more.append(item)
+            expected += H
     if not seen or seen + len(more) < 3:
         return None
     sp = spare or {}
@@ -352,7 +363,10 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
     cop_at = house.get("cop_at")
     hp_cap = float(house["hp_max_kw"])
     first_h = (slots[0] + H - now) / H
+    last_end = None
     for ts in slots:
+        if last_end is not None and ts != last_end:
+            break
         at = max(ts, now)
         end = ts + H
         pr = step_mean(prices, at, end, complete=True)
@@ -367,6 +381,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
         weather.append(outside)
         price.append(pr)
         cops.append(cop)
+        last_end = end
     if len(starts) < 3:
         return None
     fit, cooldown = house["fit"], house["cooldown"]
@@ -487,13 +502,13 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     water_heat = None
     if moves and len(moves) == len(remaining) and (dhw.get("heat_kwh") or 0) > 0:
         water_heat = round(sum(float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0)
-                               * (item["planned"] - item["start"]) / H for item in moves), 2)
+                               * max(0.0, item["planned"] - item["start"]) / H for item in moves), 2)
     # What the meter will count: the heat over the COP at each reheat's own hour.
     water_el = None
     t_at = {r["ts"]: r["v"] for r in t_out}
     slots = [t_at.get(hours[bisect_right(hours, m["start"]) - 1]) for m in moves]
     if water_heat is not None and all(t is not None for t in slots):
-        water_el = round(sum((float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0) * (m["planned"] - m["start"]) / H)
+        water_el = round(sum((float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0) * max(0.0, m["planned"] - m["start"]) / H)
                              / dhw["cop_at"](t) for m, t in zip(moves, slots, strict=True)), 2)
     planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast", "solar_boost")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])

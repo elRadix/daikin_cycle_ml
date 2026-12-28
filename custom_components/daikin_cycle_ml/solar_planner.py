@@ -31,6 +31,7 @@ from copy import deepcopy
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import plan_builder, solar_tracker
@@ -89,10 +90,15 @@ async def _soc(hass: HomeAssistant, entity: Any) -> dict[float, float]:
             and 0 <= r["mean"] <= 100}
 
 
+def _soc_enabled(hass: HomeAssistant, entity: str) -> bool:
+    reg = er.async_get(hass).async_get(entity)
+    return reg is None or not reg.disabled
+
+
 def _fleet_soc_sample(hass: HomeAssistant, entity: str, now: float) -> float | None:
     """A bank member needs a recent, explicitly percent-valued observation."""
     state = hass.states.get(entity)
-    if (state is None or state.attributes.get("unit_of_measurement") != "%"
+    if (state is None or not _soc_enabled(hass, entity) or state.attributes.get("unit_of_measurement") != "%"
             or any(state.attributes.get(k) for k in ("restored", "retained", "assumed_state"))
             or not 0 <= now - state.last_reported.timestamp() <= BATTERY_SOC_FRESH_S):
         return None
@@ -106,22 +112,33 @@ async def _battery_observations(hass: HomeAssistant, line: Mapping[str, Any], no
     if "units" not in line:
         # Keep the existing single-battery/manual sensor contract.
         entity = line.get("soc")
-        current = hass.states.get(entity) if isinstance(entity, str) else None
-        return await _soc(hass, entity), _num(current.state) if current is not None else None
+        if not isinstance(entity, str) or not _soc_enabled(hass, entity):
+            return {}, None
+        history = await _soc(hass, entity)
+        if not _soc_enabled(hass, entity):
+            return {}, None
+        current = hass.states.get(entity)
+        return history, _num(current.state) if current is not None else None
     mode = line.get("soc_aggregation")
     if mode == "user":
         entity = line["soc"]
+        if _fleet_soc_sample(hass, entity, now) is None:
+            return {}, None
+        history = await _soc(hass, entity)
         value = _fleet_soc_sample(hass, entity, now)
-        return (await _soc(hass, entity), value) if value is not None else ({}, None)
+        return (history, value) if value is not None else ({}, None)
     if mode != "capacity_weighted":
         return {}, None
     units = line["units"]
     values = [_fleet_soc_sample(hass, unit["soc"], now) for unit in units]
     if any(v is None for v in values):
         return {}, None
+    histories = [await _soc(hass, unit["soc"]) for unit in units]
+    values = [_fleet_soc_sample(hass, unit["soc"], now) for unit in units]
+    if any(v is None for v in values):
+        return {}, None
     weights = [unit["capacity_kwh"] / line["capacity_kwh"] for unit in units]
     current_soc = sum(weight * (value or 0.) for weight, value in zip(weights, values, strict=True))
-    histories = [await _soc(hass, unit["soc"]) for unit in units]
     hours = set.intersection(*(set(series) for series in histories))
     hourly = {hour: sum(weight * series[hour] for weight, series in zip(weights, histories, strict=True))
               for hour in hours if all(0 <= series[hour] <= 100 for series in histories)}

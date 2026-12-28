@@ -177,10 +177,18 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         previous, state = found
         change = Change(**state.changes[0])
         target = runtime.hass.states.get(change.entity)
-        if target is None or target.state in ("unavailable", "unknown") or not _ours(name, target, change):
+        if (not runtime.current() or target is None or target.state in ("unavailable", "unknown")
+                or not _ours(name, target, change)):
             return False  # Nothing to send to, or already back. Try again at the next check.
         await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name,
                                                   getattr(getattr(getattr(runtime, "live", None), "follow", None), "base", None))
+        # The durable claim awaited disk I/O. It may now belong to an unloaded
+        # entry, or the owner may have changed the setting. Keep the pending
+        # reconciliation marker, but never send a stale restoration.
+        target = runtime.hass.states.get(change.entity)
+        if (not runtime.current() or target is None or target.state in ("unavailable", "unknown")
+                or not _ours(name, target, change)):
+            return False
         service, payload = change.service(True)
         if change.undo:
             service, payload = "button.press", native_tank_curve.restore_call(runtime.hass, change.entity)
@@ -191,6 +199,10 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
     except (Blocked, HomeAssistantError, sqlite3.Error, OSError, ValueError, KeyError, TypeError) as error:
         _LOGGER.warning("Could not restore the setting after lost measurements (%s)", type(error).__name__)
         return False
+    # The command did leave, but a completed call from an old generation
+    # cannot publish new status or notifications into the reloaded entry.
+    if not runtime.current():
+        return True
     runtime.supervised[name] = now
     if name == HOT:
         _LOGGER.warning("Hot-water curve return sent: no supervision for %d minutes", LOST_S // 60)
