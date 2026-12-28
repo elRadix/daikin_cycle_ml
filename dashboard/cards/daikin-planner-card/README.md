@@ -7,7 +7,7 @@ wait behind a line that you can open.
 | Tab | What you see first | One press further |
 |---|---|---|
 | **Today** | What the heat pump does now, the day from 0 to 24 h with sun and runs, and the coming moments. **Tomorrow** switches the day. | **Details: weather, cost and use** with the weather, the cost, the reasons, the hour picker and the data in use. |
-| **Hot water** | How much hot water there is, when the next run starts and what the last run used. | **Details: week, use and tank target** with the week planner, the use of today, the tank target, the best time and what DCM has learned. |
+| **Hot water** | How much hot water there is, when the next run starts, what the last run used and your week with the Onecta schedule. | **Details: use and tank target** with the use of today, the tank target, the best time and what DCM has learned. |
 | **Savings** | The measured cost of this week, month or year, and what DCM saved: by its functions, outside them and for the whole heat pump. The chart stacks the saved kWh per function, per day or month. | The cost per function and how it was measured. |
 | **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
 | **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
@@ -173,7 +173,7 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 | Today on a phone | Today on a wide card | Details of Today | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run and the last run">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run, the last run and the week">](screenshot-hot-water.png) |
 
 | Hot-water week | Best time for hot water | Tank target | Control |
 |---|---|---|---|
@@ -358,7 +358,7 @@ in **Settings** or **Configure → Energy**.
   made in that time. The full bar is the run, split into own solar, battery and grid.
   This needs a solar energy meter in the DCM energy settings or the Energy
   dashboard. The last run stays visible until there is a new one.
-- **Your week** in the details of Hot water shows every weekday from midnight to
+- **Your week** on the Hot water tab, below the button **Extra hot water**, shows every weekday from midnight to
   midnight: the runs in your Daikin Onecta schedule, your usual use and what DCM
   proposes. Tap a day to add, move or remove a run, and choose more days if they
   should get the same change. Comfort or Eco decides how warm the run makes the

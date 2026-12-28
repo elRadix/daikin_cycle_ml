@@ -28,7 +28,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     window.mount = (lang) => {
       document.querySelector("daikin-planner-card")?.remove();
       const card = document.createElement("daikin-planner-card");
-      card.setConfig({ language: lang, default_tab: "water" }); card._ui.page = "details";   // #1828: "Details" under the first screen
+      card.setConfig({ language: lang, default_tab: "water" });
       document.body.append(card);
       window.states = structuredClone(D.base.states);
       window.push = (patch = {}) => {

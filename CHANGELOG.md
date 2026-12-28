@@ -73,6 +73,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner, Hot water: **Your week** with the Onecta schedule is on the first screen, below the button **Extra hot water**.
+  The button is blue, like the other main buttons (#1898).
 - Savings count less heat too: electricity not needed because the room stays cooler while DCM controls the heating. It is an estimate with its own line in Reports; a warmer room counts against it (#1883).
 - Planner, Savings, "Per function": the built-in functions on Automatic get their own share, hot water and heating apart. Only older blueprint automations were listed (#1883).
 - Savings always show the estimate: kWh and amount of all functions together in the Planner, kWh with its certainty in

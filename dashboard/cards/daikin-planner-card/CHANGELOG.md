@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.64.10] - Unreleased
+
+### Changed
+
+- Hot water: **Your week** with the Onecta schedule is on the first screen, below the button **Extra hot water**. It was under Details (#1898).
+- Hot water: the button **Extra hot water** is blue, like the other main buttons of the card (#1898).
+
 ## [2.64.9] - Unreleased
 
 ### Added

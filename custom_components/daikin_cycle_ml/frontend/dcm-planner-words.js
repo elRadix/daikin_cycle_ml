@@ -112,7 +112,7 @@
     battery: ["Battery {p}%", "Batterij {p}%", "Batterie {p} %", "Batteria {p}%", "Batterie {p} %", "Bateria {p}%"],
     grid: ["Grid {p}%", "Net {p}%", "Réseau {p} %", "Rete {p}%", "Netz {p} %", "Sieć {p}%"],
     extra: ["Extra hot water", "Extra warm water", "Eau chaude en plus", "Acqua calda extra", "Extra Warmwasser", "Dodatkowa ciepła woda"],
-    more_water: ["Details: week, use and tank target", "Details: week, verbruik en tankdoel", "Détails : semaine, usage et cible", "Dettagli: settimana, uso e obiettivo", "Details: Woche, Verbrauch und Speicherziel", "Szczegóły: tydzień, zużycie i cel"],
+    more_water: ["Details: use and tank target", "Details: verbruik en tankdoel", "Détails : usage et cible", "Dettagli: uso e obiettivo", "Details: Verbrauch und Speicherziel", "Szczegóły: zużycie i cel"],
     water_details: ["Hot water: details", "Warm water: details", "Eau chaude : détails", "Acqua calda: dettagli", "Warmwasser: Details", "Ciepła woda: szczegóły"],
     f_week: ["Your week", "Je week", "Votre semaine", "La tua settimana", "Deine Woche", "Twój tydzień"],
     f_week_s: ["Tap a day to change it", "Tik op een dag om hem te wijzigen", "Touchez un jour pour le modifier", "Tocca un giorno per modificarlo", "Tippe auf einen Tag, um ihn zu ändern", "Dotknij dnia, aby go zmienić"],
