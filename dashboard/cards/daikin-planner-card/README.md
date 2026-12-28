@@ -8,7 +8,7 @@ wait behind a line that you can open.
 |---|---|---|
 | **Today** | What the heat pump does now, the day from 0 to 24 h with sun and runs, and the coming moments. **Tomorrow** switches the day. | **Details: weather, cost and use** with the weather, the cost, the reasons, the hour picker and the data in use. |
 | **Hot water** | How much hot water there is, when the next run starts and what the last run used. | **Details: week, use and tank target** with the week planner, the use of today, the tank target, the best time and what DCM has learned. |
-| **Savings** | The measured cost of this week, month or year, and what DCM saved. | The cost per function and how it was measured. |
+| **Savings** | The measured cost of this week, month or year, and what DCM saved: by its functions, outside them and for the whole heat pump. | The cost per function and how it was measured. |
 | **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
 | **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
 

@@ -21,8 +21,12 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from .access import admin_if_user
 from .const import DOMAIN
+from .engine import control_savings as cs
 from .engine import period_reports as pr
 from .engine import solar_share
+from .price_cost_tracker import STATE_KEY as COST_KEY
+from .price_cost_tracker import _published_period
+from .storage import control_savings_store
 from .storage import report_query as rq
 from .storage import reports as rp
 from .storage.report_query import HISTORY_DEFAULT
@@ -136,6 +140,23 @@ async def _fill_solar(conn: Any, report: dict[str, Any], coord: Any, tz: dt.tzin
             item["solar"] = blocks[item["day"]]
 
 
+async def _add_functions(conn: Any, report: dict[str, Any], coord: Any, currency: str) -> None:
+    """The part of the saving that comes from the DCM functions, as the Planner adds it up (#1887)."""
+    saving = report["data"].get("savings") if report["found"] and report["mode"] == pr.ALL else None
+    if not saving:
+        return
+    first, last = report["first_day"], report["last_day"]
+    await control_savings_store.migrate_v37(conn)      # a database without the table has no rows
+    rows = await control_savings_store.fetch(conn, first, last)
+    parts = [cs.aggregate([r for r in rows if r["controller"] == name]) for name in sorted({r["controller"] for r in rows})]
+    known = [p["kwh_delta"] for p in parts if p["kwh_delta"] is not None]
+    if not known:
+        return
+    days = (await coord.db.async_get_model_state(COST_KEY) or {}).get("days") or {}
+    paid = _published_period([v for d, v in days.items() if first <= d <= last], currency)
+    saving["functions"] = {"kwh": round(sum(known), 2), "price_paid": paid["price_paid"], "currency": currency}
+
+
 async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     coord = _coordinator(hass, call)
     if call.data.get("period_type") == rq.RANGE:
@@ -152,6 +173,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
             scheme=coord.degree_day_scheme, tz=tz, today=today,
         )
         await _fill_solar(_conn(coord), report, coord, tz)
+        await _add_functions(_conn(coord), report, coord, hass.config.currency)
         return report
     await coord.async_refresh_reports_today()
     report = await rq.get_report(
@@ -167,6 +189,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         tz=report_zone(hass),
     )
     await _fill_solar(_conn(coord), report, coord, report_zone(hass))
+    await _add_functions(_conn(coord), report, coord, hass.config.currency)
     return report
 
 

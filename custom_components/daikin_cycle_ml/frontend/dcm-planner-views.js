@@ -612,12 +612,17 @@
     const M = P.model, L = P.words(m.lang), a = m.hass?.states?.[m.ids?.savings]?.attributes, row = a?.periods?.[sp === "year" ? "since_freeze" : sp];
     // "Since the start" is this year's figure only when the comparison started this year.
     const per = sp === "year" && String(a?.baseline?.freeze_day).slice(0, 4) !== String(a?.periods?.month?.key).slice(0, 4) ? null : row, days = M.num(per?.days);
-    const listed = sp === "year" ? [] : m.savings.map((r) => r[sp]).filter((r) => r.kwh !== null), sum = (key) => listed.reduce((t, r) => t + r[key], 0);
+    const fk = sp !== "year" ? sp : per ? "total" : null;   // the same days for the functions and the whole heat pump
+    const listed = (fk ? m.savings.map((r) => r[fk]) : []).filter((r) => r.kwh !== null), sum = (key) => listed.reduce((t, r) => t + r[key], 0);
     const kwh = listed.length ? sum("kwh") : days ? M.num(per.saved_kwh) : null;
     if (kwh === null) return null;
     const price = M.num(M.measuredTariff(m.hass, m.ids)?.periods?.[sp]?.price_paid);
     const cost = !listed.length ? (price === null ? null : kwh * price) : listed.every((r) => r.cost !== null) ? sum("cost") : null;
-    return { title: M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v: M.fmt(Math.abs(kwh), 1, m.lang) + " kWh" }) + (cost === null ? "" : " · " + m.cash(Math.abs(cost))),
+    const one = (v, f = 10) => Math.round(v * f) / f, all = listed.length && days ? M.num(per.saved_kwh) : null;
+    const line = (name, k, c) => [name, [c === null ? "" : m.cash(c), M.fmt(k, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
+    const mine = one(kwh), whole = one(all), paid = cost === null || price === null ? null : [one(cost, 100), one(whole * price, 100)];
+    const split = all === null ? [] : [line(L.split_dcm, mine, paid && paid[0]), line(L.split_rest, one(whole - mine), paid && one(paid[1] - paid[0], 100)), line(L.split_all, whole, paid && paid[1])];
+    return { fk, split, title: M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v: M.fmt(Math.abs(kwh), 1, m.lang) + " kWh" }) + (cost === null ? "" : " · " + m.cash(Math.abs(cost))),
       sub: [listed.length ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }), per?.shown === true ? "" : L.saves_unsure].filter(Boolean).join(" "), good: kwh >= 0 };
   }
 
@@ -681,8 +686,9 @@
       + `<div class="muted">${esc(M.fill(delta < 0 ? S.estimate_extra : S.estimate_less, { v: m.cash(Math.abs(delta)) }))}</div></div>`).join("")
       : `<div class="note">${esc(sv.savingKnown ? S.modelled_none : T.td.saving_unknown)}</div>`;
     how += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>` + renderPotential(m);
-    const ledger = (sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : []).map((row) => {
-      const current = row[sv.sp];
+    const fk = sv.sp === "year" ? sv.energy?.fk : sv.sp;
+    const ledger = (fk ? m.savings.filter((row) => row[fk].cost !== null || row[fk].kwh !== null) : []).map((row) => {
+      const current = row[fk];
       return [controllerLabel(m, row.name), [current.cost === null ? "" : m.cash(current.cost),
         current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
     });

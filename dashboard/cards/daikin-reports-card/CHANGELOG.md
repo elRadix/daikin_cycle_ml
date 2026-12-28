@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.22] - Unreleased
+
+### Changed
+
+- Savings: three lines that add up, in kWh and money: by the DCM functions, outside the DCM functions and the whole heat pump. The Planner shows the same three (#1887).
+
 ## [1.9.21] - Unreleased
 
 ### Changed

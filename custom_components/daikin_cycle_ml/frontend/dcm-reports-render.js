@@ -341,6 +341,14 @@
     if (!p.days || !Number.isFinite(p.saved_kwh)) head = S.collecting;
     else head = fill(p.saved_kwh >= 0 ? S.less : S.more, { kwh: kwh(p.saved_kwh), pct: pct(p.saved_pct || 0), conf: S.conf[p.confidence] });
     h += `<div class="note" data-sv="${E(p.shown ? "shown" : p.status)}">${E(head)}</div>`;
+    const fn = p.functions;   /* #1887: the same three lines as the Planner */
+    if (p.days && Number.isFinite(p.saved_kwh) && fn && Number.isFinite(fn.kwh)) {
+      const one = (v, n = 10) => Math.round(v * n) / n, mine = one(fn.kwh), whole = one(p.saved_kwh);
+      const priced = Number.isFinite(fn.price_paid) && fn.currency === m.currency, cost = priced ? [one(fn.kwh * fn.price_paid, 100), one(whole * fn.price_paid, 100)] : null;
+      const cash = (v) => new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v);
+      const row = (name, k, c) => `<tr><td>${E(name)}</td><td style="text-align:end;font-weight:600">${E((cost ? cash(c) + " · " : "") + f(k, 1) + " " + T.kwh)}</td></tr>`;
+      h += `<table data-sv="split">${row(S.split.dcm, mine, cost && cost[0])}${row(S.split.rest, one(whole - mine), cost && one(cost[1] - cost[0], 100))}${row(S.split.all, whole, cost && cost[1])}</table><div class="muted">${E(S.split.note)}</div>`;
+    }
     const kv = (label, v, dec, u) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`);
     h += `<div class="kvs">` + kv(S.expected, p.el_expected_kwh, 1, T.kwh) + kv(S.used, p.el_kwh, 1, T.kwh)
       + kv(S.saved, p.saved_kwh, 1, T.kwh) + kv(S.cop, p.cop, 2, "") + kv(S.cop_base, p.cop_base, 2, "")
@@ -511,6 +519,6 @@
     return h + `</div>`;
   }
 
-  P.render = { render, fmt, why, shortLabel, COL };
+  P.render = { render, savings, fmt, why, shortLabel, COL };
   if (window.__dcmReportsBoot) window.__dcmReportsBoot();
 })();
