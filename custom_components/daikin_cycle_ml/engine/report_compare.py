@@ -13,6 +13,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..const import DEFAULT_GOOD_RUN_MIN
 from .period_reports import COVERAGE_MIN, period_bounds, period_key, report_quality_version
 from .quality_scorer import MIXED_QUALITY_VERSION
 
@@ -141,6 +142,12 @@ def verdicts(metrics: Mapping[str, Mapping[str, Any]], partial: bool) -> dict[st
         "buh_share_pct": _grade(-(m("buh_share_pct", "delta") or 0.0)
                                 if m("buh_share_pct", "delta") is not None else None, -1.0, -5.0),
     }
+    # Milder weather or a paused heating shortens runs: runs that are still long are no cycling (#1877)
+    run, starts = m("run_mean_min", "cur"), m("starts_per_h", "cur")
+    if out["run_mean_min"] and run is not None and run >= DEFAULT_GOOD_RUN_MIN:
+        out["run_mean_min"] = GOOD
+    if out["starts_per_h"] and starts is not None and starts * DEFAULT_GOOD_RUN_MIN <= 60.0:
+        out["starts_per_h"] = GOOD
     graded = {k: v for k, v in out.items() if v is not None}
     if partial:
         return {**{k: INCOMPLETE for k in graded}, "overall": INCOMPLETE}

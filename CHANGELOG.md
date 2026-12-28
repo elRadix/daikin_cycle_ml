@@ -22,9 +22,14 @@ All notable changes to this project are documented here. The format is based on
 - Heating-curve advice waits for the configured room sensor after a restart. It used the unit's own room value until then
   and could ask for 3 °C warmer water for up to an hour (#1875).
 - The average, longest and shortest cycle of today leave out pulses of a mode change (#1875).
+- Reports, Compare: runs that became shorter but are still 45 minutes or longer, and the starts that go with them, are no
+  "Watch" any more. Milder weather or a paused heating is not short cycling (#1877).
+- Reports, Solar tab: a day whose price currency is already proven for the heat cost counts in the money saved as well,
+  when both prices come from the same provider (#1877).
 
 ### Tests
 
+- `tests/test_1877_reports_fair.py`: verdict on long and short runs, solar currency from the cost ledger (#1877).
 - `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).
 - `tests/test_1871_backup_meter_energy.py`: real ticks with two power meters (#1871).
 - `tests/test_1873_advice_conflicts.py`: curve texts against the target and the unit's curve in six languages, emitters, pauses with the pump running (#1873).
