@@ -47,7 +47,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           window.badgeEntities = [];
           for (const [key, state, attributes] of [
             ["control", "blueprint", { controlled_entities: { a: "automation.sample" } }],
-            ["savings", "ok", { periods: { month: { shown: true, saved_pct: 8 } } }],
+            ["savings", "12", { periods: { month: { shown: true, saved_kwh: 12, saved_pct: 8 } } }],
             ["solar", "15", {}],
           ]) {
             const id = Object.keys(entities).find(id => entities[id].translation_key === key

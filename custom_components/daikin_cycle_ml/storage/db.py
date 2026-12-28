@@ -2801,7 +2801,8 @@ class CycleDB:
         async with conn.execute(
             "SELECT start_ts, end_ts, mode, is_transient FROM cycles "
             "WHERE start_ts IS NOT NULL AND end_ts IS NOT NULL "
-            "ORDER BY start_ts ASC"
+            "AND start_ts <= end_ts AND end_ts <= ? ORDER BY start_ts ASC",
+            (time.time(),),
         ) as cur:
             rows = await cur.fetchall()
         out: dict[str, list[float]] = {}
@@ -2811,7 +2812,8 @@ class CycleDB:
                 gap = float(start) - prev_end
                 if gap >= 0:
                     out.setdefault(mode or "unknown", []).append(gap)
-            prev_end = float(end)
+            # A nested overlap cannot make the prior occupied interval end early.
+            prev_end = float(end) if prev_end is None else max(prev_end, float(end))
         return out
 
     async def async_migrate_to_v30(self) -> dict[str, Any]:
@@ -2933,9 +2935,9 @@ class CycleDB:
                 "SELECT ts, outdoor, COALESCE(lwt, r1t), thermal_kw, rps, "
                 "COALESCE(is_reconstructed, 0) FROM cop_samples "
                 # #1222: measured water-side heat only (flow and a positive dT)
-                f"WHERE ts >= ? AND mode = 'heating' AND {INDEPENDENT_HEAT} AND rps > 0 "
+                f"WHERE ts >= ? AND ts <= ? AND mode = 'heating' AND {INDEPENDENT_HEAT} AND rps > 0 "
                 "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0",
-                (float(since_ts),),
+                (float(since_ts), time.time()),
             )
             try:
                 rows = await cur.fetchall()
@@ -4619,11 +4621,11 @@ class CycleDB:
         try:
             cur = await self._conn.execute(
                 "SELECT rps_avg, rps_max FROM cycles "
-                "WHERE end_ts >= ? AND duration_s >= ? "
+                "WHERE end_ts >= ? AND end_ts <= ? AND start_ts <= end_ts AND duration_s >= ? "
                 "AND COALESCE(is_transient, 0) = 0 "
                 "AND mode IN ('heating', 'dhw') "
                 "AND rps_max IS NOT NULL AND rps_max > 0",
-                (float(since_ts), float(min_duration_s)),
+                (float(since_ts), time.time(), float(min_duration_s)),
             )
             rows = await cur.fetchall()
             await cur.close()

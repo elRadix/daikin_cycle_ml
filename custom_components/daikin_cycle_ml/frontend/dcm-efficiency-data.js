@@ -351,7 +351,7 @@
     /* the unit runs the backup heater during a defrost and while it wins the
        water temperature back: part of the defrost, nothing to act on */
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
-    live.buhDefrost = live.buh && (live.defrost || (lastDefrost !== null && now - lastDefrost <= DEFROST_BUH_RECOVERY_S + 1200));
+    live.buhDefrost = live.buh && (live.defrost || (lastDefrost !== null && lastDefrost <= now && now - lastDefrost <= DEFROST_BUH_RECOVERY_S + 1200));
     live.target = num(adv.huidige_setpoint) !== null ? num(adv.huidige_setpoint) : live.sp;
     live.started = num(at("current_cycle").started_at);
     live.source = (tp && tp.attributes && tp.attributes.calculation_source) || null;

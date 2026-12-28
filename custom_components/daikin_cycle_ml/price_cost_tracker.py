@@ -47,7 +47,7 @@ def _local_hours(hp: Mapping[float, float], day: str, tz: dt.tzinfo) -> dict[int
     out: dict[int, float] = {}
     covered = 0
     for h, v in hp.items():
-        if lo <= h < hi:
+        if lo <= h and h + H <= hi:
             lh = dt.datetime.fromtimestamp(h, tz).hour
             out[lh] = out.get(lh, 0.0) + v
             covered += 1
@@ -224,11 +224,19 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         hours = sorted(h for h in hp if h >= _start(todo[0], tz))
         prices = await _hour_prices(hass, src, _start(todo[0], tz), hours)
         verified = await _verified_day_currencies(hass, src, todo, tz, prices) if src["kind"] == "entity" else {}
+        if (cl.price_source(coordinator) != src or _fixed_evidence(coordinator) != evidence
+                or es.meters(hass, coordinator)["heat_pump"] != meter or hass.config.currency != currency
+                or hass.config.time_zone != zone):
+            # This calculation belongs to the old selection. Never make its
+            # untyped values a completed day that would block later retries.
+            out = {"reason": "source_changed"}
+            coordinator.price_cost = out
+            return out
         for d in todo:
             lo, hi = _start(d, tz), _start(_shift(d, 1), tz)
             before = [_shift(d, -k) for k in range(pc.PROFILE_DAYS, 0, -1)]
             usual = pc.profile(_local_hours(hp, b, tz) for b in before if b not in exclude)
-            rows = {h: (dt.datetime.fromtimestamp(h, tz).hour, hp.get(h), prices.get(h)) for h in hours if lo <= h < hi}
+            rows = {h: (dt.datetime.fromtimestamp(h, tz).hour, hp.get(h), prices.get(h)) for h in hours if lo <= h and h + H <= hi}
             heat = (((by_day.get(d) or {}).get(pr.ALL) or {}).get("data") or {}).get("th_kwh")
             item = pc.day_item(d, rows, heat_kwh=heat, usual=usual, fixed=src["kind"] == "fixed",
                                expected_hours=round((hi - lo) / H))

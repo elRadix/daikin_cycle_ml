@@ -91,10 +91,11 @@ class HistoryRepair:
         return True
 
     async def _save(self, state: dict[str, Any]) -> None:
-        self.result = dict(state)
+        result = dict(state)
+        await self.usage.coordinator.db.async_set_model_state(MARKER, result)
+        self.result = result
         if state["completed"]:
             self.retry_at = float("inf")
-        await self.usage.coordinator.db.async_set_model_state(MARKER, self.result)
 
     async def _history(self, entity: str, start: float, end: float) -> list[ds.Sample] | None:
         """The minutes of the period from the same sensor; None to try again later."""

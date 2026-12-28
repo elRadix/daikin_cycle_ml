@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.components.energy import websocket_api
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import card_setup, energy_setup, plan_builder, solar_tracker
 from custom_components.daikin_cycle_ml.engine import energy_detect as ed
@@ -36,12 +37,13 @@ def _prefs(*groups):
     ((("home",), ("home",)), ["home"], [], []),
     ((("home",), ("annex",)), ["home", "annex"], ["home", "annex"], [2200]),
 ])
-async def test_planner_sums_distinct_forecasts_without_guessing_shared_scope(monkeypatch, groups, entry_ids, call_ids, wh):
+async def test_planner_sums_distinct_forecasts_without_guessing_shared_scope(hass, monkeypatch, groups, entry_ids, call_ids, wh):
     provider = AsyncMock(side_effect=lambda _, eid: {"wh_hours": {
         "2026-12-01T10:00:00+00:00": {"home": 1500, "annex": 700}[eid]}})
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": provider}))
-    hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(
-        domain="pv", data={"latitude": 53.1, "longitude": 6.0})))
+    for entry_id in entry_ids:
+        MockConfigEntry(domain="pv", entry_id=entry_id,
+                        data={"latitude": 53.1, "longitude": 6.0}).add_to_hass(hass)
     c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), []))
     got = await plan_builder.solar(hass, c)
     assert c.energy_setup["lines"]["solar"]["forecast_entries"] == entry_ids
@@ -64,10 +66,10 @@ def test_solar_setup_and_live_tracker_use_same_override(groups, opts, meters, fo
     assert c.energy_setup["lines"]["solar"].get("forecast_entries", []) == forecast
     assert card_setup.energy_check(c, "solar")["value"] == (meters[0] if meters else None)
 
-async def test_adapter_ignores_duplicates_even_for_raw_pref_input(monkeypatch):
+async def test_adapter_ignores_duplicates_even_for_raw_pref_input(hass, monkeypatch):
     provider = AsyncMock(return_value={"wh_hours": {"2026-12-01T10:00:00+00:00": 1500}})
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": provider}))
-    hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(domain="pv")))
+    MockConfigEntry(domain="pv", entry_id="home").add_to_hass(hass)
     forecasts = await energy_setup.async_solar_forecast(hass, ["home", "home"])
     assert forecasts == {"2026-12-01T10:00:00+00:00": 1500}
     assert provider.await_count == 1

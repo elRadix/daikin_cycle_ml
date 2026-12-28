@@ -16,7 +16,10 @@ from .native_quiet import quiet_start
 
 
 def finite(*values: Any) -> bool:
-    return all(type(x) in (float, int) and isfinite(x) for x in values)
+    try:
+        return all(type(x) in (float, int) and isfinite(x) for x in values)
+    except OverflowError:
+        return False
 
 
 def degraded_signal(day: dict[str, Any], name: str) -> bool:
@@ -49,10 +52,13 @@ def fits_limit(day: dict[str, Any], solar_plan: dict[str, Any] | None, *, measur
     cap = (day.get("house") or {}).get("cap")
     if not cap:
         return True
-    usual = [kw for hours in ((solar_plan or {}).get("base_load") or {}).values() for kw in hours if kw is not None]
-    if measured and not usual:
+    limit = cap.get("limit_kw") if isinstance(cap, dict) else None
+    if limit is None or not finite(limit) or limit < 0:
         return False
-    return bool(DEFAULT_HP_KW + max([BASE_LOAD_KW, *usual]) <= cap["limit_kw"])
+    usual = [kw for hours in ((solar_plan or {}).get("base_load") or {}).values() for kw in hours if kw is not None]
+    if (measured and not usual) or any(not finite(kw) or kw < 0 for kw in usual):
+        return False
+    return bool(DEFAULT_HP_KW + max([BASE_LOAD_KW, *usual]) <= limit)
 
 
 def defrost_delay(day: dict[str, Any], now: float) -> bool:

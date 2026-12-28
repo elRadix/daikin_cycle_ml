@@ -53,7 +53,7 @@
         last_final_day: "Ostatni zakończony dzień", heat_loss_days: "Dni ze stabilną pracą", published: "Wyznaczone straty ciepła", method: "Metoda", room_source: "Źródło temperatury w pomieszczeniu", price_kind: "Cena zakupu prądu", price_hours: "Godziny z ceną", house_plan: "Plan domu gotowy"  },
       yes: "tak", no: "nie", dflt: "domyślnie {v}", none: "brak", save: "Zapisz", saving: "Zapisywanie…", saved: "Zapisano. Integracja wczytuje nowe ustawienia.",
       nochange: "Brak zmian.", failed: "Nie zapisano: {msg}", admin: "Tylko administrator może zmienić te ustawienia.", where: "Te opcje są też w Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj.",
-      loading: "Wczytywanie…", noentry: "Brak wpisu integracji Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}",
+      loading: "Wczytywanie…", offline: "Brak połączenia z Home Assistant.", noentry: "Brak wpisu integracji Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}",
       doc: { guide: "Instrukcja karty", ml: "Cykle i jakość", entities: "Czujniki i usługi", config: "Konfiguracja", models: "Obsługiwane modele",
         faq: "FAQ", reports: "Raporty", building: "Budynek", trouble: "Rozwiązywanie problemów" },
       issue: "Zgłoś problem", issue_hint: "Otwiera formularz zgłoszenia z nazwą karty, wersjami i modelem. Dołącz dane diagnostyczne dostępne poniżej.", sv: "{p} % energii {per}", sv_per: {"month": "w tym miesiącu", "season": "w tym sezonie"}, sv_title: "Wobec Twojego własnego odniesienia przy tej samej pogodzie (karta Raporty, zakładka Oszczędności)", so: "{p} % zielonej energii {per}", so_title: "Prąd pompy ciepła z Twojej energii słonecznej, bezpośrednio lub przez baterię (karta Raporty, zakładka Słońce)"
@@ -81,7 +81,7 @@
         last_final_day: "Letzter abgeschlossener Tag", heat_loss_days: "Stabile Tage", published: "Wärmeverlust verfügbar", method: "Verfahren", room_source: "Quelle der Raumtemperatur", price_kind: "Strompreis", price_hours: "Stunden mit Preis", house_plan: "Hausplan bereit" },
       yes: "ja", no: "nein", dflt: "Standard {v}", none: "keine", save: "Speichern", saving: "Wird gespeichert…", saved: "Gespeichert. Die Integration lädt neu.",
       nochange: "Keine Änderungen.", failed: "Nicht gespeichert: {msg}", admin: "Nur Administratoren können diese Einstellungen ändern.", where: "Auch unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → Konfigurieren.",
-      loading: "Wird geladen…", noentry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", err: "Nicht verfügbar: {msg}",
+      loading: "Wird geladen…", offline: "Keine Verbindung zu Home Assistant.", noentry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", err: "Nicht verfügbar: {msg}",
       doc: { guide: "Anleitung zur Karte", ml: "Takte und Qualität", entities: "Sensoren und Dienste", config: "Konfiguration", models: "Modellkompatibilität",
         faq: "Häufige Fragen", reports: "Berichte", building: "Gebäude", trouble: "Fehlerbehebung" },
       issue: "Problem melden", issue_hint: "Öffnet einen Fehlerbericht mit vorausgefüllter Karte, Versionen und Modell. Füge die folgenden Diagnosedaten hinzu.", sv: "{p} % Energie {per}", sv_per: {"month": "diesen Monat", "season": "diese Heizperiode"}, sv_title: "Gegenüber deiner Referenz bei gleichem Wetter (Karte Berichte, Registerkarte Einsparung)", so: "{p} % grün {per}", so_title: "Strom der Wärmepumpe aus deinen Solarmodulen, direkt oder über die Batterie (Karte Berichte, Registerkarte Solar)"
@@ -110,7 +110,7 @@
         price_kind: "Import price", price_hours: "Hours with a price", house_plan: "House plan ready" },
       yes: "yes", no: "no", dflt: "default {v}", none: "none", save: "Save", saving: "Saving…", saved: "Saved: the integration reloads.",
       nochange: "Nothing changed.", failed: "Not saved: {msg}", admin: "Only an administrator can change these settings.", where: "Also in Settings → Devices & services → Daikin Cycle ML → Configure.",
-      loading: "Loading…", noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}",
+      loading: "Loading…", offline: "Home Assistant is disconnected.", noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}",
       doc: { guide: "This card's guide", ml: "Cycles and quality", entities: "Sensors and services", config: "Configuration", models: "Model compatibility",
         faq: "FAQ", reports: "Reports", building: "Building", trouble: "Troubleshooting" },
       issue: "Report an issue", issue_hint: "Opens a bug report with the card, versions and model filled in. Attach the diagnostics below.",
@@ -139,7 +139,7 @@
         price_kind: "Stroomprijs", price_hours: "Uren met een prijs", house_plan: "Huisplan klaar" },
       yes: "ja", no: "nee", dflt: "standaard {v}", none: "geen", save: "Opslaan", saving: "Opslaan…", saved: "Opgeslagen: de integratie herlaadt.",
       nochange: "Niets gewijzigd.", failed: "Niet opgeslagen: {msg}", admin: "Alleen een beheerder kan deze instellingen wijzigen.", where: "Ook in Instellingen → Apparaten en diensten → Daikin Cycle ML → Configureren.",
-      loading: "Laden…", noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}",
+      loading: "Laden…", offline: "Geen verbinding met Home Assistant.", noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}",
       doc: { guide: "Handleiding van deze kaart", ml: "Cycli en kwaliteit", entities: "Sensoren en diensten", config: "Configuratie", models: "Modelcompatibiliteit",
         faq: "FAQ", reports: "Rapporten", building: "Gebouw", trouble: "Probleemoplossing" },
       issue: "Probleem melden", issue_hint: "Opent een foutmelding met kaart, versies en model ingevuld. Voeg de diagnose hieronder toe.",
@@ -168,7 +168,7 @@
         price_kind: "Prix de l'électricité", price_hours: "Heures avec un prix", house_plan: "Plan de la maison prêt" },
       yes: "oui", no: "non", dflt: "par défaut {v}", none: "aucun", save: "Enregistrer", saving: "Enregistrement…", saved: "Enregistré : l'intégration se recharge.",
       nochange: "Rien n'a changé.", failed: "Non enregistré : {msg}", admin: "Seul un administrateur peut modifier ces réglages.", where: "Aussi dans Paramètres → Appareils et services → Daikin Cycle ML → Configurer.",
-      loading: "Chargement…", noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}",
+      loading: "Chargement…", offline: "Home Assistant est déconnecté.", noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}",
       doc: { guide: "Guide de cette carte", ml: "Cycles et qualité", entities: "Capteurs et services", config: "Configuration", models: "Compatibilité des modèles",
         faq: "FAQ", reports: "Rapports", building: "Bâtiment", trouble: "Dépannage" },
       issue: "Signaler un problème", issue_hint: "Ouvre un rapport de bug avec la carte, les versions et le modèle. Joignez le diagnostic ci-dessous.",
@@ -197,7 +197,7 @@
         price_kind: "Prezzo dell'elettricità", price_hours: "Ore con un prezzo", house_plan: "Piano della casa pronto" },
       yes: "sì", no: "no", dflt: "predefinito {v}", none: "nessuno", save: "Salva", saving: "Salvataggio…", saved: "Salvato: l'integrazione si ricarica.",
       nochange: "Nessuna modifica.", failed: "Non salvato: {msg}", admin: "Solo un amministratore può modificare queste impostazioni.", where: "Anche in Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura.",
-      loading: "Caricamento…", noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}",
+      loading: "Caricamento…", offline: "Home Assistant non è connesso.", noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}",
       doc: { guide: "Guida di questa scheda", ml: "Cicli e qualità", entities: "Sensori e servizi", config: "Configurazione", models: "Compatibilità dei modelli",
         faq: "FAQ", reports: "Report", building: "Edificio", trouble: "Risoluzione dei problemi" },
       issue: "Segnala un problema", issue_hint: "Apre una segnalazione con scheda, versioni e modello compilati. Allega la diagnostica qui sotto.",
@@ -378,6 +378,7 @@
   /* the panel; st = { data, error, form: { msg, err, busy } } */
   function render(card, version, lang, st, hass, inline = false) {
     const T = tr(lang), d = st.data;
+    if (hass?.connected === false) return `<div class="dsp"><div class="dsm">${esc(T.offline)}</div></div>`;
     if (st.error) return `<div class="dsp"><div class="dsm">${esc(st.error)}</div></div>`;
     if (!d) return `<div class="dsp"><div class="dsm">${esc(T.loading)}</div></div>`;
     const admin = hass?.user?.is_admin === true;
@@ -449,11 +450,20 @@
   /* #639: the savings sensor of the card's heat pump; a badge only when the
      month (or else the season) is measured with medium or high confidence */
   function svOf(hass, ids) {
-    const id = entityOf(hass, ids, "savings"), per = (id && (hass.states[id].attributes || {}).periods) || {};
-    const k = ["month", "season"].find((x) => per[x] && per[x].shown && typeof per[x].saved_pct === "number");
+    const id = entityOf(hass, ids, "savings"), st = id && hass.states[id];
+    if (!st || hass.connected === false || typeof st.state !== "string" || st.state === "unavailable") return null;
+    const a = st.attributes || {}, per = a.periods || {};
+    // The sensor's native value is monthly kWh only; an unmeasured month
+    // is unknown even when the independently assessed season is measured.
+    // Do not mistake retained measured-month attributes for this exception.
+    const numeric = st.state.trim() && Number.isFinite(Number(st.state));
+    const seasonOnly = st.state === "unknown" && per.month?.shown === false
+      && typeof a.status === "string" && a.status === per.month.status && Number.isFinite(a.ts) && a.ts > 0;
+    if (!numeric && !seasonOnly) return null;
+    const k = (seasonOnly ? ["season"] : ["month", "season"]).find((x) => per[x] && per[x].shown && Number.isFinite(per[x].saved_pct));
     if (!k) return null;
     const g = per[k].cop_gain;
-    return { id, per: k, pct: per[k].saved_pct, cop: typeof g === "number" && Math.abs(g) >= 0.05 ? g : null };
+    return { id, per: k, pct: per[k].saved_pct, cop: Number.isFinite(g) && Math.abs(g) >= 0.05 ? g : null };
   }
   function svText(T, sv) {
     const n = (v, d) => Math.abs(v).toFixed(d);
@@ -495,6 +505,7 @@
   }
 
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
+  const permissionKey = hass => JSON.stringify([hass?.user?.id ?? null, hass?.user?.is_admin === true, hass?.connected === false]);
 
   /* card: the element (card._hass); opts: { card, version, root, host, info() -> { lang, ids }, entry(hass, ids), diagBox }
      host: the ha-card; root: the card's own content, hidden while the panel is open; diagBox moves under the panel */
@@ -511,11 +522,11 @@
     const st = { open: false, data: null, error: null, form: null, at: 0, entry: null };
     const pending = new Set(); // Save belongs to the entry, not to the visible form.
     let entryVersion = 0, requestVersion = 0, actor = null;
-    const permissionKey = () => JSON.stringify([el._hass?.user?.id ?? null, el._hass?.user?.is_admin === true]);
+    const actorKey = () => permissionKey(el._hass);
     const ids = () => (opts.info() || {}).ids;
     const currentEntry = () => el._hass ? opts.entry(el._hass, ids()) || null : null;
     const syncEntry = () => {
-      const entry = currentEntry(), key = permissionKey();
+      const entry = currentEntry(), key = actorKey();
       if (entry === st.entry && key === actor) return false;
       actor = key;
       entryVersion += 1;
@@ -546,11 +557,11 @@
     const load = async (rescan) => {
       if (syncEntry()) draw();
       const hass = el._hass, T = tr(lang()), entry = st.entry;
-      if (!hass || !hass.callWS) return;
+      if (!hass || hass.connected === false || !hass.callWS) return;
       if (!entry) { st.error = T.noentry; draw(); return; }
       st.at = Date.now();
       const version = entryVersion, request = ++requestVersion;
-      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === permissionKey();
+      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === actorKey();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
           service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
@@ -569,13 +580,18 @@
       if (el._hass && (changed || (!st.data && !st.error && Date.now() - st.at > 60000))) load();
     };
     const save = async () => {
-      if (el._hass?.user?.is_admin !== true) return;
+      if (el._hass?.connected === false || el._hass?.user?.is_admin !== true) return;
       if (syncEntry()) { draw(); load(); return; }
       const entry = st.entry, version = entryVersion;
       if (!entry || !st.data || st.error || pending.has(entry)) return;
-      const isCurrent = () => version === entryVersion && entry === currentEntry() && actor === permissionKey();
+      const isCurrent = () => version === entryVersion && entry === currentEntry() && actor === actorKey();
       const T = tr(lang()), values = {};
-      for (const inp of panel.querySelectorAll("[data-sf]")) values[inp.getAttribute("data-sf")] = inp.value;
+      for (const inp of panel.querySelectorAll("[data-sf]")) {
+        // Number controls expose malformed input as an empty value, but
+        // only an intentional clear should restore the saved default.
+        if (inp.validity?.badInput) { inp.reportValidity?.(); return; }
+        values[inp.getAttribute("data-sf")] = inp.value;
+      }
       const settings = changes(st.data.fields, values);
       if (!Object.keys(settings).length) { st.form = { msg: T.nochange }; draw(); return; }
       pending.add(entry); st.form = null; draw();
@@ -614,7 +630,7 @@
       const act = b && b.getAttribute("data-ds");
       if (act === "toggle") toggle();
       else if (act === "close") close();
-      else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan" && el._hass?.user?.is_admin === true) { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
+      else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan" && el._hass?.connected !== false && el._hass?.user?.is_admin === true) { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
       else if (act === "nav") {
         /* #658: a page inside Home Assistant, opened in place as HA's own links do */
         ev.preventDefault();
@@ -640,7 +656,7 @@
     panel.addEventListener("click", click);
     draw();
     return { draw: refresh, state: st, load, open, close, toggle, isOpen: () => st.open || opts.inlineSettings?.() === true,
-      refreshPermissions: () => { if (actor !== permissionKey()) refresh(); } };
+      refreshPermissions: () => { if (actor !== actorKey()) refresh(); } };
   }
 
   /* the same node-by-node update as the cards' DCM-PATCH block (#488) */
@@ -730,7 +746,7 @@
   const editorLabel = (language, key) => (language === "pl" ? editorPL : language === "de" ? editorDE : {})[key];
   const editorOption = (language, key) => (language === "pl" ? editorOptionsPL : language === "de" ? editorOptionsDE : {})[key] || key;
 
-  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
+  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, permissionKey, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

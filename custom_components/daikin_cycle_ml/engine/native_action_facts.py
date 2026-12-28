@@ -91,9 +91,12 @@ def collect(feature: str, action: str, auto: Mapping[str, Any], *, before: Any =
             unit = "k" if max(abs(old), abs(new)) <= 10 else "c"         # an offset, or a temperature
             found.update({f"before_{unit}": old, f"after_{unit}": new})
     if feature == SUN and not returning:
-        boost = auto.get("solar_boost") or {}
-        found.update(spare_kwh=(boost.get("boost") or {}).get("window_spare_kwh"),
-                     use_kwh=(boost.get("boost") or {}).get("boost_kwh"), battery_pct=boost.get("soc"))
+        boost = auto.get("solar_boost")
+        if isinstance(boost, Mapping):
+            slot = boost.get("boost")
+            if isinstance(slot, Mapping):
+                found.update(spare_kwh=slot.get("window_spare_kwh"), use_kwh=slot.get("boost_kwh"))
+            found["battery_pct"] = boost.get("soc")
     if feature in (SUN, PRICE) and not returning:
         found["window"] = window
     return {key: round(number, 2) if (number := _num(found[key])) is not None else found[key]

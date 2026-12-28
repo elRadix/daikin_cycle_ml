@@ -54,8 +54,10 @@ def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample]) -> bool:
     seen: dict[int, list[float]] = {}
     for ts, temp, _ in stored:
         seen.setdefault(int(ts // hourly.HOUR), []).append(temp)
-    off = [abs(row.mean - sum(v) / len(v)) for row in hours
-           if len(v := seen.get(int(row.start // hourly.HOUR), [])) >= 50]
+    # Repeated statistics for the same hour are not independent proof.
+    unique = {int(row.start // hourly.HOUR): row for row in hours if hourly.valid(row)}
+    off = [abs(row.mean - sum(v) / len(v)) for hour, row in unique.items()
+           if len(v := seen.get(hour, [])) >= 50]
     return len(off) >= PROOF_H and median(off) <= PROOF_K
 
 
@@ -107,9 +109,10 @@ class HistoryPrefill:
         stored = {int(ts // hourly.HOUR) for ts, _, _ in series}
         rebuilt = [s for s in hourly.minutes(hours, runs) if int(s[0] // hourly.HOUR) not in stored]
         await ds.insert(conn, rebuilt, preserve_existing=True)
-        self.result = {"completed": True, "entity": entity, "readings": readings,
-                       "hours": len(rebuilt) * 60 // hourly.HOUR, "first_ts": rebuilt[0][0] if rebuilt else None}
+        result = {"completed": True, "entity": entity, "readings": readings,
+                  "hours": len(rebuilt) * 60 // hourly.HOUR, "first_ts": rebuilt[0][0] if rebuilt else None}
+        await db.async_set_model_state(MARKER, result)
+        self.result = result
         self.retry_at = float("inf")
-        await db.async_set_model_state(MARKER, self.result)
         _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, self.result["hours"])
         return True

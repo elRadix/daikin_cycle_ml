@@ -221,6 +221,7 @@ async def test_fractional_timezone_uses_full_provider_intervals(hass, monkeypatc
 
 
 async def test_live_grids_do_not_require_a_complete_utc_hour_for_local_coverage(hass, monkeypatch):
+    MockConfigEntry(domain="pv", entry_id="a").add_to_hass(hass)
     local_start = 1797876900.0  # Kathmandu midnight on December 22, 2026.
     reader = AsyncMock(return_value={"a": {_iso(local_start): 1000}})
     monkeypatch.setattr(pv, "async_solar_forecast_by_entry", reader)

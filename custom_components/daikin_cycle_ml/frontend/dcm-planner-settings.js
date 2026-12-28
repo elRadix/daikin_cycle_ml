@@ -181,7 +181,7 @@
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
-  const isAdmin = (hass) => hass?.user?.is_admin === true;
+  const isAdmin = (hass) => hass?.connected !== false && hass?.user?.is_admin === true;
 
   /* the raw text a field shows: the draft first, then the stored value */
   function shown(f, draft) {
@@ -401,6 +401,7 @@
   function render(m, help = "") {
     const support = (P.tour?.footer(m) || "") + help;
     const esc = P.model.esc, v = model(m), T = v.T, st = v.st;
+    if (m.hass?.connected === false) return `<div class="muted" role="status">${esc(window.DcmSetup?.I18N?.[m.lang]?.offline || window.DcmSetup?.I18N?.en?.offline || T.loading)}</div>` + support;
     if (st.error) {
       return `<div class="note warn" role="alert">${esc(st.error)}</div><button type="button" class="btn" data-st="retry">${esc(T.retry)}</button>` + support;
     }
@@ -493,7 +494,8 @@
   }
 
   /* State identity is the generation: even A → B → A invalidates old work. */
-  const permissionKey = card => JSON.stringify([card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true]);
+  const permissionKey = card => window.DcmSetup?.permissionKey?.(card._hass)
+    ?? JSON.stringify([card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true, card._hass?.connected === false]);
   function syncEntry(card, entry) {
     entry = entry || null;
     const previous = card._stg, actor = permissionKey(card);
@@ -505,7 +507,7 @@
   /* the card's side: load once per language, save the draft, keep it on errors */
   async function load(card, entry) {
     const st = syncEntry(card, entry), hass = card._hass, lang = (card._m && card._m.lang) || "en", T = tr(lang);
-    if (!hass || !hass.callWS || st.loading) return;
+    if (!hass || hass.connected === false || !hass.callWS || st.loading) return;
     st.lang = lang;
     if (!entry) { st.error = T.noentry; card._draw(true); return; }
     st.loading = true;
@@ -526,6 +528,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   /* the planner's settings once more; null while the integration reloads */
   async function fetchSetup(card, entry, lang) {
+    if (card._hass?.connected === false) return null;
     try {
       const res = await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
         service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
@@ -654,7 +657,7 @@
   /* called on every redraw while the tab is open */
   function ensure(card, entry) {
     const st = syncEntry(card, entry), lang = (card._m && card._m.lang) || "en";
-    if (st.loading || st.busy) return;
+    if (card._hass?.connected === false || st.loading || st.busy) return;
     if (st.data && st.lang === lang) return;
     if (!st.error || st.data) {
       const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */

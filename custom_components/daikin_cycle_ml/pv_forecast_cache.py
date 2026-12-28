@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from itertools import pairwise
@@ -156,13 +156,23 @@ def _live_grid(raw: Mapping[str, Mapping[str, Any]], sites: Mapping[str, Observe
     return {h: sum(r[h] for r in lines) for h in sorted(common)}
 
 
+def _source_identities(hass: HomeAssistant, ids: Sequence[str]) -> dict[str, list[str]]:
+    return {eid: [entry.domain, entry.modified_at.isoformat()] for eid in ids
+            if (entry := hass.config_entries.async_get_entry(eid)) is not None and entry.disabled_by is None}
+
+
 async def async_live_grids(hass: HomeAssistant, ids: Sequence[str], line: Mapping[str, Any], *,
                            local_hours: Sequence[float] = ()) -> tuple[dict[float, float], dict[float, float]]:
     """Read live forecasts once; only admit complete unambiguous source coverage."""
     if not ids or line.get("forecast_scope_ambiguous"):
         return {}, {}
-    raw = await async_solar_forecast_by_entry(hass, list(ids))
+    sources = _source_identities(hass, ids)
+    if len(sources) != len(set(ids)):
+        return {}, {}
     sites = {eid: _site(hass, eid) for eid in ids}
+    raw = await async_solar_forecast_by_entry(hass, list(ids))
+    if sources != _source_identities(hass, ids) or sites != {eid: _site(hass, eid) for eid in ids}:
+        return {}, {}
     utc = _live_grid(raw, sites, 0.0, math.inf)
     local = _live_grid(raw, sites, local_hours[0], local_hours[-1] + HOUR) if local_hours else {}
     return utc, local
@@ -230,35 +240,49 @@ async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[floa
     exact energy-dashboard forecast entries are accepted; control and learning
     continue to read their existing independent fresh inputs.
     """
-    lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
-    ids = list(dict.fromkeys(str(e) for e in (lines.get("solar") or {}).get("forecast_entries") or []))
+    def scope() -> tuple[list[str], bool]:
+        solar = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
+        return (list(dict.fromkeys(str(e) for e in solar.get("forecast_entries") or [])),
+                bool(solar.get("forecast_scope_ambiguous")))
+
+    ids, ambiguous = scope()
     if not ids:
         return Snapshot({}, None)
-    if lines["solar"].get("forecast_scope_ambiguous"):
+    if ambiguous:
         return Snapshot({}, dict(SCOPE_UNAVAILABLE))
     lock = getattr(coordinator, "_pv_forecast_cache_lock", None)
     if not isinstance(lock, asyncio.Lock):
         lock = coordinator._pv_forecast_cache_lock = asyncio.Lock()
     async with lock:
-        return await _read_locked(hass, coordinator.db, ids, hours, now, outlook_hours)
+        return await _read_locked(hass, coordinator.db, ids, hours, now, outlook_hours,
+                                  lambda: scope() == (ids, ambiguous))
 
 
 async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequence[float], now: float,
-                       outlook_hours: Sequence[float]) -> Snapshot:
+                       outlook_hours: Sequence[float], scope_current: Callable[[], bool]) -> Snapshot:
+    sources = _source_identities(hass, ids)
+    sites = {eid: _site(hass, eid) for eid in ids}
+
+    def current() -> bool:
+        return (scope_current() and sources == _source_identities(hass, ids)
+                and sites == {eid: _site(hass, eid) for eid in ids})
+
     try:
         previous = await db.async_get_model_state(KEY)
     except aiosqlite.Error:
         _LOGGER.debug("Could not read stored Planner PV forecast", exc_info=True)
         previous = None
-    sources = {eid: [entry.domain, entry.modified_at.isoformat()] for eid in ids
-               if (entry := hass.config_entries.async_get_entry(eid)) is not None}
+    if not current():
+        return Snapshot({}, {"status": "unavailable"})
     raw = await async_solar_forecast_by_entry(hass, list(sources))
+    if not current():
+        return Snapshot({}, {"status": "unavailable"})
     cache: dict[str, Any] = {}
     best = []
     fresh = []
     for eid in ids:
         identity = sources.get(eid)
-        values = _bucket(raw.get(eid, {}), hours, _site(hass, eid))
+        values = _bucket(raw.get(eid, {}), hours, sites[eid]) if identity is not None else {}
         saved = _stored(previous, eid, identity, hours, now) if identity is not None else {}
         saved.update({h: (value, now) for h, value in values.items()})
         best.append(saved)
@@ -270,10 +294,12 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
             await db.async_set_model_state(KEY, cache)
         except aiosqlite.Error:
             _LOGGER.debug("Could not store Planner PV forecast", exc_info=True)
-    current = _combine(best, fresh, hours, now)
+    if not current():
+        return Snapshot({}, {"status": "unavailable"})
+    combined = _combine(best, fresh, hours, now)
     if not outlook_hours:
-        return current
-    outlook = [_bucket(raw.get(eid, {}), outlook_hours, _site(hass, eid)) for eid in ids]
+        return combined
+    outlook = [_bucket(raw.get(eid, {}), outlook_hours, sites[eid]) if eid in sources else {} for eid in ids]
     common = set.intersection(*(set(line) for line in outlook))
-    return Snapshot(current.watt_hours, current.status,
-                    {h: sum(r[h] for r in outlook) for h in sorted(common)}, current.cached)
+    return Snapshot(combined.watt_hours, combined.status,
+                    {h: sum(r[h] for r in outlook) for h in sorted(common)}, combined.cached)

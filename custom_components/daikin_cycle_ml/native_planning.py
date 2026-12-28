@@ -70,6 +70,7 @@ def opportunities(hass: HomeAssistant, cycles: dict[str, State], cycle: State,
                   items: tuple[FeatureCopy, ...], *, battery_clear: bool, solar_clear: bool,
                   price_clear: bool) -> dict[str, Opportunity]:
     from .blueprint_support import _num
+    from .native_decisions import finite
     from .planner_automation import _target, _TARGET_ROLES
 
     auto = cycle.attributes["automation"]
@@ -99,7 +100,9 @@ def opportunities(hass: HomeAssistant, cycles: dict[str, State], cycle: State,
         price = auto.get("price_shift") or {}
         sun = item.feature == "solar_boost"
         when = (solar.get("boost") if sun else price.get("window")) or {}
-        if not (solar.get("want") is True if sun else price.get("want") in ("preheat", "coast")):
+        if (not (solar.get("want") is True if sun else price.get("want") in ("preheat", "coast"))
+                or not isinstance(when, dict) or not finite(when.get("start"), when.get("end"))
+                or when["start"] >= when["end"]):
             continue
         budget_id = (controls.get("p1p2") or {}).get("write_budget")
         budget = hass.states.get(budget_id) if budget_id else None

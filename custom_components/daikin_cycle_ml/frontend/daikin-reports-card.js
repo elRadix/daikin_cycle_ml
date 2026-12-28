@@ -156,7 +156,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.17";
+  const CARD_VERSION = "1.9.18";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -346,7 +346,12 @@
           }
           this._resp = response;
           if (!this._ui.key && this._resp.key) this._ui.key = this._resp.key;
-          this._responseSelection = JSON.stringify(M.request(data.entry_id, this._config, this._ui, this._hass));
+          // A moving default date range may cross midnight while awaiting
+          // the service. Bind data to the original request, not the current day.
+          const { entry_id, ...selection } = data;
+          if (data.period_type !== "range" && !data.period && response.key) selection.period = response.key;
+          if (entry_id) selection.entry_id = entry_id;
+          this._responseSelection = JSON.stringify(selection);
         } catch (err) {
           if (request !== this._request) return;
           this._ui.error = (err && (err.message || (err.body && err.body.message))) || String(err);
@@ -373,10 +378,11 @@
         }
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const tz = this._hass.config?.time_zone || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.config?.currency || "") + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
+        const ids = M.resolveEntities(this._hass, this._config);
+        const sources = Object.entries(ids).map(([role, id]) => [role, id, this._hass.states[id]?.state, this._hass.states[id]?.last_updated]);
+        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.config?.currency || "") + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-") + "#" + JSON.stringify(sources);
         if (!force && sig === this._sig) return;
         this._sig = sig;
-        const ids = M.resolveEntities(this._hass, this._config);
         const entryId = M.entryOf(this._hass, { last_month_report: ids.last_month_report });
         const selection = JSON.stringify(M.request(entryId, this._config, this._ui, this._hass));
         this._m = M.buildModel(this._hass, this._config, this._ui, selection === this._responseSelection ? this._resp : null);

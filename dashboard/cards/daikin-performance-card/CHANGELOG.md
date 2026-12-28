@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.12.3] - Unreleased
+
+### Fixed
+
+- Do not clear valid model profile fields when an incomplete number is entered; show measured cooling COP without a heating datasheet comparison.
+
 ## [1.12.2] - Unreleased
 
 ### Fixed

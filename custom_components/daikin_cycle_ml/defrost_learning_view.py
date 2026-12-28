@@ -139,7 +139,9 @@ async def async_apply(hass: Any, coordinator: Any, plan: dict[str, Any],
     current = getattr(coordinator, "_defrost_evidence", None)
     if not isinstance(current, dict) or current.get("source") != source:
         return
-    coordinator._defrost_learning_projection = {"source": source, "summary": summary, "computed_at": now, "exposure_s": evidence.get("exposure_s")}
+    coordinator._defrost_learning_projection = {"source": source, "summary": summary, "computed_at": now, "exposure_s": evidence.get("exposure_s"),
+                                                "weather_receipt": weather.get("ok_ts"),
+                                                "weather_identity": weather.get("identity")}
     fresh = live(coordinator, now)
     assert fresh is not None  # source and cache were checked without yielding
     for view in (plan, rolling):
@@ -153,6 +155,12 @@ def plan_attributes(coordinator: Any, now: float) -> dict[str, Any]:
     if "defrost_learning" not in plan:
         return plan
     summary = live(coordinator, now)
+    cache = getattr(coordinator, "_defrost_learning_projection", None) or {}
+    weather_reader = getattr(coordinator, "_weather_aligned", None)
+    weather = weather_reader(now, for_planning=True) if callable(weather_reader) else {}
+    eligible = (forecast_rows(weather, now) if weather.get("ok_ts") == cache.get("weather_receipt")
+                and weather.get("identity") == cache.get("weather_identity") else [])
+    accepted = {row["ts"] for row in eligible}
     for view in (plan, dict(plan["rolling"])):
         if summary is None:
             view.pop("defrost_learning", None)
@@ -162,7 +170,8 @@ def plan_attributes(coordinator: Any, now: float) -> dict[str, Any]:
             view["defrost_review"] = review(view, summary, [], now)
         else:
             view["defrost_learning"] = summary
-            view["defrost_review"] = review(view, summary, view["defrost_review"]["forecast"], now)
+            forecast = [row for row in view["defrost_review"]["forecast"] if row["ts"] in accepted]
+            view["defrost_review"] = review(view, summary, forecast, now)
         if view is not plan:
             plan["rolling"] = view
     return plan

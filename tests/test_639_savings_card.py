@@ -79,7 +79,8 @@ def _case(lang: str, r: dict[str, Any], resp: dict[str, Any], sensor: bool = Tru
         sid = "sensor.daikin_cycle_ml_" + SV_ID[lang]
         c["entities"][sid] = {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": "dev1"}
         attrs = {k: v for k, v in r["savings"].items() if k != "state"}
-        c["states"][sid] = {"entity_id": sid, "state": str(r["savings"]["state"]), "attributes": attrs}
+        value = r["savings"]["state"]
+        c["states"][sid] = {"entity_id": sid, "state": "unknown" if value is None else str(value), "attributes": attrs}
     return {**c, "resp": resp, "config": {"language": lang}}
 
 
@@ -224,8 +225,10 @@ process.stdout.write(JSON.stringify(out));
 
 def _sv_hass(attrs: dict[str, Any], dev: str = "dev1") -> dict[str, Any]:
     sid = "sensor.daikin_cycle_ml_savings"
-    return {"states": {sid: {"entity_id": sid, "state": "x", "attributes": attrs},
-                       "sensor.other_savings": {"entity_id": "sensor.other_savings", "state": "x", "attributes": {}}},
+    month = attrs["periods"]["month"]
+    state = str(month["saved_kwh"]) if month["shown"] else "unknown"
+    return {"states": {sid: {"entity_id": sid, "state": state, "attributes": attrs},
+                       "sensor.other_savings": {"entity_id": "sensor.other_savings", "state": "unknown", "attributes": {}}},
             "entities": {sid: {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": dev},
                          "sensor.other_savings": {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": "dev0"},
                          "sensor.hp": {"platform": "daikin_cycle_ml", "translation_key": "hp_specs", "device_id": dev}},
@@ -253,8 +256,12 @@ async def test_header_badge_only_when_measured(hass: HomeAssistant, monkeypatch:
     assert not season["periods"]["month"]["shown"] and season["periods"]["season"]["shown"]
     flat = json.loads(json.dumps(attrs))
     flat["periods"] = {"month": {**month, "shown": False}, "season": {**month, "shown": False}}
+    unavailable, unknown = _sv_hass(attrs), _sv_hass(attrs)
+    unavailable["states"]["sensor.daikin_cycle_ml_savings"]["state"] = "unavailable"
+    unknown["states"]["sensor.daikin_cycle_ml_savings"]["state"] = "unknown"
     out = await asyncio.to_thread(_badge, {"measured": _sv_hass(attrs), "worse": _sv_hass(worse),
                                           "season": _sv_hass(season), "flat": _sv_hass(flat),
+                                          "unavailable": unavailable, "unknown": unknown,
                                           "nodev": {**_sv_hass(attrs), "ids": {}}})
     pct = f"−{abs(month['saved_pct']):.0f} %"
     assert out["measured"]["sv"]["id"] == "sensor.daikin_cycle_ml_savings" and out["measured"]["sv"]["per"] == "month"
@@ -270,6 +277,7 @@ async def test_header_badge_only_when_measured(hass: HomeAssistant, monkeypatch:
     assert 'data-ds="sv"' not in out["measured"]["open"]                                  # hidden while Setup is open
     assert out["nodev"]["sv"] is None              # #699 merge: no device, two savings sensors: no guess
     assert out["none"] == [None, None]
+    assert all(out[k]["sv"] is None and 'data-ds="sv"' not in out[k]["bar"]["en"] for k in ("unavailable", "unknown"))
 
 
 async def test_daily_summary_today_line(hass: HomeAssistant) -> None:

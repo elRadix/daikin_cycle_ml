@@ -7,12 +7,22 @@
 from __future__ import annotations
 
 import datetime as _dt
+import time
+
+import pytest
 
 from custom_components.daikin_cycle_ml.storage.store import CycleStore
 
 
-def _today_noon_ts() -> float:
-    return _dt.datetime.combine(_dt.date.today(), _dt.time(12, 0)).timestamp()
+@pytest.fixture
+def noon(freezer) -> float:
+    """Use completed cycles on one local day, independent of CI start time."""
+    lt = time.localtime()
+    ts = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))
+    # The latest synthetic runtime cycle ends 21 minutes after noon. Pin
+    # the clock later than all rows; the production future-start guard stays.
+    freezer.move_to(_dt.datetime.fromtimestamp(ts + 7200, _dt.UTC))
+    return ts
 
 
 def _make_row(
@@ -62,8 +72,7 @@ def test_good_bad_match_cycles_today_after_runtime():
     assert s.get("good_cycles_today") + s.get("bad_cycles_today") == 5
 
 
-def test_hydrate_restores_cycles_total():
-    noon = _today_noon_ts()
+def test_hydrate_restores_cycles_total(noon):
     rows = [_make_row(start_ts=noon - i * 100) for i in range(5)]
     s = CycleStore()
     s.hydrate_from_rows(rows)
@@ -71,8 +80,7 @@ def test_hydrate_restores_cycles_total():
     assert s.count() == 5
 
 
-def test_hydrate_restores_per_mode_counters():
-    noon = _today_noon_ts()
+def test_hydrate_restores_per_mode_counters(noon):
     rows = [_make_row(start_ts=noon - i * 100, mode="heating") for i in range(3)] + [
         _make_row(start_ts=noon - 1000 - i * 100, mode="dhw") for i in range(2)
     ]
@@ -83,11 +91,11 @@ def test_hydrate_restores_per_mode_counters():
     assert s.get("cycles_cooling") == 0
 
 
-def test_prod_shape_never_occurs():
+def test_prod_shape_never_occurs(noon):
     """Exact v88 prod failure: hydrate(3 good) + 3 runtime bad."""
-    noon = _today_noon_ts()
     rows = [_make_row(start_ts=noon - i * 100, quality_score=80) for i in range(3)]
     s = CycleStore()
+    assert all(row["end_ts"] <= time.time() for row in rows)
     s.hydrate_from_rows(rows)
     assert s.get("cycles_today") == 3
     assert s.get("good_cycles_today") == 3
@@ -95,6 +103,7 @@ def test_prod_shape_never_occurs():
 
     for i in range(3):
         rec = _make_row(start_ts=noon + 1000 + i * 100, quality_score=30)
+        assert rec["end_ts"] <= time.time()
         s.add_cycle(rec)
         s.increment("bad_cycles_today")
 
