@@ -47,19 +47,22 @@ def _text(h: str) -> str:
     return _html.unescape(_raw_text(h))
 
 
-def _day(n: int) -> str:
-    return (dt.date.today() - dt.timedelta(days=n)).isoformat()
+def _day(today: dt.date, n: int) -> str:
+    return (today - dt.timedelta(days=n)).isoformat()
 
 
 async def _reports(tmp: Path) -> dict:
     """Responses of get_report and the last-month summary, from a DB with
     120 days of heating + hot water history (a colder second half)."""
+    # Capture the calendar date exactly once; a midnight during this async
+    # seed must not duplicate or skip a historical day.
+    today = dt.date.today()
     db = CycleDB(str(tmp / "card508.db"))
     await db.async_open()
     await db.async_initialize()
     try:
         for n in range(1, 121):
-            day = _day(n)
+            day = _day(today, n)
             t_out = 1.0 + (n % 30) * 0.3 if n <= 60 else 6.0 + (n % 30) * 0.2
             el = 12.0 - t_out * 0.6
             await db.async_set_model_state(f"energy_acc.{day}", {
@@ -85,7 +88,7 @@ async def _reports(tmp: Path) -> dict:
             await db.async_rollup_day(day)
             await db.async_insert_alert("short_cycling", "warning", "x",
                                         ts=time.mktime(time.strptime(day + " 09", "%Y-%m-%d %H")))
-        await rb.build_reports(db, today=_day(0), full=True)
+        await rb.build_reports(db, today=_day(today, 0), full=True)
         conn = db._require()
         months = await rq.available_keys(conn, "month")
         out = {
@@ -108,11 +111,40 @@ async def _reports(tmp: Path) -> dict:
 
 @pytest.fixture(scope="module")
 def reports(tmp_path_factory):
+    from freezegun import freeze_time
+
+    # A module-scoped fixture is set up before the function-scoped at_noon
+    # fixture. Pin the report builder and the coordinator summary to the same
+    # local calendar date, while allowing async storage and sleep to run.
+    noon = dt.datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
     loop = asyncio.new_event_loop()        # leaves the test loop of pytest-asyncio alone
     try:
-        return loop.run_until_complete(_reports(tmp_path_factory.mktemp("r508")))
+        with freeze_time(noon, tick=True):
+            return loop.run_until_complete(_reports(tmp_path_factory.mktemp("r508")))
     finally:
         loop.close()
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Brussels", "America/New_York", "Asia/Kolkata"])
+async def test_reports_history_keeps_one_reference_day_across_midnight(tmp_path, monkeypatch, zone):
+    """The module-scoped history setup may run while the host crosses midnight."""
+    import sqlite3
+    import sys
+    from contextlib import closing
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(zone)
+    before = dt.datetime(2026, 12, 27, 23, 59, tzinfo=tz)
+    after = before + dt.timedelta(minutes=2)
+    # The old seed took a fresh date for every iteration: iteration 1 at
+    # 23:59 and iteration 2 at 00:01 would insert the same cycle start.
+    dates = iter([before.date()])
+    reference = SimpleNamespace(today=lambda: next(dates, after.date()))
+    monkeypatch.setattr(sys.modules[__name__], "dt", SimpleNamespace(date=reference, timedelta=dt.timedelta))
+    await _reports(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "card508.db")) as conn:
+        count, distinct = conn.execute("SELECT COUNT(*), COUNT(DISTINCT start_ts) FROM cycles").fetchone()
+    assert count == distinct == 280  # two heating runs/day plus 40 DHW runs
 
 
 def _card_case(lang: str, summary: dict) -> dict:
