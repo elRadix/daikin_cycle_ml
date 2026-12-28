@@ -56,7 +56,7 @@ async def test_daily_summary_yesterday_is_home_assistant_yesterday(hass: HomeAss
         "same": case("UTC", dt.datetime.combine(day + dt.timedelta(days=1), dt.time(12, 0), utc)),
     })
     for name in ("ahead", "behind", "same"):
-        assert "Against your baseline: yesterday" in _text(out["cases"][name]["html"]["today"]), name
+        assert "Whole heat pump against your baseline: yesterday" in _text(out["cases"][name]["html"]["today"]), name
 
 
 ASK = r"""
