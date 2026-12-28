@@ -3622,6 +3622,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
                 **self._energy_observation_flags(now, snap, meter_state=captured_meter, source_state=state),
                 unpaired_point=point,
+                backup_w=self._last_buh_meter_w if self.buh_power_sensor else None,
+                cop_source=snap.cop_source,
             )
             await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
             self._tick_mark("accumulate")
@@ -5701,8 +5703,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         meter_observed: bool | None = None,
         thermal_observed: bool = False,
         unpaired_point: unpaired_energy.Endpoint | None = None,
+        backup_w: float | None = None,
+        cop_source: str | None = None,
     ) -> None:
         """Accumulate thermal + electrical kWh for one tick. Never raises.
+
+        ``backup_w``: the backup heater on its own meter, not in ``power_w``.
 
         R286: skip standby/idle/cooldown. Only count ticks where the compressor
         is running or the BUH is active, to prevent standby power (e.g. 21 W
@@ -5715,6 +5721,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         electrical = thermal = "unverified"
         active_heating = False
         rejected = False
+        heat_w = power_w
+        if backup_w and power_w is not None and power_w > 0.0:
+            power_w += backup_w
+            if cop_source != "cop_sensor":  # the computed COP divides by both meters
+                heat_w = power_w
         try:
             last = self._last_energy_tick_ts or now
             raw_dt = now - last
@@ -5787,7 +5798,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     self._energy_hwm[m]["el"] = max(self._energy_hwm[m]["el"], acc[m]["el"])
                 return
             kw_th, _src = _compute_thermal_power_live(
-                power_w=power_w,
+                power_w=heat_w,
                 cop=cop,
                 flow_lmin=_flow_from_attrs(attrs),
                 dt_k=_dt_from_attrs(attrs),
