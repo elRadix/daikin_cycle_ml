@@ -166,7 +166,8 @@ The button with the sliders at the top opens **Settings**.
 | The tab *Plan*, the graph per hour | **Today → Details → Hour by hour** |
 | *Planner health check* and the prices of today | **Today → Details → Data and sources** |
 | *Battery tonight* | **Today → Details → Hour by hour** |
-| The hot-water week, the best time and the tank target | **Hot water → Details** |
+| The hot-water week | **Hot water**, below the button **Extra hot water** |
+| The best time and the tank target | **Hot water → Details** |
 | *Room start/stop* | **Control → Room** |
 | *Smart hot water* | **Control → Hot water** |
 | *Cheap-hours preheat* and *Efficient Heating Timing* | **Control → Heating at the right hour** |
@@ -597,7 +598,7 @@ proposes to remove it. Onecta stays in charge: nothing changes until you save.
 
 **You need:** a tank and the Daikin Onecta integration with a tank schedule.
 
-Open **Hot water → Details → Your week**.
+Open **Hot water** and scroll to **Your week**, below the button **Extra hot water**.
 
 1. Compare the blue runs with the schedule in the Onecta app.
 2. Compare the purple blocks with when you really shower or do the dishes.
