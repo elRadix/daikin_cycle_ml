@@ -163,6 +163,25 @@ async def test_ledger_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     # denominated days or invent a new denomination.
     assert await store.fetch(conn, "2026-11-01", "2026-12-31") == rows
     assert again["controllers"]["automation.trim"]["total"]["cost_delta"] == trim["total"]["cost_delta"]
+    # #1885: after a change of the formula the old days are worked out once more, at their own price
+    old = [r for r in rows if r["day"] < "2026-12-01" and r["kwh_delta"] is not None]
+    assert old
+    gone = {**old[0], "controller": "automation.gone", "kwh_delta": 7.0}       # no longer reports: stays as it is
+    fuller = {**old[-1], "actions": 9, "kwh_delta": 8.0}                       # its actions are no longer kept: stays too
+    monkeypatch.setattr(cl, "RECOMPUTE_DAYS", 0)
+    await store.upsert(conn, [{**r, "kwh_delta": 99.0} for r in old[1:-1]]
+                       + [{**old[0], "kwh_delta": 99.0, "price": None, "currency": None, "cost_delta": None}, gone, fuller])
+    assert (await st.async_refresh(hass, c, now=_now()))["ledger"]["rows_written"] == 0
+    await c.db.async_set_model_state(cl.REVISION_KEY, {"revision": cl.REVISION - 1})
+    assert (await st.async_refresh(hass, c, now=_now()))["ledger"]["rows_written"] > 0
+    after = {(r["day"], r["controller"]): r for r in await store.fetch(conn, "2026-11-01", "2026-12-31")}
+    assert after.pop((gone["day"], gone["controller"]))["kwh_delta"] == 7.0
+    assert after[(fuller["day"], fuller["controller"])]["kwh_delta"] == 8.0
+    bare = after[(old[0]["day"], old[0]["controller"])]                         # had no price: gets the one known now
+    assert bare["kwh_delta"] == old[0]["kwh_delta"] and bare["price"] == 0.25
+    assert [r for r in rows if r not in (old[0], old[-1])] == [r for r in after.values() if r["day"] not in (old[0]["day"], old[-1]["day"])
+                                                               or r["controller"] != old[0]["controller"]]
+    await conn.execute("DELETE FROM control_savings WHERE controller = 'automation.gone'")
     diag = await st.diagnostics(c)
     assert diag["ledger"]["rows"] == len(rows)
 

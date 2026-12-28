@@ -431,7 +431,8 @@ hot-water part, a heating function the rest. Heating functions that ran on
 the same day share it equally. "What DCM saves" is the sum of the list; a year
 is the total since the baseline. The amount comes from the price of each day.
 When a day has no proven price it is kWh × the average price you paid in that
-period.
+period. The last 14 days are worked out again at every refresh; older days once,
+when an update changes the formula.
 
 ### 9.4 Limits
 

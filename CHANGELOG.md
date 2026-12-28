@@ -32,6 +32,8 @@ All notable changes to this project are documented here. The format is based on
   was the plain mean of the samples and could differ from the kWh next to it. Hybrids keep the mean without the boiler (#1881).
 - Card settings list only rules with a name and show no "default null"; Building says "19 % below" instead of "-19 % below"
   and leaves out an unknown solar gain (#1881).
+- Savings per function: days older than 14 days are worked out once more with the current formula, at their own price. They kept
+  the old figure without the heat that was not needed (#1885).
 - Planner, Today: a warning when the tank is almost empty, with the time of the next run (#1885).
 - Planner, Hot water: a clear text when "Extra hot water" can not be requested (#1885).
 

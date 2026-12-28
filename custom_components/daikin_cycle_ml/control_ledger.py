@@ -5,7 +5,8 @@ controller and finalised day in ``control_savings`` (``engine/
 control_savings.py``), its period totals on the ``savings`` sensor
 (attribute ``controllers``). Days of the last ``RECOMPUTE_DAYS`` are worked
 out again (their actions are still in the control store, which keeps the
-last 60 per controller); older days are only written when missing.
+last 60 per controller); older days are only written when missing, and
+once more after the formula changed (``REVISION``).
 
 Price: the import price of the energy auto-detect (#658): a fixed tariff
 as is, a price entity as the time-weighted mean of its recorded states over
@@ -28,6 +29,7 @@ from .engine import period_reports as pr
 from .storage import control_savings_store as store
 
 RECOMPUTE_DAYS = 14
+REVISION, REVISION_KEY = 2, "control_savings_revision"   # 2: less heat counts too (#1883); raise it when the formula changes
 PERIODS = ("week", "month", "season")
 
 
@@ -140,7 +142,8 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
         await coordinator.db.async_set_model_state(store.MIGRATION_MARKER, {"completed": True})
     have = await store.days(conn)
     recent = (dt.date.fromisoformat(today) - dt.timedelta(days=RECOMPUTE_DAYS)).isoformat()
-    todo = [d for d in final if d >= recent or d not in have] if controllers else []
+    again = bool(controllers) and await coordinator.db.async_get_model_state(REVISION_KEY) != {"revision": REVISION}
+    todo = [d for d in final if again or d >= recent or d not in have] if controllers else []
     from . import energy_statistics as es  # pylint: disable=import-outside-toplevel
     from .price_cost_tracker import _confirmed_fixed_currency, _fixed_evidence  # pylint: disable=import-outside-toplevel
     src = price_source(coordinator)
@@ -169,10 +172,20 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
                              t_out=de.t_out_of((modes.get(pr.ALL) or {}).get("data") or {}),
                              price=price, now=now, tz=tz):
             previous = prior.get((day, r["controller"])) or {}
+            if previous and day < recent:
+                # An old day keeps its price, and its row when the actions or the comparison are gone (#1885).
+                if r["kwh_delta"] is None or r["actions"] < previous["actions"]:
+                    continue
+                if (paid := previous.get("price")) is not None:
+                    rows.append({**r, "confidence": "low", "price": paid, "currency": previous.get("currency"),
+                                 "cost_delta": round(r["kwh_delta"] * paid, 3)})
+                    continue
             if previous.get("currency") and previous.get("currency") != proven:
                 continue
             rows.append({**r, "confidence": "low", "price": price, "currency": proven})
     await store.upsert(conn, rows)
+    if again:
+        await coordinator.db.async_set_model_state(REVISION_KEY, {"revision": REVISION})
     ledger = await store.fetch(conn, "0000-00-00", today)
     last = final[-1] if final else today
     out: dict[str, Any] = {}
