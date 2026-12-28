@@ -91,7 +91,9 @@ def test_day_block_and_aggregate() -> None:
     # the period rows carry it (#508 aggregate)
     period = pr.aggregate([{"day": "2026-12-01", "data": {"el_kwh": 12.0, "solar": b}, "checks": []},
                            {"day": "2026-12-02", "data": {"el_kwh": 10.0}, "checks": []}], n_days_in_period=2)
-    assert period["solar"] == {**ss.unknown(), "days": 1, "missing_days": 1}
+    assert period["solar"]["coverage_complete"] is False and period["solar"]["green_kwh"] == b["green_kwh"]   # #1869
+    assert period["solar"]["days"] == 1 and period["solar"]["missing_days"] == 1
+    assert ss.aggregate([ss.unknown()]) == {**ss.unknown(), "days": 0, "missing_days": 1}
     assert pr.aggregate([], n_days_in_period=1)["solar"] is None
 
 

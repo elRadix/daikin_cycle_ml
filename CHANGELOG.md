@@ -5,6 +5,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Reports, Solar tab: yesterday, the week or month that just ended and a date range show their solar at once; it used to appear when the day was final, two days later (#1869).
+- Reports, Solar tab: a period with missing meter readings shows the total of the known days and how many days that is ("Totals of 80 of 94 days"). One missing day used to hide a whole year (#1869).
+- `heat_cost_total` and `avoided_cost_total` count the days with a proven currency. One older day without that proof used to keep them unknown for good (#1869).
+- Reports: a finished report of the day the clocks go back gets its missing hour of run time, once, also in its week, month, season and year (#1869).
+- Reports, Compare: totals show no change when one of the two periods has too few days; averages such as the COP still do (#1869).
+
+### Tests
+
+- `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).
+
 ## [2.0.0-beta.18] - 2026-12-28
 
 - Planner health distinguishes local static room targets, valid older live reports, missing/invalid and mismatched data; an unchanged source is not presumed faulty or freshly measured. Existing control and live steady-demand evidence rules are unchanged (#1712).

@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.19] - Unreleased
+
+### Fixed
+
+- The Solar tab shows the known days of a period with missing meter readings, with how many days that is (#1869).
+
 ## [1.9.18] - Unreleased
 
 ### Fixed

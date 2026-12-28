@@ -203,6 +203,10 @@ def test_solar_tab_without_data() -> None:
     cases["dark"] = _case("en", r, dark, solar=False)
     partial = {**base, "data": {"solar": {"coverage_complete": False, "days": 1, "missing_days": 1}}}
     cases["partial"] = _case("en", r, partial, solar=False)
+    some = {"v": 2, "coverage_complete": False, "days": 80, "missing_days": 14, "green_pct": 20.0, "green_kwh": 200.0,
+            "hp_kwh": 1000.0, "solar_kwh": 900.0}
+    for lang in ("en", "nl", "fr", "it", "de", "pl"):       # #1869
+        cases[f"some_{lang}"] = {**_case("en", r, {**base, "data": {"solar": some}}, solar=False), "lang": lang}
     plan = {"plan": {"plan": {"ok": False, "reason": "no_storage", "rows": []}, "learning": {"skill": -0.2, "slots": 4}},
             "mode": "hp_first"}
     cases["raw"] = _case("en", {**r, "solar": {"state": "40", "attributes": plan}}, base)
@@ -216,6 +220,10 @@ def test_solar_tab_without_data() -> None:
     assert 'data-so="incomplete"' in out["cases"]["partial"]["solar"]
     assert 'data-so="share"' not in out["cases"]["partial"]["solar"]
     assert "some meter readings are missing" in _text(out["cases"]["partial"]["solar"])
+    assert "Totals of 80 of 94 days" in _text(out["cases"]["some_en"]["solar"])
+    for lang in ("en", "nl", "fr", "it", "de", "pl"):
+        html = out["cases"][f"some_{lang}"]["solar"]
+        assert 'data-so="share"' in html and "80" in html and "94" in html and "{n}" not in html, lang
     raw = _text(out["cases"]["raw"]["solar"])
     assert "is not known yet" in raw and "the raw forecast is closer so far" in raw and "Counted heat pump first" in raw
     good_t = _text(out["cases"]["good"]["solar"])
@@ -391,46 +399,11 @@ def _planner_chromium(base: dict[str, Any]) -> None:
     assert "Boost solaire 12:40–16:00" in out["planner_fr_dark"]["text"]
 
 
-def test_open_solar_report_and_forecast():
-    from types import SimpleNamespace
-    from zoneinfo import ZoneInfo
-    from freezegun import freeze_time
-    from custom_components.daikin_cycle_ml.services_reports import _live_solar
-
-    tz = ZoneInfo("Europe/Brussels")
-    day = "2026-12-18"
-    stamp = dt.datetime(2026, 12, 18, 10, 2, tzinfo=tz).timestamp()
-    missing = {"v": 2, "coverage_complete": False}
+def test_solar_forecast_texts():
     month = {"v": 2, "days": 18, "green_pct": 17.6, "hp_kwh": 300.49, "green_kwh": 52.759,
              "direct_kwh": 34.789, "battery_kwh": 17.97, "solar_kwh": 149.4}
-    today = {"v": 2, "hp_kwh": 5.01, "green_kwh": 0.038, "green_pct": 0.8}
-    live = {"ts": stamp, "month": month, "today": today, "days": [{"day": day, **today}]}
     base = {"found": True, "period_type": "month", "key": "2026-12", "mode": "all", "finalised": False,
-            "data": {"solar": missing}, "days": [{"day": day, "finalised": False}, {"day": "2026-12-17", "finalised": True}]}
-    with freeze_time("2026-12-18T10:08:54+01:00"):
-        for override in ({"month": missing}, {"month": {**month, "days": 17}}, {"ts": stamp - 86400}):
-            _live_solar(base, SimpleNamespace(solar={**live, **override}), tz)
-            assert base["data"]["solar"] == missing
-        coord = SimpleNamespace(solar=live)
-        for changes in ({"finalised": True}, {"mode": "heating"}, {"key": "2026-11"}):
-            _live_solar({**base, **changes}, coord, tz)
-            assert base["data"]["solar"] == missing
-        daily = {**base, "period_type": "day", "key": day, "data": {}, "days": []}
-        _live_solar(daily, coord, tz)
-        assert daily["data"]["solar"] == today
-        _live_solar(base, coord, tz)
-        _live_solar(base, coord, tz)
-        assert base["data"]["solar"] == month
-        assert base["days"][0]["solar"]["green_pct"] == 0.8
-        assert "solar" not in base["days"][1]
-        base["data"]["solar"] = missing
-        live["days"].append({**today, "day": "2026-12-17"})
-        _live_solar(base, coord, tz)
-        assert base["days"][1]["solar"]["green_kwh"] == today["green_kwh"]
-        base["data"]["solar"] = missing
-        base["days"][1]["solar"] = month
-        _live_solar(base, coord, tz)
-        assert base["days"][1]["solar"] == month
+            "data": {"solar": month}, "days": [{"day": "2026-12-18", "finalised": False}]}
     cases = {}
     for reason in ("no_spare", "battery_unverified", "no_forecast"):
         plan = {"plan": {"ok": False, "reason": reason, "rows": []}}

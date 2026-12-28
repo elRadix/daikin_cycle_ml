@@ -24,6 +24,7 @@ from .const import DOMAIN
 from .engine import period_reports as pr
 from .engine import solar_share
 from .storage import report_query as rq
+from .storage import reports as rp
 from .storage.report_query import HISTORY_DEFAULT
 from .storage.reports import report_zone
 
@@ -102,34 +103,37 @@ def _coordinator(hass: HomeAssistant, call: ServiceCall) -> Any:
     return _resolve_optional_coordinator(hass, call.data.get("entry_id"))
 
 
-def _live_solar(report: dict[str, Any], coord: Any, tz: dt.tzinfo | None) -> None:
-    """Fill an open all-mode report from the same entry's verified hourly totals."""
-    live = getattr(coord, "solar", None)
-    if not live or not tz or not report["found"] or report["finalised"] or report["mode"] != pr.ALL:
+async def _fill_solar(conn: Any, report: dict[str, Any], coord: Any, tz: dt.tzinfo | None) -> None:
+    """Total an all-mode report's solar again from its days. The last days are
+    stored without solar until they are final: those come from the tracker."""
+    if not report["found"] or report["mode"] != pr.ALL or solar_share.complete(report["data"].get("solar") or {}):
         return
-    if solar_share.complete(report["data"].get("solar") or {}):
-        return
-    kind = report["period_type"]
-    block = live.get("today" if kind == "day" else kind)
-    stamp = live.get("ts")
-    if not block or not solar_share.complete(block) or not stamp:
-        return
+    live = getattr(coord, "solar_pending", None) or {}
     now = dt.datetime.now(tz)
-    today = now.date()
-    start_month = pr.season_start_month(getattr(coord, "options", None))
-    if (not -1 <= now.timestamp() - stamp <= 7200 or dt.datetime.fromtimestamp(stamp, tz).date() != today
-            or pr.period_key(kind, today.isoformat(), start_month) != report["key"]):
+    stamp = live.get("ts")
+    fresh = (live["days"] if tz and stamp and -1 <= now.timestamp() - stamp <= 7200
+             and dt.datetime.fromtimestamp(stamp, tz).date() == now.date() else {})
+    if not fresh and not report["data"].get("solar"):
         return
-    first = pr.period_bounds(kind, report["key"], start_month)[0]
-    if kind != "day" and block.get("days") != (today - dt.date.fromisoformat(first)).days + 1:
+    rows = await rp.fetch_days(conn, report["first_day"], report["last_day"], pr.ALL)
+    blocks: dict[str, Any] = {}
+    for row in rows:
+        day, block = row["day"], row["data"].get("solar")
+        if not solar_share.complete(block or {}):
+            block = fresh.get(day) or block
+        if block:
+            blocks[day] = block if block.get("v") == solar_share.SOLAR_VERSION else solar_share.unknown()
+    if not blocks:
         return
-    report["data"]["solar"] = block
-    recent = {row["day"]: row for row in live.get("days", [])}
-    for day in report.get("days", []):
-        row = recent.get(day["day"])
-        if row and row.get("hp_kwh") is not None and row.get("green_kwh") is not None and (
-                not day["finalised"] or not solar_share.complete(day.get("solar") or {})):
-            day["solar"] = {**row, "v": solar_share.SOLAR_VERSION}
+    if report["period_type"] == "day":
+        report["data"]["solar"] = blocks[report["first_day"]]
+    else:
+        report["data"]["solar"] = solar_share.aggregate(
+            ({**block, "day": day} for day, block in blocks.items()),
+            expected_days=max(len(rows), report["data"].get("n_days_recorded") or 0))
+    for item in report.get("days", []):
+        if item["day"] in blocks:
+            item["solar"] = blocks[item["day"]]
 
 
 async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
@@ -142,11 +146,13 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         today = dt.datetime.now(tz).date().isoformat()
         if min(start, end) <= today <= max(start, end):
             await coord.async_refresh_reports_today()
-        return await rq.get_range_report(
+        report = await rq.get_range_report(
             _conn(coord), start=start, end=end, mode=call.data.get("mode", pr.ALL),
             against=call.data.get("compare", "previous"), include_days=call.data.get("include_days", False),
             scheme=coord.degree_day_scheme, tz=tz, today=today,
         )
+        await _fill_solar(_conn(coord), report, coord, tz)
+        return report
     await coord.async_refresh_reports_today()
     report = await rq.get_report(
         _conn(coord), today=dt.datetime.now(report_zone(hass)).date().isoformat(),
@@ -160,7 +166,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         season_start_month=pr.season_start_month(getattr(coord, "options", None)),
         tz=report_zone(hass),
     )
-    _live_solar(report, coord, report_zone(hass))
+    await _fill_solar(_conn(coord), report, coord, report_zone(hass))
     return report
 
 

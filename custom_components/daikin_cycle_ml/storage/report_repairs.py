@@ -1,6 +1,7 @@
 """One-time, narrowly scoped corrections to retained reports (#700)."""
 from __future__ import annotations
 
+import datetime as dt
 import json
 from bisect import bisect_left, bisect_right
 from typing import Any
@@ -9,6 +10,7 @@ from ..engine import day_expect as de
 from ..engine import period_reports as pr
 from . import reports as store
 
+CLOCK_DAYS_KEY = "clock_days_v1"
 COOLING_FORECAST_REPAIR_KEY = "cooling_forecast_repaired"
 _FORECAST_INPUTS = (
     "el_kwh", "el_judged_kwh", "forecast_el_kwh", "forecast_judged_kwh",
@@ -80,3 +82,31 @@ async def repair_cooling_forecast_scores(conn: Any, before_day: str) -> None:
             raise
         finally:
             await conn.execute("RELEASE cooling_forecast_repair")
+
+
+async def sync_clock_days(conn: Any, tz: dt.tzinfo | None) -> list[str]:
+    """The run time of finished clock-change days as ``clock_days`` counted it
+    again (25 or 23 hours); returns the days whose report changed."""
+    changed = []
+    for day in sorted({r["day"] for r in await store.fetch_days(conn, "0000-00-00", "9999-99-99", pr.ALL)}):
+        if store.day_length_s(day, tz) == 86400:
+            continue
+        async with conn.execute("SELECT mode, total_duration_s FROM daily_summary WHERE day = ?", (day,)) as cur:
+            counted = {str(r[0]): int(r[1] or 0) for r in await cur.fetchall()}
+        rows = {r["mode"]: r["data"] for r in await store.fetch_days(conn, day, day)}
+        delta = 0
+        for mode, data in rows.items():
+            if mode != pr.ALL and counted.get(mode, 0) > 0:
+                delta += counted[mode] - int(data["runtime_s"])
+                data["runtime_s"] = counted[mode]
+        if not delta:
+            continue
+        whole = rows[pr.ALL]
+        whole["runtime_s"] = int(whole["runtime_s"]) + delta
+        whole["duty_pct"] = round(100.0 * whole["runtime_s"] / store.day_length_s(day, tz), 1)
+        for data in rows.values():
+            if data.get("runs"):
+                data["run_mean_min"] = round(data["runtime_s"] / 60.0 / data["runs"], 1)
+        await store.set_day_data(conn, [(day, mode, data) for mode, data in rows.items()])
+        changed.append(day)
+    return changed

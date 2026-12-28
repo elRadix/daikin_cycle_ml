@@ -119,15 +119,16 @@ def complete(block: Mapping[str, Any]) -> bool:
 
 
 def aggregate(blocks: Iterable[Mapping[str, Any]], *, expected_days: int = 0) -> dict[str, Any] | None:
-    """A period from its day blocks; None without any."""
+    """A period from its day blocks; None without any. With days missing it
+    holds the totals of the known days and says so (``coverage_complete``)."""
     recognized = [b for b in blocks if isinstance(b, Mapping) and b.get("v") in (1, SOLAR_VERSION)]
     if not recognized:
         return None
     blocks = [b for b in recognized if complete(b)]
     missing = max(len(recognized), expected_days) - len(blocks)
-    if missing:
-        return {**unknown(), "days": len(blocks), "missing_days": missing}
-    out: dict[str, Any] = {"v": SOLAR_VERSION}
+    out: dict[str, Any] = {**unknown(), "missing_days": missing} if missing else {"v": SOLAR_VERSION}
+    if not blocks:
+        return {**out, "days": 0}
     for k in SUMS:
         vals = [v for b in blocks if (v := _num(b.get(k))) is not None]
         out[k] = round(sum(vals), 2 if k == "value" else 3) if vals else None

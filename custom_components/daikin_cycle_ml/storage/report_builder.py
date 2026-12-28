@@ -278,6 +278,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     # periods and expectations follow, frozen ones included)
     rechecked = [] if full else await recheck_stored_days(conn, state)
     periods.update(p for day in rechecked for p in pr.periods_of_day(day, season_start_month))
+    clock_days = await repairs.sync_clock_days(conn, tz) if not full and not state.get(repairs.CLOCK_DAYS_KEY) else []
+    periods.update(p for day in clock_days for p in pr.periods_of_day(day, season_start_month))
     # #547: expected against actual for the days just built; once for the
     # whole history when the expect block is new or changed
     expect_backfill = state.get("expect_v") != de.EXPECT_VERSION or bool(rechecked)
@@ -293,7 +295,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     period_rows: list[store.PeriodRow] = []
     for ptype, key in sorted(periods):
         period_rows += await _period_rows(conn, ptype, key, today, final_limit, season_start_month)
-    await store.upsert_periods(conn, period_rows, force=expect_backfill)
+    await store.upsert_periods(conn, period_rows, force=expect_backfill or bool(clock_days))
     await conn.commit()
     if refresh_seasons:
         periods.update(await _refresh_seasons(conn, today, final_limit, season_start_month))
@@ -308,7 +310,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
            "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION,
            "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month,
            "season_modes_v": SEASON_MODE_KEYS_VERSION, repairs.COOLING_FORECAST_REPAIR_KEY: True,
-           RUNTIME_WEATHER_REPAIR_KEY: True, RUNTIME_EVENTS_REPAIR_KEY: True}
+           RUNTIME_WEATHER_REPAIR_KEY: True, RUNTIME_EVENTS_REPAIR_KEY: True, repairs.CLOCK_DAYS_KEY: True}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
 

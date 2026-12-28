@@ -319,6 +319,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         y = (today - dt.timedelta(days=1)).isoformat()
         pending = [(today - dt.timedelta(days=i)).isoformat() for i in reversed(range(rb.FINALISE_AFTER_DAYS + 1))]
         live = await blocks_for(hass, coordinator, pending, tz, end=now)
+        coordinator.solar_pending = {"ts": now, "days": live}    # for the reports: these days are not stored yet
         blk = live[t]
         first = min(pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)[0] for p in ("season", "year"))
         rows = await rp.fetch_days(coordinator.db._require(), first, t, pr.ALL)  # pylint: disable=protected-access
@@ -337,7 +338,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         out["days"] = [{"day": d, **{k: v.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value",
                                                               "currency", "currency_status")}}
                        for d, v in sorted(stored.items())[-RECENT_DAYS:]]
-        out["state"] = (out["month"] or {}).get("green_pct")
+        out["state"] = out["month"].get("green_pct") if ss.complete(out["month"] or {}) else None
         if not _has_boost(coordinator):        # #641 PR 5: advice without the blueprint
             yb = stored.get(y) or live[y]
             out["missed"] = ss.missed({**yb, "day": y} if yb else None, cap_kwh=_cap_kwh(coordinator))
