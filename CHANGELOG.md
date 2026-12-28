@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- EMHASS wizard: one question, "Who makes the plan?". With EMHASS, DCM turns on every option that fits your EMHASS
+  configuration. With DCM, EMHASS only shows its plan. "My own choice" keeps the separate options (#1893).
+- EMHASS, fewer starts: DCM gives EMHASS a small cost per start, so it plans longer runs. Your own limits in EMHASS stay (#1893).
+- EMHASS, room heating: Room start/stop follows planned rests and heating between its own limits. Frost limit, cold room,
+  shortest run and shortest rest go first (#1893).
+- EMHASS, hot water: Smart hot water moves the run to the hour EMHASS planned, when that leaves enough hot water (#1893).
+
+### Removed
+
+- Planner, Control: the list of blueprint versions, updates and previews. Built-in functions have none of these; only the
+  automations you linked yourself stay (#1893).
+
 ### Fixed
 
 - Reports, Solar tab: yesterday, the week or month that just ended and a date range show their solar at once; it used to appear when the day was final, two days later (#1869).
@@ -42,6 +56,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1893_emhass_follow.py`: fewer starts, room heating, hot-water hour and the one question of the wizard.
 - `tests/test_1877_reports_fair.py`: verdict on long and short runs, solar currency from the cost ledger (#1877).
 - `tests/test_1869_report_health.py`: solar of open and incomplete periods, cost totals from proven days, the 25-hour day and comparisons with an incomplete period (#1869).
 - `tests/test_1871_backup_meter_energy.py`: real ticks with two power meters (#1871).

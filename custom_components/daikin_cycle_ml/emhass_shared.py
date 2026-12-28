@@ -16,6 +16,7 @@ from .engine.emhass_plan_compare import _finite
 CONFIG = "/get-config"
 GUARD = "emhass_trim_revision"
 ACTIONS = ("dayahead-optim", "naive-mpc-optim")
+START_COST_S = 180      # one start costs as much as 3 minutes at full power
 Json = dict[str, Any]
 
 
@@ -79,7 +80,7 @@ def next_house(matches: list[tuple[int, Json]]) -> tuple[int, Json]:
 
 
 def overlay(graph: Json, mapping: Json, learned: Json) -> tuple[Json, Json]:
-    """Only numeric model fields. Never change bounds, dispatch, demand or forecasts."""
+    """Only numeric model fields. Never change bounds, demand or forecasts."""
     result = deepcopy(graph)
     diff: Json = {}
     groups = [
@@ -112,7 +113,28 @@ def overlay(graph: Json, mapping: Json, learned: Json) -> tuple[Json, Json]:
                 raise ValueError("unsupported model expression")
             diff[role + "." + key] = [before, value]
             dest[key] = value
+    if mapping.get("fewer_starts"):
+        (source,) = [s for s in result["sources"] if s["id"] == mapping["source"]]
+        for key, value in start_cost(source, mapping, learned).items():
+            diff["source." + key] = [None, value]
+            source[key] = value
     return result, diff
+
+
+def start_cost(source: Json, mapping: Json, learned: Json) -> Json:
+    """A small cost per start (#1893). Limits the user chose in EMHASS stay as they are.
+
+    EMHASS multiplies the penalty by nominal power, price and step length: every step length costs the same.
+    A modulating pump also needs its lowest power, because EMHASS cannot count starts without it."""
+    if any(source.get(key) is not None for key in ("startup_penalty", "max_startups")):
+        return {}
+    added: Json = {}
+    if source.get("treat_as_semi_cont") is False and not source.get("min_power"):
+        low = learned["heat_pump"].get("observed_input_low_w")
+        if not _finite(low) or not 0 < low < source["nominal_power"]:
+            return {}
+        added["min_power"] = low
+    return {**added, "startup_penalty": START_COST_S / mapping["step_seconds"]}
 
 
 def runtime(config: Json, shared: Json, learned: Json, payload: Json) -> Json:

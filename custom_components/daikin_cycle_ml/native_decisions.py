@@ -7,7 +7,7 @@ from typing import Any
 
 from .engine.native_advice_words import advised
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.native_heat_plan import Frame, _fresh, curve_difference, stop_review
+from .engine.native_heat_plan import Frame, _fresh, curve_difference, room_target, stop_review
 from .engine.native_trim_advice import room_target as trim_target
 from .engine.room_night import lowered
 from .engine.trim_advice_cooldown import Advice, wait_until
@@ -315,4 +315,7 @@ def room_stop(frame: Frame, items: tuple[FeatureCopy, ...], auto: dict[str, Any]
     found = stop_review(frame, room) if room else None
     if found and not (frame.running is True and auto.get("mode") == "heating"):
         found["wait"] = None            # nothing to stop now
+    if room and found and frame.planned:
+        # #1893: the card says that EMHASS sets the time
+        found.update(planned=frame.planned, target_c=room_target(frame, room))
     return found

@@ -1019,9 +1019,12 @@
           "heating_only_meter": "Deze meter meet alleen ruimteverwarming",
           "baseline": "Onafhankelijke referentiesensor (optioneel)",
           "witness": "Sensor voor uitvoering en comfort (optioneel)",
+          "planner": "Wie maakt het plan?",
           "mode": "Modus",
           "dhw": "Warm water meenemen",
           "nco": "Lokale regeling beperken",
+          "follow_room": "Het plan volgen voor de kamers",
+          "fewer_starts": "Minder starts",
           "closed_loop": "EMHASS volgen met NCO-terugkoppeling",
           "proactive": "Voorverwarmen binnen de comfortband",
           "execute_dhw": "Warm water volgens EMHASS",
@@ -1037,9 +1040,12 @@
           "heating_only_meter": "Schakel dit alleen in als de meter warm water en ander verbruik buiten ruimteverwarming uitsluit. Laat uit voor een meter van de hele warmtepomp.",
           "baseline": "Enkel voor geverifieerde besparingen. Kies de onafhankelijke voorspelling van vóór het interval of laat beide studievelden leeg.",
           "witness": "Combineer met de referentie om achteraf de uitvoering, het comfort en het tarief te controleren.",
+          "planner": "DCM: EMHASS toont alleen zijn plan. EMHASS: de warmtepomp volgt het plan van EMHASS en DCM kiest de juiste opties. Eigen keuze: stel elke optie zelf in. Je zet elke regeling nog zelf aan in de Planner-kaart.",
           "mode": "Monitor leest plannen. Enrich werkt een warmtemodel bij. Append voegt een ontbrekende pomp toe voor één aanvraag. Thermal battery gebruikt een genummerde last. Koppel de planning eenmalig behalve bij Monitor.",
           "dhw": "Alleen voor één bevestigd sanitair warmwatervat in Enrich.",
           "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd.",
+          "follow_room": "Kamer start/stop mag bij geplande rust eerder stoppen en bij geplande warmte eerder weer starten. Kamergrenzen, vorstgrens en de kortste beurt en rust gaan voor. Vereist Onecta of P1/P2.",
+          "fewer_starts": "Geeft EMHASS een kleine kost per start, zodat het langere beurten plant. Een grens die je in EMHASS instelde, blijft staan. Niet voor Thermal battery.",
           "closed_loop": "Schakel ook Lokale regeling beperken in. Vraag alleen 1 K bijsturing als vermogen en kamercomfort overeenkomen. Ask vereist toestemming. Act kan automatisch herstellen.",
           "proactive": "Vereist NCO-terugkoppeling. Sta 1 K bijsturing toe onder de gewenste kamertemperatuur als de voorspelling ruimte laat.",
           "execute_dhw": "Vereist verrijking, warm water en beperking van de lokale regeling. Gebruik Extra met ESPAltherma v2, P1/P2 of Onecta. P1/P2 en Onecta vereisen een geverifieerde boostlimiet.",
@@ -2480,6 +2486,13 @@
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"
+      }
+    },
+    "emhass_planner": {
+      "options": {
+        "dcm": "DCM",
+        "emhass": "EMHASS",
+        "custom": "Eigen keuze"
       }
     }
   },

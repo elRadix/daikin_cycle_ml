@@ -63,6 +63,7 @@ def _mapping(cfg: dict[str, Any]) -> dict[str, Any]:
     return cfg
 
 
+CONTROLS = ("proactive", "execute_dhw", "follow_room", "fewer_starts")
 CONNECTION = vol.All(
     vol.Schema(
         {
@@ -596,9 +597,8 @@ class Bridge:
                 "sync_enabled": self.cfg["sync"],
                 **totals,
             }
-            if mapping.get("execute_dhw") or mapping.get("proactive"):
-                report["control"] = {"proactive": bool(mapping.get("proactive")),
-                                     "execute_dhw": bool(mapping.get("execute_dhw"))}
+            if any(mapping.get(key) for key in CONTROLS):
+                report["control"] = {key: bool(mapping.get(key)) for key in CONTROLS}
             if info.get("power"):
                 self.feedback.observe(self.hass, self.cfg, report, time.time())
             return report

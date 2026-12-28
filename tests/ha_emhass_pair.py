@@ -111,9 +111,12 @@ async def verify(hass):
             token=token,
             meter="sensor.test_hp",
             dedicated_meter_confirmed=True,
+            planner="custom",
             mode="enrich",
             dhw=True,
             nco=True,
+            follow_room=True,
+            fewer_starts=True,
             closed_loop=True,
             proactive=True,
             execute_dhw=True,
@@ -132,12 +135,16 @@ async def verify(hass):
     model = {
         "house": {"thermal_mass": 6.0, "loss_coefficient": 0.16, "start_temperature": 21.3},
         "tank": {"volume": 0.20, "start_temperature": 48, "thermal_loss": 0.0},
-        "heat_pump": {"carnot_efficiency": 0.4},
+        "heat_pump": {"carnot_efficiency": 0.4, "observed_input_low_w": 450},
     }
     with patch.object(ui, "model", AsyncMock(return_value=model)):
         if os.getenv("EMHASS_PLAIN"):
             await verify_plain(hass, flow, inputs, entry, model, before)
             return
+        # #1893: one answer, and DCM turns on what fits this server.
+        auto, _ = await ui.review(hass, entry, inputs | dict(planner="emhass", mode="monitor"))
+        assert auto["shared"]["mode"] == "enrich" and auto["shared"]["power"] == "sensor.test_watts"
+        assert all(auto["shared"]["mapping"].get(k) for k in ("follow_room", "fewer_starts", "execute_dhw"))
         review = await flow.async_step_emhass_existing(inputs)
         assert review["step_id"] == "emhass_review", review.get("errors")
         entry.options = (await flow.async_step_emhass_review({}))["data"]
@@ -187,6 +194,9 @@ async def verify(hass):
             )
             assert out["payload"]["heat_topology"]["storage"][1]["volume"] == 0.20
             assert "loss_coefficient" not in out["payload"]["heat_topology"]["storage"][0]
+            source = out["payload"]["heat_topology"]["sources"][0]
+            assert source["min_power"] == 450 and source["startup_penalty"] == 0.1
+            await fewer_starts(hass, cfg, out["payload"])
 
         # The test owner, never DCM, starts the scheduled optimization.
         await api.request(hass, cfg, api.SOLVE, out["payload"])
@@ -210,7 +220,8 @@ async def verify(hass):
         assert loop.demand(tick, at, 0 if target else 500, at).step == (1 if target else -1)
         assert loop.demand(tick, at, target, at) == loop.WAIT
         assert loop.demand(tick, at + 121, 500, at + 121) == loop.WAIT
-        assert report["control"] == dict(proactive=True, execute_dhw=True)
+        assert report["control"] == dict.fromkeys(api.CONTROLS, True)
+        follow(entry, bridge, report)
         assert any(s["tank_watts"] > 0 and not s["heating_watts"] for s in report["plan"])
         assert any(
             s.get("room_peak_c", 99) <= 21.2 and s["heating_watts"] > 150 and s["tank_watts"] == 0
@@ -260,6 +271,44 @@ async def verify(hass):
         )
 
 
+async def fewer_starts(hass, cfg, payload):
+    """The same day with a price that changes every half hour, without and with a cost per start."""
+    from copy import deepcopy
+
+    prices = [0.30, 0.24, 0.31, 0.22, 0.29, 0.25, 0.33, 0.21] * 6
+    plain = deepcopy(payload) | dict(load_cost_forecast=prices, pv_power_forecast=[0.0] * 48)
+    costly = deepcopy(plain)
+    del plain["heat_topology"]["sources"][0]["startup_penalty"]
+    seen = []
+    for body in (plain, costly):
+        plan = (await api.request(hass, cfg, "/api/v1/dry-run/dayahead-optim", body))["plan"]
+        on = [row["P_deferrable2"] >= loop.IDLE_W for row in plan]
+        seen.append(sum(b and not a for a, b in zip([False] + on, on)))
+    print("TEST: room heating starts without and with a cost per start:", *seen, flush=True)
+    assert seen[1] < seen[0]
+
+
+def follow(entry, bridge, report):
+    """What Room start/stop and Smart hot water read from this solve, at its own times."""
+    coordinator = SimpleNamespace(entry=entry, emhass_active_bridge=bridge)
+    seen = set()
+    for slot in report["plan"]:
+        at = slot["start_utc"] + 1
+        if at < report["generated"]:
+            continue
+        coordinator.emhass_report = report | dict(as_of=at)
+        want = "heat" if slot["heating_watts"] >= loop.IDLE_W else "rest"
+        found = loop.room_plan(coordinator, at, 1500, 1500)
+        assert found == want, (found, want)
+        seen.add(found)
+    now = report["as_of"]
+    coordinator.emhass_report = report
+    start = loop.tank_start(coordinator, now, now - 1800, now + 86400)      # it may heat the tank right away
+    print("TEST: planned for the rooms:", sorted(seen), "| tank at", start, flush=True)
+    assert "heat" in seen
+    assert any(s["start_utc"] == start and s["tank_watts"] > 0 for s in report["plan"])
+
+
 async def verify_plain(hass, flow, inputs, entry, model, before):
     from copy import deepcopy
 
@@ -292,7 +341,7 @@ async def verify_plain(hass, flow, inputs, entry, model, before):
     for mode in ("append", "legacy"):
         data = inputs | dict(mode=mode, dhw=False, execute_dhw=False, proactive=False)
         if mode == "legacy":
-            data["legacy_index"] = 1
+            data.update(legacy_index=1, fewer_starts=False)
         review = await flow.async_step_emhass_existing(data)
         assert review["step_id"] == "emhass_review", review.get("errors")
         entry.options = (await flow.async_step_emhass_review({}))["data"]

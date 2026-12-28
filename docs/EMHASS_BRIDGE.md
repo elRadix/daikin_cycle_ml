@@ -93,7 +93,22 @@ Choose **Existing installation · one heat pump** for the first four modes.
 The next two steps apply to the first menu option. For the other form,
 skip to [manual setup](#manual-connection-or-dedicated-optimizer).
 
-### 4. Choose the mode and optional fields
+### 4. Choose who makes the plan
+
+| Who makes the plan? | What happens |
+|---|---|
+| **DCM** | DCM reads the EMHASS plan and compares it with your meter. Nothing else changes. Start here. |
+| **EMHASS** | The heat pump follows the EMHASS plan. DCM reads your saved EMHASS configuration and turns on every option that fits: learned house and tank values, fewer starts, room heating, hot water and power feedback. Connect your schedule once and turn on the functions in **Planner → Control**. |
+| **My own choice** | You set each option below yourself. |
+
+Before you choose **EMHASS**, [verify a scheduled result](#check-the-result-before-enabling-native-restrictions)
+and check [who controls the pump](CONTROL.md). The review page shows what DCM chose.
+Hot water is included when EMHASS has exactly one tank on this heat pump. Power feedback is
+on when the device of your energy meter has exactly one power sensor. Preheating stays off.
+
+If the plan is missing, old or does not match, Room start/stop and the moved hot-water run use DCM's own rules again.
+
+### Your own choice of mode and optional fields
 
 For a first **Monitor** connection, confirm the meter and its scope above.
 Leave the load number empty and the optional control switches off. DCM checks each pump flow against a unique set of minimum
@@ -120,6 +135,8 @@ and checked [who controls the pump](CONTROL.md).
 | **Follow EMHASS with NCO feedback** | Optional. Requires the restriction above and a live power sensor. [Check requirements and behavior](#optional-closed-loop-heating). |
 | **Preheat inside the comfort band** | Off by default. Requires NCO feedback and a matched temperature forecast. Allows a 1 K trim below your room target. |
 | **Follow EMHASS hot water slots** | Off by default. Requires Enrich, Include hot water and Restrict native control. Use a [qualified Extra profile](#heat-the-tank-during-an-emhass-interval) for P1/P2, Onecta or ESPAltherma v2. |
+| **Follow the plan for room heating** | Off by default. Requires Restrict native control and Room start/stop on Automatic or Ask. [How it works](#room-heating-follows-the-plan). |
+| **Fewer starts** | Off by default. Enrich and Append only. [How it works](#fewer-starts). |
 | **Dedicated heat pump power** | Select the measured W or kW sensor from the same device as the energy meter. Leave empty when feedback is off. |
 
 ### 5. Review and save
@@ -271,6 +288,34 @@ or solve replaces the request, or the evidence disappears. Native ownership,
 independent actuator feedback and return checks still apply. If the device
 cannot be verified, inspect it locally. A missing signal does not guarantee
 a completed return. **Ask** still needs separate approval to return.
+
+#### Room heating follows the plan
+
+Room start/stop needs Onecta or P1/P2. Its own limits always go first. Between them EMHASS sets the time:
+
+| EMHASS plans | Room start/stop |
+|---|---|
+| A rest at least as long as your shortest rest | May stop heating as soon as the room is above its target. Without a plan it waits for the target plus the margin. |
+| Heating at least as long as your shortest run | May end its own stop as soon as the room is below its target. Without a plan it waits for the target minus the margin. |
+| A shorter block, or no matching plan | Uses its own rules. |
+
+The frost limit, a cold room, the shortest run, the shortest rest and what DCM learned about your home still count.
+DCM never starts heating that it did not stop itself, and it cannot set the power of the compressor.
+
+#### Fewer starts
+
+EMHASS can plan a short run in every cheap half hour. With **Fewer starts** DCM adds a small cost per start to the request
+(`startup_penalty`): as much as 3 minutes at full power. A modulating heat pump also gets its lowest measured power
+(`min_power`), because EMHASS cannot count starts without it. A `startup_penalty` or `max_startups` you set yourself stays.
+
+In a test with a real EMHASS server and a price that changed every half hour, 24 hours at 12 °C outdoors went from
+12 to 7 starts. The planned electricity cost rose by about 5 %. Your result depends on your home and prices.
+
+#### Hot water at the planned hour
+
+With **Follow EMHASS hot water slots** and Smart hot water on **Move**, DCM moves the Daikin hot-water run to the hour
+with the most planned tank heating of that day. It keeps its own checks: the hour must fit the Daikin schedule, leave
+enough time to change it and not come after hot water you probably need. If the hour does not pass, DCM compares the hours itself.
 
 #### Preheat before the room gets cold
 
@@ -711,6 +756,7 @@ home-specific model, entity identifiers, tariffs and credentials private.
 
 Open **Instellingen → Apparaten en diensten → Daikin Cycle ML → Configureren → EMHASS**. Kies **Bestaande installatie · één warmtepomp**. Controleer het HTTPS-adres en gebruik het EMHASS-token en een aparte elektriciteitsmeter voor de warmtepomp in Wh of kWh.
 
+- **Wie maakt het plan?** Met **DCM** toont EMHASS alleen zijn plan. Met **EMHASS** volgt de warmtepomp dat plan en kiest DCM de juiste opties. Met **Eigen keuze** stel je de onderstaande opties zelf in. Je zet elke regeling nog zelf aan in de Planner-kaart.
 - **Monitor** leest het bestaande plan zonder YAML. Laat de schakelaars uit. Controleer **Planner & Control → EMHASS** na de volgende optimalisatie.
 - **Enrich** gebruikt geleerde waarden voor een bestaand warmtemodel. **Append** voegt een ontbrekende pomp toe aan één aanvraag met stappen van 30 minuten. **Thermal battery** past alleen het rendement aan van de opgegeven last. Het eerste lastnummer is 0.
 - Koppel voor deze laatste drie modi [eenmalig de bestaande automatisering](#connect-your-existing-schedule). De wizard past die niet zelf aan. Met `rollback: true` gebruikt de volgende aanvraag opnieuw de oorspronkelijke gegevens.

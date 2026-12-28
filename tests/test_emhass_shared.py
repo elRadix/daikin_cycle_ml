@@ -43,7 +43,7 @@ MODEL = {
     "tank": {"volume": 0.2, "thermal_loss": 0.04, "start_temperature": 49},
 }
 DATA = {k: CFG[k] for k in ("origin", "meter", "token", "dedicated_meter_confirmed")} | dict(
-    mode="enrich", dhw=True, nco=True
+    planner="custom", mode="enrich", dhw=True, nco=True
 )
 
 

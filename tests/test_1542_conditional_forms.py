@@ -123,10 +123,12 @@ async def test_emhass_conditional_metadata(hass, monkeypatch):
     entry = MockConfigEntry(domain=DOMAIN, data={"source_sensor": "sensor.a", "model": "epra12eav3"})
     entry.add_to_hass(hass)
     fields = {m.schema: m for m in em.shared_form(hass, entry, {}).schema}
-    assert fields["legacy_index"].visible == {"field": "mode", "value": "legacy"}
-    assert fields["dhw"].visible == {"field": "mode", "value": "enrich"}
-    assert fields["power"].visible == {"field": "closed_loop", "value": True}
-    assert fields["execute_dhw"].visible == [{"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]
+    own = {"field": "planner", "value": "custom"}      # #1893: one question first
+    assert fields["mode"].visible == own
+    assert fields["legacy_index"].visible == [own, {"field": "mode", "value": "legacy"}]
+    assert fields["dhw"].visible == [own, {"field": "mode", "value": "enrich"}]
+    assert fields["power"].visible == [own, {"field": "closed_loop", "value": True}]
+    assert fields["execute_dhw"].visible == [own, {"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]
     # YAML/direct submissions are independently checked even when an editor hides them.
     with pytest.raises(ValueError, match="requires"):
         await em.review(hass, entry, {"mode": "monitor", "dhw": True})

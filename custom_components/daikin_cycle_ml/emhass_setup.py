@@ -7,6 +7,7 @@ import json
 import sqlite3
 import time
 from collections.abc import Mapping
+from copy import deepcopy
 from typing import Any, cast
 from uuid import uuid4
 
@@ -30,6 +31,9 @@ from .emhass_history import history_store
 from .engine.emhass_plan_packet import _utc_epoch, plan_slots, supported
 
 LINK = "emhass_link"
+PLANNERS = ("dcm", "emhass", "custom")
+OWN = {"field": "planner", "value": "custom"}
+CHOICES = ("mode", "legacy_index", "profile", "dhw", "nco", "follow_room", "fewer_starts", "closed_loop", "proactive", "execute_dhw", "power")
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
 
 
@@ -161,6 +165,7 @@ async def save(
     options.pop(shared.GUARD, None)
     options.pop(loop.LOOP, None)
     options.pop(loop.DHW, None)
+    options.pop(loop.ROOM, None)
     vault = store(hass, entry.entry_id)
     if cfg is None:
         coordinator: Any = getattr(entry, "runtime_data", None)
@@ -181,6 +186,8 @@ async def save(
             options[shared.GUARD] = cfg["revision"]
             if cfg["shared"]["mapping"].get("execute_dhw"):
                 options[loop.DHW] = cfg["revision"]
+            if cfg["shared"]["mapping"].get("follow_room"):
+                options[loop.ROOM] = cfg["revision"]
             if power := cfg["shared"].get("power"):
                 if loop.reading(hass, cfg["meter"], power, time.time())[0] != cfg["shared"]["binding"]:
                     raise ValueError("power channel changed")
@@ -220,7 +227,10 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
     return vol.Schema(
         {
             **schema,
-            vol.Required("mode", default="monitor"): vol.In(
+            vol.Required("planner", default=current.get("planner", "dcm")): sel.SelectSelector(
+                sel.SelectSelectorConfig(options=list(PLANNERS), translation_key="emhass_planner")
+            ),
+            conditional_field("mode", default="monitor", visible=OWN): vol.In(
                 {
                     "monitor": "Monitor",
                     "enrich": "Enrich",
@@ -228,14 +238,16 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
                     "legacy": "Thermal battery",
                 }
             ),
-            conditional_field("legacy_index", visible={"field": "mode", "value": "legacy"}): vol.All(vol.Coerce(int), vol.Range(min=0, max=1023)),
-            conditional_field("profile", default=False, visible={"field": "dhw", "value": True}): bool,
-            conditional_field("dhw", default=False, visible={"field": "mode", "value": "enrich"}): bool,
-            conditional_field("nco", default=False, visible={"field": "mode", "operator": "not_eq", "value": "monitor"}): bool,
-            conditional_field("closed_loop", default=False, visible={"field": "nco", "value": True}): bool,
-            conditional_field("proactive", default=False, visible={"field": "closed_loop", "value": True}): bool,
-            conditional_field("execute_dhw", default=False, visible=[{"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]): bool,
-            conditional_field("power", visible={"field": "closed_loop", "value": True}): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
+            conditional_field("legacy_index", visible=[OWN, {"field": "mode", "value": "legacy"}]): vol.All(vol.Coerce(int), vol.Range(min=0, max=1023)),
+            conditional_field("profile", default=False, visible=[OWN, {"field": "dhw", "value": True}]): bool,
+            conditional_field("dhw", default=False, visible=[OWN, {"field": "mode", "value": "enrich"}]): bool,
+            conditional_field("nco", default=False, visible=[OWN, {"field": "mode", "operator": "not_eq", "value": "monitor"}]): bool,
+            conditional_field("follow_room", default=False, visible=[OWN, {"field": "nco", "value": True}]): bool,
+            conditional_field("fewer_starts", default=False, visible=[OWN, {"field": "mode", "operator": "in", "value": ["enrich", "append"]}]): bool,
+            conditional_field("closed_loop", default=False, visible=[OWN, {"field": "nco", "value": True}]): bool,
+            conditional_field("proactive", default=False, visible=[OWN, {"field": "closed_loop", "value": True}]): bool,
+            conditional_field("execute_dhw", default=False, visible=[OWN, {"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]): bool,
+            conditional_field("power", visible=[OWN, {"field": "closed_loop", "value": True}]): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
         }
     )
 
@@ -255,14 +267,52 @@ async def model(entry: ConfigEntry) -> dict[str, Any]:
     return values
 
 
+async def choose(hass: HomeAssistant, entry: ConfigEntry, saved: dict[str, Any], meter: str) -> dict[str, Any]:
+    """EMHASS makes the plan: every option that fits the saved EMHASS configuration (#1893)."""
+    chosen: dict[str, Any] = dict(mode="append", nco=True, follow_room=True, fewer_starts=True)
+    if saved.get("heat_topology"):
+        chosen["mode"] = "enrich"
+        try:
+            mapping = shared.discover(saved, True)
+        except ValueError:
+            pass                # no hot-water tank, or more than one
+        else:
+            chosen.update(dhw=True, execute_dhw=mapping["other_hp_loads"] == [mapping["tank_load"]])
+            learned = await model(entry)
+            try:
+                shared.attach_draw(deepcopy(saved["heat_topology"]), mapping, learned)
+                chosen["profile"] = True
+            except (KeyError, TypeError, ValueError):
+                pass            # hot-water use is not learned yet, or EMHASS already has it
+    powers = []
+    for state in hass.states.async_all("sensor"):
+        try:
+            loop.reading(hass, meter, state.entity_id, time.time())
+        except (KeyError, ValueError):
+            continue
+        powers.append(state.entity_id)
+    if len(powers) == 1:
+        chosen.update(closed_loop=True, power=powers[0])
+    return chosen
+
+
 async def review(
     hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any]
 ) -> tuple[dict[str, Any], str]:
     raw = dict(data)
+    saved = None
+    if (planner := raw.pop("planner", "custom")) != "custom":
+        raw = {key: value for key, value in raw.items() if key not in CHOICES} | {"mode": "monitor"}
+        if planner == "emhass":
+            saved = await configuration(hass, raw)
+            raw |= await choose(hass, entry, saved, raw["meter"])
     mode, nco, dhw = raw.pop("mode"), raw.pop("nco", False), raw.pop("dhw", False)
     feedback = raw.pop("closed_loop", False)
     proactive = raw.pop("proactive", False)
     execute_dhw = raw.pop("execute_dhw", False)
+    follow_room, fewer_starts = raw.pop("follow_room", False), raw.pop("fewer_starts", False)
+    if (follow_room and not nco) or (fewer_starts and mode not in ("enrich", "append")):
+        raise ValueError("review room and start options")
     if (proactive and not feedback) or (execute_dhw and not (dhw and nco and mode == "enrich")):
         raise ValueError("review feedback and hot water options")
     power = raw.pop("power", None)
@@ -272,9 +322,7 @@ async def review(
     profile = raw.pop("profile", False)
     if (mode != "enrich" and dhw) or (profile and not dhw) or (mode == "monitor" and nco):
         raise ValueError("DHW requires enrichment")
-    origin = api._origin(raw["origin"])
-    async with asyncio.timeout(12):
-        saved = await api.request(hass, dict(raw, origin=origin), shared.CONFIG)
+    saved = saved or await configuration(hass, raw)
     info: dict[str, Any] = {}
     if feedback:
         info.update(power=power, binding=loop.reading(hass, raw["meter"], power, time.time())[0])
@@ -289,6 +337,8 @@ async def review(
             if mapping["step_seconds"] != 1800:
                 raise ValueError("draft uses half hours")
             info["structure"] = shared.structure(graph)
+            if fewer_starts:
+                mapping["fewer_starts"] = True
             _, diff = shared.overlay(graph, mapping, learned)
             mapping["nominal_w"] = graph["sources"][0]["nominal_power"]
             mapping["comfort_c"] = [
@@ -307,8 +357,9 @@ async def review(
             diff["source.carnot_efficiency"] = [None, learned["heat_pump"]["carnot_efficiency"]]
     else:
         mapping = shared.discover(saved, dhw)
-    if proactive:
-        mapping["proactive"] = True
+    for key, value in (("proactive", proactive), ("follow_room", follow_room), ("fewer_starts", fewer_starts)):
+        if value:
+            mapping[key] = True
     if execute_dhw:
         if mapping["other_hp_loads"] != [mapping["tank_load"]]:
             raise ValueError("cannot attribute pump power to a single tank")
@@ -337,6 +388,11 @@ async def review(
         original={key: pair[0] for key, pair in diff.items()},
     )
     return cfg, json.dumps(diff, sort_keys=True)
+
+
+async def configuration(hass: HomeAssistant, raw: dict[str, Any]) -> dict[str, Any]:
+    async with asyncio.timeout(12):
+        return await api.request(hass, dict(raw, origin=api._origin(raw["origin"])), shared.CONFIG)
 
 
 async def unchanged(hass: HomeAssistant, cfg: dict[str, Any]) -> dict[str, Any]:

@@ -82,7 +82,7 @@ def collect(feature: str, action: str, auto: Mapping[str, Any], *, before: Any =
         found.update(tank_c=tank_c, outdoor_c=auto.get("outdoor_c"))
         if action == "schedule_moved" and move:
             found.update(usual=move.get("reheat"), moved=move.get("start"), cop=move.get("cop"), use_kwh=move.get("kwh"),
-                         solar_kwh=move.get("solar_kwh"), saving_kwh=move.get("saving_kwh"))
+                         solar_kwh=move.get("solar_kwh"), saving_kwh=move.get("saving_kwh") if (move.get("saving_kwh") or 0) > 0 else None)
         if action == "setting_changed":
             found["tank_target_c"] = after
     elif action in SETTING:

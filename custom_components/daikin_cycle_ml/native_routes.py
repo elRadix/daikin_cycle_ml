@@ -942,6 +942,12 @@ def room_learned(coordinator: Any) -> Learned:
     return found if isinstance(found, Learned) else Learned()
 
 
+def room_planned(coordinator: Any, items: tuple[FeatureCopy, ...], now: float) -> str | None:
+    """What the EMHASS plan asks of Room start/stop now, within its own shortest run and rest (#1893)."""
+    room = next((dict(i.inputs) for i in items if i.feature == ROOM and i.enabled), None)
+    return emhass_loop.room_plan(coordinator, now, room["min_on_minutes"] * 60, room["min_off_minutes"] * 60) if room else None
+
+
 def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Frame:
     auto, snap = cycle.attributes["automation"], tracker.coordinator.data
     day = getattr(tracker.coordinator, "day_plan", None) or {}
@@ -952,7 +958,7 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   auto.get("defrost"), auto.get("curve_learning"),
                   any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
                   auto.get("safe_to_adjust") is True and not held, room_setpoint(auto),
-                  room_learned(tracker.coordinator), local_minute(now))
+                  room_learned(tracker.coordinator), local_minute(now), planned=room_planned(tracker.coordinator, (item,), now))
     if item.feature == HOT:
         return water_frame(frame, auto, held)
     if item.feature == ROOM:
