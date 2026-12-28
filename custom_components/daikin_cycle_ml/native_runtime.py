@@ -56,7 +56,7 @@ from .native_notification_center import NotificationCenter
 from .native_planning import horizon, opportunities
 from .native_provider import Blocked, Provider
 from .native_quiet import local_minute
-from .native_routes import room_learned, room_setpoint
+from .native_routes import room_learned, room_planned, room_setpoint
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
 
@@ -629,7 +629,7 @@ class NativeRuntime:
                       auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                       auto.get("defrost"), auto.get("curve_learning"), manual,
                       auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto),
-                      room_learned(coordinator), local_minute(now))
+                      room_learned(coordinator), local_minute(now), planned=room_planned(coordinator, items, now))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

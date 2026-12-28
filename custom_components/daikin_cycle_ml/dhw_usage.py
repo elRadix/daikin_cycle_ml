@@ -21,6 +21,7 @@ import time
 from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
+from functools import partial
 from typing import Any, cast
 
 import aiosqlite
@@ -32,7 +33,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
 from . import dhw_best_inputs as best_in
-from . import dhw_target
+from . import dhw_target, emhass_loop
 from .const import (
     ATTR_3WAY_VALVE,
     ATTR_BOILER_DHW_DEMAND,
@@ -1315,7 +1316,8 @@ class DhwUsage:
                     from_s=a, to_s=b)[0] is not None,
                 loss_kw=kwh_k * (loss or 0.0), setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, lang=lang,
                 currency=str(self.hass.config.currency or ""), zone=zone, moved=self.moved,
-                priced=price_source(self.coordinator) is not None)
+                priced=price_source(self.coordinator) is not None,
+                wish=partial(emhass_loop.tank_start, self.coordinator, now))
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
         if (span := _later(move)) is not None:

@@ -80,12 +80,13 @@ def _expected(rows: Sequence[Span], change_k: float) -> int | None:
     return round(middle) if middle < math.inf else None
 
 
-def review(learned: Learned, *, room_c: float, target_c: float, hysteresis_k: float, rest_min: float, run_min: float) -> dict[str, Any]:
+def review(learned: Learned, *, room_c: float, target_c: float, hysteresis_k: float, rest_min: float, run_min: float,
+           stop_k: float | None = None) -> dict[str, Any]:
     """What a stop would give in this home, and why a warm room is not stopped yet.
 
     ``wait`` is "rest" when the room is cold before the minimum rest is over,
     "run" when it is warm again before the minimum run is over, else None."""
-    on_below, off_above = target_c - hysteresis_k, target_c + hysteresis_k
+    on_below, off_above = target_c - hysteresis_k, target_c + (hysteresis_k if stop_k is None else stop_k)
 
     def short(at_c: float) -> str | None:
         change = at_c - on_below

@@ -136,6 +136,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
   await page.addScriptTag({content:"customElements.define('ha-card',class extends HTMLElement {})"});
   for(const path of D.scripts) await page.addScriptTag({content:fs.readFileSync(path,"utf8")});
   const result=await page.evaluate(async D=>{
+    for(const s of Object.values(D.fixture.states)) delete s.attributes.native_control;      // without built-in control the old list stays
     const el=document.createElement("daikin-planner-card"), reads=[], writes=[], pending=[];
     el.setConfig({default_tab:"control"}); document.body.append(el);
     const hass={...D.fixture,language:"en",user:{id:"a",is_admin:true},callService(...args){writes.push(args)},
@@ -192,6 +193,7 @@ def test_partial_inventory():
     if(msg.domain==="script" && reads.length===2) throw Error("offline");
     return msg.domain==="script" ? {} : D.inventory;
   }};
+  for(const s of Object.values(D.fixture.states)) delete s.attributes.native_control;      // without built-in control the old list stays
   const m = P.model.buildModel(hass,{}, {tab:"control"});
   m.control.attributes.blueprint_catalog.example = {domain:"script"};
   const card = {_m:m,_hass:hass,_draw(){P.control.sync(card,m,"pump")}};

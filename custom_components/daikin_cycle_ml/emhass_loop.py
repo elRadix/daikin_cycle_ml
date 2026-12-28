@@ -13,6 +13,8 @@ from .engine.emhass_plan_compare import _finite
 
 LOOP = "emhass_feedback_revision"
 DHW = "emhass_dhw_revision"
+ROOM = "emhass_room_revision"
+IDLE_W = 50.0            # less than this is no planned heating
 Json = dict[str, Any]
 
 
@@ -217,30 +219,102 @@ class TankWindow:
     key: str
 
 
-def tank_window(coordinator: Any, entry_id: str, revision: str, now: float) -> TankWindow | None:
-    """Only an unambiguous tank-only slot may drive the native Extra profile."""
+def _checked(coordinator: Any, entry_id: str, revision: str, now: float) -> tuple[Json, Json] | None:
+    """The fresh plan of exactly this connection, which matches the checked request, and its mapping."""
     bridge = getattr(coordinator, "emhass_active_bridge", None)
     report = getattr(coordinator, "emhass_report", None)
     if not bridge or bridge.closed or not report:
         return None
     try:
-        info = bridge.cfg["shared"]
-        mapping = info["mapping"]
-        generated = report["generated"]
+        info, generated = bridge.cfg["shared"], report["generated"]
         if (
             not revision
             or revision != bridge.cfg["revision"]
             or report["mapping"]["entry_id"] != entry_id
             or report["mapping"]["revision"] != revision
-            or info["mode"] != "enrich"
             or not info["nco"]
-            or not mapping.get("execute_dhw")
-            or mapping["other_hp_loads"] != [mapping["tank_load"]]
             or report["status"] != "captured"
             or report["shared_status"] != "ready"
             or report["validation"] != "matched"
             or not _finite(generated)
             or not generated <= report["as_of"] <= now <= report["as_of"] + 120
+        ):
+            return None
+        return report, info["mapping"]
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _enabled(coordinator: Any, option: str, now: float) -> tuple[Json, Json] | None:
+    """The checked plan when the user lets this function follow it."""
+    entry = getattr(coordinator, "entry", None)
+    options = getattr(entry, "options", None) or {}
+    revision = options.get(option)
+    if entry is None or not revision or not revision == options.get("emhass_link") == options.get("emhass_trim_revision"):
+        return None
+    return _checked(coordinator, entry.entry_id, revision, now)
+
+
+def room_plan(coordinator: Any, now: float, run_s: float, rest_s: float) -> str | None:
+    """What EMHASS plans for the rooms now: "heat" or "rest" (#1893).
+
+    None without a usable plan, or when what is left of the block is shorter than the shortest run or rest."""
+    found = _enabled(coordinator, ROOM, now)
+    if found is None:
+        return None
+    report, mapping = found
+    try:
+        if not mapping.get("follow_room"):
+            return None
+        ahead = sorted((s for s in report["plan"] if s["end_utc"] > now), key=lambda s: s["start_utc"])
+        if not ahead or ahead[0]["start_utc"] > now:
+            return None
+        heats, end = ahead[0]["heating_watts"] >= IDLE_W, now
+        for slot in ahead:
+            if slot["start_utc"] > max(end, now) or (slot["heating_watts"] >= IDLE_W) != heats:
+                break
+            end = slot["end_utc"]
+        return ("heat" if heats else "rest") if end - now >= (run_s if heats else rest_s) else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def tank_start(coordinator: Any, now: float, first: float, last: float) -> float | None:
+    """When EMHASS plans the most tank heating between two moments (#1893)."""
+    found = _enabled(coordinator, DHW, now)
+    if found is None:
+        return None
+    report, mapping = found
+    best, blocks = None, 0.0
+    try:
+        if not mapping.get("execute_dhw"):
+            return None
+        start = end = energy = 0.0
+        for slot in sorted(report["plan"], key=lambda s: s["start_utc"]):
+            if slot["tank_watts"] < IDLE_W:
+                continue
+            if slot["start_utc"] != end:
+                start, energy = slot["start_utc"], 0.0
+            end = slot["end_utc"]
+            energy += slot["tank_watts"] * (end - slot["start_utc"])
+            if first <= start < last and energy > blocks:
+                best, blocks = start, energy
+        return best
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def tank_window(coordinator: Any, entry_id: str, revision: str, now: float) -> TankWindow | None:
+    """Only an unambiguous tank-only slot may drive the native Extra profile."""
+    found = _checked(coordinator, entry_id, revision, now)
+    if found is None:
+        return None
+    report, mapping = found
+    try:
+        if (
+            coordinator.emhass_active_bridge.cfg["shared"]["mode"] != "enrich"
+            or not mapping.get("execute_dhw")
+            or mapping["other_hp_loads"] != [mapping["tank_load"]]
         ):
             return None
         (slot,) = [s for s in report["plan"] if s["start_utc"] <= now < s["end_utc"]]
@@ -256,6 +330,6 @@ def tank_window(coordinator: Any, entry_id: str, revision: str, now: float) -> T
             or end - now < 60
         ):
             return None
-        return TankWindow(start, end, limit, f"tank:{revision}:{start}:{generated}:{limit}:{watts}")
+        return TankWindow(start, end, limit, f"tank:{revision}:{start}:{report['generated']}:{limit}:{watts}")
     except (KeyError, TypeError, ValueError):
         return None

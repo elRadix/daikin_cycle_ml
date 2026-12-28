@@ -31,6 +31,7 @@ class Frame:
     learned: room_pause.Learned = room_pause.Learned()
     minute: int | None = None        # of the local day, for a night target (#1642)
     paused: bool = False             # the unit stopped its compressor in a heating run (#1644)
+    planned: str | None = None       # EMHASS plans "heat" or "rest" for the rooms now (#1893)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +89,16 @@ def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
     return room_night.lowered(room, float(value), frame.minute)
 
 
+def _stop_k(frame: Frame, room: dict[str, Any]) -> float:
+    """How far above the target heating may stop. A planned rest starts at the target itself (#1893)."""
+    return 0.0 if frame.planned == "rest" else float(room["hysteresis"])
+
+
+def _planned_heat(frame: Frame, target: float) -> bool:
+    """EMHASS wants heat now and the room can use it: below the target, so a planned rest never follows at once."""
+    return frame.planned == "heat" and frame.room_c < target
+
+
 def room_release(frame: Frame, room: dict[str, Any], held_s: float) -> str:
     """Why a stop that DCM holds must end, "" to keep it (#1535).
 
@@ -102,7 +113,7 @@ def room_release(frame: Frame, room: dict[str, Any], held_s: float) -> str:
         return "sensor"
     cold = frame.room_c < target - room["hysteresis"]
     mild = not room["only_above_turnover"] or frame.outdoor_c > room["turnover_fallback"] - .5
-    return "" if mild and not cold else "demand"
+    return "" if mild and not cold and not _planned_heat(frame, target) else "demand"
 
 
 def stop_review(frame: Frame, room: dict[str, Any]) -> dict[str, Any] | None:
@@ -111,7 +122,8 @@ def stop_review(frame: Frame, room: dict[str, Any]) -> dict[str, Any] | None:
     if target is None or not _number(frame.room_c):
         return None
     return room_pause.review(frame.learned, room_c=frame.room_c, target_c=target, hysteresis_k=room["hysteresis"],
-                             rest_min=room["min_off_minutes"], run_min=room["min_on_minutes"])
+                             rest_min=room["min_off_minutes"], run_min=room["min_on_minutes"],
+                             stop_k=_stop_k(frame, room))
 
 
 def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> str:
@@ -130,11 +142,11 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
         if outdoor <= room["frost_guard"]:
             return "defer_to_frost_protection"
         if frame.running and frame.elapsed_minutes >= room["min_on_minutes"] and (
-            frame.room_c > target + delta and (not gate or outdoor > threshold)
+            frame.room_c > target + _stop_k(frame, room) and (not gate or outdoor > threshold)
         ):
             return "keep_native" if (stop_review(frame, room) or {}).get("wait") else "consider_stop"
         if not frame.running and frame.elapsed_minutes >= room["min_off_minutes"] and (
-            frame.room_c < target - delta or (gate and outdoor <= threshold - .5)
+            frame.room_c < target - delta or (gate and outdoor <= threshold - .5) or _planned_heat(frame, target)
         ):
             return "consider_start"
     if (guard and not guard["house_settings"] and guard.get("forecast_hold") is False
@@ -150,7 +162,7 @@ def pause_stop(frame: Frame, room: dict[str, Any]) -> bool:
 
     The minimum run does not count here: this cuts no run short."""
     target = room_target(frame, room)
-    if not frame.paused or target is None or frame.room_c <= target + room["hysteresis"]:
+    if not frame.paused or target is None or frame.room_c <= target + _stop_k(frame, room):
         return False
     mild = not room["only_above_turnover"] or frame.outdoor_c > room["turnover_fallback"]
     return bool(mild and frame.outdoor_c > room["frost_guard"] and not (stop_review(frame, room) or {}).get("wait"))

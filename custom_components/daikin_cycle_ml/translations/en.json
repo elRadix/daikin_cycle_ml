@@ -1019,9 +1019,12 @@
           "heating_only_meter": "This meter measures space heating only",
           "baseline": "Independent baseline sensor (optional)",
           "witness": "Execution and comfort witness (optional)",
+          "planner": "Who makes the plan?",
           "mode": "Mode",
           "dhw": "Include hot water",
           "nco": "Restrict native control",
+          "follow_room": "Follow the plan for room heating",
+          "fewer_starts": "Fewer starts",
           "closed_loop": "Follow EMHASS with NCO feedback",
           "proactive": "Preheat inside the comfort band",
           "execute_dhw": "Follow EMHASS hot water slots",
@@ -1037,9 +1040,12 @@
           "heating_only_meter": "Enable only if this meter excludes hot water and other non-heating loads. Leave off for a meter measuring the whole heat pump.",
           "baseline": "For verified savings only. Select the independent prediction available before the interval, or leave both study fields empty.",
           "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval.",
+          "planner": "DCM: EMHASS only shows its plan. EMHASS: the heat pump follows the EMHASS plan and DCM chooses the right options. My own choice: set every option yourself. You still turn on each control function in the Planner card.",
           "mode": "Monitor reads plans. Enrich updates an existing heat topology. Append adds a missing pump for one request. Thermal battery uses a numbered runtime load. Connect the schedule once for all modes except Monitor.",
           "dhw": "Enable only for one confirmed domestic hot water tank in Enrich mode.",
           "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims.",
+          "follow_room": "Room start/stop may stop earlier in a planned rest and start again earlier in planned heating. Room limits, frost limit and the shortest run and rest go first. Needs Onecta or P1/P2.",
+          "fewer_starts": "Gives EMHASS a small cost for each start, so it plans longer runs. A limit you set in EMHASS stays. Not for Thermal battery.",
           "closed_loop": "Also enable Restrict native control. Request a 1 K trim only when measured power and room comfort agree. Ask requires approval. Act can restore automatically.",
           "proactive": "Requires NCO feedback. Allow a 1 K trim below room target when the forecast leaves room to warm up.",
           "execute_dhw": "Requires Enrich, Include hot water and Restrict native control. Use Extra with ESPAltherma v2, P1/P2 or Onecta. P1/P2 and Onecta require a verified boost limit.",
@@ -2480,6 +2486,13 @@
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"
+      }
+    },
+    "emhass_planner": {
+      "options": {
+        "dcm": "DCM",
+        "emhass": "EMHASS",
+        "custom": "My own choice"
       }
     }
   },

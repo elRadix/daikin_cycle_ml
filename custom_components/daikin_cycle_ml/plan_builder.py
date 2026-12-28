@@ -397,6 +397,8 @@ def _best_time(sch: Mapping[str, Any]) -> dict[float, dict[str, Any]]:
     usual = at[found["usual_ts"]]
     best = usual if sch["move_plan"].get("wait") == "tank_low" else at[found["best_ts"]]
     cost = None if usual["cost"] is None or best["cost"] is None else round(usual["cost"] - best["cost"], 3)
+    if found.get("by"):         # #1893: EMHASS chose the hour for the whole home, so this run alone may cost more
+        return {usual["ts"]: {"start": best["ts"], "saving_cost": None, "saving_kwh": None}}
     return {usual["ts"]: {"start": best["ts"], "saving_cost": cost, "saving_kwh": round(usual["kwh"] - best["kwh"], 2)}}
 
 

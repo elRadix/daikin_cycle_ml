@@ -1019,9 +1019,12 @@
           "heating_only_meter": "Dieser Zähler misst nur die Raumheizung",
           "baseline": "Unabhängiger Referenzsensor (optional)",
           "witness": "Nachweis für Ausführung und Komfort (optional)",
+          "planner": "Wer macht den Plan?",
           "mode": "Modus",
           "dhw": "Warmwasser einbeziehen",
           "nco": "Native Steuerung einschränken",
+          "follow_room": "Dem Plan für die Räume folgen",
+          "fewer_starts": "Weniger Starts",
           "closed_loop": "EMHASS mit NCO-Rückmeldung folgen",
           "proactive": "Innerhalb des Komfortbereichs vorheizen",
           "execute_dhw": "Den Warmwasser-Zeitfenstern von EMHASS folgen",
@@ -1037,9 +1040,12 @@
           "heating_only_meter": "Nur aktivieren, wenn dieser Zähler Warmwasser und andere Lasten außer der Heizung ausschließt. Für einen Zähler, der die ganze Wärmepumpe misst, ausgeschaltet lassen.",
           "baseline": "Nur für geprüfte Einsparungen. Wähle die unabhängige Vorhersage, die vor dem Intervall verfügbar ist, oder lass beide Studienfelder leer.",
           "witness": "Mit einer Referenz koppeln, um Ausführung, Komfort und Tarif nach dem Intervall zu prüfen.",
+          "planner": "DCM: EMHASS zeigt nur seinen Plan. EMHASS: Die Wärmepumpe folgt dem Plan von EMHASS und DCM wählt die passenden Optionen. Eigene Wahl: Du stellst jede Option selbst ein. Jede Regelung schaltest du weiterhin selbst in der Planner-Karte ein.",
           "mode": "Überwachen liest Pläne. Anreichern aktualisiert eine bestehende Wärmetopologie. Hinzufügen ergänzt eine fehlende Wärmepumpe für eine Anfrage. Thermische Batterie nutzt eine nummerierte Laufzeitlast. Verbinde den Zeitplan einmal für alle Modi außer Überwachen.",
           "dhw": "Nur für einen bestätigten Warmwasserspeicher im Modus Anreichern aktivieren.",
           "nco": "Nur genehmigte Heizkorrekturen zulassen, die zum aktuellen Plan passen. Fehlende Daten blockieren neue Korrekturen.",
+          "follow_room": "Die Raumregelung darf in einer geplanten Pause früher stoppen und bei geplanter Wärme früher wieder starten. Raumgrenzen, Frostgrenze und die kürzeste Lauf- und Pausenzeit gehen vor. Benötigt Onecta oder P1/P2.",
+          "fewer_starts": "Gibt EMHASS kleine Kosten pro Start, damit es längere Läufe plant. Eine in EMHASS eingestellte Grenze bleibt. Nicht für Thermal battery.",
           "closed_loop": "Aktiviere auch Native Steuerung einschränken. Fordere eine Korrektur um 1 K nur an, wenn gemessene Leistung und Raumkomfort übereinstimmen. Fragen erfordert eine Genehmigung. Handeln kann automatisch zurücksetzen.",
           "proactive": "Erfordert NCO-Rückmeldung. Eine Korrektur um 1 K unter dem Raumziel erlauben, wenn die Vorhersage Spielraum zum Aufwärmen lässt.",
           "execute_dhw": "Erfordert Anreichern, Warmwasser einbeziehen und Native Steuerung einschränken. Nutze Extra mit ESPAltherma v2, P1/P2 oder Onecta. P1/P2 und Onecta erfordern ein geprüftes Boost-Limit.",
@@ -2480,6 +2486,13 @@
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"
+      }
+    },
+    "emhass_planner": {
+      "options": {
+        "dcm": "DCM",
+        "emhass": "EMHASS",
+        "custom": "Eigene Wahl"
       }
     }
   },

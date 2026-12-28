@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.64.9] - Unreleased
+
+### Added
+
+- EMHASS tab: says what the plan means for the rooms now, a rest or heating, and from which room temperature that counts (#1893).
+- Hot water, best time: says when EMHASS chose the hour (#1893).
+- EMHASS tab, connection: shows whether the rooms follow the plan and whether fewer starts is on (#1893).
+
+### Changed
+
+- Control, old automations: only the automations you linked. The list of blueprint versions, updates and previews is gone:
+  the built-in functions have none of these (#1893).
+
 ## [2.64.8] - Unreleased
 
 ### Changed

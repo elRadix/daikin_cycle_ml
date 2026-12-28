@@ -1019,9 +1019,12 @@
                     "heating_only_meter": "Ce compteur mesure uniquement le chauffage des locaux",
                     "baseline": "Capteur de référence indépendant (facultatif)",
                     "witness": "Capteur de contrôle et de confort (facultatif)",
+                    "planner": "Qui fait le planning ?",
                     "mode": "Mode",
                     "dhw": "Inclure l’eau chaude",
                     "nco": "Limiter la régulation native",
+                    "follow_room": "Suivre le planning pour les pièces",
+                    "fewer_starts": "Moins de démarrages",
                     "closed_loop": "Suivre EMHASS avec la régulation NCO",
                     "proactive": "Préchauffer dans la plage de confort",
                     "execute_dhw": "Suivre les créneaux d’eau chaude EMHASS",
@@ -1037,9 +1040,12 @@
                     "heating_only_meter": "Activez uniquement si ce compteur exclut l’eau chaude et les autres usages. Laissez désactivé pour un compteur qui mesure toute la pompe à chaleur.",
                     "baseline": "Pour les économies vérifiées, choisissez la prévision indépendante disponible avant l’intervalle. Sinon, laissez les deux champs vides.",
                     "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif.",
+                    "planner": "DCM : EMHASS montre seulement son planning. EMHASS : la pompe à chaleur suit le planning d’EMHASS et DCM choisit les bonnes options. Mon choix : réglez chaque option vous-même. Vous activez toujours chaque fonction dans la carte Planner.",
                     "mode": "Monitor lit les plans. Enrich adapte un modèle existant. Append ajoute une pompe absente pour une requête. Thermal battery utilise une charge numérotée. Reliez la programmation une fois sauf pour Monitor.",
                     "dhw": "Uniquement pour un ballon sanitaire confirmé en mode Enrich.",
                     "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées.",
+                    "follow_room": "La fonction marche/arrêt selon la pièce peut arrêter plus tôt pendant une pause prévue et redémarrer plus tôt quand du chauffage est prévu. Les limites de la pièce, la limite de gel et les durées minimales passent d’abord. Nécessite Onecta ou P1/P2.",
+                    "fewer_starts": "Donne à EMHASS un petit coût par démarrage, pour des cycles plus longs. Une limite réglée dans EMHASS reste en place. Pas pour Thermal battery.",
                     "closed_loop": "Activez aussi la limitation native. Une correction de 1 K exige que puissance et confort concordent. Ask exige une approbation. Act peut rétablir la valeur automatiquement.",
                     "proactive": "Nécessite la régulation NCO. Autorise 1 K sous la consigne ambiante si la prévision laisse une marge.",
                     "execute_dhw": "Activez l’enrichissement, l’eau chaude et la limitation native. Utilisez Extra avec ESPAltherma v2, P1/P2 ou Onecta. P1/P2 et Onecta exigent une limite de chauffe vérifiée.",
@@ -2347,6 +2353,13 @@
         }
     },
     "selector": {
+        "emhass_planner": {
+            "options": {
+                "dcm": "DCM",
+                "emhass": "EMHASS",
+                "custom": "Mon choix"
+            }
+        },
         "native_pairing_route": {
             "options": {
                 "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",

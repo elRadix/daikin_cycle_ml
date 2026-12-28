@@ -1019,9 +1019,12 @@
           "heating_only_meter": "Ten licznik mierzy tylko ogrzewanie pomieszczeń",
           "baseline": "Niezależny czujnik odniesienia (opcjonalnie)",
           "witness": "Czujnik wykonania i komfortu (opcjonalnie)",
+          "planner": "Kto tworzy plan?",
           "mode": "Tryb",
           "dhw": "Uwzględnij CWU",
           "nco": "Ograniczaj sterowanie wbudowane",
+          "follow_room": "Stosuj plan do ogrzewania pokoi",
+          "fewer_starts": "Mniej startów",
           "closed_loop": "Podążaj za EMHASS z odpowiedzią NCO",
           "proactive": "Grzej na zapas w zakresie komfortu",
           "execute_dhw": "Stosuj okna CWU z EMHASS",
@@ -1037,9 +1040,12 @@
           "heating_only_meter": "Włącz tylko wtedy, gdy licznik nie obejmuje CWU ani innych odbiorników. Zostaw wyłączone, jeśli mierzy całą pompę ciepła.",
           "baseline": "Tylko do zweryfikowanych oszczędności. Wybierz niezależną prognozę dostępną przed przedziałem albo pozostaw oba pola badania puste.",
           "witness": "Razem z czujnikiem odniesienia potwierdza po przedziale wykonanie, komfort i taryfę.",
+          "planner": "DCM: EMHASS tylko pokazuje swój plan. EMHASS: pompa ciepła działa według planu EMHASS, a DCM wybiera odpowiednie opcje. Własny wybór: ustawiasz każdą opcję samodzielnie. Każdą funkcję sterowania nadal włączasz w karcie Planner.",
           "mode": "Monitorowanie odczytuje plany. Uzupełnianie aktualizuje istniejący układ grzewczy. Dołączanie dodaje brakującą pompę do jednego żądania. Bateria cieplna używa numerowanego obciążenia. Harmonogram trzeba raz połączyć we wszystkich trybach poza monitorowaniem.",
           "dhw": "Włącz tylko przy jednym potwierdzonym zasobniku CWU w trybie uzupełniania.",
           "nco": "Zezwalaj tylko na zatwierdzone korekty ogrzewania zgodne z aktualnym planem. Brak danych blokuje nowe korekty.",
+          "follow_room": "Funkcja start/stop według pokoju może zatrzymać ogrzewanie wcześniej w planowanej przerwie i wcześniej je wznowić, gdy plan przewiduje ciepło. Granice pokojowe, granica mrozu oraz najkrótszy cykl i przerwa mają pierwszeństwo. Wymaga Onecta lub P1/P2.",
+          "fewer_starts": "Dodaje w EMHASS mały koszt każdego startu, aby planował dłuższe cykle. Limit ustawiony w EMHASS pozostaje. Nie dla Thermal battery.",
           "closed_loop": "Włącz też „Ograniczaj sterowanie wbudowane”. Korekta 1 K jest żądana tylko wtedy, gdy zmierzona moc i komfort na to pozwalają. Tryb Pytaj wymaga zgody. Tryb Automatycznie może sam przywracać ustawienie.",
           "proactive": "Wymaga odpowiedzi NCO. Zezwala na korektę o 1 K poniżej temperatury zadanej, gdy prognoza daje czas na ogrzanie.",
           "execute_dhw": "Wymaga uzupełniania, uwzględnienia CWU i ograniczania sterowania wbudowanego. Użyj dodatkowego dogrzewania z ESPAltherma v2, P1/P2 lub Onecta. P1/P2 i Onecta wymagają zweryfikowanego limitu doładowania.",
@@ -2480,6 +2486,13 @@
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"
+      }
+    },
+    "emhass_planner": {
+      "options": {
+        "dcm": "DCM",
+        "emhass": "EMHASS",
+        "custom": "Własny wybór"
       }
     }
   },

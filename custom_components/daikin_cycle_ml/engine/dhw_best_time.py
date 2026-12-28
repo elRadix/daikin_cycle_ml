@@ -134,11 +134,13 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          fits: Callable[[str, int, int], bool] = lambda *_: True, loss_kw: float = 0.0,
          setpoint_c: float | None = None, loss_k_per_h: float | None = None, max_c: float | None = None,
          lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW, zone: tzinfo | None = None,
-         moved: tuple[float, float] | None = None, priced: bool = False) -> dict[str, Any]:
+         moved: tuple[float, float] | None = None, priced: bool = False,
+         wish: Callable[[float, float], float | None] = lambda *_: None) -> dict[str, Any]:
     """The next reheat worth moving, and every start of that day for the card.
 
     ``moved`` is a run that already moved: (its start now, its usual time). ``stay`` then tells
     whether that is still worth it; it is left out while the sun or a ``priced`` cost is unknown.
+    ``wish`` gives the start another planner chose for a day (#1893). It replaces the comparison, not the checks.
     """
     ahead = _reheats_ahead(items, days, now, zone)
     nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days, zone))} if ahead else None
@@ -165,7 +167,7 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
                          loss_k_per_h=loss_k_per_h or 0.0, draws=draws, missing=None if i else missing)
 
     stay: dict[str, bool] = {}
-    if moved is not None and ahead[0] == moved[0] and solar:
+    if moved is not None and ahead[0] == moved[0] and solar and wish(ahead[0] - DAY_S / 2, ahead[0] + DAY_S / 2) is None:
         need = heat_at(moved[1], 0)
         here, back = (at(ts, moved[1], need, run_hours(need, kw)) for ts in moved)
         if here and back and not (priced and None in (here["cost"], back["cost"])):
@@ -182,7 +184,11 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         before = max((d for d in ahead[:i]), default=now - SLOT_S)
         after = ahead[i + 1] if i + 1 < len(ahead) else math.inf
         rows = []
-        for sod in range(window[0], window[1] + 1, SLOT_S):
+        day_end = civil_stamp(midnight, 86400, zone) or midnight + 86400
+        asked = wish(max(midnight, before + SLOT_S), min(day_end, after))
+        asked = None if asked is None else asked - asked % SLOT_S
+        extra = set() if asked is None else {int(_sod(asked, days, zone))}
+        for sod in sorted({*range(window[0], window[1] + 1, SLOT_S)} | extra):
             ts = civil_stamp(midnight, sod, zone)
             if ts is None:
                 continue
@@ -194,15 +200,15 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
                           else "water_needed" if late > QUIET_KWH
                           else None if fits(weekday, int(_sod(reheat, days, zone)), sod) else "no_room")
             rows.append(row)
-        best = _pick(rows, usual)
+        follow = next((r for r in [*rows, {**usual, "why": None}] if r["ts"] == asked and r["why"] is None), None)
+        best = _pick(rows, usual) if follow is None else follow if asked != reheat else None
         shown = [{k: r[k] for k in ("ts", "start", "cop", "kwh", "solar_kwh", "cost", "t_out", "why")}
                  for r in sorted([*rows, {**usual, "why": None}], key=lambda r: r["ts"])
                  if r["ts"] in (reheat, (best or usual)["ts"]) or not _sod(r["ts"], days, zone) % HOUR]
-        day_end = civil_stamp(midnight, 86400, zone) or midnight + 86400
         compare = {"weekday": weekday, "usual": usual["start"], "usual_ts": reheat, "best": (best or usual)["start"],
                    "best_ts": (best or usual)["ts"], "minutes": round(hours * 60), "heat_kwh": round(need, 1), "starts": shown,
                    "solar_known": any(midnight <= h < day_end for h in solar),
-                   "price_known": usual["cost"] is not None, "ts": now}
+                   "price_known": usual["cost"] is not None, "ts": now, **({"by": "emhass"} if follow else {})}
         first = first or compare
         if best is None:
             continue

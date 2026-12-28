@@ -121,16 +121,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const r=await p.evaluate(async (D) => {
         const {el,reads,writes}=window.hub, q=s=>el.shadowRoot.querySelector(s), wait=()=>new Promise(r=>setTimeout(r,60));
         q('[data-pc-disclosure="legacy"] > summary').click(); await wait();
-        q(".pc-update > summary").click(); await wait();
-        const updateText=q(".pc-update-panel")?.textContent;
-        const apply=el.shadowRoot.querySelectorAll(".pc-update-panel button,.pc-update-panel a").length;
-        return {updateText,apply,reads,writes};
+        return {legacy:q('[data-pc-disclosure="legacy"]').textContent,reads,writes};
       },D);
       Object.assign(result[name],r);
-      await capture("updates-en");
+      await capture("linked-en");
       await p.evaluate(async (D) => {
         const {el}=window.hub,q=s=>el.shadowRoot.querySelector(s);
-        q(".pc-update > summary").click();
         q('[data-pc-disclosure="'+D.link+'"] > summary').click();
         q('[data-pc-automation="'+D.link+'"]').click();
         await new Promise(r=>setTimeout(r,60));
@@ -184,19 +180,19 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
         assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
         assert screen["heading"] == "Planner & regeling"
         assert screen["tabs"] == ["Vandaag", "Warm water", "Besparing", "Logboek", "Regeling"]
-        assert "Alle updates bekijken (2)" in screen["updates"]
+        assert "updates" not in screen      # a built-in function has no version or update (#1893)
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
         assert "guide" not in screen      # the setup guide is in the Settings tab (#1578)
 
-        assert screen["chips"][:4] == ["Advies", "Automatisch", "Uit", "Voorbeeld"]
-        assert screen["icons"] >= 4
+        assert screen["chips"] == ["Advies", "Automatisch", "Uit"]
+        assert screen["icons"] == 3
         assert [row["rendered"] for row in screen["screens"]] == ["Vandaag", *screen["tabs"], "Instellingen"]
         assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]
                    for row in screen["screens"])
         assert screen["screens"][-1]["guide"]
     light = result["mobile-nl"]
-    assert "Alleen versiegegevens" in light["updateText"] and "1.5.0" in light["updateText"]
-    assert light["apply"] == 0 and light["reads"].count("blueprint/list") == 1 and light["writes"] == []
+    assert "Gekoppeld aan deze warmtepomp" in light["legacy"] and "1.5.0" not in light["legacy"]
+    assert "blueprint/list" not in light["reads"] and light["writes"] == []
     assert not light.get("editor")
 
 

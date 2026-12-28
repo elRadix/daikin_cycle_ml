@@ -5,6 +5,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import ATTR_INV_FREQUENCY_RPS, DOMAIN
+from tests import loop_clock
 from tests.test_1269_entity_reporting import _full_attrs
 from tests.test_1500_split_live_power import AT, BACKUP, COP, MAIN, POWER, SOURCE
 
@@ -14,7 +15,8 @@ from tests.test_1500_split_live_power import AT, BACKUP, COP, MAIN, POWER, SOURC
     ("-2", None, 0.9, 4.85),        # idle offset of the clamp: nothing added
     ("2400", "3.2", 3.3, 2.88),     # the user's own COP stays tied to the main meter
 ])
-async def test_real_ticks_book_both_meters(hass, freezer, backup, external, el_kw, th_kw) -> None:
+async def test_real_ticks_book_both_meters(hass, freezer, monkeypatch, backup, external, el_kw, th_kw) -> None:
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())     # a frozen loop clock can wait for ever
     freezer.move_to(AT)
     frame = {**_full_attrs(), ATTR_INV_FREQUENCY_RPS: 25, "Stats: Heat output (kW)": 4.85,
              "BUH Step1": "OFF", "BUH Step2": "OFF"}

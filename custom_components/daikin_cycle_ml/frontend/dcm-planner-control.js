@@ -1781,6 +1781,24 @@
   const spans = {en: ["about", "more than"], nl: ["ongeveer", "meer dan"], fr: ["environ", "plus de"], it: ["circa", "oltre"],
     de: ["etwa", "mehr als"], pl: ["około", "ponad"]};
 
+  /* #1893: EMHASS sets the time. [planned rest, planned heating] */
+  const plannedText = {
+    en: ["EMHASS plans a rest now: heating may stop from {stop} °C.", "EMHASS plans heating now: after a stop, heating may come back below {target} °C."],
+    nl: ["EMHASS plant nu rust: de verwarming mag stoppen vanaf {stop} °C.", "EMHASS plant nu warmte: na een stop mag de verwarming onder {target} °C weer aan."],
+    fr: ["EMHASS prévoit une pause : le chauffage peut s’arrêter à partir de {stop} °C.", "EMHASS prévoit du chauffage : après un arrêt, il peut reprendre sous {target} °C."],
+    it: ["EMHASS prevede una pausa: il riscaldamento può fermarsi da {stop} °C.", "EMHASS prevede calore: dopo una pausa il riscaldamento può ripartire sotto {target} °C."],
+    de: ["EMHASS plant jetzt eine Pause: Die Heizung darf ab {stop} °C stoppen.", "EMHASS plant jetzt Wärme: Nach einer Pause darf die Heizung unter {target} °C wieder starten."],
+    pl: ["EMHASS planuje teraz przerwę: ogrzewanie może się wyłączyć od {stop} °C.", "EMHASS planuje teraz ogrzewanie: po przerwie może wrócić poniżej {target} °C."],
+  };
+
+  /* For the EMHASS tab: what its plan means for the rooms now. */
+  function roomPlanned(m) {
+    const w = nativeStatus(m)?.roomStop, step = ["rest", "heat"].indexOf(w?.planned);
+    if (step < 0 || ![w.stop_c, w.target_c].every(Number.isFinite)) return "";
+    const deg = v => P.model.fmt(v, 1, m.lang);
+    return P.model.fill((plannedText[m.lang] || plannedText.en)[step], {stop: deg(w.stop_c), target: deg(w.target_c)});
+  }
+
   function roomLearned(m, state, id) {
     const w = id === "room_temp_climate_start_stop" ? state?.roomStop : null, none = {wait: "", learned: ""};
     if (!w || ![w.on_below_c, w.stop_c, w.rest_min, w.run_min].every(Number.isFinite)) return none;
@@ -1996,7 +2014,7 @@
     if (m.tab !== "control") pc.profile = null;
     pc.tab = m.tab;
     if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
-    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(attributes.blueprints || {}).length || !Object.keys(catalog).length || (pc.inventory && !retry) || pc.loading) return;
+    if (nativeStatus(m) || m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(attributes.blueprints || {}).length || !Object.keys(catalog).length || (pc.inventory && !retry) || pc.loading) return;
     pc.loading = true;
     api.load(hass, catalog, pc.inventory).then((value) => {
       if (card._pc === pc) pc.inventory = value;
@@ -2293,6 +2311,10 @@
     }
     const field = fieldPanel(m,t,open), linkedOnly = nativeStatus(m) ? installed : [];
     if (!installed.length) return renderNative(m, t, linkedOnly, field);
+    const own = `<section><h4>${esc(t.linked)}</h4>${linked}</section>`;
+    /* Built-in functions have no version, update or preview: only the automations that are really linked stay. */
+    if (nativeStatus(m)) return renderNative(m, t, linkedOnly, field + `<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
+      + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary><div class="pc-hub">${own}</div></details>`);
     return renderNative(m, t, linkedOnly, field + `<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
       + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
@@ -2483,6 +2505,6 @@
     });
     return true;
   }
-  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, actingMode, waits: WAITS, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, actingMode, roomPlanned, waits: WAITS, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();
