@@ -240,6 +240,9 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       Object.assign(t,{start,end,now,ts:now,day:new Date((start+3600)*1000).toISOString().slice(0,10),price:hours(start,(end-start)/3600),
         outlook:{start:end,end:end+86400,price:hours(end,24),
           input_freshness:{pv:{status:"partial",cached_hours:0,updated_ts:now}}}, actions:[]});
+      // Make the synthetic native schedule a current, available DHW source.
+      // The unmodified HA fixture has an unknown usage counter.
+      base.states[wid].state = "0";
       const w = base.states[wid].attributes;
       w.tank_c = 43;
       Object.assign(w,{schedule:{ts:now,current:{enabled:true,days:{

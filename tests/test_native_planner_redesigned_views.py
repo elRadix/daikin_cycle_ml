@@ -27,14 +27,24 @@ async def test_plan_proposal_is_not_the_existing_schedule(hass, monkeypatch) -> 
     )
     native["moved"] = False
     learned = deepcopy(scheduled)
-    tank = scheduled["states"][_entity(scheduled, "dhw_usage")]["attributes"]
+    tank_state = scheduled["states"][_entity(scheduled, "dhw_usage")]
+    # The base fixture has an unknown DHW usage counter. A confirmed fresh
+    # schedule fixture must have an available sensor, even with zero draws.
+    tank_state["state"] = "0"
+    tank = tank_state["attributes"]
     tank["comfort_plan"] = {
         "mode": "advice", "estimated": True, "status": "enough", "as_of": timestamp,
         "tank_sample_ts": timestamp, "tank_c": 48,
         "scheduled_reheat": {"as_of": timestamp, "start_ts": native["start"], "target_c": 50},
     }
+    unknown = deepcopy(scheduled)
+    unknown["states"][_entity(unknown, "dhw_usage")]["state"] = "unknown"
+    restored = deepcopy(scheduled)
+    restored["states"][_entity(restored, "dhw_usage")]["attributes"]["restored"] = True
     cases = card._node({
         "learned": {**learned, "lang": "en"},
+        "unknown": {**unknown, "lang": "en"},
+        "restored": {**restored, "lang": "en"},
         **{lang: {**scheduled, "lang": lang} for lang in card.LANGS},
         "forecast": {**base, "lang": "en"},
         "stale": {**base, "lang": "en", "clock": timestamp + 7200},
@@ -44,6 +54,10 @@ async def test_plan_proposal_is_not_the_existing_schedule(hass, monkeypatch) -> 
         assert 'data-plan-kind="scheduled"' in html
         assert 'data-plan-kind="proposal"' in html
         assert 'class="tl"' in html and "data-plan-hour" in html and "data-plan-basis" in html
+    for key in ("unknown", "restored"):
+        html = cases[key]["html"]["plan"]
+        assert 'data-plan-kind="scheduled"' not in html
+        assert 'data-plan-kind="forecast"' in html
     html = cases["forecast"]["html"]["plan"]
     assert 'data-plan-kind="scheduled"' not in html
     assert "Proposed · not scheduled" in html
