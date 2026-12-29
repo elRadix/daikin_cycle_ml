@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner, Savings: shows up to which day it counts, and how much of the saving comes from a cooler home (#1918).
 - Diagnostics: identify the electrical power source selected by DCM, the latest primary and backup-heater meter receipts,
   and whether power was estimated; instantaneous power does not establish historical energy coverage (#1663, #1910).
 
@@ -44,6 +45,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Savings, hot water: the electricity is compared with what the same heat cost under your earlier schedule. A day with more
+  hot water no longer looks like a loss, and using less is no longer a saving. Earlier days are corrected once (#1918).
 - Reports: viewing an explicit period or custom date range that excludes today uses a committed read-only snapshot rather than
   rebuilding reports or migrating the savings ledger. The refresh decision uses the same effective date range after sorting and
   applying the existing 1,098-day limit. Current reports continue to refresh, and missing comparable savings evidence is explained (#1887).

@@ -147,7 +147,7 @@ prunes it.
 - `all`, `savings` ([#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
   [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
   freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the
-  frozen hot water of the weekday), `el_kwh`, `saved_kwh`, `saved_pct`,
+  day's hot-water heat at the frozen hot-water COP), `el_kwh`, `saved_kwh`, `saved_pct`,
   `cop`, `cop_base`, `heat_expected_kwh`, `room_kwh`, `less_heat_kwh`,
   `dhw_saved_kwh`, `starts_avoided`,
   `buh_avoided_min`, `quality_delta`, `control` / `control_share` and

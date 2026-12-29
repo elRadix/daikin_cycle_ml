@@ -92,7 +92,9 @@ def _node(cases: dict[str, Any]) -> dict[str, Any]:
     return json.loads(proc.stdout)
 
 
-async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
+async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    # #1918: without the hot-water COP the hot-water use hides the difference
+    monkeypatch.setattr(sv, "_with_dhw_cop", lambda dhw_m, values: dict(dhw_m))
     # This snapshot pins a legacy UTC-bucketed replay. Do not mix those
     # frozen day keys with COP grouped in the HA test fixture's default zone.
     hass.config.time_zone = "UTC"

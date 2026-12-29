@@ -354,7 +354,7 @@ against your own history, never against a datasheet or other homes (#639).
 The expected-against-actual figures of [§1.1](#11-expected-against-actual)
 follow the house over the last 120 days, so an improvement fades out of
 them. Savings use the same models (heat-loss fit, COP per 2 K outdoor band,
-hot-water kWh per weekday), frozen once:
+hot-water kWh per weekday and hot-water COP), frozen once:
 
 | Source | When |
 |---|---|
@@ -371,8 +371,11 @@ energy, no cooling and an outdoor temperature. The baseline is stored in
 Each finalised day from the freeze day on gets a `savings` block:
 
 - `el_expected_kwh`: the heat the day delivered divided by the frozen COP at
-  the day's outdoor temperature, plus the frozen hot-water kWh of the
-  weekday, plus `less_heat_kwh`. `saved_kwh` = expected - used, `saved_pct`
+  the day's outdoor temperature, plus the day's hot-water heat
+  divided by the frozen hot-water COP
+  ([#1918](https://github.com/elRadix/daikin_cycle_ml/issues/1918)), plus
+  `less_heat_kwh`. Without measured hot-water heat the frozen kWh of the
+  weekday counts instead. `saved_kwh` = expected - used, `saved_pct`
   the same in per cent.
 - `less_heat_kwh`: the electricity not needed because the room was cooler
   than in the baseline; negative when it was warmer. It counts only for the
@@ -381,7 +384,9 @@ Each finalised day from the freeze day on gets a `savings` block:
   ([#1883](https://github.com/elRadix/daikin_cycle_ml/issues/1883)). A pause
   after which the room gets just as warm saves no heat, so hours without
   heating are not counted as such.
-- `dhw_saved_kwh`: the hot-water part of `saved_kwh`.
+- `dhw_saved_kwh`: the hot-water part of `saved_kwh`: the same heat with a
+  better COP than under your earlier schedule. Using less hot water is not a
+  saving, and using more is not a loss.
 - `cop` against `cop_base`; `starts_avoided` (frozen starts per running hour
   x running hours, minus the starts); `buh_avoided_min` (frozen BUH minutes
   per degree day x degree days, minus the BUH minutes).

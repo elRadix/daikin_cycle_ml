@@ -80,14 +80,16 @@ def _judge_all(base: dict[str, Any], share: float = 0.0) -> list[dict[str, Any]]
     return [sv.judge(v, base, share) for v in VALUES if v["day"] >= base["freeze_day"]]
 
 
-def test_prod1_replay_no_measurable_difference() -> None:
+def test_prod1_replay_a_small_difference() -> None:
     """prod-1 never ran a blueprint: the own-history baseline (frozen after
     30 qualifying days, once the fit was published) against the 13 judged
     days after it reads a few per cent at an unchanged COP: no figure.
     #698 merge: October's part-time days (outdoor mean of the running hours
     only) leave the fit, so it publishes later: frozen 22 Nov on 37 days.
     #1566: without defrost time as heat the days scatter less, so the fit
-    publishes on 19 Nov on 34 days, and 16 days are judged."""
+    publishes on 19 Nov on 34 days, and 16 days are judged.
+    #1918: hot water per kWh of heat halves the scatter of the days; -2.4 % (the
+    household used more hot water) becomes +2.0 %, steady enough to be a figure."""
     base = sv.choose(None, VALUES, models_at, first_write_day=None, scheme="nl18", now=0)
     assert base is not None and base["source"] == "own_history" and base["ready"]
     assert base["freeze_day"] == "2026-11-19" and base["days"] == 34
@@ -96,8 +98,13 @@ def test_prod1_replay_no_measurable_difference() -> None:
     assert [b["reason"] for b in blocks].count("out_of_range") == 0   # #698 merge: 27 Nov (-2.2 °C) is in the range now
     agg = sv.aggregate(blocks)
     assert agg["days"] == 16 and agg["skipped"] == 0
-    assert agg["status"] == "no_difference" and agg["confidence"] == "low" and not agg["shown"]
-    assert abs(agg["cop_gain"]) <= 0.1 and -6 < agg["saved_pct"] < 0
+    assert agg["status"] == "measured" and agg["confidence"] == "medium"
+    assert abs(agg["cop_gain"]) <= 0.1 and 0 < agg["saved_pct"] < 3
+    weekday = _judge_all({**base, "dhw": {k: v for k, v in base["dhw"].items() if k != "cop"}})    # as before #1918
+    old = sv.aggregate(weekday)
+    assert old["status"] == "no_difference" and -6 < old["saved_pct"] < 0
+    spread = [max(b["saved_pct"] for b in bl) - min(b["saved_pct"] for b in bl) for bl in (weekday, blocks)]
+    assert spread[1] < 0.6 * spread[0]
     assert agg["control_days"] == {"blueprint": 0, "mixed": 0, "manual": 16}
     assert agg["room_kwh"] < 0                                  # the room ran cooler than in October
 
@@ -161,7 +168,7 @@ def test_day_values_reasons() -> None:
 
 
 def test_build_without_degree_days_runtime_or_quality() -> None:
-    v = {"day": "2026-12-01", "t_out": 30.0, "t_in": 21.0, "heat_el": 1.0, "heat_th": 50.0, "dhw_el": 1.0,
+    v = {"day": "2026-12-01", "t_out": 30.0, "t_in": 21.0, "heat_el": 1.0, "heat_th": 50.0, "dhw_el": 1.0, "dhw_th": 0.0,
          "runs": 0, "run_h": 0.0, "buh_min": 0.0, "quality": None, "hdd": None}
     fit = {"ua_w_k": 300.0, "gains_w": 0.0, "published": True, "t_in_mean": 21.0}
     base = sv.build([v], (fit, {"4": {"cop": 4.0}}, {}), source="reset", freeze_day="2026-12-02", scheme="nl18", now=0)
@@ -195,7 +202,7 @@ def _base(**kw: Any) -> dict[str, Any]:
 
 def _day(**kw: Any) -> dict[str, Any]:
     v = {"day": "2026-12-02", "weekday": 2, "t_out": 5.0, "t_in": 21.0, "sun_h": None, "day_s": 86400.0,
-         "hdd": 13.0, "heat_el": 10.0, "heat_th": 45.0, "dhw_el": 2.0, "runs": 4, "run_h": 10.0,
+         "hdd": 13.0, "heat_el": 10.0, "heat_th": 45.0, "dhw_el": 2.0, "dhw_th": 6.0, "runs": 4, "run_h": 10.0,
          "buh_min": 3.0, "quality": 95.0}
     return {**v, **kw}
 
@@ -287,7 +294,8 @@ async def test_replay_in_home_assistant(hass: HomeAssistant) -> None:
     res = await st.async_refresh(hass, c, now=_now())
     base = res["baseline"]
     assert base["source"] == "own_history" and base["freeze_day"] == "2026-11-19"   # #1566 (was 22 Nov)
-    assert res["state"] is None and res["periods"]["since_freeze"]["status"] == "no_difference"   # low confidence: no figure
+    assert res["periods"]["since_freeze"]["status"] == "measured"   # #1918 (was no_difference: the hot-water use hid it)
+    assert (res["state"] is None) is (not res["periods"]["month"]["shown"])
     assert res["days"][-1]["day"] == "2026-12-04" and set(res["by_control"]) == set(sv.CONTROL_TAGS)
     stored = await c.db.async_get_model_state(st.BASELINE_KEY)
     assert stored["cop"] and stored["fit"]["published"]

@@ -29,7 +29,8 @@ from .engine import period_reports as pr
 from .storage import control_savings_store as store
 
 RECOMPUTE_DAYS = 14
-REVISION, REVISION_KEY = 2, "control_savings_revision"   # 2: less heat counts too (#1883); raise it when the formula changes
+# 2: less heat counts too (#1883); 3: hot water per kWh of heat (#1918); raise it when the formula changes
+REVISION, REVISION_KEY = 3, "control_savings_revision"
 PERIODS = ("week", "month", "season")
 
 
