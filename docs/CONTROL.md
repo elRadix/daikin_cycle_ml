@@ -392,9 +392,13 @@ it under the entities of DCM. There is an example in [Recipes](RECIPES.md#a-nigh
 DCM does not change those rooms or valves itself.
 
 The Planner shows the step under *Room start/stop*: the time at which the night
-target starts, that it waits until heating is off, or that it counts. In cold weather, below the
-turnover limit, DCM does not stop heating. The night target of the other system then
-keeps waiting too.
+target starts, that it waits until heating is off, or that it counts.
+
+In cold weather the night target does not count. From 0.5 °C below the turnover limit
+heating runs on, so DCM keeps the day target and **Night target active** turns off. When it is
+milder than the limit again, the night target counts again, and the rooms of the other system first
+wait until heating is off. With **Only stop in mild weather** off, the night target
+always counts.
 
 In mild weather the heat pump may turn its own compressor off before the minimum run is
 over, because the water gets too warm. Heating is still on then, and the compressor starts

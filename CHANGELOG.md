@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format is based on
 - Planner, Hot water: the button **Extra hot water** starts one extra run now, Eco or Comfort, with every strategy. DCM adds it to
   your Onecta schedule and puts the day back afterwards, also after a restart (#1903).
 
+### Changed
+
+- Room start/stop: below the turnover limit the lower target at night no longer counts. Heating runs on in such a night, so
+  DCM keeps the day target, Comfort trim may warm the water, and *Night target active* turns off for the rooms of another
+  system. It counts again when it gets milder (#1906).
+
 ### Removed
 
 - Planner, Control: the list of blueprint versions, updates and previews. Built-in functions have none of these; only the

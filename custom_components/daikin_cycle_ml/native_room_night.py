@@ -35,14 +35,21 @@ def measured(coordinator: Any) -> tuple[float | None, float | None]:
 
 
 def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict[str, Any]) -> dict[str, Any] | None:
-    """None without a night target. ``night`` stays until the morning, also when heating starts again."""
+    """None without a night target. ``night`` stays until the morning, also when heating starts again.
+
+    Below the turnover limit the night does not count: ``cold`` (#1906)."""
     tracker, row, now = runtime.tracker, rows[ROOM], time.time()
     values = row["values"]
     found: dict[str, Any] | None = None
     if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
         passed = room_night.since(values, local_minute(now))
         phase = room_night.DAY
-        if passed is not None:
+        if passed is not None and room_night.cold(
+                values, auto.get("outdoor_c"), was=(tracker.coordinator.room_night or {}).get("phase") == room_night.COLD):
+            phase = room_night.COLD
+            if tracker.state.get(KEY):
+                tracker.note(KEY, "")            # milder again: the rooms first wait for the run that goes on
+        elif passed is not None:
             began = (dt_util.as_local(dt_util.utc_from_timestamp(now)) - timedelta(minutes=passed)).date().isoformat()
             if tracker.state.get(KEY) != began and heating_off(runtime, now):
                 tracker.note(KEY, began)
@@ -52,7 +59,8 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
                  "acts": modes.get(ROOM) in ("act", "ask")}
         ua, cop = measured(tracker.coordinator)
         target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
-        found["advice"] = room_night.advice(values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
+        found["advice"] = None if phase == room_night.COLD else room_night.advice(
+            values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
     tracker.coordinator.room_night = found
     return found
 
@@ -60,7 +68,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
 def lowers(coordinator: Any) -> float | None:
     """The night target while Room start/stop steers to it."""
     found = getattr(coordinator, "room_night", None) or {}
-    return found["night_c"] if found.get("acts") and found["phase"] != room_night.DAY else None
+    return found["night_c"] if found.get("acts") and found["phase"] in (room_night.WAITING, room_night.NIGHT) else None
 
 
 def lowered_auto(auto: dict[str, Any], coordinator: Any) -> dict[str, Any]:
