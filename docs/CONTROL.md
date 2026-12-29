@@ -471,8 +471,13 @@ rechecks freshness and available reserve before dispatch.
 
 #### Several targets a day
 
-Turn on **Several targets a day** to use up to four targets, for example 19 °C from 06:00, 22 °C from 17:00
-and 18 °C from 22:00. Each target counts from its time until the next one. They replace the main room target,
+![Room settings with 19 °C from 06:00, 22 °C from 17:00 and 18 °C from 22:00, and Follow DCM's day plan on](images/control/guide/room-day-targets.png)
+
+1. Open **Planner & Control → Control → Room → Temperature**.
+2. Turn on **Several targets a day** and fill in each time with its target. An empty line does not count.
+3. Press **Save settings**.
+
+You can use up to four targets. Each target counts from its time until the next one. They replace the main room target,
 also for Comfort trim. When the night target is lower, the night target counts. It is off by default.
 
 #### Follow DCM's day plan
@@ -490,7 +495,12 @@ longer runs. Without a price DCM still plans fewer starts.
 - When Room start/stop follows a plan of [EMHASS](EMHASS_BRIDGE.md), that plan goes first.
 
 DCM needs a published heat loss and heat storage (see *Building*) and a weather forecast. Until then the normal
-rules count. The Planner shows under *Room start/stop* what is planned now and until when.
+rules count. After a change of the settings, the new plan can take 15 minutes. The plan does not keep time free for
+hot water: hot water keeps its own priority.
+
+**Control** shows below *Room* what is planned now and until when:
+
+![Control with Room: DCM plans a rest until 22:00, heating may stop from 21.0 °C](images/control/guide/room-day-plan.png)
 
 ### Tank temperature through ESPAltherma v2
 

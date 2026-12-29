@@ -70,11 +70,13 @@ BROWSER = PRELUDE + r"""
     await f.locator('[data-preference="follow_day_plan"]').check();
     await save.click();
     out.saved=await sent(1);
+    assert(!await f.locator(".pf-choices").isVisible() && !await f.locator("[data-preference=setpoint]").isVisible());
     assert.deepEqual([await times.nth(0).inputValue(),await temps.nth(1).inputValue(),await times.nth(2).inputValue()],["06:00","22",""]);
     await f.screenshot({path:D.out+"/1912-form-saved.png"});
     await on.uncheck();
     await save.click();
     out.off=await sent(2);
+    assert(await f.locator(".pf-choices").isVisible());
     process.stdout.write(JSON.stringify(out));
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}

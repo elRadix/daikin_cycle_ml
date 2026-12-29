@@ -1176,9 +1176,11 @@
               b.style.fontWeight = chosen ? "700" : "400";
               b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "var(--divider-color,#aaa)";
             });
-            own.hidden = follow.checked;
-            own.style.display = follow.checked ? "none" : "grid";
-            target.hidden = where.hidden = !follow.checked || (inputs.day_targets?.value || "off") !== "off";    // #1912: these replace the main target
+            const daily = (inputs.day_targets?.value || "off") !== "off";    // #1912: these replace the one target
+            choices.style.display = daily ? "none" : "";
+            own.hidden = daily || follow.checked;
+            own.style.display = own.hidden ? "none" : "grid";
+            target.hidden = where.hidden = daily || !follow.checked;
             const state = this.ha.states[this.entity], auto = state?.attributes?.automation;
             const sourceStale = this.ha.states[state?.attributes?.entity_map?.binary_sensor?.source_stale]?.state;
             const live = this.ha.connected !== false && state && sourceStale !== "on"
@@ -1187,7 +1189,7 @@
             const known = Number.isFinite(live), source = auto?.room_setpoint_source;
             if (calm && room) {
               const by = follow.checked ? (known ? live : null) : fixed.valueAsNumber, night = inputs.night_hours?.value !== "off" && inputs.night_setpoint?.valueAsNumber;
-              basics.querySelector("summary small").textContent = (inputs.day_targets?.value || "off") !== "off" ? inputs.day_targets.value.split(",").map(x => degrees(Number(x.split("=")[1]))).join(" · ") : !Number.isFinite(by) ? "" : Number.isFinite(night) ? wfill(L.f_temp_s, {d:degrees(by), n:degrees(night)}) : degrees(by);
+              basics.querySelector("summary small").textContent = daily ? inputs.day_targets.value.split(",").map(x => degrees(Number(x.split("=")[1]))).join(" · ") : !Number.isFinite(by) ? "" : Number.isFinite(night) ? wfill(L.f_temp_s, {d:degrees(by), n:degrees(night)}) : degrees(by);
             }
             target.textContent = text[7] + " · " + (known ? temp(live) + " · " + text[source === "entity" ? 28 : 29] : text[18]);
             // Offline or a stale source says nothing about the setting itself.

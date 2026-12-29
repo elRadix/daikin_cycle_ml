@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format is based on
   from price, spare solar power, forecast and the learned heat loss. Your limits, and a plan of EMHASS, go first (#1912).
 - Room start/stop: **Several targets a day**, up to four, also for Comfort trim. Off by default (#1912).
 - EMHASS: **Use prices and solar from EMHASS**, for a home that set them up only there. A source in DCM goes first (#1912).
+- Guides: the new options with pictures in CONTROL, EMHASS and BETA, and what comes after beta.18 (#1912).
 
 ### Changed
 
