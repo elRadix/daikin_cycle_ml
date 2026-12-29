@@ -337,6 +337,9 @@ water use after normal showers and reheats; a temperature dip is not a measured
 shower volume. Compare the next-day estimate with subsequent usage; historical
 replays are retrospective, not proof of forecast accuracy.
 
+With a Daikin Onecta schedule, **Hot water → Extra hot water** starts one extra run in Eco or Comfort. Press it when the
+tank has room, check in the Onecta app that the run is there, and check after the run that your own schedule is back.
+
 With the Extra hot water function independently qualified, begin in Ask and
 supervise a normal temporary request only when you need hot water. Confirm
 the device change and its return in Planner → Logbook and on the pump. The

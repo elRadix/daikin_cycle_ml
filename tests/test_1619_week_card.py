@@ -37,7 +37,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           attributes: { ...old.attributes, week_plan: { ...old.attributes.week_plan, ...patch } } } };
         card.hass = { ...D.base, states: window.states, language: lang, locale: { language: lang }, connected: true, user: { is_admin: true },
           callService: async () => { throw new Error("DCM checks and sends"); },
-          callWS: async (a) => { if (a.type !== "daikin_cycle_ml/hot_water_week") return {}; window.calls.push(a); if (window.refuse) throw { code: window.refuse }; return { at: D.clock }; } };
+          callWS: async (a) => { if (!["daikin_cycle_ml/hot_water_week", "daikin_cycle_ml/hot_water_once"].includes(a.type)) return {}; window.calls.push(a); if (window.refuse) throw { code: window.refuse }; return { at: D.clock }; } };
       };
       window.push();
     };
@@ -132,6 +132,42 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   assert.match(await plan.innerText(), /Every day has the runs it needs/);
   await p.evaluate((D) => window.push({ days: D.days.map((weekday) => ({ weekday, runs: [], advice: null })) }), D);
   assert.equal(await plan.count(), 0);
+  /* #1903: one extra run now. */
+  out.once = {};
+  const extra = p.locator("daikin-planner-card .hw-extra").first(), go = (v) => extra.locator(`[data-hw-once="${v}"]`), shown = () => extra.innerText();
+  const open = () => p.locator("daikin-planner-card [data-dp-fold=boost] > summary").click(), before = out.calls.length;
+  for (const lang of D.langs) {
+    await p.evaluate((l) => window.mount(l), lang); await open();
+    assert.ok(await go("eco").isEnabled() && await go("comfort").isEnabled(), lang);
+    out.once[lang] = await shown();
+    if (D.shots) await p.locator("daikin-planner-card [data-dp-fold=boost]").screenshot({ path: `${D.shots}/once-${lang}.png` });
+  }
+  await p.clock.setSystemTime(new Date(D.clock * 1000));
+  await p.evaluate(() => window.mount("en")); await open();
+  assert.match(await shown(), /Start Eco · 40 °C/);
+  await go("eco").click();
+  assert.match(await shown(), /Waiting until Daikin shows the change/);
+  assert.equal(await extra.locator("button").count(), 0);
+  await p.evaluate(() => window.push({ request: { at: window.at, change: "once", state: "done" }, once: { start_ts: window.at + 1200, end_ts: window.at + 8400, level: "eco" } }));
+  assert.match(await shown(), /Extra run \(Eco · 40 °C\) starts \w+,? \d\d:\d\d\. Then DCM puts your normal schedule back/);
+  assert.equal(await extra.locator("button").count(), 0);
+  await tap(1); assert.equal(await plan.locator(".hw-plan7-panel button").count(), 0);   // the week waits too
+  assert.doesNotMatch(await said(), /Confirmed/);                                         // said once, where it was asked
+  await p.evaluate(() => window.push({ once: { start_ts: window.at - 9000, end_ts: window.at - 60, level: null } }));
+  assert.match(await shown(), /The extra run is over/);
+  await p.evaluate(() => window.push({ once: null, request: { at: window.at, change: "once", state: "refused" } }));
+  assert.match(await shown(), /did not accept the change/);
+  for (const [code, text] of [["soon", /already starts soon/], ["running", /already on in your schedule/], ["quota", /no more requests/], ["odd", /not certain/]]) {
+    await p.evaluate((c) => { window.refuse = c; window.mount("en"); }, code); await open();
+    await go("comfort").click(); assert.match(await shown(), text);
+  }
+  await p.evaluate(() => { window.refuse = null; window.mount("en"); window.push({ eco: false }); }); await open();
+  assert.equal(await go("eco").count(), 0); await go("").click();
+  await p.evaluate(() => { window.mount("en"); window.push({ reason: "off" }); }); await open();
+  assert.equal(await extra.locator("button").count(), 0); assert.match(await shown(), /schedule in Onecta is off/);
+  await p.evaluate(() => { window.mount("en"); window.push({ entity: null }); }); await open();
+  assert.equal(await p.locator("daikin-planner-card [data-hw-once]").count(), 0);          // nothing to start it with
+  out.once.calls = (await p.evaluate(() => window.calls)).slice(before);
   assert.deepEqual(errors, []);
   await b.close();
   process.stdout.write(JSON.stringify(out));
@@ -165,6 +201,11 @@ async def test_the_user_plans_the_week(hass: Any, monkeypatch: pytest.MonkeyPatc
     nl = out["text"]["nl"]
     assert "3 van de laatste 4 keer" in nl and "niet tot 58 °C verwarmd" in nl and "Elke week een run om 22:00 toevoegen op: dinsdag, donderdag" in nl
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["text"].values())
+    asked = out["once"].pop("calls")                                               # #1903
+    ask = {"type": "daikin_cycle_ml/hot_water_once", "entry_id": same["entry_id"], "entity": "water_heater.tank", "seen": "abc"}
+    assert asked[0] == {**ask, "level": "eco"} and asked[1] == {**ask, "level": "comfort"} and asked[-1] == ask
+    assert "Start Eco · 40 °C" in out["once"]["nl"] and "GMT" not in out["once"]["nl"]
+    assert len(set(out["once"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["once"].values())
     assert "Daikin Onecta" in out["no_schedule"] and "is off" in out["off"] and "Smart hot water" in out["smart"]
 
 
