@@ -7,7 +7,6 @@ on:
       - 'tools/lab-runtime-hosted/**'
 permissions:
   contents: read
-  packages: write
 concurrency:
   group: dcm-lab-runtime-oneoff-20261229
   cancel-in-progress: false
@@ -16,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role: [ha, solver, tools]
+        role: [solver, tools]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -28,29 +27,151 @@ jobs:
         env:
           ROLE: ${{ matrix.role }}
         run: bash tools/lab-runtime-hosted/build-role.sh "$ROLE"
-      - name: Transfer verified image to GHCR
+      - name: Export verified runtime archive
+        id: export
         env:
           ROLE: ${{ matrix.role }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           root=tools/lab-runtime-hosted/evidence-$ROLE
-          img="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dcm-lab-$ROLE:hosted-20261229-${GITHUB_RUN_ID}"
-          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag "dcm-lab-$ROLE:hosted-20261229" "$img"
-          docker push "$img" | tee "$root/push-receipt.txt"
-          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$root/push-receipt.txt" | tail -1)
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          ref="${img%:*}@$digest"
-          docker manifest inspect "$ref" > "$root/registry-manifest.json"
-          python3 - "$root" "$ref" <<'PY'
-          import json,pathlib,sys
-          p=pathlib.Path(sys.argv[1]); d=json.loads((p/'registry-manifest.json').read_text())
-          assert d['config']['digest']==(p/'image.iid').read_text().strip()
-          (p/'verified-pull-ref.txt').write_text(sys.argv[2]+'\n')
-          PY
-          docker logout ghcr.io
-          echo "Verified registry image: $ref"
+          out="$RUNNER_TEMP/verified-image-$ROLE"
+          mkdir "$out"
+          id=$(cat "$root/image.iid")
+          test "$(docker image inspect --format '{{.Id}}' "dcm-lab-$ROLE:hosted-20261229")" = "$id"
+          docker save "dcm-lab-$ROLE:hosted-20261229" | gzip -1 > "$out/image.tar.gz"
+          gzip -t "$out/image.tar.gz"
+          (cd "$out"; sha256sum image.tar.gz > ARCHIVE-SHA256)
+          split -b 128M -d -a2 "$out/image.tar.gz" "$out/image.part-"
+          count=$(find "$out" -maxdepth 1 -name 'image.part-*' | wc -l)
+          ((count>=1 && count<=12))
+          cat "$out"/image.part-* | sha256sum | awk '{print $1}' > "$out/concatenated.sha"
+          test "$(cat "$out/concatenated.sha")" = "$(cut -d' ' -f1 "$out/ARCHIVE-SHA256")"
+          cp "$root/image.iid" "$root/runtime-smoke.json" "$root/inventory.json" "$out/"
+          (cd "$out"; sha256sum image.part-* image.iid runtime-smoke.json inventory.json ARCHIVE-SHA256 > SHA256SUMS)
+          cp "$out/SHA256SUMS" "$out/ARCHIVE-SHA256" "$root/"
+          rm "$out/image.tar.gz" "$out/concatenated.sha"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "Verified image archive generated in $count chunks (128 MiB maximum each)"
+      - name: Upload archive manifest
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-manifest
+          path: |
+            ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.iid
+            ${{ runner.temp }}/verified-image-${{ matrix.role }}/runtime-smoke.json
+            ${{ runner.temp }}/verified-image-${{ matrix.role }}/inventory.json
+            ${{ runner.temp }}/verified-image-${{ matrix.role }}/SHA256SUMS
+            ${{ runner.temp }}/verified-image-${{ matrix.role }}/ARCHIVE-SHA256
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 00
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 0 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-00
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-00
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 01
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 1 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-01
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-01
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 02
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 2 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-02
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-02
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 03
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 3 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-03
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-03
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 04
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 4 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-04
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-04
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 05
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 5 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-05
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-05
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 06
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 6 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-06
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-06
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 07
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 7 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-07
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-07
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 08
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 8 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-08
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-08
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 09
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 9 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-09
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-09
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 10
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 10 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-10
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-10
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload image chunk 11
+        if: ${{ fromJSON(steps.export.outputs.count || '0') > 11 }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-image-part-11
+          path: ${{ runner.temp }}/verified-image-${{ matrix.role }}/image.part-11
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
       - name: Preserve build receipts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
