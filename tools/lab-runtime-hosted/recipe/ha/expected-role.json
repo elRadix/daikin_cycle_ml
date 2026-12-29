@@ -1,0 +1,27 @@
+{
+  "python_minor": "3.14",
+  "required_versions": {
+    "homeassistant": "2026.12.2",
+    "SQLAlchemy": "2.1.9",
+    "habluetooth": "9.0.0",
+    "pytest-homeassistant-custom-component": "0.13.375",
+    "daikin-onecta": "0.7.11",
+    "pytest-randomly": "5.1.0",
+    "pytest-socket": "0.8.1",
+    "pytest-timeout": "2.4.0",
+    "pytest-cov": "7.1.0",
+    "paho-mqtt": "2.1.0"
+  },
+  "required_packages": [
+    "pytest",
+    "hypothesis",
+    "aiosqlite",
+    "pytest-xdist",
+    "cryptography"
+  ],
+  "required_node": {
+    "playwright": "1.62.1",
+    "axe-core": "4.14.1"
+  },
+  "node_version": "v24.24.0"
+}

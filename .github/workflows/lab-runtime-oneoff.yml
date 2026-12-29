@@ -1,0 +1,61 @@
+name: One-off DCM lab runtime build
+on:
+  push:
+    branches: [lab-runtime-build-20261229]
+    paths:
+      - '.github/workflows/lab-runtime-oneoff.yml'
+      - 'tools/lab-runtime-hosted/**'
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: dcm-lab-runtime-oneoff-20261229
+  cancel-in-progress: false
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [ha, solver, tools]
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build and verify public runtime
+        env:
+          ROLE: ${{ matrix.role }}
+        run: bash tools/lab-runtime-hosted/build-role.sh "$ROLE"
+      - name: Transfer verified image to GHCR
+        env:
+          ROLE: ${{ matrix.role }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          root=tools/lab-runtime-hosted/evidence-$ROLE
+          img="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dcm-lab-$ROLE:hosted-20261229-${GITHUB_RUN_ID}"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "dcm-lab-$ROLE:hosted-20261229" "$img"
+          docker push "$img" | tee "$root/push-receipt.txt"
+          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$root/push-receipt.txt" | tail -1)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          ref="${img%:*}@$digest"
+          docker manifest inspect "$ref" > "$root/registry-manifest.json"
+          python3 - "$root" "$ref" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); d=json.loads((p/'registry-manifest.json').read_text())
+          assert d['config']['digest']==(p/'image.iid').read_text().strip()
+          (p/'verified-pull-ref.txt').write_text(sys.argv[2]+'\n')
+          PY
+          docker logout ghcr.io
+          echo "Verified registry image: $ref"
+      - name: Preserve build receipts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dcm-lab-runtime-${{ matrix.role }}-receipt
+          path: tools/lab-runtime-hosted/evidence-${{ matrix.role }}/
+          if-no-files-found: warn
+          retention-days: 7

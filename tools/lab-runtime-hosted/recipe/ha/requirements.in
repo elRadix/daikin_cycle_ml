@@ -1,0 +1,12 @@
+# Exact DCM native CI compatibility, with lab extras resolved into a hashed lock.
+pytest-homeassistant-custom-component==0.13.375
+daikin-onecta==0.7.11
+aiosqlite
+hypothesis
+pytest-timeout==2.4.0
+pytest-cov==7.1.0
+pytest-randomly==5.1.0
+pytest-socket==0.8.1
+pytest-xdist
+paho-mqtt==2.1.0
+cryptography

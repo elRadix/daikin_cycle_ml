@@ -1,0 +1,10 @@
+# Existing actual tool versions; mutmut and pip-audit exact versions selected
+# in staging (must append verified pins BEFORE compiling this input).
+ruff==0.17.7
+mypy==2.4.1
+bandit==1.9.4
+# Reproduce CI's strict type-check target in its OWN environment, never HA runtime.
+homeassistant==2026.9.3
+
+mutmut==3.10.0
+pip-audit==2.10.1

@@ -1,0 +1,4 @@
+[
+  "pytest-homeassistant-custom-component 0.13.375 has requirement homeassistant==2026.10.4, but you have homeassistant 2026.12.2.",
+  "pytest-homeassistant-custom-component 0.13.375 has requirement sqlalchemy==2.0.54, but you have sqlalchemy 2.1.9."
+]

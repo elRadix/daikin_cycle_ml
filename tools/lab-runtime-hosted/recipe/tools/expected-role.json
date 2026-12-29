@@ -1,0 +1,16 @@
+{
+  "python_minor": "3.14",
+  "required_versions": {
+    "ruff": "0.17.7",
+    "mypy": "2.4.1",
+    "bandit": "1.9.4",
+    "homeassistant": "2026.9.3",
+    "mutmut": "3.10.0",
+    "pip-audit": "2.10.1"
+  },
+  "required_packages": [
+    "mutmut",
+    "pip-audit"
+  ],
+  "required_node": {}
+}

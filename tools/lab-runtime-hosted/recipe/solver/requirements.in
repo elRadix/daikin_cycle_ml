@@ -1,0 +1,6 @@
+# Same official EMHASS release as real CI/lab; actual HiGHS/CVXPY observed pilot.
+emhass==0.20.0
+hypercorn==0.18.0
+cvxpy==1.9.4
+highspy==1.16.1
+# Remaining transitive dependencies pinned by reviewed hash lock for Python3.13.

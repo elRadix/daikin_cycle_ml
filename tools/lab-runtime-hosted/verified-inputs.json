@@ -1,0 +1,21 @@
+{
+  "base_refs": {
+    "ha": "python:3.14.11-slim-bookworm@sha256:e08165d28f0b838b25aba0a791cbea74e5d7e1136c20b45652d70ce0e0663e2a",
+    "solver": "python:3.13.18-slim-bookworm@sha256:2250ab58be81eeb3fc8bf1aed26c0cf3f3067a82646d2d769e032613e7432d7f",
+    "node": "node:24.24.0-bookworm-slim@sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0"
+  },
+  "candidate_locks": {
+    "ha": "c92c4ddb658a9e108c50d6c65271b3ca8c21ca7c72721886310bd7608426574a",
+    "solver": "82ec0676e913bd57b62c36cf8cf243e64cfe3acbee54ff3a9d6bd3b7658db964",
+    "tools": "8a5f772ce1e6410467649f5c4d57df46996561e86f4aa6be315a962c92b81e8e"
+  },
+  "source_wheels": {
+    "mock-open": {"version":"1.4.0","filename":"mock-open-1.4.0.tar.gz","sdist_sha256":"c3ecb6b8c32a5899a4f5bf4495083b598b520c698bba00e1ce2ace6e9c239100","candidate_wheel_sha256":"6e4b53690cfe3223c366ad86d3c9cc9ea91f7b8dcb29c0287bf6863f674c5853","roles":["ha"]},
+    "pyric": {"version":"0.1.6.3","filename":"PyRIC-0.1.6.3.tar.gz","sdist_sha256":"b539b01cafebd2406c00097f94525ea0f8ecd1dd92f7731f43eac0ef16c2ccc9","candidate_wheel_sha256":"997559efdf76c242ae9185b81a0cf3368e34e178a1ff525848d3d626a750d448","roles":["ha","tools"]}
+  },
+  "builder_wheels": {
+    "setuptools": {"version":"84.2.1","filename":"setuptools-84.2.1-py3-none-any.whl","sha256":"ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"},
+    "wheel": {"version":"0.48.0","filename":"wheel-0.48.0-py3-none-any.whl","sha256":"3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"},
+    "packaging": {"version":"26.4","filename":"packaging-26.4-py3-none-any.whl","sha256":"81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"}
+  }
+}
