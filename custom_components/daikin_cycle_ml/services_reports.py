@@ -6,10 +6,10 @@ the reports never sit in large state attributes (R401).
 """
 from __future__ import annotations
 
-from asyncio import sleep as _report_retry_sleep
 import datetime as dt
 import json
 import sqlite3
+from asyncio import sleep as _report_retry_sleep
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -219,7 +219,8 @@ async def _add_functions(conn: Any, report: dict[str, Any], _coord: Any, currenc
 def _current_report(data: Any, today: str, season_start: int) -> bool:
     """Only a current explicit period, or the default latest view, refreshes."""
     if data.get("period_type") == rq.RANGE:
-        return bool(min(data["start"], data["end"]) <= today <= max(data["start"], data["end"]))
+        start, end = rq.effective_range(data["start"], data["end"])
+        return start <= today <= end
     key = data.get("period")
     return key is None or bool(key == pr.period_key(data.get("period_type", "month"), today, season_start))
 

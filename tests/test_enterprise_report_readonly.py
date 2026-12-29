@@ -398,3 +398,35 @@ async def test_real_read_contention_retry_and_unload_after_busy(hass, tmp_path, 
             assert not hasattr(c, "_reports_built_at")
     finally:
         await db.async_close()
+
+
+@pytest.mark.parametrize(("start", "end", "effective_start", "effective_end", "refresh"), [
+    ("2020-01-01", "2030-01-01", "2026-12-31", "2030-01-01", False),
+    ("2030-01-01", "2020-01-01", "2026-12-31", "2030-01-01", False),
+    ("2020-01-01", "2029-12-30", "2026-12-29", "2029-12-30", True),
+    ("2029-12-30", "2020-01-01", "2026-12-29", "2029-12-30", True),
+    ("2026-12-29", "2026-12-28", "2026-12-28", "2026-12-29", True),
+    ("2026-12-01", "2026-12-28", "2026-12-01", "2026-12-28", False),
+    ("2026-12-29", "2026-12-29", "2026-12-29", "2026-12-29", True),
+    ("2026-12-30", "2026-12-31", "2026-12-30", "2026-12-31", False),
+])
+async def test_range_refresh_uses_effective_query_bounds(hass, tmp_path, freezer, start, end,
+                                                  effective_start, effective_end, refresh):
+    freezer.move_to("2026-12-29 12:00:00+00:00")
+    db = CycleDB(str(tmp_path / "effective-range.db"), journal_mode="wal")
+    await db.async_open()
+    await db.async_initialize()
+    c = await _install(hass, db)
+    c.async_refresh_reports_today = AsyncMock()
+    conn = db._require()
+    try:
+        await store.upsert_days(conn, [
+            (day, "all", {"el_kwh": 1., "th_kwh": 4.}, [], True)
+            for day in ("2026-12-28", "2026-12-29", "2026-12-31")])
+        report = await _get(hass, period_type="range", start=start, end=end, compare="none")
+        assert report["found"] and report["key"] == f"{effective_start}..{effective_end}"
+        assert (report["first_day"], report["last_day"]) == (effective_start, effective_end)
+        assert c.async_refresh_reports_today.await_count == int(refresh)
+        assert not await ledger.exists(conn)
+    finally:
+        await db.async_close()

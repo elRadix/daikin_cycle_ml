@@ -44,8 +44,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- Reports: viewing an explicit historical period uses a committed read-only snapshot rather than rebuilding reports or
-  migrating the savings ledger. Current reports continue to refresh, and missing comparable savings evidence is explained (#1887).
+- Reports: viewing an explicit period or custom date range that excludes today uses a committed read-only snapshot rather than
+  rebuilding reports or migrating the savings ledger. The refresh decision uses the same effective date range after sorting and
+  applying the existing 1,098-day limit. Current reports continue to refresh, and missing comparable savings evidence is explained (#1887).
 - Report preparation: serialize report builds, retry transient SQLite lock contention within a bounded limit, and expose the
   last successful report publication time without claiming a failed refresh succeeded (#1910).
 - Planner Control: distinguish unsupported per-function peak limits from the global planning constraint. Preserve the existing
