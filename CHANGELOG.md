@@ -45,6 +45,12 @@ All notable changes to this project are documented here. The format is based on
 - Hot-water learning: replacing a tank-temperature sensor starts a new qualified learning period, including before the first
   forecast. Temporary sensor outages do not reset learning, and a failed checkpoint does not mix measurements from different
   sources. Historical measurements are preserved (#1911).
+- Hot-water learning: when DCM chooses the ESPAltherma source itself and switches for a moment, or when you correct the tank
+  volume, the learned weeks stay in use. Only another tank sensor starts a new learning period (#1911).
+- Heating that DCM stopped before an update also comes back when DCM can no longer check the heat pump: the first good check
+  after the update stores what that needs (#1911).
+- Planner, Savings: the headline is again the sum of the functions in the list. When some days could not be fully compared, the
+  card says how much of it counts in the split with the whole heat pump (#1911).
 - Planner, Settings: Cancel restores the saved checkbox values, changing the Home Assistant language refreshes localized
   settings, and reopening an unconfirmed save checks the actual value without sending the write again (#1911).
 - Notifications and diagnostics: consistent authorization checks and stronger credential redaction protect private data (#1911).

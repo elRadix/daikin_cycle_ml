@@ -147,12 +147,14 @@ for (const fn of [
  const result = P.views.savingsModel(m,{}, {sp:"month"}).energy;
  const year = P.views.savingsModel(m,{}, {sp:"year"}).energy;
  assert.equal(m.savings[0].month.kwh,12);
- if (!fn) { assert.equal(result.split.length,0); assert.equal(year.split.length,0); assert.equal(table,null); continue; }
+ if (!fn) { assert.match(result.title,/12\.0 kWh/); assert.equal(result.split.length,0); assert.equal(year.split.length,0); assert.equal(table,null); continue; }
  const html = table[1].replace(/<\/td><td[^>]*>/g,"|").replace(/<\/tr>/g,"\n").replace(/<[^>]+>/g,"").trim();
  const flat = result.split.map(r=>r.join("|")).join("\n");
  assert.equal(flat,html);
  assert.deepEqual(year.split,result.split);
  assert.match(flat,/2\.0 kWh\n.*2\.0 kWh\n.*4\.0 kWh/);
+ // The headline is the sum of the list below it; the text says which part the split covers.
+ assert.match(result.title,/12\.0 kWh/); assert.match(result.sub,/2\.0 kWh/); assert.doesNotMatch(result.sub,/\{/);
 }
 """
     names = [n for n in card.FILES if n.startswith("dcm-planner-")] + [f"dcm-reports-{n}.js" for n in ("i18n", "model", "charts", "render")]

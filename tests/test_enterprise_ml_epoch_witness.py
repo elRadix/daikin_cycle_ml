@@ -215,3 +215,36 @@ def test_bad_training_binding_metadata_rejected(key, invalid):
     bound = e.observe(e.restore(None), a, stamp(DAY,12), establish_training=True)
     assert e.restore(bound) == bound
     assert e.restore({**bound, key: invalid}) == e.restore(None)
+
+
+def test_auto_source_volume_and_zone_changes_keep_the_learned_history(monkeypatch):
+    """The same probe keeps weeks of temperatures: only the forecast proof starts again."""
+    from types import SimpleNamespace as NS
+
+    from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
+
+    coordinator = NS(source_entity="sensor.composite", individual_prefix="esp", _source_resolution={"mode": "auto"}, options={})
+    tank = DhwUsage.__new__(DhwUsage)
+    tank.coordinator = coordinator
+    state, now = e.restore(None), stamp(DAY, 12)
+
+    def see(entity, chosen, litres=230):
+        nonlocal state, now
+        coordinator._source_resolution["chosen"], coordinator.options["energy_tank"], now = chosen, litres, now + 30
+        state = e.restore(e.observe(state, tank._forecast_source(entity), now, establish_training=True, probe=tank._probe(entity)))
+        return state["generation"], state.get("source_since")
+
+    assert see("sensor.esp_r5t", "individual") == (1, None)
+    assert see("sensor.composite", "monolithic") == (2, None)
+    assert see(None, "individual") == (3, None)
+    assert see("sensor.esp_r5t", "individual") == (4, None)
+    assert see("sensor.esp_r5t", "individual", 180) == (5, None)
+    coordinator._source_resolution["mode"] = "individual"
+    assert see("sensor.esp_r5t", "individual")[1] == now            # another way of reading: a new start
+    assert see("sensor.other_tank", "individual")[1] == now
+
+
+def test_history_from_before_the_probe_was_stored_is_kept():
+    a, b = "a" * 64, "b" * 64
+    old = {**e.restore(None), "source": a, "generation": 1}
+    assert "source_since" not in e.observe(old, b, stamp(DAY, 12), establish_training=True, probe=e.probe_id("sensor.tank"))

@@ -30,7 +30,7 @@ class ForecastEvidence:
         self, db: Any, source: str | None, now: float, zone: dt.tzinfo,
         report: Mapping[str, Any] | None = None, observations: learning.History | None = None,
         *, expected_binding: tuple[str | None, int] | None = None,
-        establish_training: bool = False,
+        establish_training: bool = False, probe: str | None = None,
     ) -> bool:
         load = getattr(db, "async_get_model_state", None)
         persist = getattr(db, "async_set_model_state", None)
@@ -55,9 +55,9 @@ class ForecastEvidence:
                         or expected_binding[0] != source):
                     return False
                 self.state = evidence.expire_drafts(old, current())
-                self.state = (evidence.observe(self.state, source, now, establish_training=establish_training) if report is None or observations is None
+                self.state = (evidence.observe(self.state, source, now, establish_training=establish_training, probe=probe) if report is None or observations is None
                               else evidence.update(self.state, now=now, zone=zone, source=source,
-                                                   report=report, observations=observations))
+                                                   report=report, observations=observations, probe=probe))
                 # New forecasts are first written as drafts, so a failed or
                 # cancelled write cannot masquerade as pre-day durable proof.
                 days = {row["day"] for row in old["rows"]}

@@ -615,21 +615,21 @@
     const fk = sp !== "year" ? sp : per ? "total" : null;   // the same days for the functions and the whole heat pump
     const listed = (fk ? m.savings.map((r) => r[fk]) : []).filter((r) => r.kwh !== null), sum = (key) => listed.reduce((t, r) => t + r[key], 0);
     const scoped = per && Object.hasOwn(per, "functions"), fn = scoped ? per.functions : null;
-    const comparable = scoped ? M.num(fn?.kwh) !== null : listed.length > 0;
-    const kwh = scoped ? (comparable ? M.num(fn.kwh) : days ? M.num(per.saved_kwh) : null)
-      : listed.length ? sum("kwh") : days ? M.num(per.saved_kwh) : null;
+    // The headline adds up the functions listed below it. Only fully compared days can split the whole heat pump.
+    const part = scoped ? M.num(fn?.kwh) : listed.length ? sum("kwh") : null, comparable = part !== null;
+    const kwh = listed.length ? sum("kwh") : days ? M.num(per.saved_kwh) : null;
     if (kwh === null) return null;
-    const price = scoped ? (M.currencyMatches(fn, m.hass) ? M.num(fn?.price_paid) : null)
-      : M.num(M.measuredTariff(m.hass, m.ids)?.periods?.[sp]?.price_paid);
-    const cost = scoped ? (comparable && M.currencyMatches(fn, m.hass)
-      ? (Object.hasOwn(fn, "cost_delta") ? M.num(fn.cost_delta) : price === null ? null : kwh * price) : null)
-      : !listed.length ? (price === null ? null : kwh * price) : listed.every((r) => r.cost !== null) ? sum("cost") : null;
+    const paidPrice = M.num(M.measuredTariff(m.hass, m.ids)?.periods?.[sp]?.price_paid), same = scoped && M.currencyMatches(fn, m.hass);
+    const cost = !listed.length ? (paidPrice === null ? null : kwh * paidPrice) : listed.every((r) => r.cost !== null) ? sum("cost") : null;
+    const price = scoped ? (same ? M.num(fn?.price_paid) : null) : paidPrice;
+    const partCost = !scoped ? cost : !comparable || !same ? null : Object.hasOwn(fn, "cost_delta") ? M.num(fn.cost_delta) : price === null ? null : part * price;
     const one = (v, f = 10) => Math.round(v * f) / f, all = comparable && days ? M.num(per.saved_kwh) : null;
     const line = (name, k, c) => [name, [c === null ? "" : m.cash(c), M.fmt(k, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
-    const mine = one(kwh), whole = one(all), paid = cost === null || price === null ? null : [one(cost, 100), one(whole * price, 100)];
+    const mine = one(part), whole = one(all), paid = partCost === null || price === null ? null : [one(partCost, 100), one(whole * price, 100)];
     const split = all === null ? [] : [line(L.split_dcm, mine, paid && paid[0]), line(L.split_rest, one(whole - mine), paid && one(paid[1] - paid[0], 100)), line(L.split_all, whole, paid && paid[1])];
     return { fk, split, title: M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v: M.fmt(Math.abs(kwh), 1, m.lang) + " kWh" }) + (cost === null ? "" : " · " + m.cash(Math.abs(cost))),
-      sub: [comparable ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }), per?.shown === true ? "" : L.saves_unsure].filter(Boolean).join(" "), good: kwh >= 0 };
+      sub: [listed.length ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }),
+        split.length && mine !== one(kwh) ? M.fill(L.saves_part, { v: M.fmt(mine, 1, m.lang) + " kWh" }) : "", per?.shown === true ? "" : L.saves_unsure].filter(Boolean).join(" "), good: kwh >= 0 };
   }
 
   function savingsModel(m, a, ui) {

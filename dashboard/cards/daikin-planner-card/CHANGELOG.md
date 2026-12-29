@@ -6,6 +6,11 @@
 
 - Control: Room start/stop says when it is too cold outside for the night target, and that the day target counts (#1906).
 
+### Fixed
+
+- Savings: the headline adds up the functions in the list, and says which part counts in the split with the whole heat pump (#1911).
+- Settings: Cancel restores the saved checkbox values, and reopening an unconfirmed save checks the value without sending it again (#1911).
+
 ## [2.65.0] - Unreleased
 
 ### Added

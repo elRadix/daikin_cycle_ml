@@ -106,3 +106,29 @@ async def test_rescue_rechecks_target_after_sqlite_return_marker(hass, unit, mon
     assert len(s.calls) == 1
     _, effect = await submit(check._held, s.runtime.journal, s.name)
     assert effect.pending == -1 and effect.returning
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_stop_from_before_the_update_gets_its_pin_while_supervised(hass, unit):
+    """Without a pin the rescue refuses. One supervised scan after the update proves the route and stores it."""
+    import sqlite3
+    from contextlib import closing
+    s = unit
+    await s.scan("off", "off")
+    assert await s.scan("off", "off") == "holding"
+    key = "native.runtime.recovery_target.1." + s.name
+
+    def pin(remove=False):
+        with closing(sqlite3.connect(s.runtime.journal.path)) as db, db:
+            if remove:
+                db.execute("DELETE FROM model_state WHERE key=?", (key,))
+            return db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+
+    before = pin()
+    assert before and pin(remove=True) is None
+    assert await s.scan("off", "off") == "holding"
+    assert pin() == before
+    s.runtime.supervised[s.name] = time.time() - check.LOST_S - 1
+    assert await check.rescue(s.runtime, "lost", s.name)
+    assert [c.data["hvac_mode"] for c in s.calls] == ["off", "heat"]

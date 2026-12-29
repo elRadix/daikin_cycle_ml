@@ -479,6 +479,13 @@ class DhwUsage:
         chosen = (getattr(c, "_source_resolution", None) or {}).get("chosen", "")
         return forecast_evidence.fingerprint(tank_entity, known_tank_litres(c), dt_util.get_default_time_zone(), str(chosen))
 
+    def _probe(self, tank_entity: str | None) -> str | None:
+        """Who measures the tank. Auto switches between two readings of one unit, so both together are the probe."""
+        c = self.coordinator
+        if tank_entity and (getattr(c, "_source_resolution", None) or {}).get("mode") == "auto":
+            tank_entity = f"auto\0{getattr(c, 'source_entity', None)}\0{getattr(c, 'individual_prefix', None)}"
+        return forecast_evidence.probe_id(tank_entity) if tank_entity else None
+
     def _invalidate_source_learning(self) -> dict[str, Any]:
         """Do not publish old-probe learned advice while a binding is changing."""
         self.profile = {}
@@ -501,7 +508,8 @@ class DhwUsage:
         source = self._forecast_source(tank_entity)
         before = (self.forecast_evidence.state or {}).get("source_since")
         ok = await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations,
-                                                  expected_binding=expected_binding, establish_training=establish_training)
+                                                  expected_binding=expected_binding, establish_training=establish_training,
+                                                  probe=self._probe(tank_entity))
         after = (self.forecast_evidence.state or {}).get("source_since")
         if before != after or (not ok and report is None and source is not None):
             self._invalidate_source_learning()
