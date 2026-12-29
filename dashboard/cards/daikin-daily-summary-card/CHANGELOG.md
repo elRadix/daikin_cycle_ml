@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.10] - Unreleased
+
+### Changed
+
+- Times always show 24 hours, also in English (#1912).
+
 ## [1.9.9] - Unreleased
 
 ### Changed

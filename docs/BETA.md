@@ -156,7 +156,8 @@ Missing or stale published slots remain unknown.
 
 **What is new:** *Room start/stop* has two new options. Both are off by default, and neither needs EMHASS.
 
-- **Several targets a day:** up to four times with their own target.
+- **Several targets a day:** up to four times with their own target. The card says what they save or cost extra per day,
+  compared with one target all day. This is an expectation, not a measured saving.
 - **Follow DCM's day plan:** DCM plans rest and longer runs at good moments, from the price, the sun, the weather and the
   heat loss of your home. Your frost limit, a cold room, the shortest run and the shortest rest always go first.
 
@@ -171,7 +172,7 @@ Missing or stale published slots remain unknown.
 The day plan needs a published heat loss and heat storage (see the Building card). Until then the normal rules count.
 [How it works](CONTROL.md#follow-dcms-day-plan).
 
-**Tell us:** a planned rest that made the room too cold, or heating at a moment you do not understand.
+**Tell us:** an expected saving that does not match your meter, a planned rest that made the room too cold, or heating at a moment you do not understand.
 
 ### DD. EMHASS with fewer steps
 

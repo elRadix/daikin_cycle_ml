@@ -894,7 +894,7 @@
     let stamp = null;
     if (fresh) {
       const dt = new Date(row.observed_at * 1000);
-      try { stamp = dt.toLocaleString(m.lang, {timeZone: m.hass?.config?.time_zone, dateStyle: "medium", timeStyle: "short"}); }
+      try { stamp = dt.toLocaleString(m.lang, {timeZone: m.hass?.config?.time_zone, dateStyle: "medium", timeStyle: "short", hourCycle: "h23"}); }
       catch (_) { stamp = dt.toISOString(); }
     }
     return '<section class="hw-standing-loss" data-standing-loss="' + E(status || "unavailable") + '"><h3>' + E(T[0]) + "</h3><p>" + E(message) + "</p>"

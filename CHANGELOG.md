@@ -20,12 +20,14 @@ All notable changes to this project are documented here. The format is based on
   your Onecta schedule and puts the day back afterwards, also after a restart (#1903).
 - Room start/stop: **Follow DCM's day plan**, off by default. A home without EMHASS also gets planned rests and longer runs,
   from price, spare solar power, forecast and the learned heat loss. Your limits, and a plan of EMHASS, go first (#1912).
-- Room start/stop: **Several targets a day**, up to four, also for Comfort trim. Off by default (#1912).
+- Room start/stop: **Several targets a day**, up to four, also for Comfort trim. Off by default. The Planner says what they
+  save or cost extra per day against one target all day (#1912).
 - EMHASS: **Use prices and solar from EMHASS**, for a home that set them up only there. A source in DCM goes first (#1912).
 - Guides: the new options with pictures in CONTROL, EMHASS and BETA, and what comes after beta.18 (#1912).
 
 ### Changed
 
+- Cards: every time shows 24 hours, also in English and in the time fields of the settings (#1912).
 - Room start/stop: below the turnover limit the lower target at night no longer counts. Heating runs on in such a night, so
   DCM keeps the day target, Comfort trim may warm the water, and *Night target active* turns off for the rooms of another
   system. It counts again when it gets milder (#1906).

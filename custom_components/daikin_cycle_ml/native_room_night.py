@@ -59,6 +59,8 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     found: dict[str, Any] | None = None
     latch = ""
     tracker.coordinator.room_day_target = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
+    several = row["effective"] != "off" and bool(room_day.rows(values.get(room_day.TARGETS.name)))
+    tracker.coordinator.room_targets = dict(values) if several else None
     if row["effective"] == "off":
         tracker.coordinator.room_rules = None
     if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
@@ -79,7 +81,8 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
                  "acts": modes.get(ROOM) in ("act", "ask")}
         ua, cop = measured(tracker.coordinator)
         target = tracker.coordinator.room_day_target or room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
-        found["advice"] = None if phase == room_night.COLD else room_night.advice(
+        # With several targets a day the card compares the whole day (#1912), so one figure and not two.
+        found["advice"] = None if phase == room_night.COLD or several else room_night.advice(
             values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
     if tracker.state.get(COLD_KEY, "") != latch:
         tracker.note(COLD_KEY, latch)

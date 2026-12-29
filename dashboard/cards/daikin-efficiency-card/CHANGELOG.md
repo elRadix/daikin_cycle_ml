@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.14] - Unreleased
+
+### Changed
+
+- Times always show 24 hours, also in English (#1912).
+
 ## [1.33.13] - Unreleased
 
 ### Fixed

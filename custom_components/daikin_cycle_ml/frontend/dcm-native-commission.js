@@ -1041,6 +1041,15 @@
           control.value = row.values[k];
           control.required = control.type !== "checkbox";
         }
+        // The browser's own time field can show 10:00 PM. This one always shows 24 hours and also takes 2200 or 6.
+        const clock24 = el => {
+          Object.assign(el, {type: "text", inputMode: "numeric", maxLength: 5, placeholder: "--:--"});
+          el.addEventListener("change", () => {
+            const m = /^([01]?\d|2[0-3])(?:[:.h]?([0-5]\d))?$/.exec(el.value.trim());
+            el.value = m ? m[1].padStart(2, "0") + ":" + (m[2] || "00") : "";    // no time: the form asks again
+          });
+          return el;
+        };
         if (inputs.night_hours && inputs.night_setpoint) {
           // #1642: the saved value stays one text, "off" or "22:00-06:00". The form shows a switch and two times.
           const saved = inputs.night_hours, word = key => window.DcmNativeWords?.field(language, key) || key;
@@ -1053,7 +1062,7 @@
             el.dataset.night = key;
             return el;
           };
-          const on = line("night_hours", "checkbox"), from = line("night_from", "time"), until = line("night_until", "time");
+          const on = line("night_hours", "checkbox"), from = clock24(line("night_from", "text")), until = clock24(line("night_until", "text"));
           basics.append(wrappers.night_setpoint);
           const help = add(basics, "small", word("night_help"));
           wrappers.night_hours.hidden = true;
@@ -1093,14 +1102,14 @@
             row.className = "pf-row";
             add(row, "span", word("day_from") + " " + (i + 1));
             const pair = add(row, "span"), time = field("input", "", pair), temp = field("input", "", pair);
-            time.type = "time";
+            clock24(time);
             time.setAttribute("aria-label", word("day_from") + " " + (i + 1));
             temp.type = "number";
             [temp.min, temp.max, temp.step] = [15, 26, 0.5];
             temp.setAttribute("aria-label", word("day_temp") + " " + (i + 1));
             row.style.gridTemplateColumns = "minmax(0,1fr) auto";
             pair.style.cssText = "display:flex;gap:6px";
-            time.style.width = "126px";
+            time.style.width = "72px";
             temp.style.width = "72px";
             temp.placeholder = "°C";
             return {row, time, temp};

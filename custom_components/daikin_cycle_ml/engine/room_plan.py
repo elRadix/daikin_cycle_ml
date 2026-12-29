@@ -35,6 +35,11 @@ class _Path(NamedTuple):
     chain: tuple[Any, bool] | None
 
 
+def stays_on(room: Mapping[str, Any], outdoor_c: float) -> bool:
+    """Too cold for Room start/stop to end heating."""
+    return bool(outdoor_c <= room["frost_guard"] or (room["only_above_turnover"] and outdoor_c <= room["turnover_fallback"] - .5))
+
+
 def run_heat_kw(fit: Mapping[str, Any], target_c: float, outdoor_c: float) -> float | None:
     """The heat of a running heat pump: its least heat, or what the house loses when that is more."""
     least = fit.get("pmin") or {}
@@ -100,8 +105,7 @@ def build(*, now: float, room_c: float | None, target_at: Callable[[float, float
         if price is None or outside is None or target is None or heat is None:
             break
         cop = cop_at(outside)
-        cold = outside <= room["frost_guard"] or (room["only_above_turnover"] and outside <= room["turnover_fallback"] - .5)
-        steps.append(Step(solar_price(price, spare_at(at), export_price, heat / cop), outside, target, heat, cop, bool(cold)))
+        steps.append(Step(solar_price(price, spare_at(at), export_price, heat / cop), outside, target, heat, cop, stays_on(room, outside)))
         at += STEP_S
     minutes = STEP_S / 60
     found = solve(steps, room_c=room_c, ua_kw_k=ua / 1000.0, capacity_kwh_k=capacity, gains_kw=float(fit.get("gains_w") or 0.0) / 1000.0,

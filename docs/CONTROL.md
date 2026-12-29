@@ -480,6 +480,15 @@ rechecks freshness and available reserve before dispatch.
 You can use up to four targets. Each target counts from its time until the next one. They replace the main room target,
 also for Comfort trim. When the night target is lower, the night target counts. It is off by default.
 
+**Do your targets save anything?** Below **Room**, the card compares your targets with one room target all day, for example:
+"Expected per day: 0.8 kWh less than with 21.0 °C all day. About €0.24 cheaper." Higher targets, or warming up in expensive hours, can
+cost more. The card says that too.
+
+- DCM calculates the next 24 hours twice, with the same weather, prices, heat loss and heat storage.
+- It is an expectation, not a measured saving, so it does not count in **Savings**.
+- In cold weather heating does not stop, so your targets then make almost no difference.
+- Without a price for the whole day you only see kWh. Without a published heat loss and heat storage you see nothing yet.
+
 #### Follow DCM's day plan
 
 Turn on **Follow DCM's day plan** to let DCM choose better moments for rest and heating. You do not need EMHASS.

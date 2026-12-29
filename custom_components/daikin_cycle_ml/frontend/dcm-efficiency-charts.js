@@ -336,7 +336,7 @@
      its UTC offset so two repeated local hours cannot be mistaken for one. */
   function copClock(lang, timeZone, details = false) {
     const format = (zone) => new Intl.DateTimeFormat(lang, {
-      timeZone: zone, hour: "2-digit", minute: "2-digit",
+      timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
       ...(details ? { month: "short", day: "numeric", timeZoneName: "shortOffset" } : {}),
     });
     try { return format(timeZone); } catch { return format(undefined); }

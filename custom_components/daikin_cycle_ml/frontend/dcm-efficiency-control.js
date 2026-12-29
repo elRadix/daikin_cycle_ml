@@ -280,7 +280,7 @@
       const owner = x.by === "readback" ? bpTs.filter((b) => ts >= b && ts - b <= CONFIRM_S).sort((a, b) => b - a)[0] : undefined;
       if (owner !== undefined) confirmed.add(owner); else log.push(x);
     }
-    const day = new Intl.DateTimeFormat(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const day = new Intl.DateTimeFormat(lang, { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const now = Date.now() / 1000;
     const when = (ts) => (now - ts < 20 * 3600 ? f.time(ts * 1000) : day.format(new Date(ts * 1000)));
     return `<ul class="log ctl">` + log.map((x) => {

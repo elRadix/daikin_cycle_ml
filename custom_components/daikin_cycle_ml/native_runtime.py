@@ -662,6 +662,8 @@ class NativeRuntime:
                 seen, now, items, blocked, _advice(seen, items, now, blocked, signals, forecast), auto, day, water,
                 hybrid, curve, reason)["decisions"].items() if k != profiles.HOT}
             coordinated["room_stop"] = stop = native_decisions.room_stop(frame, items, auto)
+            if stop and coordinator.room_targets and coordinator.room_compare:
+                stop["compared"] = coordinator.room_compare
             if stop and room and stop.get("planned"):
                 stop.update(room_plan_shown(coordinator, now, room["min_on_minutes"] * 60, room["min_off_minutes"] * 60))
             if profiles.ROOM in coordinated["decisions"] and not blocked:

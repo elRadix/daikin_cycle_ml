@@ -1189,6 +1189,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     room_day_target: float | None = None       # #1912: the target of this part of the day
     room_rules: dict[str, Any] | None = None    # #1912: Room start/stop wants DCM's own plan with these settings
     room_plan: dict[str, Any] | None = None
+    room_targets: dict[str, Any] | None = None    # #1912: the settings with several targets a day
+    room_compare: dict[str, Any] | None = None    # and what they bring against one target
     _cycle_lwt_sum: float = 0.0
     _cycle_lwt_count: int = 0
     _cycle_indoor_sum: float = 0.0

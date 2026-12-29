@@ -50,15 +50,15 @@ function solar(times, from, to) {
 }
 const split = solar(["2026-11-19T07:00:00Z", "2026-11-19T08:00:00Z", "2026-11-19T23:00:00Z"],
   "2026-11-19T11:00:00Z", "2026-11-19T13:00:00Z");
-assert.match(split, /Boost window 12:00 PM–02:00 PM/);
-assert.match(split, /08:00 AM: 1.0/);
-assert.match(split, /09:00 AM: 1.0/);
-assert.doesNotMatch(split, /12:00 AM: 1.0/);
+assert.match(split, /Boost window 12:00–14:00/);
+assert.match(split, /08:00: 1.0/);
+assert.match(split, /09:00: 1.0/);
+assert.doesNotMatch(split, /00:00: 1.0/);
 const fold = solar(["2026-10-25T00:00:00Z", "2026-10-25T01:00:00Z"],
   "2026-10-25T00:00:00Z", "2026-10-25T01:00:00Z");
-assert.match(fold, /Boost window 02:00 AM GMT\+2–02:00 AM GMT\+1/);
-assert.match(fold, /02:00 AM GMT\+2: 1.0/);
-assert.match(fold, /02:00 AM GMT\+1: 1.0/);
+assert.match(fold, /Boost window 02:00 GMT\+2–02:00 GMT\+1/);
+assert.match(fold, /02:00 GMT\+2: 1.0/);
+assert.match(fold, /02:00 GMT\+1: 1.0/);
 """
 
 

@@ -148,7 +148,7 @@
     const x = t0 => 320 * Math.max(0, Math.min(1, (t0 - w.earliest) / (w.latest - w.earliest)));
     const locale = m.lang;
     const fmtDate = new Intl.DateTimeFormat(locale, { month:"short", day:"numeric", hour:"2-digit",
-      minute:"2-digit", timeZoneName:"shortOffset", ...(m.liveTimeZone ? { timeZone:m.liveTimeZone } : {}) });
+      minute:"2-digit", hourCycle: "h23", timeZoneName:"shortOffset", ...(m.liveTimeZone ? { timeZone:m.liveTimeZone } : {}) });
     const text = ts => esc(fmtDate.format(ts * 1000));
     const time = ts => `<time datetime="${new Date(ts*1000).toISOString()}">${text(ts)}</time>`;
     const picked = w.samples.find(p => p.t === m.liveSample);

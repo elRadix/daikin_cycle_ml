@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.daikin_cycle_ml import emhass_energy, native_observation, native_room_night, native_room_plan as own
 from custom_components.daikin_cycle_ml import native_profiles as profiles
-from custom_components.daikin_cycle_ml.engine import room_day, room_plan
+from custom_components.daikin_cycle_ml.engine import room_compare, room_day, room_plan
 from custom_components.daikin_cycle_ml.engine.native_feature_inventory import FeatureCopy
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import room_advice, room_target
 from custom_components.daikin_cycle_ml.native_profiles import ROOM
@@ -151,7 +151,7 @@ async def update(hass, c, **changes):
 
 
 async def test_the_plan_is_made_only_when_the_user_wants_it():
-    c = NS(room_rules=None, room_plan={"old": 1}, detector=None, data=None)
+    c = NS(room_rules=None, room_targets=None, room_plan={"old": 1}, detector=None, data=None)
     assert await update(None, c) is None
     c.room_rules = rules_of()
     plan = await update(None, c)
@@ -165,6 +165,43 @@ async def test_the_plan_is_made_only_when_the_user_wants_it():
     assert await update(None, c, house={**HOUSE, "target_c": None}) is None
     c.room_rules = rules_of(follow_room_setpoint=True, day_targets=DAY)
     assert await update(None, c, house={**HOUSE, "target_c": None, "cop_at": lambda o: 4.2, "supply_c": None}, spare={T: 1.0})
+
+
+def test_what_several_targets_bring():
+    house = dict(ua_kw_k=0.2, capacity_kwh_k=10.0, gains_kw=0.3, max_kw=3.0, export=0.05)
+
+    def day(target, price=lambda hour: 0.3, spare=0.0):
+        return [room_compare.Slot(9.0, target(k / 2), 4.0, price(k / 2), spare) for k in range(48)]
+    same = lambda c: lambda hour: c      # noqa: E731
+    # One K more all day loses 0.2 kW/K x 24 h = 4.8 kWh of heat, 1.2 kWh of electricity at COP 4.
+    assert room_compare.compare(day(same(22.0)), 21.0, **house) == {"base_c": 21.0, "kwh": 1.2, "cost": 0.36}
+    assert room_compare.compare(day(same(20.0)), 21.0, **house) == {"base_c": 21.0, "kwh": -1.2, "cost": -0.36}
+    assert room_compare.compare(day(same(21.0)), 21.0, **house) == {"base_c": 21.0, "kwh": 0.0, "cost": 0.0}
+    assert room_compare.compare(day(same(22.0), price=same(None)), 21.0, **house)["cost"] is None
+    assert room_compare.compare(day(same(22.0), spare=9.0), 21.0, **house)["cost"] == 0.06              # sun at the export price
+    # Colder in the cheap hours and warming up in the dear ones: hardly less electricity, but more money.
+    dear = room_compare.compare(day(lambda h: 21.0 if 17 <= h < 22 else 20.0, price=lambda h: 0.9 if 17 <= h < 20 else 0.1), 21.0, **house)
+    assert dear["kwh"] < 0 < dear["cost"]
+    assert room_compare.compare(day(same(22.0))[:47], 21.0, **house) is None
+
+
+async def test_the_comparison_follows_the_settings_and_the_weather():
+    c = NS(room_rules=None, room_targets=rules_of(day_targets=DAY), detector=None, data=None)
+    assert await update(None, c) is None                                    # no own plan, still a comparison
+    assert c.room_compare["base_c"] == PREFS["setpoint"] and c.room_compare["kwh"] < 0 and c.room_compare["cost"] < 0
+    await update(None, c, forecast=lambda a, b: 1.0)
+    assert (c.room_compare["kwh"], c.room_compare["cost"]) == (0, 0)        # heating does not stop in the cold
+    await update(None, c, kind=None, prices=[])
+    assert c.room_compare["kwh"] < 0 and c.room_compare["cost"] is None
+    await update(None, c, kind="entity")
+    assert c.room_compare["cost"] is None                                   # the price of now is no price of tonight
+    for changes in (dict(forecast=lambda a, b: None), dict(house={**HOUSE, "fit": {**FIT, "published": False}}),
+                    dict(house={**HOUSE, "cooldown": {}})):
+        await update(None, c, **changes)
+        assert c.room_compare is None
+    c.room_targets = rules_of(day_targets=DAY, follow_room_setpoint=True)
+    await update(None, c, house={**HOUSE, "target_c": None})
+    assert c.room_compare is None
 
 
 def test_how_long_the_heat_pump_heats_or_rests():

@@ -305,7 +305,7 @@
     const price = (x) => new Intl.NumberFormat(lang, {
       style: "currency", currency: a.currency, maximumFractionDigits: 4,
     }).format(x) + "/kWh";
-    const tf = { weekday: "short", hour: "2-digit", minute: "2-digit" };
+    const tf = { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
     let formatter;
     try { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone }); }
     catch { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone: "UTC" }); }

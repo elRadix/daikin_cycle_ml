@@ -91,6 +91,7 @@
     .dp-strip .lane{fill:var(--dp-soft)}.dp-strip .plan{fill:var(--dp-paper)}
     .dp-leg{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:4px;font-size:13px;color:var(--dp-body)}.dp-leg i{display:inline-block;box-sizing:border-box;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
     .dp-row{box-sizing:border-box;display:flex;gap:12px;align-items:center;width:100%;margin:0;padding:10px 0;border:0;border-top:1px solid var(--dp-mid);border-radius:0;background:none;color:inherit;font:inherit;text-align:start}
+    .dp-cmp{display:block;margin:0 0 10px;color:var(--dp-mut);font-size:13px}li>.dp-cmp{margin-left:50px}
     button.dp-row{cursor:pointer}.dp-row>div{flex:1;min-width:0;overflow-wrap:anywhere}.dp-row time{flex:none;width:min-content;min-width:62px;font-weight:700;font-size:14px}
     .dp-row small,.dp-fold summary small,.dp-lg summary small{display:block;color:var(--dp-mut);font-size:13px;font-weight:400}
     .dp-ci{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%}.dp-ch{color:var(--dp-mut);font-size:20px}

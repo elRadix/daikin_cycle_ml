@@ -5,8 +5,13 @@
 ### Added
 
 - Settings, Room start/stop: **Several targets a day**, up to four times with their own target (#1912).
+- Control, Room: what several targets a day save or cost extra, against one target all day (#1912).
 - Settings, Room start/stop: **Follow DCM's day plan**. The row in Control says what is planned now and until when (#1912).
 - EMHASS tab, connection: shows whether DCM uses the prices and solar of EMHASS (#1912).
+
+### Changed
+
+- Times always show and take 24 hours, also in English. You can type `1700` or `6` (#1912).
 
 ## [2.66.0] - Unreleased
 
