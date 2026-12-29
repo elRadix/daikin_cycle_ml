@@ -384,12 +384,12 @@
         const priced = currencyMatches(b, hass) && !(num(b.cost_days) < num(b.days_judged)) ? num(b.cost_delta) : null;
         // The year view uses since-freeze totals only when the freeze
         // belongs to this year. Never substitute another period's tariff.
-        const price = num((prices[k] || (k === "total" ? prices.year : null))?.price_paid);
+        const less = plus(was.less ?? null, num(b.less_heat_kwh)), price = num((prices[k] || (k === "total" ? prices.year : null))?.price_paid);
         if (kwh === null) { row[k] = was; return; }
         const cost = priced ?? (price === null ? null : kwh * price);
         // Missing cost on any judged segment makes the grouped amount
         // unknown, not a silently incomplete amount for the whole function.
-        row[k] = { cost: was.kwh === null ? cost : was.cost === null || cost === null ? null : was.cost + cost, kwh: plus(was.kwh, kwh) };
+        row[k] = { cost: was.kwh === null ? cost : was.cost === null || cost === null ? null : was.cost + cost, kwh: plus(was.kwh, kwh), ...(less === null ? {} : { less }) };
       });
     });
     return Object.values(rows);

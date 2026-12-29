@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner, Savings: shows up to which day it counts, and how much of the saving comes from a cooler home (#1918).
 - EMHASS wizard: one question, "Who makes the plan?". With EMHASS, DCM turns on every option that fits your EMHASS
   configuration. With DCM, EMHASS only shows its plan. "My own choice" keeps the separate options (#1893).
 - EMHASS, fewer starts: DCM gives EMHASS a small cost per start, so it plans longer runs. Your own limits in EMHASS stay (#1893).
@@ -41,6 +42,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Savings, hot water: the electricity is compared with what the same heat cost under your earlier schedule. A day with more
+  hot water no longer looks like a loss, and using less is no longer a saving. Earlier days are corrected once (#1918).
 - Planner: keep keyboard-focused native profile fields visible above sticky Save/status controls on narrow screens.
 - Onecta offset observation: retain a previously verified ESPAltherma association after quiet-mode telemetry becomes optional, but do not accept missing or differently registered legacy identities (#1439).
 - Onecta offset observation: no step counted when ESPAltherma did not send *Low noise control*. Quiet mode is no longer a

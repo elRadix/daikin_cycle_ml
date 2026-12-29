@@ -16,8 +16,9 @@ Every finished day after the freeze is judged at its own weather:
 
 - ``saved_kwh``: the electricity the frozen heat pump would have used for
   the heat this day delivered (frozen COP at the day's outdoor temperature)
-  plus the frozen hot-water kWh of the weekday, minus what it used, plus
-  ``less_heat_kwh``;
+  plus the same for hot water (#1918: the day's hot-water heat at the frozen
+  hot-water COP, so under the owner's earlier schedule; the frozen kWh of the
+  weekday when no heat is known), minus what it used, plus ``less_heat_kwh``;
 - ``less_heat_kwh`` (#1883): the electricity not needed because the room was
   cooler than in the baseline (a warmer room counts against it), for the
   hours a heating function was in control only. It rests on the difference
@@ -112,6 +113,7 @@ def day_values(day: str, modes: Mapping[str, Mapping[str, Any]], scheme: str) ->
         "day_s": _num(data.get("day_len_s")) or 86400.0,
         "hdd": _num((data.get("degree_days") or {}).get(scheme)),
         "heat_el": heat_el, "heat_th": _num(hd.get("th_kwh")) or 0.0, "dhw_el": dhw_el,
+        "dhw_th": _num(((dhw_row or {}).get("data") or {}).get("th_kwh")) or 0.0,
         "runs": _num(data.get("runs")) or 0.0, "run_h": (_num(data.get("runtime_s")) or 0.0) / 3600.0,
         "buh_min": _num(data.get("buh_min")) or 0.0, "quality": _num(data.get("quality_mean")),
     }, ""
@@ -123,6 +125,22 @@ def ready(models: Models) -> bool:
     """The models can judge a day: a published fit and COP bands."""
     fit, cop_m, _ = models
     return bool(fit.get("published")) and _num(fit.get("ua_w_k")) is not None and bool(cop_m)
+
+
+def _with_dhw_cop(dhw_m: Mapping[str, Any], values: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """The hot-water model with the COP of the baseline days (#1918)."""
+    known = [v for v in values if v["dhw_el"] > 0 and v["dhw_th"] > 0]
+    if not known:
+        return dict(dhw_m)
+    return {**dhw_m, "cop": round(sum(v["dhw_th"] for v in known) / sum(v["dhw_el"] for v in known), 3)}
+
+
+def dhw_expected(dhw_m: Mapping[str, Any], v: Mapping[str, Any]) -> float:
+    """The electricity the frozen heat pump would have used for the hot water of a day."""
+    cop, th = _num(dhw_m.get("cop")), float(v["dhw_th"])
+    if cop is None or (th <= 0 < float(v["dhw_el"])):     # no heat known: the usual kWh of the weekday
+        return de.dhw_at(dhw_m, int(v["weekday"])) or 0.0
+    return th / cop
 
 
 def build(values: Sequence[Mapping[str, Any]], models: Models, *, source: str, freeze_day: str,
@@ -146,7 +164,7 @@ def build(values: Sequence[Mapping[str, Any]], models: Models, *, source: str, f
         "days": len(values), "built_ts": round(now), "ready": ready(models),
         "fit": {k: fit.get(k) for k in ("ua_w_k", "gains_w", "solar_w", "t_in_mean", "published", "valid_days")},
         "cop": {k: dict(v) for k, v in cop_m.items()},
-        "dhw": dict(dhw_m), "heat_scale": _r(scale, 3), "heat_scale_days": len(need),
+        "dhw": _with_dhw_cop(dhw_m, values), "heat_scale": _r(scale, 3), "heat_scale_days": len(need),
         "starts_per_h": round(sum(float(v["runs"]) for v in values) / run_h, 4) if run_h > 0 else None,
         "buh_per_hdd": round(sum(float(v["buh_min"]) for v in hdd_days) / hdd, 4) if hdd > 0 else None,
         "quality": round(sum(qual) / len(qual), 1) if qual else None,
@@ -165,6 +183,9 @@ def choose(stored: Mapping[str, Any] | None, values: Sequence[Mapping[str, Any]]
     writes with enough days before it. ``values``: qualifying days, oldest
     first; ``models_at(day)``: the #547 models from the days before ``day``."""
     ok = bool(stored) and (stored or {}).get("v") == SAVINGS_VERSION and (stored or {}).get("source") in SOURCES
+    if ok and stored and "cop" not in (dhw := stored.get("dhw") or {}):   # frozen before #1918: from its own days, the rest stays
+        own = [v for v in values if str(stored.get("first_day")) <= v["day"] <= str(stored.get("last_day"))]
+        stored = {**stored, "dhw": _with_dhw_cop(dhw, own)}
     if ok and ((stored or {}).get("source") != "own_history" or first_write_day is None):
         return dict(stored or {})
     if first_write_day is not None:
@@ -253,7 +274,7 @@ def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float, heat_shar
     heat_el, heat_th = float(v["heat_el"]), float(v["heat_th"])
     if cop_x <= 0 or (heat_el > 0 and heat_th <= 0):   # no heat measured: nothing to judge
         return {**out, "reason": "no_model"}
-    dhw_x = de.dhw_at(base.get("dhw") or {}, int(v["weekday"])) or 0.0
+    dhw_x = dhw_expected(base.get("dhw") or {}, v)
     actual = heat_el + float(v["dhw_el"])
     day_s, sun, scale = float(v.get("day_s") or 86400.0), _num(v.get("sun_h")), _num(base.get("heat_scale"))
     need = de.need_kwh(fit, _num(v.get("t_in")), t_out, sun, day_s)

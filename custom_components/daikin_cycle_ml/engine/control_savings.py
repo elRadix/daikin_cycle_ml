@@ -140,6 +140,8 @@ def day_rows(day: str, controllers: Mapping[str, Mapping[str, Any]], *, block: M
         gain = (water * share if r["role"] in DHW_ROLES     # less heat is already for the controlled hours
                 else (float((block or {})["saved_kwh"]) - water - less) * share + less - modelled)
         r.update(kwh_delta=round(gain / same, 3), method="measured" if same == 1 else "shared")
+        if r["role"] not in DHW_ROLES:
+            r["less_heat_kwh"] = round(less / same, 3)      # #1918: the part from a cooler house
     for r in rows:
         r["cost_delta"] = round(r["kwh_delta"] * price, 3) if r["kwh_delta"] is not None and price is not None else None
     return rows
@@ -153,10 +155,12 @@ def aggregate(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """One controller's rows of a period."""
     judged = [r for r in rows if r.get("kwh_delta") is not None]
     costs = [float(r["cost_delta"]) for r in judged if r.get("cost_delta") is not None]
+    less = [float(r["less_heat_kwh"]) for r in judged if r.get("less_heat_kwh") is not None]
     return {
         "days": len(rows), "days_judged": len(judged),
         "kwh_delta": round(sum(float(r["kwh_delta"]) for r in judged), 2) if judged else None,
         "cost_delta": round(sum(costs), 2) if costs else None,
+        "less_heat_kwh": round(sum(less), 2) if less else None,
         "actions": sum(int(r.get("actions") or 0) for r in rows),
         "followed": sum(int(r.get("followed") or 0) for r in rows),
         "methods": sorted({str(r["method"]) for r in judged}),

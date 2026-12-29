@@ -627,9 +627,16 @@
     const line = (name, k, c) => [name, [c === null ? "" : m.cash(c), M.fmt(k, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
     const mine = one(part), whole = one(all), paid = partCost === null || price === null ? null : [one(partCost, 100), one(whole * price, 100)];
     const split = all === null ? [] : [line(L.split_dcm, mine, paid && paid[0]), line(L.split_rest, one(whole - mine), paid && one(paid[1] - paid[0], 100)), line(L.split_all, whole, paid && paid[1])];
+    const last = a?.days?.at(-1)?.day, until = last && new Date(last + "T12:00:00Z").toLocaleDateString(m.lang, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
     return { fk, split, title: M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v: M.fmt(Math.abs(kwh), 1, m.lang) + " kWh" }) + (cost === null ? "" : " · " + m.cash(Math.abs(cost))),
-      sub: [listed.length ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }),
+      sub: [listed.length ? L.saves_listed : M.fill(L.saves_kwh_how, { n: days }), coolerHouse(m, listed.reduce((t, r) => t + (r.less || 0), 0)), until ? M.fill(L.saves_until, { d: until }) : "",
         split.length && mine !== one(kwh) ? M.fill(L.saves_part, { v: M.fmt(mine, 1, m.lang) + " kWh" }) : "", per?.shown === true ? "" : L.saves_unsure].filter(Boolean).join(" "), good: kwh >= 0 };
+  }
+
+  /* The part of a saving that comes from a cooler house: an estimate, and less comfort instead of a better run (#1918). */
+  function coolerHouse(m, kwh) {
+    const L = P.words(m.lang), v = P.model.fmt(Math.abs(kwh || 0), 1, m.lang) + " kWh";
+    return Math.abs(kwh || 0) < 0.1 ? "" : P.model.fill(kwh > 0 ? L.saves_cooler : L.saves_warmer, { v });
   }
 
   function savingsModel(m, a, ui) {
@@ -693,14 +700,16 @@
       : `<div class="note">${esc(sv.savingKnown ? S.modelled_none : T.td.saving_unknown)}</div>`;
     how += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>` + renderPotential(m);
     const fk = sv.sp === "year" ? sv.energy?.fk : sv.sp;
-    const ledger = (fk ? m.savings.filter((row) => row[fk].cost !== null || row[fk].kwh !== null) : []).map((row) => {
+    const listed = fk ? m.savings.filter((row) => row[fk].cost !== null || row[fk].kwh !== null) : [];
+    const ledger = listed.map((row) => {
       const current = row[fk];
       return [controllerLabel(m, row.name), [current.cost === null ? "" : m.cash(current.cost),
         current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
     });
+    const table = fk ? ledger.flatMap((row, i) => { const less = coolerHouse(m, listed[i][fk].less); return less ? [row, [less, ""]] : [row]; }) : ledger;
     const other = m.savings.length ? `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
       + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>` : "";
-    return { how, ledger, functions: P.look.table(ledger) + (ledger.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };
+    return { how, ledger, functions: P.look.table(table) + (ledger.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };
   }
 
   function summaryCss() {

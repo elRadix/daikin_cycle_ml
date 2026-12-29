@@ -425,6 +425,8 @@ in **Settings** or **Configure → Energy**.
   added to the ledger or converted to a cost saving.
   [See the measured cost and what DCM saved](screenshot-beta4-savings.png)
   (example price). With a fixed price the card compares in kWh.
+  The text says up to which day it counts and which part comes from a
+  cooler home.
 - **Logbook** (`advice`): the latest 30 recommendations from the selected heat
   pump (up to 35 days). It shows whether a recommendation was followed,
   dismissed, replaced, or expired. It shows six entries per page and can

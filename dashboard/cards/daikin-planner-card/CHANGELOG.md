@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.69.0] - Unreleased
+
+### Added
+
+- Savings: says up to which day it counts, and how much of the saving comes from a cooler home (#1918).
+
 ## [2.68.0] - Unreleased
 
 ### Changed
