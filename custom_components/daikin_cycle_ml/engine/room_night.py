@@ -18,7 +18,7 @@ HOURS = InputSpec("night_hours", "text", "off")
 SETPOINT = InputSpec("night_setpoint", "number", 20, grid=(15, 26, 0.5), unit="°C")
 FIELDS = (HOURS, SETPOINT)
 CLOCK = r"([01][0-9]|2[0-3]):([0-5][0-9])"
-DAY, WAITING, NIGHT = "day", "waiting", "night"
+DAY, WAITING, NIGHT, COLD = "day", "waiting", "night", "cold"
 
 
 def hours(value: Any) -> tuple[int, int] | None:
@@ -40,9 +40,17 @@ def since(room: Mapping[str, Any], minute: int | None) -> int | None:
     return passed if passed < (end - start) % 1440 else None
 
 
-def lowered(room: Mapping[str, Any], target: float, minute: int | None) -> float:
+def cold(room: Mapping[str, Any], outdoor: float | None, *, was: bool = False) -> bool:
+    """Below the turnover limit heating runs on, so a lower target saves nothing (#1906).
+
+    The same 0.5 K as where DCM ends a stop. ``was``: back to the night only above the limit itself."""
+    return bool(room.get("only_above_turnover") and outdoor is not None
+                and outdoor <= room["turnover_fallback"] - (0 if was else .5))
+
+
+def lowered(room: Mapping[str, Any], target: float, minute: int | None, outdoor: float | None = None) -> float:
     """The target of this minute. The night never raises it."""
-    return target if since(room, minute) is None else min(target, float(room[SETPOINT.name]))
+    return target if since(room, minute) is None or cold(room, outdoor) else min(target, float(room[SETPOINT.name]))
 
 
 def valid(values: Mapping[str, Any]) -> bool:

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.66.0] - Unreleased
+
+### Added
+
+- Control: Room start/stop says when it is too cold outside for the night target, and that the day target counts (#1906).
+
 ## [2.65.0] - Unreleased
 
 ### Added

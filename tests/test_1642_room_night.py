@@ -109,10 +109,10 @@ class Home:
     def at(self, text, monkeypatch):
         stamp = datetime.fromisoformat(text).replace(tzinfo=BRUSSELS).timestamp()
         monkeypatch.setattr(night.time, "time", lambda: stamp)
-        self.coordinator = NS(data=None)
+        self.coordinator = NS(data=None, room_night=getattr(getattr(self, "coordinator", None), "room_night", None))
         routes = {} if self.route is None else {ROOM: self.route}
         runtime = NS(tracker=NS(state=self.state, note=self.note, coordinator=self.coordinator), hass=None, live=NS(routes=routes))
-        found = night.update(runtime, self.rows, {ROOM: self.mode}, {"room_setpoint_c": 21.5, "room_setpoint_source": "entity"})
+        found = night.update(runtime, self.rows, {ROOM: self.mode}, {"room_setpoint_c": 21.5, "room_setpoint_source": "entity", "outdoor_c": getattr(self, "outdoor", None)})
         assert found is self.coordinator.room_night
         return found and found["phase"]
 
@@ -150,6 +150,31 @@ def test_the_night_in_which_the_clock_changes(monkeypatch, evening, morning):
     assert house.at(evening + "T23:00:00", monkeypatch) == "night"
     house.reading = ("heat",)
     assert [house.at(f"{morning}T{t}:00", monkeypatch) for t in ("01:30", "03:30", "05:59", "06:00")] == ["night"] * 3 + ["day"]
+
+
+@pytest.mark.usefixtures("brussels")
+def test_no_night_below_the_turnover_limit(monkeypatch):
+    """#1906: in the cold heating runs on. The rooms must not stay low, and Comfort trim may warm the water."""
+    gate = {**ROOM_VALUES, "only_above_turnover": True, "turnover_fallback": 6}
+    assert [room_night.lowered(gate, 21.5, 0, t) for t in (6, 5.6, 5.5, -7, None)] == [20.5, 20.5, 21.5, 21.5, 20.5]
+    assert room_night.lowered({**gate, "only_above_turnover": False}, 21.5, 0, -7) == 20.5
+    cold = replace(FRAME, room_c=20.4, target_c=21.5, minute=0, outdoor_c=3)
+    assert (room_target(cold, gate), room_target(replace(cold, outdoor_c=8), gate)) == (21.5, 20.5)
+    house = Home(monkeypatch, gate)
+
+    def at(clock, outdoor, reading):
+        house.outdoor, house.reading = outdoor, (reading,)
+        return house.at(f"2026-12-25T{clock}:00", monkeypatch), night.lowers(house.coordinator)
+
+    assert at("00:00", 8, "off") == ("night", 20.5)
+    assert at("01:00", 5.6, "off") == ("night", 20.5)
+    assert at("02:00", 5.5, "heat") == ("cold", None)
+    assert house.coordinator.room_night["advice"] is None
+    assert at("02:10", 5.9, "heat") == ("cold", None) == at("02:20", 6, "off")      # no switching around the limit
+    house.restart()
+    assert at("03:00", 6.1, "heat") == ("waiting", 20.5)                            # no valve closes during the run
+    assert at("03:30", 6.1, "off") == ("night", 20.5)
+    assert at("06:00", 3, "heat") == ("day", None)
 
 
 def test_what_the_night_brings_in_this_home():
@@ -334,22 +359,23 @@ async def test_settings_and_planner_row_in_every_language(hass):
     data = json.dumps({"fixture": fixture, "files": [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-words.js", "dcm-native-commission.js"]],
                        "langs": card.LANGS, "control": CONTROL, "out": str(shots), "fields": row["fields"], "values": row["values"],
                        "steps": [None, {"phase": "day", **step, "advice": {**tip, "warm_min": 0, "ready": None, "saved_kwh": None}},
-                                 {"phase": "night", **step, "advice": None}, {"phase": "waiting", **step, "advice": tip}]}, default=str)
+                                 {"phase": "night", **step, "advice": None}, {"phase": "cold", **step, "advice": None},
+                                 {"phase": "waiting", **step, "advice": tip}]}, default=str)
     result = await hass.async_add_executor_job(lambda: subprocess.run(
         ["node", "-e", BROWSER], text=True, capture_output=True, timeout=110, check=False, input=data))
     assert result.returncode == 0, result.stderr[-1800:]
     out = json.loads(result.stdout)
     for lang in card.LANGS:
-        none, day, after, waiting = out[lang]
+        none, day, after, cold, waiting = out[lang]
         degrees = "20.5 °C" if lang == "en" else "20,5 °C"
-        assert none == "" and degrees in day and "22:00" in day and degrees in after and "06:00" in after and degrees in waiting
+        assert none == "" and degrees in day and "22:00" in day and degrees in after and "06:00" in after and degrees in waiting and degrees in cold
         assert len(set(out["labels"][lang])) == 4
         warm, saving = out["tips." + lang]
         assert all(part in warm for part in ("06:00", "75 min", degrees.replace("20", "21"), "07:15"))
         assert ("0.3 kWh" if lang == "en" else "0,3 kWh") in saving
         assert "{" not in warm + saving
         assert len(out["stay." + lang]) == 1 and "06:00" in out["stay." + lang][0]
-    assert len({text for lang in card.LANGS for text in out[lang]}) == 3 * len(card.LANGS) + 1
+    assert len({text for lang in card.LANGS for text in out[lang]}) == 4 * len(card.LANGS) + 1
     assert len({text for texts in out["labels"].values() for text in texts}) == 4 * len(card.LANGS)
     assert (out["saved"]["night_hours"], out["saved"]["night_setpoint"]) == ("22:30-06:30", 20.5)
     assert out["off"] == {**out["saved"], "night_hours": "off"}

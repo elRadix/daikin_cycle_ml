@@ -1743,14 +1743,14 @@
       "Wyuczone z Twojego domu: po przerwie przy {stop} °C temperatura w pokoju spada poniżej {on} °C – czas: {cool}. Ponowne ogrzanie – czas: {warm}."],
   };
 
-  /* #1642: [by day, until heating is off, night] */
+  /* #1642: [by day, until heating is off, night, below the turnover limit] */
   const nightText = {
-    en: ["Night target {night} °C from {from}.", "Night target {night} °C · waits until heating is off.", "Night target {night} °C until {until}."],
-    nl: ["Nachtdoel {night} °C vanaf {from}.", "Nachtdoel {night} °C · wacht tot de verwarming uit is.", "Nachtdoel {night} °C tot {until}."],
-    fr: ["Consigne de nuit {night} °C à partir de {from}.", "Consigne de nuit {night} °C · attend l’arrêt du chauffage.", "Consigne de nuit {night} °C jusqu’à {until}."],
-    it: ["Obiettivo notturno {night} °C dalle {from}.", "Obiettivo notturno {night} °C · attende che il riscaldamento sia spento.", "Obiettivo notturno {night} °C fino alle {until}."],
-    de: ["Nachtziel {night} °C ab {from} Uhr.", "Nachtziel {night} °C · wartet, bis die Heizung aus ist.", "Nachtziel {night} °C bis {until} Uhr."],
-    pl: ["Temperatura nocna {night} °C od {from}.", "Temperatura nocna {night} °C · czeka na wyłączenie ogrzewania.", "Temperatura nocna {night} °C do {until}."],
+    en: ["Night target {night} °C from {from}.", "Night target {night} °C · waits until heating is off.", "Night target {night} °C until {until}.", "Too cold outside: the night target {night} °C does not count now, DCM keeps the day target."],
+    nl: ["Nachtdoel {night} °C vanaf {from}.", "Nachtdoel {night} °C · wacht tot de verwarming uit is.", "Nachtdoel {night} °C tot {until}.", "Te koud buiten: het nachtdoel {night} °C telt nu niet, DCM houdt het dagdoel aan."],
+    fr: ["Consigne de nuit {night} °C à partir de {from}.", "Consigne de nuit {night} °C · attend l’arrêt du chauffage.", "Consigne de nuit {night} °C jusqu’à {until}.", "Trop froid dehors : la consigne de nuit {night} °C ne compte pas, DCM garde la consigne de jour."],
+    it: ["Obiettivo notturno {night} °C dalle {from}.", "Obiettivo notturno {night} °C · attende che il riscaldamento sia spento.", "Obiettivo notturno {night} °C fino alle {until}.", "Troppo freddo fuori: l’obiettivo notturno {night} °C ora non vale, DCM mantiene l’obiettivo diurno."],
+    de: ["Nachtziel {night} °C ab {from} Uhr.", "Nachtziel {night} °C · wartet, bis die Heizung aus ist.", "Nachtziel {night} °C bis {until} Uhr.", "Zu kalt draußen: Das Nachtziel {night} °C zählt jetzt nicht, DCM behält das Tagesziel bei."],
+    pl: ["Temperatura nocna {night} °C od {from}.", "Temperatura nocna {night} °C · czeka na wyłączenie ogrzewania.", "Temperatura nocna {night} °C do {until}.", "Za zimno na zewnątrz: temperatura nocna {night} °C teraz nie obowiązuje, DCM utrzymuje temperaturę dzienną."],
   };
 
   /* #1642: a proposal from what this home showed. [warm again, stays warm enough, saving] */
@@ -1773,7 +1773,7 @@
   }
 
   function roomNight(m, state, id) {
-    const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, step = ["day", "waiting", "night"].indexOf(w?.phase);
+    const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, step = ["day", "waiting", "night", "cold"].indexOf(w?.phase);
     return step < 0 || !Number.isFinite(w.night_c) ? "" : P.model.fill((nightText[m.lang] || nightText.en)[step],
       {night: P.model.fmt(w.night_c, 1, m.lang), from: w.from, until: w.until});
   }

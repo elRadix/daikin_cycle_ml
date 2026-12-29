@@ -80,13 +80,13 @@ def _number(value: Any) -> bool:
 def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
     """The fixed value, or the room setpoint configured in DCM when the profile follows it (#1535).
 
-    At night the night target counts, when it is lower (#1642)."""
+    At night the night target counts, when it is lower (#1642) and not below the turnover limit (#1906)."""
     if not room.get("follow_room_setpoint"):
-        return room_night.lowered(room, float(room["setpoint"]), frame.minute)
+        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c)
     value = frame.target_c
     if value is None or not _number(value) or not 10 <= value <= 30:
         return None
-    return room_night.lowered(room, float(value), frame.minute)
+    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c)
 
 
 def _stop_k(frame: Frame, room: dict[str, Any]) -> float:
