@@ -637,7 +637,8 @@ class NativeRuntime:
                       room_learned(coordinator), local_minute(now), planned=room_planned(coordinator, items, now))
         room = next((dict(item.inputs) for item in items if item.feature == profiles.ROOM and item.enabled), None)
         if room is not None:
-            frame = replace(frame, night_cold=native_room_night.cold_latched(self.tracker, room, frame.outdoor_c, now))
+            frame = replace(frame, night_cold=native_room_night.cold_latched(self.tracker, room, frame.outdoor_c, now),
+                            night_lead=native_room_night.frame_lead(self.tracker, room, frame, now))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

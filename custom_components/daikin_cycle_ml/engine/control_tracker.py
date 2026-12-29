@@ -140,6 +140,9 @@ def normalize(data: Any) -> dict[str, Any]:
     cold = data.get("room_night_cold")
     if isinstance(cold, str) and len(cold) <= 128:
         out["room_night_cold"] = cold
+    ready = data.get("room_night_ready")
+    if isinstance(ready, str) and len(ready) <= 128:
+        out["room_night_ready"] = ready
     proof = data.get("p1p2_answers")  # #1462: this heat pump's proof that it acts on a P1/P2 offset
     if isinstance(proof, Mapping) and isinstance(proof.get("pair"), str):
         out["p1p2_answers"] = {"pair": proof["pair"], **{way: float(proof[way]) for way in ("up", "down")

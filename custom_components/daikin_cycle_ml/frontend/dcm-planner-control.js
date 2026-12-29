@@ -1763,12 +1763,23 @@
     pl: ["Po {until} pokój potrzebuje około {min} min, aby wrócić do {day} °C, czyli do około {ready}. Ma być ciepło wcześniej? Ustaw wcześniejszą godzinę w polu „Temperatura dzienna ponownie od”.", "W nocy pokój pozostaje wystarczająco ciepły: o {until} nie potrzebuje od razu ciepła.", "Szacowana oszczędność: {kwh} kWh prądu w noc, w której ogrzewanie może pozostać wyłączone."],
   };
 
+  /* #1923: [when the warm-up starts, still learning] */
+  const nightReady = {
+    en: ["DCM starts to warm up around {until}, so that the room is at its day target around {ready}.", "DCM does not know yet how fast your room warms up. Until then the day target returns at {ready}."],
+    nl: ["DCM begint rond {until} op te warmen, zodat de kamer rond {ready} haar dagdoel haalt.", "DCM weet nog niet hoe snel je kamer opwarmt. Tot dan geldt het dagdoel weer vanaf {ready}."],
+    fr: ["DCM commence à chauffer vers {until}, pour que la pièce atteigne sa consigne de jour vers {ready}.", "DCM ne sait pas encore à quelle vitesse la pièce se réchauffe. D’ici là, la consigne de jour revient à {ready}."],
+    it: ["DCM inizia a riscaldare verso le {until}, così la stanza raggiunge l’obiettivo diurno verso le {ready}.", "DCM non sa ancora quanto velocemente si scalda la stanza. Fino ad allora l’obiettivo diurno torna alle {ready}."],
+    de: ["DCM beginnt gegen {until} Uhr aufzuheizen, damit der Raum gegen {ready} Uhr sein Tagesziel erreicht.", "DCM weiß noch nicht, wie schnell dein Raum warm wird. Bis dahin gilt das Tagesziel wieder ab {ready} Uhr."],
+    pl: ["DCM zacznie ogrzewać około {until}, aby pokój osiągnął temperaturę dzienną około {ready}.", "DCM nie wie jeszcze, jak szybko nagrzewa się pokój. Do tego czasu temperatura dzienna wraca o {ready}."],
+  };
+
   function nightTips(m, state, id) {
     const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, a = w?.advice;
-    if (!a) return [];
     const text = nightAdvice[m.lang] || nightAdvice.en, {fill, fmt} = P.model;
-    return [a.warm_min === 0 ? fill(text[1], {until: w.until}) : a.ready
-      ? fill(text[0], {until: w.until, min: a.warm_min, day: fmt(a.day_c, 1, m.lang), ready: a.ready}) : "",
+    const own = !w?.ready || w.phase === "cold" || w.lead_min === 0 ? "" : fill((nightReady[m.lang] || nightReady.en)[w.lead_min ? 0 : 1], w);
+    if (!a) return own ? [own] : [];
+    return [own || (a.warm_min === 0 ? fill(text[1], {until: w.until}) : a.ready && !w.ready
+      ? fill(text[0], {until: w.until, min: a.warm_min, day: fmt(a.day_c, 1, m.lang), ready: a.ready}) : ""),
     a.saved_kwh > 0 ? fill(text[2], {kwh: fmt(a.saved_kwh, 1, m.lang)}) : ""].filter(Boolean);
   }
 

@@ -373,13 +373,16 @@ at your own limit.
 
 In the settings of the function you can turn on **Lower target at night**. Fill in
 the night target and two times. It is off by default, and your observation days stay
-when you turn it on. To change it later, stop the automatic control, save, and allow
-it again.
+when you turn it on. You can change it while the function keeps running.
 
 - DCM steers to the lower of the two targets from the first minute of the night. The
   minimum run and rest times, the turnover limit and the frost limit stay as they are.
-- In the morning the day target counts again from the time you chose. DCM does not
-  start earlier to be warm on time. Under **More info** the Planner says how long the
+- In the morning the day target counts again from the time you chose. To be warm at that
+  time instead, turn on **Room warm at that time**. DCM then starts earlier, by the time your
+  room needs from its temperature of that moment: at most six hours, and usually earlier in a cold
+  week than in a mild one. It measures this in the last heating runs, and needs three of them. Until
+  then the day target returns at the time you chose. The usual margin around the target stays.
+- Without that option, under **More info** the Planner says how long the
   warm-up takes in your home, so that you can choose the time. It also estimates how much
   electricity the lower target saves in a night in which heating can stay off. DCM needs
   at least three earlier pauses and heating runs for this, and for the saving a heat loss
@@ -405,7 +408,9 @@ always counts.
 In mild weather the heat pump may turn its own compressor off before the minimum run is
 over, because the water gets too warm. Heating is still on then, and the compressor starts
 again a little later. DCM uses such a pause to stop heating when the room is warm enough.
-That cuts no run short.
+That cuts no run short. Without a stop the next run would be short as well, so an expected short
+run or a room that is already cooling does not hold back this stop. A rest that would be too
+short, and hot water within the hour, still do.
 
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:

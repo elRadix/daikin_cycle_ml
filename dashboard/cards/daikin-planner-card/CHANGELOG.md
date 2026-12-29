@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.71.0] - Unreleased
+
+### Added
+
+- Room start/stop: the option **Room warm at that time** under the lower target at night. The card says when DCM starts to
+  warm up (#1923).
+
 ## [2.70.0] - Unreleased
 
 ### Added

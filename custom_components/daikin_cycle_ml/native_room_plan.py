@@ -20,7 +20,7 @@ from .native_quiet import local_minute
 DAY_S = 86400.0
 NO_PRICE = 0.25              # without a price DCM still plans fewer starts, a good COP and spare solar power
 RULES = ("follow_room_setpoint", "setpoint", "hysteresis", "min_on_minutes", "min_off_minutes", "only_above_turnover",
-         "turnover_fallback", "frost_guard", room_night.HOURS.name, room_night.SETPOINT.name, room_day.TARGETS.name)
+         "turnover_fallback", "frost_guard", room_night.HOURS.name, room_night.SETPOINT.name, room_night.READY.name, room_day.TARGETS.name)
 
 
 class Candidate(NamedTuple):
@@ -155,7 +155,8 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, now: float, civ
     def target_for(rules: Mapping[str, Any], at: float, outdoor: float) -> float | None:
         minute = local_minute(at)
         wanted = base_for(rules) if room_day.at(rules, minute) is None else 0.0
-        return None if wanted is None else room_night.lowered(rules, float(wanted), minute, outdoor)
+        return None if wanted is None else room_night.lowered(
+            rules, float(wanted), minute, outdoor, lead=getattr(coordinator, "room_night_lead", 0))
 
     def cop(outdoor: float) -> float:
         found = measured(outdoor) if measured else 0.0

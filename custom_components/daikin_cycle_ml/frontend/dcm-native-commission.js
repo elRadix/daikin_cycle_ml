@@ -1011,7 +1011,7 @@
         const trimLabels = {target_temp: text[25], deadband: text[8], min_offset: text[12],
           max_offset: text[13], min_lwt: text[14], max_lwt: text[15], cooldown_hours: text[16]};
         const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
-        const primary = new Set([...everyday, "quiet_hours", "day_targets", "follow_day_plan", "night_hours", "night_setpoint", "target_temp", "room_hysteresis", "min_room_c", "target_c",
+        const primary = new Set([...everyday, "quiet_hours", "day_targets", "follow_day_plan", "night_hours", "night_setpoint", "night_ready", "target_temp", "room_hysteresis", "min_room_c", "target_c",
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {}, clockDrafts = {};
         for (const [k,spec] of entries) {
@@ -1111,12 +1111,16 @@
           const on = line("night_hours", "checkbox"), from = clock24(line("night_from", "text")), until = clock24(line("night_until", "text"));
           from.dataset.clockFocus = "night-from"; until.dataset.clockFocus = "night-until";
           basics.append(wrappers.night_setpoint);
-          const help = add(basics, "small", word("night_help"));
+          const help = add(basics, "small", word("night_help")), late = [];
+          if (wrappers.night_ready) {      // #1923
+            basics.append(wrappers.night_ready);
+            late.push(wrappers.night_ready, add(basics, "small", word("ready_help")));
+          }
           wrappers.night_hours.hidden = true;
           wrappers.night_hours.style.display = "none";
           saved.type = "hidden";
           const show = () => {
-            for (const el of [from.parentElement, until.parentElement, wrappers.night_setpoint, help]) el.style.display = on.checked ? "" : "none";
+            for (const el of [from.parentElement, until.parentElement, wrappers.night_setpoint, help, ...late]) el.style.display = on.checked ? "" : "none";
             from.required = until.required = on.checked;
             from.disabled = until.disabled = !on.checked;
             from.setCustomValidity(on.checked ? clockError(from.value) : "");
