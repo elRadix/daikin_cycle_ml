@@ -39,8 +39,9 @@ jobs:
           jpath=p/'verified-inputs.json';j=json.loads(jpath.read_text())
           for name,w in j['source_wheels'].items():
             if 'ha' not in w['roles']:continue
-            assert lock.count(w['sdist_sha256'])==1,(name,'reviewed source hash missing')
-            lock=lock.replace(w['sdist_sha256'],w['candidate_wheel_sha256'])
+            if lock.count(w['sdist_sha256'])==1 and lock.count(w['candidate_wheel_sha256'])==0:
+              lock=lock.replace(w['sdist_sha256'],w['candidate_wheel_sha256'])
+            assert lock.count(w['candidate_wheel_sha256'])==1 and lock.count(w['sdist_sha256'])==0,(name,'reviewed source or candidate wheel hash missing')
           f.write_text(lock)
           j['candidate_locks']['ha']=hashlib.sha256(f.read_bytes()).hexdigest()
           jpath.write_text(json.dumps(j,indent=2)+'\n')
