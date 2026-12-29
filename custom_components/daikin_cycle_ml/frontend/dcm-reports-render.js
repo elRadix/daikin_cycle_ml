@@ -352,6 +352,8 @@
       const cash = (v) => new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v);
       const row = (name, k, c) => `<tr><td>${E(name)}</td><td style="text-align:end;font-weight:600">${E((cost ? cash(c) + " · " : "") + f(k, 1) + " " + T.kwh)}</td></tr>`;
       h += `<table data-sv="split">${row(S.split.dcm, mine, cost && cost[0])}${row(S.split.rest, one(whole - mine), cost && one(cost[1] - cost[0], 100))}${row(S.split.all, whole, cost && cost[1])}</table><div class="muted">${E(S.split.note)}</div>`;
+    } else if (p.days && Number.isFinite(p.saved_kwh) && S.split.unavailable?.[p.functions_reason]) {
+      h += `<div class="muted" data-sv="split-unavailable">${E(S.split.unavailable[p.functions_reason])}</div>`;
     }
     const kv = (label, v, dec, u) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`);
     h += `<div class="kvs">` + kv(S.expected, p.el_expected_kwh, 1, T.kwh) + kv(S.used, p.el_kwh, 1, T.kwh)
@@ -516,6 +518,11 @@
     if (!m.resp) return h + `<div class="note" role="status">${E(T.loading)}</div></div>`;
     if (!m.found) return h + `<div class="note">${E(m.available.length ? T.not_found : T.none)}</div></div>`;
     h += why(m, f) + tabs(m);
+    const stamp = m.resp.last_success_ts;
+    if (Number.isFinite(stamp) && stamp > 0 && stamp <= m.now / 1000 && T.last_built) {
+      const built = new Intl.DateTimeFormat(m.lang, { dateStyle: "short", timeStyle: "short", timeZone: m.timeZone }).format(new Date(stamp * 1000));
+      h += `<div class="muted" data-report-built>${E(P.model.fill(T.last_built, { time: built }))}</div>`;
+    }
     if (m.loading) h += `<div class="muted" role="status">${E(T.loading)}</div>`;
     if (!m.finalised && !(m.running && m.overall === "incomplete")) h += `<div class="note">${E(T.open)}</div>`;
     if (m.partial && m.overall !== "incomplete") h += `<div class="note">${E(m.comparisonNote)}</div>`;

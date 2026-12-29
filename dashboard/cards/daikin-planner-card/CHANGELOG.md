@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.68.1] - Unreleased
+
+### Fixed
+
+- Explain the distinction between the global planning cap and unsupported per-function peak limits. Stop and wait for
+  independent restoration before editing these fields; save in Advice without claiming physical enforcement (#1915, #1916).
+
 ## [2.68.0] - Unreleased
 
 ### Changed

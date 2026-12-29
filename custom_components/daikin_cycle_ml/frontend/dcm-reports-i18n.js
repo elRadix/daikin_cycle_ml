@@ -481,5 +481,65 @@
       fc_reason: {"no_fit": "dispersioni non ancora misurate", "no_temperature": "nessuna temperatura esterna", "no_cop_history": "nessuno storico COP a quella temperatura", "cooling": "raffrescamento", "checks": "energia fuori dai controlli"},
     },
   };
+  const reportEvidence = {
+    "en": {
+      "last_built": "Last successful report build: {time}",
+      "unavailable": {
+        "missing_ledger": "No function ledger is available for this period.",
+        "missing_baseline": "No matching savings baseline is available.",
+        "missing_daily_proof": "The matching finalized daily evidence is unavailable, so the function share cannot be compared.",
+        "no_function_records": "No function savings estimate is available for the comparable days."
+      }
+    },
+    "nl": {
+      "last_built": "Laatste geslaagde rapportberekening: {time}",
+      "unavailable": {
+        "missing_ledger": "Voor deze periode zijn geen gegevens per DCM-regeling beschikbaar.",
+        "missing_baseline": "Er is geen bijbehorende besparingsbasislijn beschikbaar.",
+        "missing_daily_proof": "De bijbehorende definitieve daggegevens ontbreken; het aandeel per regeling kan niet worden vergeleken.",
+        "no_function_records": "Voor de vergelijkbare dagen is geen geschatte besparing per regeling beschikbaar."
+      }
+    },
+    "fr": {
+      "last_built": "Dernier calcul réussi des rapports : {time}",
+      "unavailable": {
+        "missing_ledger": "Aucun registre par fonction n’est disponible pour cette période.",
+        "missing_baseline": "Aucune référence d’économies correspondante n’est disponible.",
+        "missing_daily_proof": "Les données journalières définitives correspondantes manquent ; la part des fonctions ne peut pas être comparée.",
+        "no_function_records": "Aucune estimation d’économie par fonction n’est disponible pour les jours comparables."
+      }
+    },
+    "de": {
+      "last_built": "Letzte erfolgreiche Berichterstellung: {time}",
+      "unavailable": {
+        "missing_ledger": "Für diesen Zeitraum sind keine Funktionsdaten verfügbar.",
+        "missing_baseline": "Eine passende Einsparreferenz ist nicht verfügbar.",
+        "missing_daily_proof": "Die passenden abgeschlossenen Tagesdaten fehlen; der Anteil der Funktionen kann nicht verglichen werden.",
+        "no_function_records": "Für die vergleichbaren Tage liegen keine geschätzten Funktionseinsparungen vor."
+      }
+    },
+    "it": {
+      "last_built": "Ultimo calcolo riuscito dei rapporti: {time}",
+      "unavailable": {
+        "missing_ledger": "Non sono disponibili dati per funzione per questo periodo.",
+        "missing_baseline": "Non è disponibile un riferimento di risparmio corrispondente.",
+        "missing_daily_proof": "Mancano i dati giornalieri definitivi corrispondenti; non è possibile confrontare la quota delle funzioni.",
+        "no_function_records": "Non sono disponibili stime del risparmio per funzione nei giorni confrontabili."
+      }
+    },
+    "pl": {
+      "last_built": "Ostatnie udane obliczenie raportów: {time}",
+      "unavailable": {
+        "missing_ledger": "Brak danych poszczególnych funkcji dla tego okresu.",
+        "missing_baseline": "Brak pasującego odniesienia do obliczenia oszczędności.",
+        "missing_daily_proof": "Brak pasujących zakończonych danych dziennych; nie można porównać udziału funkcji.",
+        "no_function_records": "Brak szacunków oszczędności poszczególnych funkcji w porównywalnych dniach."
+      }
+    }
+  };
+  for (const [lang, text] of Object.entries(reportEvidence)) {
+    P.i18n[lang].last_built = text.last_built;
+    P.i18n[lang].sv.split.unavailable = text.unavailable;
+  }
   if (window.__dcmReportsBoot) window.__dcmReportsBoot();
 })();
