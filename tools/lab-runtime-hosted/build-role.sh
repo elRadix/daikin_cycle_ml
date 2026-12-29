@@ -93,7 +93,7 @@ sample() { while true; do awk '/^MemAvailable:/{print $2}' /proc/meminfo >> "$ev
 sample & sampler=$!
 trap 'kill "$sampler" 2>/dev/null || true' EXIT
 opts=(); [[ "$role" != ha ]] || opts=(--build-arg "NODE_BASE=$node")
-DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --build-arg "PYTHON_BASE=$base" "${opts[@]}" --label "org.opencontainers.image.source=https://github.com/elRadix/daikin_cycle_ml" --tag "dcm-lab-$role:hosted-20261229" --iidfile "$evidence/image.iid" "$stage"
+DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --build-arg "PYTHON_BASE=$base" "${opts[@]}" --label "org.opencontainers.image.source=https://github.com/elRadix/daikin_cycle_ml" --tag "dcm-lab-$role:compat-20261229" --iidfile "$evidence/image.iid" "$stage"
 kill "$sampler" 2>/dev/null || true
 wait "$sampler" 2>/dev/null || true
 trap - EXIT

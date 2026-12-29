@@ -1,8 +1,8 @@
 {
   "python_minor": "3.14",
   "required_versions": {
-    "homeassistant": "2026.12.2",
-    "SQLAlchemy": "2.1.9",
+    "homeassistant": "2026.10.4",
+    "SQLAlchemy": "2.0.54",
     "habluetooth": "9.0.0",
     "pytest-homeassistant-custom-component": "0.13.375",
     "daikin-onecta": "0.7.11",

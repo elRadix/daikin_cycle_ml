@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role: [solver, tools]
+        role: [ha]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -23,6 +23,29 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+      - name: Resolve compatible fixture baseline with hashes
+        run: |
+          set -euo pipefail
+          uv --version
+          root=tools/lab-runtime-hosted
+          uv pip compile --python-version 3.14 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-annotate --no-header "$root/recipe/ha/requirements.in" -o "$root/locks/ha.lock"
+          python3 - "$root" <<'PY'
+          import hashlib,json,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); f=p/'locks/ha.lock'; lock=f.read_text()
+          jpath=p/'verified-inputs.json';j=json.loads(jpath.read_text())
+          for name,w in j['source_wheels'].items():
+            if 'ha' not in w['roles']:continue
+            assert lock.count(w['sdist_sha256'])==1,(name,'reviewed source hash missing')
+            lock=lock.replace(w['sdist_sha256'],w['candidate_wheel_sha256'])
+          f.write_text(lock)
+          j['candidate_locks']['ha']=hashlib.sha256(f.read_bytes()).hexdigest()
+          jpath.write_text(json.dumps(j,indent=2)+'\n')
+          print('Resolved compatible baseline lock SHA256',j['candidate_locks']['ha'])
+          PY
       - name: Build and verify public runtime
         env:
           ROLE: ${{ matrix.role }}
@@ -37,8 +60,8 @@ jobs:
           out="$RUNNER_TEMP/verified-image-$ROLE"
           mkdir "$out"
           id=$(cat "$root/image.iid")
-          test "$(docker image inspect --format '{{.Id}}' "dcm-lab-$ROLE:hosted-20261229")" = "$id"
-          docker save "dcm-lab-$ROLE:hosted-20261229" | gzip -1 > "$out/image.tar.gz"
+          test "$(docker image inspect --format '{{.Id}}' "dcm-lab-$ROLE:compat-20261229")" = "$id"
+          docker save "dcm-lab-$ROLE:compat-20261229" | gzip -1 > "$out/image.tar.gz"
           gzip -t "$out/image.tar.gz"
           (cd "$out"; sha256sum image.tar.gz > ARCHIVE-SHA256)
           split -b 128M -d -a2 "$out/image.tar.gz" "$out/image.part-"

@@ -1,4 +1,4 @@
-# Exact DCM native CI compatibility, with lab extras resolved into a hashed lock.
+# Compatible PHCC regression baseline, separate from HA forward compatibility.
 pytest-homeassistant-custom-component==0.13.375
 daikin-onecta==0.7.11
 aiosqlite
@@ -10,3 +10,9 @@ pytest-socket==0.8.1
 pytest-xdist
 paho-mqtt==2.1.0
 cryptography
+
+homeassistant==2026.10.4
+SQLAlchemy==2.0.54
+habluetooth==9.0.0
+mock-open==1.4.0
+PyRIC==0.1.6.3
