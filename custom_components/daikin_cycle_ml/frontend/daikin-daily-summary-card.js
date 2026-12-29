@@ -44,9 +44,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -995,7 +999,7 @@
     const last = v.length ? v[v.length - 1] : null;
     const range = v.length > 1 ? fmt(Math.min(...v)) + " – " + fmt(Math.max(...v)) : "";
     return `<div><span class="tl">${esc(label)}</span>`
-      + `<span class="sv" style="color:${color}">${esc(last === null ? "—" : fmt(last))}</span>`
+      + `<span class="sv" style="color:color-mix(in srgb, ${color} 45%, var(--primary-text-color, #202020))">${esc(last === null ? "—" : fmt(last))}</span>`
       + spark(values, color) + (range ? `<span class="sr">${esc(range)}</span>` : "") + `</div>`;
   }
 
@@ -1356,7 +1360,7 @@
 
   function tile(label, value, color, sub) {
     return `<div class="tile"><div class="tl">${esc(label)}</div>`
-      + `<div class="tv"${color ? ` style="color:${color}"` : ""}>${esc(value)}</div>`
+      + `<div class="tv"${color ? ` style="color:color-mix(in srgb, ${color} 45%, var(--primary-text-color, #202020))"` : ""}>${esc(value)}</div>`
       + (sub ? `<div class="ts">${esc(sub)}</div>` : "") + `</div>`;
   }
 
@@ -1372,7 +1376,7 @@
       if (!md || (md.cycles === 0 && md.dur_min === 0)) continue;
       modes += `<div class="mrow"><span>${MODE_ICON[m]} ${esc(t[m])}</span>`
         + `<span>${esc(f.n0(md.cycles))}${carriedRuns(md) ? "+" + esc(f.n0(carriedRuns(md))) : ""} × · ${esc(f.dur(md.dur_min))}</span>`
-        + `<span style="color:${qColor(md.quality)}">${esc(md.quality === null ? "—" : f.n0(md.quality))}</span></div>`;
+        + `<span style="color:color-mix(in srgb, ${qColor(md.quality)} 45%, var(--primary-text-color, #202020))">${esc(md.quality === null ? "—" : f.n0(md.quality))}</span></div>`;
     }
     const whole = MODES.flatMap((k) => ((d.modes[k] || {}).full || []).map((min) => MODE_ICON[k] + " " + f.dur(min)));
     if (whole.length) modes += `<div class="mrow"><span>${esc(t.whole)}</span><span>${esc(whole.join(" · "))}</span></div>`;
@@ -1551,7 +1555,7 @@
         const open = ui.alert === i;
         s += `<div class="alert" style="border-left-color:${col}" data-act="alert" data-i="${i}" tabindex="0" role="button" aria-expanded="${open}">`
           + `<div class="ah"><span>${esc(alertTitle(a, m.lang))}</span><span class="muted">${esc(String(a.time || "").slice(11, 16))}`
-          + `${(num(a.count) || 0) > 1 ? " · " + esc(a.count) + "×" : ""} · <b style="color:${col}">${esc(t["sev_" + sev] || sev)}</b></span></div>`
+          + `${(num(a.count) || 0) > 1 ? " · " + esc(a.count) + "×" : ""} · <b style="color:color-mix(in srgb, ${col} 45%, var(--primary-text-color, #202020))">${esc(t["sev_" + sev] || sev)}</b></span></div>`
           + (open ? `<pre class="msg">${esc(alertBody(a, m.lang))}</pre>` + (alertOriginal(a, m.lang) ? `<div class="ts">${esc(t.alert_original)}</div>` : "") : "")
           + `</div>`;
       });
@@ -1580,8 +1584,8 @@
         })));
     }
     const bw = (lab, d, col) => (d ? `<div class="bw" data-day="${esc(d.day)}" role="button" tabindex="0" style="border-color:${col}">`
-      + `<div class="tl" style="color:${col}">${esc(lab)}</div><div><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b></div>`
-      + `<div class="tv" style="color:${qColor(d.quality)}">${esc(f.n0(d.quality))}</div>`
+      + `<div class="tl" style="color:color-mix(in srgb, ${col} 45%, var(--primary-text-color, #202020))">${esc(lab)}</div><div><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b></div>`
+      + `<div class="tv" style="color:color-mix(in srgb, ${qColor(d.quality)} 45%, var(--primary-text-color, #202020))">${esc(f.n0(d.quality))}</div>`
       + `<div class="ts">${esc(f.n0(d.cycles))} × · ${esc(f.hours(d.dur_min))}</div></div>` : "");
     if (ps.quality_mixed) s += `<div class="muted">${esc(t.quality_mixed)}</div>`;
     if (ps.best) s += `<div class="bwrow">${bw("🏆 " + t.best_day, ps.best, C.good)}${bw("⚠️ " + t.worst_day, ps.worst, C.low)}</div>`;
@@ -1765,7 +1769,7 @@
     .wins { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
     .win { border: 1px solid var(--divider-color); background: none; border-radius: 14px; padding: 4px 12px;
       cursor: pointer; font: inherit; font-size: .82em; font-weight: 700; color: var(--secondary-text-color); min-height: 30px; }
-    .win.on { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
+    .win.on { background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); border-color: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; }
     .muted { color: var(--secondary-text-color); font-size: .82em; font-weight: 500; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); gap: 8px; margin: 8px 0; }
     .tile { background: var(--secondary-background-color); border-radius: 10px; padding: 8px 10px; min-width: 0; }
@@ -1818,7 +1822,7 @@
     .modes { border-top: 1px dashed var(--divider-color); padding-top: 6px; }
     .mrow { display: grid; grid-template-columns: 1.4fr 1.4fr .5fr; gap: 6px; font-size: .86em; padding: 2px 0; color: var(--primary-text-color); }
     .mrow span:last-child { text-align: right; font-weight: 800; }
-    .more { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700;
+    .more { border: 0; background: none; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font: inherit; font-weight: 700;
       font-size: .86em; cursor: pointer; padding: 6px 0; min-height: 32px; }
     .hybrid-last { margin: 8px 0; }
     .hybrid-activity { border: 1px solid var(--divider-color); border-radius: 12px; margin: 10px 0;

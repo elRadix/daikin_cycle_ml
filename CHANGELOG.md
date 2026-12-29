@@ -32,6 +32,31 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native control: wait for an independent report after a command or return before marking it confirmed. Recovery retains an
+  outstanding obligation when the actuator has been replaced, the state is retained or a journal write fails. The nine safety
+  gates remain in place; a qualified original route can still restore normally (#1911).
+- Planner: respect each 15-minute price interval when a quarter is missing, discard outdated tariff and defrost-plan previews,
+  and apply the minimum savings threshold even when the hot-water baseline is negative (#1911).
+- Planner and Reports: do not count the same PV or export meter twice, or commit totals made with settings that changed during
+  the calculation. Resetting the savings baseline keeps older function history but excludes it from the new comparison (#1911).
+- Forecasts and stored measurements: reject nonfinite or unrepresentable numbers and malformed hour records rather than
+  crashing, inventing zero readings or losing valid neighboring data. Recover from invalid datasheet and detector records;
+  future-dated EMHASS measurements can no longer displace real recent readings (#1911).
+- Hot-water learning: replacing a tank-temperature sensor starts a new qualified learning period, including before the first
+  forecast. Temporary sensor outages do not reset learning, and a failed checkpoint does not mix measurements from different
+  sources. Historical measurements are preserved (#1911).
+- Hot-water learning: when DCM chooses the ESPAltherma source itself and switches for a moment, or when you correct the tank
+  volume, the learned weeks stay in use. Only another tank sensor starts a new learning period (#1911).
+- Heating that DCM stopped before an update also comes back when DCM can no longer check the heat pump: the first good check
+  after the update stores what that needs (#1911).
+- Planner, Savings: the headline is again the sum of the functions in the list. When some days could not be fully compared, the
+  card says how much of it counts in the split with the whole heat pump (#1911).
+- Planner, Settings: Cancel restores the saved checkbox values, changing the Home Assistant language refreshes localized
+  settings, and reopening an unconfirmed save checks the actual value without sending the write again (#1911).
+- Notifications and diagnostics: consistent authorization checks and stronger credential redaction protect private data (#1911).
+- Cards: improved normal-text and status contrast in light and dark themes, and clearer mobile spacing in Planner health and
+  control details (#1911).
+
 - Planner, Hot water: the preview of the best time showed when the water is needed as the time the run is ready (#1903).
 - Native control: recheck the loaded installation and actual setting after saving a return request, dispose of late MQTT subscriptions, and reject future-dated feedback. Disabled or separately owned feedback can no longer hide a valid sensor for this heat pump (#1900).
 - Native hot water: require current forecast and reserve evidence before undoing a moved run, invalidate a schedule proof when an edit starts, and read the queued request and its receipt together. Foreign mode sensors and corrupt saved migration records no longer misrepresent control or recovery (#1900).
@@ -74,6 +99,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- Enterprise lab findings (#1910): consolidated regression fixes for 25 independently reproduced software defects, with
+  deterministic boundary fuzz replay, native recovery and source-identity tests, savings comparison, and real Chromium
+  settings, accessibility and responsive tests. Physical HIL and the separate 24-hour endurance qualification remain open (#1911).
 - 300 targeted regression audit contracts covering NCO, native functions, Planner calculations and all tabs, and EMHASS. New synthetic and integration fixtures verify corrected behavior without changing an installed heat pump (#1900).
 - `tests/test_1893_emhass_follow.py`: fewer starts, room heating, hot-water hour and the one question of the wizard.
 - `tests/test_1877_reports_fair.py`: verdict on long and short runs, solar currency from the cost ledger (#1877).

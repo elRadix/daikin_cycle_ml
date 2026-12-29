@@ -30,11 +30,12 @@ class ForecastEvidence:
         self, db: Any, source: str | None, now: float, zone: dt.tzinfo,
         report: Mapping[str, Any] | None = None, observations: learning.History | None = None,
         *, expected_binding: tuple[str | None, int] | None = None,
-    ) -> None:
+        establish_training: bool = False, probe: str | None = None,
+    ) -> bool:
         load = getattr(db, "async_get_model_state", None)
         persist = getattr(db, "async_set_model_state", None)
         if not callable(load) or not callable(persist):
-            return
+            return False
         begun = time.monotonic()
 
         def current() -> float:
@@ -52,11 +53,11 @@ class ForecastEvidence:
                 # a queued obsolete report cannot roll the source back to A.
                 if expected_binding is not None and (expected_binding != (old["source"], old["generation"])
                         or expected_binding[0] != source):
-                    return
+                    return False
                 self.state = evidence.expire_drafts(old, current())
-                self.state = (evidence.observe(self.state, source) if report is None or observations is None
+                self.state = (evidence.observe(self.state, source, now, establish_training=establish_training, probe=probe) if report is None or observations is None
                               else evidence.update(self.state, now=now, zone=zone, source=source,
-                                                   report=report, observations=observations))
+                                                   report=report, observations=observations, probe=probe))
                 # New forecasts are first written as drafts, so a failed or
                 # cancelled write cannot masquerade as pre-day durable proof.
                 days = {row["day"] for row in old["rows"]}
@@ -77,8 +78,10 @@ class ForecastEvidence:
                         self.dirty = True
                         await persist(evidence.KEY, self.state)
                     self.dirty = False
+                return True
             except (DatabaseClosed, OSError, sqlite3.Error, ValueError, TypeError, KeyError) as err:
                 _LOGGER.debug("Prospective DHW evidence not retained: %s", type(err).__name__)
+                return False
 
     def summary(self) -> dict[str, Any]:
         return {} if self.state is None or self.dirty else evidence.summarize(self.state)

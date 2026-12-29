@@ -93,6 +93,10 @@ async def test_only_dcms_own_change_is_put_back(hass, monkeypatch, shown, sent):
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
     runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
+    registered = _role(hass, _device(hass, "mqtt", "rescue-fixture"), "number", "x")
+    assert registered == "number.x"
+    pin = list(check.identity(hass, registered))
+    monkeypatch.setattr(check, "_pinned", lambda *_: [pin])
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     hass.states.async_set("number.x", shown)
     calls = async_mock_service(hass, "number", "set_value")

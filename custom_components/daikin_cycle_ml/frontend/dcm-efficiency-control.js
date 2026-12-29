@@ -418,18 +418,18 @@
     .bp.good { border-left-color: #43A047; } .bp.watch { border-left-color: #FB8C00; } .bp.bad { border-left-color: #E53935; } .bp.info { border-left-color: #9E9E9E; }
     .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; margin: 2px 6px 2px 0; }
     .bph { line-height: 1.35; } .bpw { margin: 4px 0 2px; line-height: 1.4; } .bpb { margin-top: 6px; }
-    .bpv { float: right; border-radius: 10px; padding: 1px 8px; font-size: .8em; font-weight: 700; color: #fff; background: #9E9E9E; }
-    .bpv.good { background: #43A047; } .bpv.watch { background: #FB8C00; } .bpv.bad { background: #E53935; }
+    .bpv { float: right; border-radius: 10px; padding: 1px 8px; font-size: .8em; font-weight: 700; color: #fff; background: #595959; }
+    .bpv.good { background: #287734; } .bpv.watch { background: #985500; } .bpv.bad { background: #b32623; }
     .chg li { padding: 4px 0; border-bottom: 1px solid var(--divider-color); } .chg li.watch { color: #E65100; }
     .sg { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 6px; } .sgr { display: contents; }
     .sgr span { color: var(--secondary-text-color); } .sgr b { text-align: right; font-variant-numeric: tabular-nums; }
     .fc { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); }
     .fc .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; margin: 2px 6px 2px 0; }
     .add { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); border-left: 5px solid var(--dcm-accent, #0097E0); }
-    .add .imp { display: inline-block; border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; color: var(--dcm-accent, #0097E0); text-decoration: none; font-weight: 600; }
+    .add .imp { display: inline-block; border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); text-decoration: none; font-weight: 600; }
     .fcv { margin-bottom: 6px; line-height: 1.4; } .fc .note { background: none; padding: 0; margin: 6px 0; }
     .fcbig b { font-size: 1.9em; font-weight: 800; font-variant-numeric: tabular-nums; } .fcbig span { color: var(--secondary-text-color); font-size: .86em; }
-    .bpv.info { background: #1E88E5; } .bpl { margin-top: 4px; } .bpl .go, .add .bpb .go { text-decoration: none; margin: 2px 10px 2px 0; padding: 2px 0; }
+    .bpv.info { background: #176bb8; } .bpl { margin-top: 4px; } .bpl .go, .add .bpb .go { text-decoration: none; margin: 2px 10px 2px 0; padding: 2px 0; }
     .drv { display: grid; grid-template-columns: minmax(0,8em) minmax(0,1fr) 3.6em; gap: 6px; align-items: center; font-size: .82em; margin: 3px 0; }
     .drv .tr { position: relative; height: 8px; border-radius: 4px; background: var(--card-background-color); }
     .drv .tr::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--secondary-text-color); }

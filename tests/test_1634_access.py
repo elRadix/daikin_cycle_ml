@@ -62,6 +62,7 @@ CALLS: dict[str, dict[str, Any]] = {
     "set_unit_curve": {"remove": True}, "remove_user_datasheet": {"model_key": "x"},
     "set_home_profile": {"floor_area_m2": 100}, "recompute_building": {}, "rebuild_reports": {},
     "reset_savings_baseline": {}, "set_blueprint_active": {"automation": "automation.trim", "active": False},
+    "send_test_notification": {"message": "Test"}, "notify": {"message": "Test"},
 }
 
 
@@ -77,6 +78,19 @@ async def test_services_that_change_the_setup_need_an_administrator(hass: HomeAs
     # reading stays open to everyone; Home Assistant itself and an administrator may change
     await hass.services.async_call(DOMAIN, "get_report", {}, blocking=True, return_response=True, context=member)
     await hass.services.async_call(DOMAIN, "reset_counters", {"entry_id": entry.entry_id}, blocking=True)
+
+
+async def test_notification_services_preserve_admin_and_automation(hass: HomeAssistant, hass_admin_user: Any) -> None:
+    entry = await _entry(hass, notify_service="notify.test_sink", persistent_enabled=False)
+    sink = async_mock_service(hass, "notify", "test_sink")
+    for context in (Context(user_id=hass_admin_user.id), Context()):
+        for service in ("notify", "send_test_notification"):
+            await hass.services.async_call(
+                DOMAIN, service, {"entry_id": entry.entry_id, "message": "Synthetic test"},
+                blocking=True, context=context,
+            )
+            await hass.async_block_till_done()
+    assert len(sink) == 4
 
 
 async def test_an_administrator_changes_the_setup(hass: HomeAssistant, hass_admin_user: Any) -> None:

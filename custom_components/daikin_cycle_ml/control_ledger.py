@@ -133,6 +133,26 @@ def _currency_aggregate(rows: Sequence[Mapping[str, Any]], currency: str) -> dic
             "days_unpriced_currency": sum(row.get("cost_delta") is not None for row in rows) - len(known)}
 
 
+def comparison_functions(rows: Sequence[Mapping[str, Any]], days: set[str],
+                         price_days: Mapping[str, Mapping[str, Any]], currency: str) -> dict[str, Any] | None:
+    """Compare only function rows on days judged by the whole-system baseline."""
+    from .price_cost_tracker import _published_period  # pylint: disable=import-outside-toplevel
+    scoped = [r for r in rows if r["day"] in days]
+    parts = [_currency_aggregate([r for r in scoped if r["controller"] == name], currency)
+             for name in sorted({r["controller"] for r in scoped})]
+    known = [p for p in parts if p["kwh_delta"] is not None]
+    if not known:
+        return None
+    price = _published_period([v for d, v in price_days.items() if d in days], currency)["price_paid"]
+    functions = {"kwh": round(sum(p["kwh_delta"] for p in known), 2), "price_paid": price, "currency": currency}
+    complete = [p for p in known if p["cost_delta"] is not None and p["cost_days"] == p["days_judged"]]
+    if complete:
+        costs = [p["cost_delta"] if p in complete else p["kwh_delta"] * price if price is not None else None
+                 for p in known]
+        functions["cost_delta"] = sum(costs) if all(v is not None for v in costs) else None
+    return functions
+
+
 def _series(rows: Sequence[Mapping[str, Any]], since: str) -> dict[str, dict[str, float]]:
     """The saved kWh per day since ``since`` and per month: the Planner's stacked chart (#1889)."""
     judged = [r for r in rows if r["kwh_delta"] is not None]
@@ -182,6 +202,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
                              t_out=de.t_out_of((modes.get(pr.ALL) or {}).get("data") or {}),
                              price=price, now=now, tz=tz):
             previous = prior.get((day, r["controller"])) or {}
+            if previous.get("kwh_delta") is not None and day not in blocks and r["kwh_delta"] is None:
+                # Resetting a baseline does not erase previously measured controller history,
+                # including days that still fall in the recent recomputation window.
+                continue
             if previous and day < recent:
                 # An old day keeps its price, and its row when the actions or the comparison are gone (#1885).
                 if r["kwh_delta"] is None or r["actions"] < previous["actions"]:
@@ -210,7 +234,15 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
             entry[ptype] = _currency_aggregate([r for r in mine if lo <= r["day"] <= hi], hass.config.currency)
         entry["total"] = _currency_aggregate(mine, hass.config.currency)
         out[name] = entry
-    result: dict[str, Any] = {"controllers": out, "price": src, "rows_written": len(rows)}
+    from .price_cost_tracker import STATE_KEY as COST_KEY  # pylint: disable=import-outside-toplevel
+    paid_days = (await coordinator.db.async_get_model_state(COST_KEY) or {}).get("days") or {}
+    judged = {day for day, block in blocks.items() if block.get("reason") is None}
+    comparison = {}
+    for ptype in PERIODS:
+        lo, hi = pr.period_bounds(ptype, pr.period_key(ptype, last, ssm), ssm)
+        comparison[ptype] = comparison_functions(ledger, {d for d in judged if lo <= d <= hi}, paid_days, currency)
+    comparison["since_freeze"] = comparison_functions(ledger, judged, paid_days, currency)
+    result: dict[str, Any] = {"controllers": out, "price": src, "rows_written": len(rows), "comparison": comparison}
     # Separate rolling study. Never add external results to blueprint totals.
     external = getattr(coordinator, "emhass_report", None)
     if isinstance(external, dict):

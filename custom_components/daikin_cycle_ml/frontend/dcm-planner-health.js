@@ -243,7 +243,7 @@
     const open = typeof m.healthOpen === "boolean" ? m.healthOpen : h.ts === null || required.some(r => ["missing", "stale"].includes(r.status));
     return `<section class="planner-health" aria-label="${esc(T.title)}" data-planner-health><style>
       .planner-health{margin:0 0 14px;padding:12px;border:1px solid var(--divider-color,#dce7f0);border-radius:12px;min-width:0}
-      .ph-summary{cursor:pointer;min-height:44px;overflow-wrap:anywhere}.ph-summary strong{font-size:1.04em}.ph-sub{display:block}.ph-sub{font-size:.86em;color:var(--secondary-text-color);margin:0 0 8px;overflow-wrap:anywhere}
+      .ph-summary{cursor:pointer;min-height:44px;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.ph-summary strong{font-size:1.04em}.ph-summary>.ph-sub{flex:1 1 190px;margin:0}.ph-sub{display:block}.ph-sub{font-size:.86em;color:var(--secondary-text-color);margin:0 0 8px;overflow-wrap:anywhere}
       .ph-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:7px;min-width:0}
       .ph-row{padding:9px;border-radius:8px;background:var(--secondary-background-color,rgba(120,140,160,.08));min-width:0;font-size:.88em;overflow-wrap:anywhere}
       .ph-line{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}

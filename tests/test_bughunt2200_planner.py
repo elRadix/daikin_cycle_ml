@@ -18,7 +18,7 @@ from custom_components.daikin_cycle_ml.engine import solar_plan as sp
 from custom_components.daikin_cycle_ml.price_cost_tracker import STATE_KEY
 from custom_components.daikin_cycle_ml.storage import control_savings_store as store
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
-from tests.test_1887_same_savings import _report, _row
+from tests.test_1887_same_savings import _proof, _report, _row
 from tests.test_be_electricity_prices_parser import DAY, _attrs, _rows
 
 H = 3600
@@ -62,6 +62,7 @@ async def test_report_ledger_prices(tmp_path, direction, evidence, period):
         if rate is not None:
             await db.async_set_model_state(STATE_KEY, {"days": {
                 "2026-12-05": {"cost": 2., "kwh": 8., "currency": "EUR"}}})
+        await _proof(db, ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"])
         report = _report(saving={"days": 4, "saved_kwh": 8.})
         await sr._add_functions(db._conn, report, SimpleNamespace(db=db), "EUR")
         funcs = report["data"]["savings"]["functions"]

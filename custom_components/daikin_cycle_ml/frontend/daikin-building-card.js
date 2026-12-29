@@ -43,9 +43,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -252,7 +256,7 @@
       border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
     .pfa { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: .86em; }
     .pfa .ok { color: #2E7D32; } .pfa .err { color: #C62828; }
-    .btn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .btn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .btn[disabled] { opacity: .5; cursor: default; }
     tr.ls td { color: var(--secondary-text-color); }
     .lv { width: 100%; height: auto; display: block; border-radius: 14px; --lv-s1: rgba(0,151,224,.14); --lv-s2: var(--card-background-color); }
@@ -322,7 +326,7 @@
     .lvhint { text-align: center; } @keyframes lvin { from { opacity: 0; transform: translateY(6px); } }
     @media (prefers-reduced-motion: reduce) { .lv *, .lvb i, .lvpop { animation: none !important; } }
     .doc { font-size: .82em; text-align: right; }
-    .doc a { color: var(--dcm-accent, #0097E0); text-decoration: none; font-weight: 600; }
+    .doc a { color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); text-decoration: none; font-weight: 600; }
     @container (max-width: 520px) {
       .pfs { grid-template-columns: minmax(0, 1fr); }
       .tiles, .tiles.t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

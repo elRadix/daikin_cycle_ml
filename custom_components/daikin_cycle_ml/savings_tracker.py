@@ -194,6 +194,8 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
                                        tz=tz, now=now)                # #646 §4: backtest
     await cooldown_learner.async_update(hass, coordinator, conn, by_day=by_day, tz=tz, now=now)  # #655
     await heat_arrival_tracker.async_update(hass, coordinator, conn, now=now, tz=tz)
+    for ptype, functions in ledger.pop("comparison").items():
+        periods[ptype]["functions"] = functions
     month = periods["month"]
     res = {
         "state": month["saved_kwh"] if month["shown"] else None,

@@ -31,6 +31,7 @@ from .native_quiet import quiet_hold
 from .native_tank_curve import OWN, UNSURE, restore_call
 
 PREFIX = "native.runtime.functions.1."
+RECOVERY_TARGET = "native.runtime.recovery_target.1."
 # State.last of a stop that ESPAltherma confirms, and how long that may take (#1538).
 SLOW = "espaltherma"
 SLOW_S = 300
@@ -79,6 +80,7 @@ class Evidence:
     witness: tuple[str, float, float] | None = None
     # False when a cloud schedule must be read again before DCM may change it.
     proven: bool = True
+    recovery_targets: tuple[tuple[Any, ...] | None, ...] = ()
 
 
 class Port(Protocol):
@@ -278,6 +280,15 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
+        # Do not re-pin a pending effect using the current registry during
+        # recovery: an entity name may have been reassigned in the meantime.
+        if not state.changes:
+            db.execute("DELETE FROM model_state WHERE key=?", (RECOVERY_TARGET+name,))
+        elif state.pending == 1 and not json.loads(previous)["pending"] and not json.loads(previous)["count"]:
+            if live.recovery_targets:
+                raw_pin = encode([state.binding, live.recovery_targets])
+                db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                           (RECOVERY_TARGET+name, encode([digest(raw_pin), raw_pin]), time.time()))
         if name == HOT:
             from . import native_dhw_queue
             if (state.pending == 1 and state.count == 0 and state.last.startswith(native_dhw_queue.PREFIX)
@@ -298,6 +309,14 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
         confirmation(db, name, live, json.loads(previous), state)
 
 
+def pin_held(journal: Journal, name: str, state: State, live: Evidence) -> None:
+    """A change held since before the pins existed gets its pin while its route is still proven (#1910)."""
+    raw = encode([state.binding, live.recovery_targets])
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
+        db.execute("INSERT OR IGNORE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                   (RECOVERY_TARGET+name, encode([digest(raw), raw]), time.time()))
+
+
 async def advance(journal: Journal, name: str, port: Port, now: float, live: Evidence,
                   profile: dict[str, Any], current: Callable[[], None]) -> str:
     c = live.conditions
@@ -306,6 +325,9 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
             and 0 <= now - c.frame.observed <= 120, "unqualified")
     item, original, state = await journal.hass.async_add_executor_job(record, journal, name, live)
     previous = encode(asdict(state))
+    if live.recovery_targets and state.changes and state.count and not state.pending and state.phase != "recovery":
+        # record() just proved that the live route is the one that was journaled.
+        await journal.hass.async_add_executor_job(pin_held, journal, name, state, live)
 
     async def persist() -> None:
         current()

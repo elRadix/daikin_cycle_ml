@@ -26,6 +26,10 @@ def fingerprint(entity: str | None, litres: float | None, zone: dt.tzinfo, mode:
     return hashlib.sha256(f"{VERSION}\0{entity}\0{litres}\0{zone}\0{mode}".encode()).hexdigest()
 
 
+def probe_id(name: str) -> str:
+    return hashlib.sha256(f"probe\0{name}".encode()).hexdigest()
+
+
 def _valid_prediction(raw: Any) -> bool:
     if not isinstance(raw, (list, tuple)) or len(raw) > MAX_PAIR_EVENTS:
         return False
@@ -97,14 +101,36 @@ def restore(raw: Any) -> dict[str, Any]:
                     and _valid_pair(row["pair_scores"], _valid_score)
                     and row["pair_scores"]["incumbent"][1] == row["pair_scores"]["candidate"][1] == row["score"][1]):
                 return empty
-        return dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
+        result = dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
+        if "source_since" in raw:
+            since = raw["source_since"]
+            if type(since) not in (int, float) or not math.isfinite(since) or since < 0:
+                return empty
+            result["source_since"] = since
+        if "training_source" in raw:
+            training_source = raw["training_source"]
+            if not isinstance(training_source, str) or len(training_source) != 64:
+                return empty
+            result["training_source"] = training_source
+        return result
     except (KeyError, TypeError, ValueError, OverflowError):
         return empty
 
 
-def observe(state: Mapping[str, Any], source: str | None) -> dict[str, Any]:
-    """Invalidate pending forecasts on an observed source/configuration transition."""
+def observe(
+    state: Mapping[str, Any], source: str | None, now: float | None = None,
+    *, establish_training: bool = False, probe: str | None = None,
+) -> dict[str, Any]:
+    """Invalidate pending forecasts and fence training from a replaced probe.
+
+    ``source`` is the route of the forecast proof. ``probe`` is who measured the tank: the same probe
+    keeps its history when the route, the tank volume or the time zone changes (#1910)."""
     out = dict(state)
+    probe, known = probe or source, state.get("training_source")
+    if source is not None and (establish_training or known is not None):
+        if known is not None and probe != known and now is not None:
+            out["source_since"] = max(now, state.get("source_since", 0))
+        out["training_source"] = probe
     if state["source"] != source:
         out["source"] = source
         out["generation"] = state["generation"] + 1
@@ -131,10 +157,10 @@ def confirm_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
 
 def update(
     state: Mapping[str, Any], *, now: float, zone: dt.tzinfo, source: str | None,
-    report: Mapping[str, Any], observations: learning.History,
+    report: Mapping[str, Any], observations: learning.History, probe: str | None = None,
 ) -> dict[str, Any]:
     """Freeze tomorrow once, then score only matured complete days at actual evaluation time."""
-    out = observe(state, source)
+    out = observe(state, source, now, probe=probe)
     today = dt.datetime.fromtimestamp(now, zone).date()
     observed_until = report.get("observation_cutoff", now)
     try:
@@ -180,6 +206,7 @@ def update(
             if _valid_pair(bounded, _valid_prediction) and bounded["incumbent"] == row["forecast"]:
                 row["pair_forecasts"] = bounded
         rows.append(row)
+        out["training_source"] = probe or source      # a forecast proves which probe it learned from
     out["rows"] = rows
     return out
 

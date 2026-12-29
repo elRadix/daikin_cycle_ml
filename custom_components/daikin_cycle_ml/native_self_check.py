@@ -14,7 +14,7 @@ import sqlite3
 import time
 from contextlib import closing
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
@@ -23,10 +23,10 @@ from homeassistant.helpers import entity_registry as er
 
 from . import native_schedule, native_tank_curve
 from .native_actions import Change
-from .native_fleet import PREFIX, SLOW, State, announcer
+from .native_fleet import PREFIX, RECOVERY_TARGET, SLOW, State, announcer
 from .native_journal import Journal, digest, encode
 from .native_p1p2 import is_deviation
-from .native_profiles import HOT, MILD, PRICE, ROOM, SUN
+from .native_profiles import HOT, MILD, PRICE, ROOM, SUN, identity
 from .native_provider import Blocked, require
 from .native_routes import Route
 from .native_space import is_reading
@@ -143,6 +143,31 @@ def _returning(journal: Journal, previous: str, state: State, now: float, name: 
                        (json.dumps([sensor, *base[sensor]]), now, WITNESS+name))
 
 
+def _pinned(journal: Journal, name: str, state: State) -> list[Any]:
+    """The exact actuator snapshot stored atomically with the outward effect."""
+    require(journal is not None, "recovery_binding_missing")
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (RECOVERY_TARGET+name,)).fetchone()
+    require(row, "recovery_binding_missing")
+    assert row
+    checksum, raw = json.loads(row[0])
+    binding, targets = json.loads(raw)
+    require(checksum == digest(raw) and binding == state.binding and isinstance(targets, list),
+            "recovery_binding_changed")
+    return cast(list[Any], targets)
+
+
+def _same_target(runtime: Any, change: Change, targets: list[Any], target: Any, now: float) -> bool:
+    from .native_ownership import shared_device
+
+    found = identity(runtime.hass, change.entity)
+    return bool(found and list(found) in targets and found[-1]
+                and not shared_device(runtime.hass, runtime.entry.entry_id, found[-1])
+                and target and target.state not in ("unknown", "unavailable")
+                and not any(target.attributes.get(flag) for flag in ("retained", "assumed_state", "restored"))
+                and target.last_reported.timestamp() <= now)
+
+
 def _ours(name: str, target: Any, change: Change) -> bool:
     """An offset that someone changed since then is not DCM's to put back."""
     if name in STOPS:
@@ -176,8 +201,9 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
             return False
         previous, state = found
         change = Change(**state.changes[0])
+        pinned = await runtime.hass.async_add_executor_job(_pinned, runtime.journal, name, state)
         target = runtime.hass.states.get(change.entity)
-        if (not runtime.current() or target is None or target.state in ("unavailable", "unknown")
+        if (not runtime.current() or not _same_target(runtime, change, pinned, target, time.time())
                 or not _ours(name, target, change)):
             return False  # Nothing to send to, or already back. Try again at the next check.
         await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name,
@@ -186,7 +212,7 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         # entry, or the owner may have changed the setting. Keep the pending
         # reconciliation marker, but never send a stale restoration.
         target = runtime.hass.states.get(change.entity)
-        if (not runtime.current() or target is None or target.state in ("unavailable", "unknown")
+        if (not runtime.current() or not _same_target(runtime, change, pinned, target, time.time())
                 or not _ours(name, target, change)):
             return False
         service, payload = change.service(True)

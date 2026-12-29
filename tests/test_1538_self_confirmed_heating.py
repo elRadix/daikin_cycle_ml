@@ -235,6 +235,11 @@ async def test_the_failsafe_tries_again_after_a_failure(hass, monkeypatch):
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
     runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={ROOM: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
+    registered = _role(hass, _device(hass, "mqtt", "rescue-fixture"), "climate", "x")
+    assert registered == "climate.x"
+    pin = list(check.identity(hass, registered))
+    monkeypatch.setattr(check, "_pinned", lambda *_: [pin])
+    hass.states.async_remove(registered)
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     assert not await check.rescue(runtime, "lost")          # the controller is not there
     hass.states.async_set("climate.x", "off")

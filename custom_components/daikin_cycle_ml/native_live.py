@@ -22,7 +22,7 @@ from .native_field import FieldProvider
 from .native_fleet import Evidence, Port, Services, announcer
 from .native_journal import CONSENT_S, encode
 from .native_managed import Managed
-from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
+from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN, identity
 from .native_provider import Blocked, require
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
 from .native_self_check import confirms
@@ -389,6 +389,7 @@ class Adapter:
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
                         meter_at=observed_device, slow=slow, witness=witness,
+                        recovery_targets=tuple(identity(self.hass, ref) for ref in route.targets),
                         proven=route.role != "schedule" or not slow or native_schedule.proven(self.hass, route.targets[0], now),
                         cleanup=proof.retire and self.editor is not None and not reason)
 

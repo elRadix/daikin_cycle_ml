@@ -42,9 +42,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -192,7 +196,7 @@
     .dx .dh { font-weight: 700; font-size: 1.05em; line-height: 1.3; } .dx .da { margin: 4px 0 2px; line-height: 1.4; }
     .dx .db { margin-top: 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
     .dx.sm { padding: 7px 10px; margin: 6px 0; } .dx.sm .dh { font-size: 1em; }
-    .go { border: 0; background: none; padding: 2px 0; margin-left: 4px; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .go { border: 0; background: none; padding: 2px 0; margin-left: 4px; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .chip.good { background: #43A047; } .chip.watch { background: #FB8C00; } .chip.bad { background: #E53935; } .chip.info { background: #1E88E5; }
     .tabs { display: grid; grid-template-columns: repeat(var(--eff-tab-count, 6), minmax(0, 1fr)); border-bottom: 1px solid var(--divider-color); }
     .tab { position: relative; min-width: 0; line-height: 1.15; border: 0; background: none; padding: 6px 2px 4px; cursor: pointer; font: inherit;
@@ -216,7 +220,7 @@
     .wins { display: flex; gap: 6px; margin: 12px 0 0; }
     .win { border: 1px solid var(--divider-color); background: none; border-radius: 14px; padding: 4px 12px; cursor: pointer; font: inherit;
       font-size: .82em; font-weight: 700; color: var(--secondary-text-color); min-height: 30px; }
-    .win.on { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
+    .win.on { background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); border-color: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; }
     .chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
     .chart polyline, .chart line, .chart path { vector-effect: non-scaling-stroke; }
     .chart .grid { stroke: var(--divider-color); stroke-width: 1; }
@@ -267,7 +271,7 @@
     .ctl.apply { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; }
     .ctl:disabled { opacity: .5; cursor: default; }
     .ctlv { font-size: 1.2em; min-width: 3.5em; text-align: center; }
-    .more { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700; font-size: .86em; cursor: pointer; padding: 8px 0; min-height: 32px; }
+    .more { border: 0; background: none; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font: inherit; font-weight: 700; font-size: .86em; cursor: pointer; padding: 8px 0; min-height: 32px; }
     .help { margin-top: 14px; border-top: 1px dashed var(--divider-color); }
     .hh { width: 100%; display: flex; justify-content: space-between; border: 0; background: none; font: inherit; font-weight: 800;
       color: var(--primary-text-color); padding: 10px 0 4px; cursor: pointer; min-height: 36px; }
@@ -284,7 +288,6 @@
 
     class DaikinEfficiencyCard extends HTMLElement {
       static getConfigElement() { return document.createElement(EDITOR_TAG); }
-
       static getStubConfig() { return { default_tab: "live", range: "3h" }; }
 
       setConfig(config) {
@@ -306,7 +309,6 @@
         if (this._ids && D.appendLive(this._buf, hass, this._ids, Date.now() / 1000)) this._sig = null;
         this._draw(); this._setup?.refreshPermissions?.(); this._diagDraw?.refreshScope();
       }
-
       get hass() { return this._hass; }
 
       getCardSize() { return 12; }
@@ -486,11 +488,9 @@
   window.customCards = window.customCards || [];
   if (!window.customCards.some((c) => c.type === TAG)) {
     window.customCards.push({
-      type: TAG,
-      name: "Daikin Cycle ML · Efficiency",
+      type: TAG, name: "Daikin Cycle ML · Efficiency",
       description: "Live COP, setpoint tracker, water / compressor / flow / comfort graphs, heating curve and advice, with a verdict on every graph.",
-      preview: true,
-      documentationURL: "https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-efficiency-card",
+      preview: true, documentationURL: "https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-efficiency-card",
     });
   }
   window.__dcmEffBoot = define;

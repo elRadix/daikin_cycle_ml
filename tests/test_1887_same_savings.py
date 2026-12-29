@@ -21,6 +21,13 @@ def _report(mode: str = "all", saving: dict | None = None, found: bool = True) -
     return {"found": found, "mode": mode, "first_day": "2026-12-01", "last_day": "2026-12-31",
             "data": {"savings": {"days": 3, "saved_kwh": 10.1} if saving is None else saving}}
 
+async def _proof(db, days, freeze="2026-12-01"):
+    from custom_components.daikin_cycle_ml.savings_tracker import BASELINE_KEY
+    from custom_components.daikin_cycle_ml.storage import reports
+    await db.async_set_model_state(BASELINE_KEY, {"freeze_day": freeze})
+    await reports.upsert_days(db._conn, [(day, "all", {"savings": {"freeze_day": freeze, "saved_kwh": 1.0}}, [], True)
+                                        for day in days])
+
 
 async def test_the_report_has_the_part_of_the_functions(tmp_path) -> None:
     db = CycleDB(str(tmp_path / "s.db"))
@@ -30,6 +37,7 @@ async def test_the_report_has_the_part_of_the_functions(tmp_path) -> None:
     try:
         await sr._add_functions(conn, empty := _report(), coord, "EUR")
         assert "functions" not in empty["data"]["savings"]                 # no function ran
+        await _proof(db, ["2026-12-05", "2026-12-06", "2026-12-07"])
         await store.upsert(conn, [_row("2026-11-30", "room", 50.0), _row("2026-12-05", "room", 18.0),
                                   _row("2026-12-06", "water", -0.5), _row("2026-12-07", "water", None)])
         await sr._add_functions(conn, bare := _report(), coord, "EUR")

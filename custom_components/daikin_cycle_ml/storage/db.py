@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import inspect
 import datetime as _dt
+import inspect
 import json
 import logging
+import math
 import sqlite3
 import threading
 import time
@@ -19,8 +20,8 @@ import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
 from ..engine.cycle_events import is_run_segment
-from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
+from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..ml.features import VECTOR_LEN, extract_feature_vector
 from . import clock_days, quality_now, run_lengths
 from . import reports as report_dates
@@ -121,7 +122,6 @@ def _safe_float_or_none(
       flow_lmin      0..150  (max realistic ~60 L/min commercial; rejects
                               negative and 2000-style garbage)
     """
-    import math
     if isinstance(v, bool):
         return None
     if not isinstance(v, (int, float)):
@@ -611,6 +611,7 @@ class CycleDB:
             cycle_id = int(row[0])
             try:
                 vec = json.loads(row[1])
+                json.dumps(vec, allow_nan=False)
             except (TypeError, ValueError):
                 continue
             if not isinstance(vec, list) or len(vec) != 8:
@@ -618,7 +619,7 @@ class CycleDB:
             padded = list(vec) + [0.0] * (VECTOR_LEN - len(vec))
             await conn.execute(
                 "UPDATE features SET vector_json=? WHERE cycle_id=?",
-                (json.dumps(padded), cycle_id),
+                (json.dumps(padded, allow_nan=False), cycle_id),
             )
             changed += 1
         if changed:
@@ -1536,7 +1537,7 @@ class CycleDB:
         vector = extract_feature_vector(dict(merged), lwt_avg=lwt_avg, thermal_kw_avg=thermal or 0.0)
         await conn.execute(
             "UPDATE features SET vector_json = ? WHERE cycle_id = ?",
-            (json.dumps(vector), keeper_id),
+            (json.dumps(vector, allow_nan=False), keeper_id),
         )
         # Reparent receipts if an existing keeper is itself merged.
         await conn.execute(
@@ -1890,6 +1891,7 @@ class CycleDB:
             if frow is not None:
                 try:
                     vec = json.loads(frow["vector_json"])
+                    json.dumps(vec, allow_nan=False)
                 except (TypeError, ValueError):
                     vec = None
                 if isinstance(vec, list) and len(vec) >= 12:
@@ -1900,7 +1902,7 @@ class CycleDB:
                     await conn.execute(
                         "UPDATE features SET vector_json = ? "
                         "WHERE cycle_id = ?",
-                        (json.dumps(vec), cid),
+                        (json.dumps(vec, allow_nan=False), cid),
                     )
                     stats["features_updated"] += 1
 
@@ -3006,7 +3008,7 @@ class CycleDB:
         conn = self._require()
         await conn.execute(
             "INSERT OR REPLACE INTO features (cycle_id, vector_json) VALUES (?,?)",
-            (int(cycle_id), json.dumps(list(vector))),
+            (int(cycle_id), json.dumps(list(vector), allow_nan=False)),
         )
         await conn.commit()
 
@@ -3939,9 +3941,9 @@ class CycleDB:
             try:
                 vec = json.loads(raw) if raw else None
                 v = vec[lwt_i] if isinstance(vec, list) and len(vec) > lwt_i else None
-                if isinstance(v, (int, float)) and v > 0:
+                if isinstance(v, (int, float)) and v > 0 and math.isfinite(v):
                     lwt = float(v)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 lwt = None
             d["lwt_avg"] = lwt
             out.append(d)
@@ -4052,6 +4054,9 @@ class CycleDB:
             return None
         try:
             vec = json.loads(row[1])
+            # Python accepts legacy NaN/Infinity tokens; HA diagnostics need
+            # strict JSON and invalid evidence must not be presented as measured.
+            json.dumps(vec, allow_nan=False)
         except (TypeError, ValueError):
             return None
         return {"cycle_id": int(row[0]), "vector": vec}

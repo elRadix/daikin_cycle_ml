@@ -115,10 +115,14 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
     # Recorder can carry an unobserved hour's consumption into the next
     # bucket. Read one prior UTC hour even at a local calendar boundary.
     lookback = dt.datetime.fromtimestamp(start.timestamp() - HOUR_S, dt.UTC)
-    stats = await _hourly(hass, [m["heat_pump"], *m["solar"], *m["export"]], lookback, end)
+    # A migrated Energy configuration can reference the same physical
+    # meter through both legacy and modern fields; count each ID once.
+    solar_ids = list(dict.fromkeys(m["solar"]))
+    export_ids = list(dict.fromkeys(m["export"]))
+    stats = await _hourly(hass, [m["heat_pump"], *solar_ids, *export_ids], lookback, end)
     hp = stats.get(m["heat_pump"]) or {}
-    solar = _sum([stats.get(s) or {} for s in m["solar"]])
-    export = _sum([stats.get(s) or {} for s in m["export"]])
+    solar = _sum([stats.get(s) or {} for s in solar_ids])
+    export = _sum([stats.get(s) or {} for s in export_ids])
     out: dict[str, float | None] = {}
     for d in days:
         bounds = _green_day_bounds(d, tz)
@@ -418,6 +422,19 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     items = [et.day_item(d, blocks.get(d), ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("el_kwh"),
                          prices[d], green[d]) for d in new]
     ledger = await db.async_get_model_state(STATE_KEY)
+    current_source, current_meters = control_ledger.price_source(coordinator), meters(hass, coordinator)
+    if (hass.config.time_zone != configured_zone or hass.config.currency != currency
+            or current_source != src or _fixed_evidence(coordinator) != evidence or current_meters != m):
+        # The cumulative through-day watermark cannot be rolled backwards.
+        # Leave it unchanged so the entire new day can be retried under one
+        # coherent meter, tariff, denomination and civil-day scope.
+        out = {**acc, "price": current_source, "meters": current_meters, "reason": "source_changed"}
+        if proof:
+            # Keep the display's denomination evidence explicit even when an
+            # older accumulator lacked it; do not persist or reprove totals.
+            out["monetary_currency"] = proof
+        coordinator.energy_totals = out
+        return out
     ledger_days: Mapping[str, Any] = (ledger.get("days") or {}) if isinstance(ledger, dict) else {}
     priced: Mapping[str, Any] = {}
     recovered_currency: list[str | None] = []
@@ -497,8 +514,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     else:
         res.pop("pending_heat_cost", None)
     if proof:
-        if hass.config.currency == currency:
-            _reprove(res, proof, ledger_days, currency, blocks)
+        _reprove(res, proof, ledger_days, currency, blocks)
         res["monetary_currency"] = proof
     if res != stored:
         await db.async_set_model_state(TOTALS_KEY, res)

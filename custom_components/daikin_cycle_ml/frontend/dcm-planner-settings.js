@@ -517,6 +517,9 @@
       if (card._stg !== st) return;
       st.data = res && res.response && res.response.entry_id === entry ? res.response : null; st.error = st.data ? null : fill(T.err, { msg: "-" });
       share(card, st.data);
+      if (st.data && st.unconfirmedSettings && applied(st.data.fields || [], st.unconfirmedSettings)) {
+        st.unconfirmedSettings = null; st.msg = T.saved; st.err = false;
+      }
     } catch (err) {
       if (card._stg !== st) return;
       st.error = fill(T.err, { msg: errText(err) });
@@ -538,7 +541,7 @@
   /* the Setup panel shows the same response (one request for both) */
   function share(card, data) {
     const su = card._setup && card._setup.state;
-    if (su && data && su.entry === data.entry_id && su.actor === card._stg?.actor) { su.data = data; su.error = null; su.at = Date.now(); }
+    if (su && data && su.entry === data.entry_id && su.actor === card._stg?.actor) { su.data = data; su.lang = card._stg.lang; if (!su.loading) su.requestLang = su.lang; su.error = null; su.at = Date.now(); }
   }
 
   /* Save: validate, send the changes, then hold the form until the reloaded
@@ -582,6 +585,7 @@
     st.busy = false; st.phase = null; st.err = false;
     st.draft = {};
     st.msg = ok ? T.saved : T.unconfirmed;
+    st.unconfirmedSettings = ok ? null : settings;
     card._draw(true);
   }
 
@@ -662,11 +666,19 @@
   function ensure(card, entry) {
     const st = syncEntry(card, entry), lang = (card._m && card._m.lang) || "en";
     if (card._hass?.connected === false || st.loading || st.busy) return;
+    // Reopening an unconfirmed save must actually re-read, never repeat a write.
+    if (st.refreshUnconfirmed) { st.refreshUnconfirmed = false; load(card, entry); return; }
     if (st.data && st.lang === lang) return;
     if (!st.error || st.data) {
       const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */
-      if (su && su.entry === st.entry && su.actor === st.actor && su.data && su.data.entry_id === st.entry && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
-      if (st.entry && su && su.entry === st.entry && su.actor === st.actor && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
+      if (su && su.entry === st.entry && su.actor === st.actor && su.data && su.data.entry_id === st.entry && su.data.fields && su.lang === lang && st.lang !== lang) {
+        st.data = su.data; st.lang = lang; st.error = null;
+        if (st.unconfirmedSettings && applied(st.data.fields, st.unconfirmedSettings)) {
+          st.unconfirmedSettings = null; st.msg = tr(lang).saved; st.err = false;
+        }
+        card._draw(true); return;
+      }
+      if (st.entry && su && su.entry === st.entry && su.actor === st.actor && su.loading && su.requestLang === lang && !su.error && su.at && Date.now() - su.at < 15000) {
         if (!st.wait) st.wait = setTimeout(() => { st.wait = null; if (card._stg === st) card._draw(true); }, 250);
         return;
       }

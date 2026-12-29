@@ -63,7 +63,7 @@
   /* the worst level of the given checks, for a row's dot ("" when all good) */
   const lv = (a, ...keys) => { const l = keys.map((k) => a[k] && a[k].lvl); return l.includes("bad") ? "bad" : l.includes("watch") ? "watch" : ""; };
   const tile = (label, value, sub, color) => `<div class="tile"><div class="tl">${P.data.esc(label)}</div>`
-    + `<div class="tv"${color ? ` style="color:${color}"` : ""}>${P.data.esc(value)}</div>${sub ? `<div class="ts">${P.data.esc(sub)}</div>` : ""}</div>`;
+    + `<div class="tv"${color ? ` style="color:color-mix(in srgb, ${color} 45%, var(--primary-text-color, #202020))"` : ""}>${P.data.esc(value)}</div>${sub ? `<div class="ts">${P.data.esc(sub)}</div>` : ""}</div>`;
 
   /* legend marks look like what they label: a dot for points, a line or a
      dashed line for lines, a square for an area (Tweakers: the curve tab
@@ -100,7 +100,7 @@
       tile(t.lwt, unit(L.lwt, f.n1, "°C")) + tile(t.flow, unit(L.flow, f.n1, "l/min")) + tile(t.dt, unit(L.dt, f.n1, "K")), "three")
       + `<div class="eff-live-support"><span><b>${esc(compressorShownRunning ? f.n1(cop) : "—")}</b> ${esc(t.cop10)}</span>`
       + `<span><b>${esc(unit(power, f.n0, "W"))}</b> ${esc(t.elec)}</span>`
-      + `<span><b style="color:${C.lwt}">${L.displayOnly && heat != null ? "≈" + esc(unit(heat, f.n2, "kW")) : esc(unit(L.running ? heat : null, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
+      + `<span><b style="color:color-mix(in srgb, ${C.lwt} 45%, var(--primary-text-color, #202020))">${L.displayOnly && heat != null ? "≈" + esc(unit(heat, f.n2, "kW")) : esc(unit(L.running ? heat : null, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
   }
 
   /* Liquid − LWT axis: at least −2…10 K, widened to what was measured

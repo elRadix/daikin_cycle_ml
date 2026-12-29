@@ -381,7 +381,10 @@ async def async_configured_preview(hass: HomeAssistant, coordinator: Any, now: f
                                         bounds=tc.day_bounds(now, zone), live=rows)
     current = er.async_get(hass).async_get(eid)
     current_entry = hass.config_entries.async_get_entry(reg.config_entry_id)
-    if (price_source(coordinator) != source or hass.config.country != country or hass.config.currency != "EUR"
+    latest = hass.states.get(eid)
+    captured = (sensor.state, sensor.attributes) if sensor is not None else None
+    observed = (latest.state, latest.attributes) if latest is not None else None
+    if (captured != observed or price_source(coordinator) != source or hass.config.country != country or hass.config.currency != "EUR"
             or current is None or current.disabled or current.platform != "nordpool"
             or (current.config_entry_id, current.unique_id) != (reg.config_entry_id, reg.unique_id)
             or current_entry is None or current_entry.disabled_by is not None

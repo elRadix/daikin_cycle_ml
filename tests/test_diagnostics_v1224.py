@@ -216,6 +216,22 @@ def test_redact_recursive_nested():
     assert r["c"][0] == "notify.**REDACTED**"
 
 
+def test_nested_credential_redaction_preserves_unrelated_data():
+    raw = {
+        "Authorization": "synthetic-header", "nested": {"apiKey": "synthetic-key"},
+        "url": "https://example.test/firmware?version=1&access_token=synthetic-value#release",
+        "ordinary": "https://example.test/firmware?version=1",
+        "numeric": 42,
+    }
+    result = _redact_strings_recursive(raw)
+    assert result["Authorization"] == "**REDACTED**"
+    assert result["nested"]["apiKey"] == "**REDACTED**"
+    assert result["url"] == "https://example.test/firmware?version=1&access_token=**REDACTED**#release"
+    assert result["ordinary"] == raw["ordinary"]
+    assert result["numeric"] == 42
+    assert raw["Authorization"] == "synthetic-header"
+
+
 # ---------- integration: coordinator missing ----------
 @pytest.mark.asyncio
 async def test_full_diag_coordinator_missing(hass, fake_entry):

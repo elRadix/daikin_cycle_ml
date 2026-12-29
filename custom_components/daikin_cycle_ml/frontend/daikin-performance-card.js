@@ -39,9 +39,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -206,7 +210,7 @@
       background: var(--secondary-background-color); font-size: .9em; line-height: 1.35; }
     .vd.good { border-left-color: #43A047; } .vd.watch { border-left-color: #FB8C00; } .vd.bad { border-left-color: #E53935; }
     .note { padding: 9px 12px; border-radius: 10px; background: var(--secondary-background-color); font-size: .84em; }
-    .more { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700; font-size: .9em; cursor: pointer; padding: 6px 0; text-align: left; min-height: 32px; }
+    .more { border: 0; background: none; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font: inherit; font-weight: 700; font-size: .9em; cursor: pointer; padding: 6px 0; text-align: left; min-height: 32px; }
     .more:focus-visible, .lnk:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
     .prof { display: grid; gap: 8px; }
     .hint, .muted { color: var(--secondary-text-color); font-size: .82em; }
@@ -221,7 +225,7 @@
     .srcchip { display: inline-block; margin: 1px 0; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .78em; white-space: nowrap; }
     .srcchip.datasheet { background: rgba(0,151,224,.18); } .srcchip.learned { background: rgba(67,160,71,.22); }
     .srcchip.manual { background: rgba(251,140,0,.28); } .srcchip.estimate { background: rgba(142,142,147,.24); } .srcchip.missing { background: rgba(229,57,53,.2); }
-    .lnk { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; cursor: pointer; padding: 0; font-size: .95em; }
+    .lnk { border: 0; background: none; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font: inherit; cursor: pointer; padding: 0; font-size: .95em; }
     .tw { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; font-size: .85em; }
     th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--divider-color); vertical-align: middle; }
@@ -229,7 +233,7 @@
     td input { width: 5em; padding: 4px 6px; -moz-appearance: textfield; appearance: textfield; }
     td input::-webkit-outer-spin-button, td input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     @container (max-width: 420px) { th, td { padding: 4px 3px; } td input { width: 4.4em; } table { font-size: .82em; } }
-    .btn { font: inherit; font-weight: 700; font-size: .86em; padding: 5px 10px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; cursor: pointer; white-space: nowrap; }
+    .btn { font: inherit; font-weight: 700; font-size: .86em; padding: 5px 10px; border-radius: 8px; border: 0; background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; cursor: pointer; white-space: nowrap; }
     .pmsg { font-size: .84em; color: #43A047; } .pmsg.err { color: #E53935; }
     td input::placeholder { color: var(--secondary-text-color); opacity: 1; font-style: italic; }
     @container (max-width: 520px) {

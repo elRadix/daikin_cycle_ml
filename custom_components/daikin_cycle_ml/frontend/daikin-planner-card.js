@@ -38,9 +38,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -470,7 +474,10 @@
 
       _set(patch) {
         if (patch.tab && this._tour?.step !== patch.tab) P.tour.leave(this);
-        if (patch.tab === "settings" && this._m?.tab !== "settings") this._previousPlannerTab = this._m?.tab;
+        if (patch.tab === "settings" && this._m?.tab !== "settings") {
+          this._previousPlannerTab = this._m?.tab;
+          if (this._stg?.unconfirmedSettings) this._stg.refreshUnconfirmed = true;
+        }
         if (patch.tab) this._ui.page = "";
         Object.assign(this._ui, patch);
         this._draw(true);

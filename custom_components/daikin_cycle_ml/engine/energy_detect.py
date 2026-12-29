@@ -218,8 +218,13 @@ def price_intervals(platform: str, attrs: Mapping[str, Any], *, export: bool = F
     if platform == be_prices.DOMAIN and export:
         return be_prices.export_quotes(attrs)
     quotes = _price_quotes(platform, attrs)
-    cadence = min((b[0] - a[0] for a, b in zip(quotes, quotes[1:])
-                   if b[0] - a[0] in (900, 1800, 3600)), default=900.0)
+    # Explicit quarter-hour bounds are evidence even when neighbouring
+    # starts are half an hour apart because every other quote is missing.
+    gaps = [b[0] - a[0] for a, b in zip(quotes, quotes[1:])
+            if b[0] - a[0] in (900, 1800, 3600)]
+    widths = [end - start for start, end, _ in quotes
+              if end is not None and end - start in (900, 1800, 3600)]
+    cadence = min(gaps + widths, default=900.0)
     out = []
     for i, (start, end, price) in enumerate(quotes):
         until = start + cadence if end is None else end

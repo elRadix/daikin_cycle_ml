@@ -188,6 +188,10 @@ async def test_rescue_reads_the_offset_of_the_bridge(hass, monkeypatch, shown, s
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
     runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={SUN: 0}, current=lambda: True)
     monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
+    registered = _role(hass, _device(hass, "mqtt", "rescue-fixture"), "climate", "x")
+    assert registered == "climate.x"
+    pin = list(check.identity(hass, registered))
+    monkeypatch.setattr(check, "_pinned", lambda *_: [pin])
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     hass.states.async_set("climate.x", "heat", {"temperature": shown})
     calls = async_mock_service(hass, "climate", "set_temperature")

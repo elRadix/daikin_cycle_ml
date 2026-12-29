@@ -41,9 +41,13 @@
       if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
       /* an input keeps what is typed in it until its stored value changes */
       const val = x.nodeName === "INPUT" && x.getAttribute("value") !== y.getAttribute("value");
+      // A user-edited switch has dirty checkedness: updating its attribute alone
+      // does not restore its property. Preserve drafts unless the model changed.
+      const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
       for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
       for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
       if (val) x.value = y.getAttribute("value") || "";
+      if (checked) x.checked = y.hasAttribute("checked");
       dcmSync(x, y);
     });
     for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);
@@ -180,7 +184,7 @@
       color: var(--primary-text-color); background: var(--secondary-background-color); border: 0; border-left: 4px solid #8E8E93;
       border-radius: 10px; padding: 8px 10px; cursor: pointer; }
     .why.good { border-left-color: #43A047; } .why.watch { border-left-color: #FB8C00; } .why.act { border-left-color: #E53935; }
-    .why > span:nth-child(2) { flex: 1; min-width: 0; } .why .dt { color: var(--dcm-accent, #0097E0); font-weight: 700; white-space: nowrap; }
+    .why > span:nth-child(2) { flex: 1; min-width: 0; } .why .dt { color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); font-weight: 700; white-space: nowrap; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
     .ctls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
     .ctl { display: grid; gap: 3px; min-width: 0; }

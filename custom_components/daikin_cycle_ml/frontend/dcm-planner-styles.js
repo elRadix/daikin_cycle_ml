@@ -342,7 +342,7 @@
     .savings-opportunity.more { border-inline-start: 3px solid var(--warning-color, #a36316); }
     .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
     .seg button { border: 0; background: none; font: inherit; font-size: .8em; font-weight: 700; padding: 0 12px; min-height: 36px; cursor: pointer; color: var(--secondary-text-color); }
-    .seg button.on { background: var(--dcm-accent, #0097E0); color: #fff; }
+    .seg button.on { background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; }
     .sv.neg, .hm2 .sv.neg { color: #C62828; }
     .act details > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
     .act details .kvs { margin-top: 4px; }
@@ -365,7 +365,7 @@
     .sfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
     .sf { display: grid; gap: 3px; min-width: 0; font-size: .86em; } .sf > span { font-weight: 700; }
     .sf small { color: var(--secondary-text-color); font-size: .86em; line-height: 1.3; }
-    .sf.ch > span::after { content: " •"; color: var(--dcm-accent, #0097E0); }
+    .sf.ch > span::after { content: " •"; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); }
     .sf .u { display: flex; align-items: center; gap: 6px; } .sf .u em { font-style: normal; color: var(--secondary-text-color); }
     .sf input, .sf select { font: inherit; min-height: 40px; box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px;
       border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
@@ -381,7 +381,7 @@
     .sbar .dirty { font-size: .84em; font-weight: 700; color: #E65100; }
     .btn { font: inherit; font-size: .86em; font-weight: 700; min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer;
       border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); }
-    .btn.pri { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
+    .btn.pri { background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); border-color: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; }
     .btn:disabled { opacity: .5; cursor: default; }
     .smsg { font-size: .86em; font-weight: 700; } .smsg.ok { color: #2E7D32; } .smsg.err { color: #C62828; }
     @media (prefers-reduced-motion: reduce) { details.tlx > summary::before { transition: none; } }

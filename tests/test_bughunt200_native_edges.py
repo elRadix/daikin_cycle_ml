@@ -56,6 +56,11 @@ async def test_failsafe_does_not_restore_after_manual_mode_change(hass, monkeypa
     runtime = SimpleNamespace(hass=hass, journal=None, entry=SimpleNamespace(entry_id="pump"),
                               supervised={ROOM: 0}, current=lambda: True)
     monkeypatch.setattr(native_self_check, "_held", lambda *_: ("raw", state))
+    from tests.test_1334_adapter_isolation import _device as registered_device, _role
+    registered = _role(hass, registered_device(hass, "mqtt", "rescue-fixture"), "climate", "hp")
+    assert registered == "climate.hp"
+    pin = list(native_self_check.identity(hass, registered))
+    monkeypatch.setattr(native_self_check, "_pinned", lambda *_: [pin])
     returning = Mock()
     monkeypatch.setattr(native_self_check, "_returning", returning)
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
