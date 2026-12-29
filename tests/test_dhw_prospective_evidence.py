@@ -514,6 +514,35 @@ async def test_learning_discards_pair_after_observed_source_round_trip(hass, mon
     assert not any(row["status"] in ("pending", "scored") for row in saved["rows"])
 
 
+async def test_auto_source_switch_during_learning_keeps_the_pattern_but_issues_no_forecast(hass, monkeypatch):
+    """The same probe through another route: the weeks stay, tomorrow's forecast waits for a stable route."""
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    monkeypatch.setattr(c, "_source_resolution", {"mode": "auto", "chosen": "individual"})
+    now = time.time()
+    midnight = stamp(dt.datetime.fromtimestamp(now,UTC).date(),0)
+    await ds.insert(tank._conn(), [(ts,temp,f|v.learning.tank.OBSERVED) for i in range(35,0,-1)
+                                   for ts,temp,f in _day(midnight-i*86400, [(7.,4.), (19.,3.)])])
+    original_executor = hass.async_add_executor_job
+
+    async def switch_during_facts(func, *args):
+        result = await original_executor(func, *args)
+        if func is v.learning.facts:
+            c._source_resolution = {"mode": "auto", "chosen": "monolithic"}
+        return result
+
+    monkeypatch.setattr(hass, "async_add_executor_job", switch_during_facts)
+    await tank.async_learn(now)
+    saved = await c.db.async_get_model_state(v.KEY)
+    assert tank.profile["days"] and tank.learner.report
+    assert saved["rows"] == [] and "source_since" not in saved
+    await tank.async_learn(now)
+    assert len((await c.db.async_get_model_state(v.KEY))["rows"]) == 1
+
+
 @pytest.mark.parametrize("day", [dt.date(2026,3,28), dt.date(2026,10,24), DAY])
 def test_pair_issuance_cannot_move_a_forecast_into_next_day_after_slow_learning(day):
     zone = ZoneInfo("Europe/Brussels")

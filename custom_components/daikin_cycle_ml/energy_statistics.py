@@ -514,8 +514,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     else:
         res.pop("pending_heat_cost", None)
     if proof:
-        if hass.config.currency == currency:
-            _reprove(res, proof, ledger_days, currency, blocks)
+        _reprove(res, proof, ledger_days, currency, blocks)
         res["monetary_currency"] = proof
     if res != stored:
         await db.async_set_model_state(TOTALS_KEY, res)
