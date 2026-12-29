@@ -288,7 +288,6 @@
 
     class DaikinEfficiencyCard extends HTMLElement {
       static getConfigElement() { return document.createElement(EDITOR_TAG); }
-
       static getStubConfig() { return { default_tab: "live", range: "3h" }; }
 
       setConfig(config) {
@@ -310,7 +309,6 @@
         if (this._ids && D.appendLive(this._buf, hass, this._ids, Date.now() / 1000)) this._sig = null;
         this._draw(); this._setup?.refreshPermissions?.(); this._diagDraw?.refreshScope();
       }
-
       get hass() { return this._hass; }
 
       getCardSize() { return 12; }
@@ -490,11 +488,9 @@
   window.customCards = window.customCards || [];
   if (!window.customCards.some((c) => c.type === TAG)) {
     window.customCards.push({
-      type: TAG,
-      name: "Daikin Cycle ML · Efficiency",
+      type: TAG, name: "Daikin Cycle ML · Efficiency",
       description: "Live COP, setpoint tracker, water / compressor / flow / comfort graphs, heating curve and advice, with a verdict on every graph.",
-      preview: true,
-      documentationURL: "https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-efficiency-card",
+      preview: true, documentationURL: "https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-efficiency-card",
     });
   }
   window.__dcmEffBoot = define;

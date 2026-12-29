@@ -429,6 +429,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         # Leave it unchanged so the entire new day can be retried under one
         # coherent meter, tariff, denomination and civil-day scope.
         out = {**acc, "price": current_source, "meters": current_meters, "reason": "source_changed"}
+        if proof:
+            # Keep the display's denomination evidence explicit even when an
+            # older accumulator lacked it; do not persist or reprove totals.
+            out["monetary_currency"] = proof
         coordinator.energy_totals = out
         return out
     ledger_days: Mapping[str, Any] = (ledger.get("days") or {}) if isinstance(ledger, dict) else {}
