@@ -26,6 +26,7 @@ ctx = ssl.create_default_context(cafile=str(base / "server.crt"))
 
 
 async def run():
+    await clear_of_the_grid()
     hass = HomeAssistant(tempfile.mkdtemp())
     hass.config.skip_pip = True
     loader.async_setup(hass)
@@ -92,7 +93,9 @@ async def run():
 
 
 async def clear_of_the_grid(seconds=90):
-    """EMHASS starts a plan at the nearest half hour, so at :15 and :45 a preview and the real plan differ (#1912)."""
+    """EMHASS starts a plan at the nearest half hour, so at :15 and :45 a preview and the real plan differ (#1912).
+
+    Wait before the setup: Home Assistant removes the simulated meter's device after a few seconds of waiting."""
     left = (900 - time.time()) % 1800
     if left < seconds:
         await asyncio.sleep(left + 1)
@@ -191,7 +194,6 @@ async def verify(hass):
                 )
 
             assert (await enrich("dayahead-optim", True))["payload"] == payload
-            await clear_of_the_grid()
             out = await enrich("dayahead-optim")
             assert out["status"] == "ready", out["status"]
             assert all(out["payload"][k] == v for k, v in payload.items())
@@ -383,7 +385,6 @@ async def verify_plain(hass, flow, inputs, entry, model, before):
                 },
             ]
         original = deepcopy(payload)
-        await clear_of_the_grid()
         with patch.object(
             type(hass.config_entries),
             "async_get_entry",
