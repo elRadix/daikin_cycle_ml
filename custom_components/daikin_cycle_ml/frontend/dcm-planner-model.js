@@ -528,6 +528,7 @@
     m.hw = hw || null;
     m.tankTarget = ui?.tankTarget || null;            /* #1614 */
     m.weekPlan = ui?.weekPlan || null;                /* #1619 */
+    m.extraRun = ui?.extraRun || null;                /* #1903 */
     m.extraBoost = P.water ? P.water.extraBoost(hw, T.waterComfort.extraBoost, hass, lang, m.waterClock, ui?.boostPreview, ui?.boostMutation) : null;
     if (m.water || (m.waterComfort && hw.attributes && (hw.attributes.reason !== "no_tank" || hw.attributes.tank_installed === true))) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);

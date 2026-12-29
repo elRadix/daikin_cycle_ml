@@ -54,7 +54,7 @@ const days=["monday","tuesday","wednesday","thursday","friday","saturday","sunda
 function weekModel(opt={}){const x=states();x.user={id:"u",is_admin:false};const week={entity:"water_heater.tank",seen:"abc",reason:null,eco:true,eco_c:40,target_c:51,request:null,days:days.map(weekday=>({weekday,runs:[43200],eco:[],advice:null})),...opt};
  add(x,HW,"dhw_usage","ok",{tank_c:50,week_plan:week});return {...model(x,"water"),hw:x.states[HW],hwEntry:"e",waterClock:now};}
 const wEl=(act,d={})=>({disabled:false,getAttribute:k=>k==="data-hw-week"?act:k==="data-entry"?"e":d[k]??null});
-function fake(m=weekModel()){let calls=[];const card={_hass:m.hass,_m:m,_ui:{},isConnected:true,_draw(){this._m.weekPlan=this._ui.weekPlan;},calls};card._hass.callWS=async r=>{calls.push(r);return {at:now}};return card;}
+function fake(m=weekModel()){let calls=[];const card={_hass:m.hass,_m:m,_ui:{},isConnected:true,_draw(){this._m.weekPlan=this._ui.weekPlan;this._m.extraRun=this._ui.extraRun;},calls};card._hass.callWS=async r=>{calls.push(r);return {at:now}};return card;}
 const tap=(c,act,d={})=>P.week.click(c,wEl(act,d));
 const open=c=>tap(c,"open",{"data-day":"0"});
 const edit=c=>{open(c);tap(c,"add");};
@@ -151,7 +151,27 @@ check("R1097 EMHASS restored bridge not treated as live",()=>M.emhassBridge({sta
 check("R1098 native tank target on unavailable entity not writable",()=>{const m=weekModel();m.hw.state="unavailable";m.hw.attributes.tank_target={entity:"number.target",route:"espaltherma",by:"set",target_c:51,min:45,max:60,step:1};return P.target.render(m).includes('data-hw-target="set"')},false);
 check("R1099 native tank target readback pending not confirmed without receipt",()=>{const m=weekModel();m.hw.attributes.tank_target={entity:"number.target",route:"espaltherma",by:"set",target_c:51,min:45,max:60,step:1,request:{state:"wait",at:now}};return P.target.render(m).includes(P.target.WORDS.en.wait)});
 check("R1100 scope mismatch bridge mapping not visible",()=>{const x=states();add(x,EM,"emhass","ok",{bridge:{status:"captured",mapping:{entry_id:"other"}}});return M.emhassBridge(x,{emhass:EM,plan:PLAN})},null);
-if(checks.length!==100)failures.push(["contract count",String(checks.length)]);
+// Concurrent #1905 feature reconciliation: one-off and weekly mutations share a schedule.
+const one=(card,level="eco",entry="e")=>P.week.click(card,{disabled:false,getAttribute:k=>k==="data-hw-once"?level:k==="data-entry"?entry:null});
+const extra=card=>P.week.once(card._m);
+check("merge once unsigned viewer cannot start",()=>{const c=fake();c._m.hass.user=null;one(c);return [extra(c).includes('disabled'),!!c._ui.extraRun]},[true,false]);
+check("merge once unavailable tank cannot start",()=>{const c=fake();c._m.hw.state="unavailable";one(c);return [extra(c).includes('disabled'),!!c._ui.extraRun]},[true,false]);
+check("merge once wrong entry rejected",()=>{const c=fake();one(c,"eco","other");return !!c._ui.extraRun},false);
+c=fake();one(c);await tick();check("merge valid one-off preserves explicit level, entry, entity and revision",()=>c.calls,[{type:"daikin_cycle_ml/hot_water_once",entry_id:"e",entity:"water_heater.tank",seen:"abc",level:"eco"}]);
+check("merge once success remains waiting for source readback",()=>extra(c).includes(P.week.WORDS.en.state.wait));
+c=fake();one(c);c._hass.connected=false;await tick();check("merge once disconnected before sending",()=>c.calls.length,0);
+c=fake();one(c);c._m.hwEntry="other";await tick();check("merge once entry swapped before sending",()=>c.calls.length,0);
+c=fake();one(c);c._m.hw.attributes.week_plan.seen="updated";await tick();check("merge once revision swapped before sending",()=>c.calls.length,0);
+c=fake();one(c);one(c);await tick();check("merge repeated once click sends only once",()=>c.calls.length,1);
+c=fake();let finish;c._hass.callWS=()=>new Promise(r=>finish=r);one(c);await Promise.resolve();c._m.hwEntry="other";c._ui.extraRun={sent:42};finish({at:now});await tick();check("merge late one-off response cannot overwrite newer entry",()=>c._ui.extraRun.sent,42);
+c=fake();edit(c);tap(c,"send");one(c);await tick();check("merge weekly write blocks concurrent extra run",()=>c.calls.map(x=>x.type),["daikin_cycle_ml/hot_water_week"]);
+c=fake();edit(c);one(c);tap(c,"send");await tick();check("merge extra run blocks concurrent weekly write",()=>c.calls.map(x=>x.type),["daikin_cycle_ml/hot_water_once"]);
+c=fake(weekModel({request:{state:"wait",change:"once",at:now}}));one(c);open(c);check("merge backend pending blocks both weekly and one-off commands",()=>[!!c._ui.extraRun,out(c).includes('data-hw-week="add"'),extra(c).includes('data-hw-once=')],[false,false,false]);
+check("merge active extra run hides weekly edit",()=>{const c=fake(weekModel({once:{start_ts:now,end_ts:now+3600,level:"eco"}}));open(c);return out(c).includes('data-hw-week="add"')},false);
+c=fake(weekModel({eco:false}));one(c,"eco");await tick();check("merge invalid Eco route does not send",()=>c.calls.length,0);
+c=fake(weekModel({eco:false}));one(c,"");await tick();check("merge no Eco route sends no synthetic level",()=>c.calls[0]?.level,null);
+c=fake();one(c);await tick();c._m.hass.user={id:"other",is_admin:false};check("merge stale one-off feedback does not cross user scope",()=>extra(c).includes(P.week.WORDS.en.state.wait),false);
+if(checks.length!==117)failures.push(["contract count",String(checks.length)]);
 if(failures.length){console.error(JSON.stringify(failures));process.exitCode=1}
 })().catch(err=>{console.error(err);process.exitCode=1});
 """

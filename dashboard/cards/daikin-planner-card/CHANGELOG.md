@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.65.0] - Unreleased
+
+### Added
+
+- Hot water: **Extra hot water** now starts one extra run, Eco or Comfort, also when Smart hot water moves your runs. DCM puts your
+  Onecta schedule back afterwards (#1903).
+
+### Fixed
+
+- Hot water: the best time shows when the run ends, not when the water is needed, and no longer ends in "GMT+1" (#1903).
+
 ## [2.64.10] - Unreleased
 
 ### Changed

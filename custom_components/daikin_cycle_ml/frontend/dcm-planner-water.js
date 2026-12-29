@@ -532,7 +532,7 @@
     const time = (ts) => {
       if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0 || ts > 8.64e12) return null;
       const options = { weekday: "short", hour: "2-digit", minute: "2-digit",
-        hourCycle: "h23", timeZoneName: "shortOffset" };
+        hourCycle: "h23" };
       try {
         return new Intl.DateTimeFormat(lang, {...options, timeZone: hass.config?.time_zone}).format(new Date(ts * 1000));
       } catch {
@@ -554,7 +554,8 @@
     return {
       state: expired ? (["scheduled", "ask_pending"].includes(state) ? "awaiting" : "expired") : state, target, requestId,
       start: planShown && !expired ? time(plan.start_ts) : null,
-      ready: planShown && !expired ? time(plan.ready_by_ts) : null,
+      /* ready_by_ts is when the water is needed; a run takes about an hour (#1903). */
+      ready: planShown && !expired ? time(typeof plan.start_ts === "number" && typeof plan.ready_by_ts === "number" ? Math.min(plan.ready_by_ts, plan.start_ts + 3600) : plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
       blocker: !isPending && caps.can_request !== true && ["native_queue_unavailable", "native_queue_emhass"].includes(caps.act_blocked)
         && plan.reason !== caps.act_blocked ? labels.reasons[caps.act_blocked] : null,
@@ -571,18 +572,20 @@
     const b = m.extraBoost, L = m.T.waterComfort.extraBoost, E = P.model.esc;
     if (!b || !L) return "";
     const fill = P.model.fill;
+    /* The strategy that queues an extra run by itself keeps its own button; everyone else can start one in the Onecta schedule. */
+    const once = b.canRequest || b.canCancel || b.requestId && b.queueSupported ? null : P.week?.once(m);
     const busy = m.extraBoostFeedback === "busy";
     const message = busy ? L.busy : m.extraBoostFeedback === "error" ? L.error : L.states[b.state];
     const canControl = !!m.extraBoostEntry;
     const button = (action, primary = false) => `<button type="button" class="btn${primary ? " pri" : ""}" data-hw-boost="${action}"${busy || !canControl ? " disabled" : ""}>${E(L[action])}</button>`;
     const help = b.canRequest ? L.queueHelp : b.queueSupported && !b.canPreview ? L.requestHelp : L.previewHelp;
-    return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(help)}</p>`
-      + `<div role="status" class="hw-extra-status">${E(message)}</div>`
-      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.blocker, b.partial && L.partial]
+    return (once || "") + `<section class="hw-extra" aria-label="${E(once ? L.preview : L.title)}" aria-busy="${busy}"><div><h4>${E(once ? L.preview : L.title)}</h4><p>${E(help)}</p>`
+      + (once && b.state === "idle" && message === L.states.idle ? "" : `<div role="status" class="hw-extra-status">${E(message)}</div>`)
+      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, once ? null : b.blocker, b.partial && L.partial]
         .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
       + `</div><div class="hw-extra-action">`
       + (b.canRequest ? button("request", true) : "")
-      + (b.canPreview ? button("preview", !b.canRequest) : "")
+      + (b.canPreview ? button("preview", !b.canRequest && !once) : "")
       + (b.canCancel ? button("cancel") : "")
       + (!canControl && (b.canPreview || b.canRequest || b.canCancel) ? `<div class="muted">${E(L.noControl)}</div>` : "")
       + `</div></section>`;
