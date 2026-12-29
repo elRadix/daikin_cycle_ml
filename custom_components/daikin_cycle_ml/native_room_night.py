@@ -1,6 +1,7 @@
 """Which step of the night Room start/stop is in, for the card and the rooms of another system (#1642)."""
 from __future__ import annotations
 
+import json
 import time
 from datetime import timedelta
 from typing import Any
@@ -14,6 +15,21 @@ from .native_quiet import local_minute
 from .native_routes import observe, room_learned, room_setpoint
 
 KEY = "room_night"          # in the control state: the night in which heating has been off
+COLD_KEY = "room_night_cold"  # scoped cold latch, persisted across coordinator reloads
+
+
+def cold_scope(values: dict[str, Any], now: float) -> str | None:
+    passed = room_night.since(values, local_minute(now))
+    if passed is None or not values.get("only_above_turnover"):
+        return None
+    began = (dt_util.as_local(dt_util.utc_from_timestamp(now)) - timedelta(minutes=passed)).date().isoformat()
+    return json.dumps([began, values[room_night.HOURS.name], float(values[room_night.SETPOINT.name]),
+                       float(values["turnover_fallback"])], separators=(",", ":"))
+
+
+def cold_latched(tracker: Any, values: dict[str, Any], outdoor: float | None, now: float) -> bool:
+    scope = cold_scope(values, now)
+    return scope is not None and room_night.cold(values, outdoor, was=tracker.state.get(COLD_KEY) == scope)
 
 
 def heating_off(runtime: Any, now: float) -> bool:
@@ -41,12 +57,13 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     tracker, row, now = runtime.tracker, rows[ROOM], time.time()
     values = row["values"]
     found: dict[str, Any] | None = None
+    latch = ""
     if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
         passed = room_night.since(values, local_minute(now))
         phase = room_night.DAY
-        if passed is not None and room_night.cold(
-                values, auto.get("outdoor_c"), was=(tracker.coordinator.room_night or {}).get("phase") == room_night.COLD):
+        if passed is not None and cold_latched(tracker, values, auto.get("outdoor_c"), now):
             phase = room_night.COLD
+            latch = cold_scope(values, now) or ""
             if tracker.state.get(KEY):
                 tracker.note(KEY, "")            # milder again: the rooms first wait for the run that goes on
         elif passed is not None:
@@ -61,6 +78,8 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
         found["advice"] = None if phase == room_night.COLD else room_night.advice(
             values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
+    if tracker.state.get(COLD_KEY, "") != latch:
+        tracker.note(COLD_KEY, latch)
     tracker.coordinator.room_night = found
     return found
 

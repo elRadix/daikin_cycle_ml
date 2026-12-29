@@ -406,3 +406,71 @@ async def test_through_the_integration(hass, tmp_path, monkeypatch, freezer, has
         assert runtime.tracker.state[night.KEY] == "2026-12-24"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.usefixtures("brussels")
+@pytest.mark.parametrize("transition", ["uninterrupted", "restart", "missing"])
+def test_cold_night_latch_survives_recovery_band(monkeypatch, transition):
+    gate = {**ROOM_VALUES, "only_above_turnover": True, "turnover_fallback": 6}
+    house = Home(monkeypatch, gate)
+    sensor = binary_sensor.DaikinCycleMLBinarySensor.__new__(binary_sensor.DaikinCycleMLBinarySensor)
+    sensor._key = "night_target"
+    def at(clock, outdoor, reading):
+        house.outdoor, house.reading = outdoor, (reading,)
+        phase = house.at(f"2026-12-25T{clock}:00", monkeypatch)
+        sensor.coordinator = house.coordinator
+        return phase, night.lowers(house.coordinator), sensor.is_on
+    assert at("00:00", 8, "off") == ("night", 20.5, True)
+    assert at("02:00", 5.5, "heat") == ("cold", None, False)
+    if transition == "restart":
+        house.restart()
+        house.coordinator = NS(data=None, room_night=None)
+    elif transition == "missing":
+        at("02:05", None, "heat")
+    assert at("02:10", 5.9, "off") == ("cold", None, False)
+    assert at("03:00", 6.1, "heat") == ("waiting", 20.5, False)
+    assert at("03:30", 6.1, "off") == ("night", 20.5, True)
+
+
+@pytest.mark.usefixtures("brussels")
+def test_cold_night_target_and_scope(monkeypatch):
+    gate = {**ROOM_VALUES, "only_above_turnover": True, "turnover_fallback": 6}
+    house = Home(monkeypatch, gate)
+    house.outdoor = 5.5
+    assert house.at("2026-12-25T02:00:00", monkeypatch) == "cold"
+    stamp = datetime(2026, 12, 25, 2, 10, tzinfo=BRUSSELS).timestamp()
+    latched = night.cold_latched(house, gate, 5.9, stamp)
+    frame = replace(FRAME, target_c=21.5, minute=130, outdoor_c=5.9, night_cold=latched)
+    assert latched and room_target(frame, gate) == 21.5
+    assert room_target(replace(frame, night_cold=False), gate) == 20.5
+    assert not night.cold_latched(house, {**gate, "night_setpoint": 19}, 5.9, stamp)
+    assert not night.cold_latched(house, {**gate, "only_above_turnover": False}, 5.9, stamp)
+    assert not night.cold_latched(house, gate, 6.1, stamp)
+    assert not night.cold_latched(house, gate, 5.9, stamp + 86400)
+    house.outdoor = 5.9
+    assert house.at("2026-12-25T06:00:00", monkeypatch) == "day"
+    assert not house.state[night.COLD_KEY]
+
+
+@pytest.mark.usefixtures("brussels")
+async def test_live_route_frame_uses_persisted_night_target(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml.native_routes import frame_for
+
+    installation = home(hass)
+    gate = {**ROOM_VALUES, "only_above_turnover": True, "turnover_fallback": 6}
+    item = room(installation, **gate)
+    house = Home(monkeypatch, dict(item.inputs))
+    house.outdoor = 5.5
+    assert house.at("2026-12-25T02:00:00", monkeypatch) == "cold"
+    house.restart()
+    stamp = datetime(2026, 12, 25, 2, 10, tzinfo=BRUSSELS).timestamp()
+    auto = {"room_setpoint_c": 21.5, "room_setpoint_source": "entity", "outdoor_c": 5.9,
+            "room_c": 20.7, "running": False, "defrost": False, "curve_learning": False,
+            "run_min": 60, "safe_to_adjust": True}
+    tracker = NS(coordinator=NS(data=NS(last_sample_ts=stamp, state="running", last_record=None)), state=house.state)
+    cycle = NS(attributes={"automation": auto}, last_updated=NS(timestamp=lambda: stamp))
+    frame = frame_for(tracker, cycle, item, stamp)
+    assert frame.night_cold and room_target(frame, dict(item.inputs)) == 21.5
+    assert room_advice(frame, (item,), stamp) == "consider_start"
+    warm = frame_for(tracker, NS(attributes={"automation": {**auto, "outdoor_c": 6.1}}, last_updated=cycle.last_updated), item, stamp)
+    assert not warm.night_cold and room_target(warm, dict(item.inputs)) == 20.5

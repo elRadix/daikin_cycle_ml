@@ -103,3 +103,14 @@ def companion(hass: HomeAssistant, primary: str | None) -> dict[str, float | Non
     entity = companion_entity(hass, st.entity_id)
     second = hass.states.get(entity) if entity else None
     return None if second is None else _reading(hass, second, second.state, str(second.attributes.get("unit_of_measurement")))
+
+
+def companion_display(hass: HomeAssistant, primary: str) -> dict[str, float | None] | None:
+    """Preserve known dual-probe topology when the companion has not reported."""
+    reading = companion(hass, primary)
+    if reading is not None:
+        return reading
+    entity = companion_entity(hass, primary)
+    if documented_layout(hass, primary) or (entity is not None and er.async_get(hass).async_get(entity) is not None):
+        return {"temp_c": None, "reported_ts": None}
+    return None

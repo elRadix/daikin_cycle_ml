@@ -344,7 +344,11 @@
     const fn = p.functions;   /* #1887: the same three lines as the Planner */
     if (p.days && Number.isFinite(p.saved_kwh) && fn && Number.isFinite(fn.kwh)) {
       const one = (v, n = 10) => Math.round(v * n) / n, mine = one(fn.kwh), whole = one(p.saved_kwh);
-      const priced = Number.isFinite(fn.price_paid) && fn.currency === m.currency, cost = priced ? [one(fn.kwh * fn.price_paid, 100), one(whole * fn.price_paid, 100)] : null;
+      // Match Planner: a fully priced function ledger wins over a period
+      // average. Only legacy payloads without cost_delta use that fallback.
+      const functionCost = Object.hasOwn(fn, "cost_delta") ? fn.cost_delta : fn.kwh * fn.price_paid;
+      const priced = Number.isFinite(fn.price_paid) && fn.currency === m.currency && Number.isFinite(functionCost);
+      const cost = priced ? [one(functionCost, 100), one(whole * fn.price_paid, 100)] : null;
       const cash = (v) => new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v);
       const row = (name, k, c) => `<tr><td>${E(name)}</td><td style="text-align:end;font-weight:600">${E((cost ? cash(c) + " · " : "") + f(k, 1) + " " + T.kwh)}</td></tr>`;
       h += `<table data-sv="split">${row(S.split.dcm, mine, cost && cost[0])}${row(S.split.rest, one(whole - mine), cost && one(cost[1] - cost[0], 100))}${row(S.split.all, whole, cost && cost[1])}</table><div class="muted">${E(S.split.note)}</div>`;

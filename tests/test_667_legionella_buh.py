@@ -78,7 +78,7 @@ class _LegDB:
     async def async_daily_summary(self, days: int = 7) -> list[dict[str, Any]]:
         return [{"day": self.day, "total_duration_s": 36000, "cycles": 3, "buh_count": 1}]
 
-    async def async_runtime_events_by_day(self) -> dict[str, dict[str, Any]]:
+    async def async_runtime_events_by_day(self, *, preserve_unknown_defrost=False) -> dict[str, dict[str, Any]]:
         return {self.day: {"buh_min": 30.0, "buh_defrost_min": 0.0, "defrost_events": 0}}
 
     async def async_legionella_buh_since(self, since: float) -> list[tuple[float, float]]:

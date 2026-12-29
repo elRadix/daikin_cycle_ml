@@ -228,7 +228,7 @@
     }
     if (f.kind === "entity") {
       if (!ENTITY_RE.test(r) || r.split(".")[0] !== f.domain) return fill(T.e.entity, { d: f.domain });
-      return hass && hass.states && !hass.states[r] && !(f.domain === "notify" && hass.services?.notify?.[r.slice(7)]) ? fill(T.e.unknown, { v: r }) : null;
+      return hass && hass.states && (hass.entities?.[r]?.disabled_by || (!hass.states[r] && !(f.domain === "notify" && hass.services?.notify?.[r.slice(7)]))) ? fill(T.e.unknown, { v: r }) : null;
     }
     return (f.options || []).map(String).includes(r) ? null : T.e.choice;
   }

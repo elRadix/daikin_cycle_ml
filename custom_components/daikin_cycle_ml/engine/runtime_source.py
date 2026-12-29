@@ -60,14 +60,20 @@ def read_native_compressor_minutes(attrs: dict[str, Any]) -> float | None:
     return _read_float(attrs, "Stats: Compressor run today (min)")
 
 
+def _read_count(attrs: dict[str, Any], key: str) -> float | None:
+    """Physical event counts cannot be fractional or lose integer precision."""
+    value = _read_float(attrs, key)
+    return value if value is not None and value.is_integer() and value <= 2**53 - 1 else None
+
+
 def read_native_defrost_count(attrs: dict[str, Any]) -> float | None:
     """v1.22.8: Return native ``Stats: Defrosts today`` if valid, else None."""
-    return _read_float(attrs, "Stats: Defrosts today")
+    return _read_count(attrs, "Stats: Defrosts today")
 
 
 def read_native_compressor_starts(attrs: dict[str, Any]) -> float | None:
     """v1.22.8: Return native ``Stats: Compressor starts today`` if valid, else None."""
-    return _read_float(attrs, "Stats: Compressor starts today")
+    return _read_count(attrs, "Stats: Compressor starts today")
 
 
 def read_native_hourly_starts(attrs: dict[str, Any]) -> int | None:
@@ -78,7 +84,7 @@ def read_native_hourly_starts(attrs: dict[str, Any]) -> int | None:
 
 def defrost_count_today(attrs: dict[str, Any], computed: int) -> tuple[int, str]:
     """Defrost count today: native ``Stats: Defrosts today`` (v2) → computed."""
-    native = _read_float(attrs, "Stats: Defrosts today")
+    native = read_native_defrost_count(attrs)
     if native is not None:
         return int(native), "native"
     return computed, "computed"
@@ -86,7 +92,7 @@ def defrost_count_today(attrs: dict[str, Any], computed: int) -> tuple[int, str]
 
 def compressor_starts_today(attrs: dict[str, Any], computed: int) -> tuple[int, str]:
     """Compressor starts today: native ``Stats: Compressor starts today`` (v2) → computed."""
-    native = _read_float(attrs, "Stats: Compressor starts today")
+    native = read_native_compressor_starts(attrs)
     if native is not None:
         return int(native), "native"
     return computed, "computed"

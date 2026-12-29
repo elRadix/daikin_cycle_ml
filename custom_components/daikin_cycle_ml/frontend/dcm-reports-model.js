@@ -75,12 +75,12 @@
       let found = null;
       for (const id of Object.keys(ents)) {
         const e = ents[id];
-        if (!e || e.platform !== DOMAIN || e.translation_key !== role || id.indexOf("sensor.") !== 0 || !states[id]) continue;
+        if (!e || e.disabled_by || e.platform !== DOMAIN || e.translation_key !== role || id.indexOf("sensor.") !== 0 || !states[id]) continue;
         if (dev && e.device_id !== dev) continue;
         found = id; break;
       }
       if (!found && !dev) {
-        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0 && !ents[i]?.disabled_by);
         for (const sfx of SUFFIX[role]) {
           found = (prefix && ids.find((i) => i === "sensor." + prefix + "_" + sfx))
             || (prefix ? null : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx)) || ids.find((i) => i.endsWith("_" + sfx))) || null;
@@ -160,21 +160,28 @@
     return String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : m));
   }
 
+  function civilDate(key) {
+    if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+    const d = new Date(key + "T12:00:00Z");
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === key ? d : null;
+  }
+
   /* human period name: "Week 48 · 2026", "November 2026", "2026", "2026/27" */
   function periodLabel(type, key, lang, T) {
     if (!key) return "";
     if (type === "range") {
       /* "1 Nov – 28 Nov 2026" */
       const [a, b] = String(key).split("..");
-      const dd = (k, o) => { const [y, mo, d] = String(k).split("-").map(Number);
-        try { return new Intl.DateTimeFormat(lang, Object.assign({ day: "numeric", month: "short", timeZone: "UTC" }, o)).format(new Date(Date.UTC(y, mo - 1, d, 12))); } catch (e) { return String(k); } };
+      const dd = (k, o) => { const date = civilDate(k);
+        try { return date ? new Intl.DateTimeFormat(lang, Object.assign({ day: "numeric", month: "short", timeZone: "UTC" }, o)).format(date) : String(k); } catch (e) { return String(k); } };
       return a === b ? dd(a, { year: "numeric", weekday: "short" }) : dd(a, a.slice(0, 4) === String(b).slice(0, 4) ? {} : { year: "numeric" }) + " – " + dd(b, { year: "numeric" });
     }
     if (type === "day") {
-      const [y, mo, d] = String(key).split("-").map(Number);
+      const date = civilDate(key);
+      if (!date) return String(key);
       try {
         const s = new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-          .format(new Date(Date.UTC(y, mo - 1, d, 12)));
+          .format(date);
         return s.charAt(0).toUpperCase() + s.slice(1);
       } catch (e) { return String(key); }
     }
@@ -183,9 +190,10 @@
       return fill(T.week_n, { n: Number(w) }) + " · " + y;
     }
     if (type === "month") {
-      const [y, m] = String(key).split("-").map(Number);
+      const date = civilDate(String(key) + "-15");
+      if (!date) return String(key);
       try {
-        const s = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 15)));
+        const s = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
         return s.charAt(0).toUpperCase() + s.slice(1);
       } catch (e) { return key; }
     }
@@ -304,6 +312,6 @@
   }
 
   Object.assign(P, { model: { DOMAIN, LANGS, TYPES, MODES, AGAINST, TABS, HISTORY, SUFFIX, TILES, ROWS,
-    esc, num, fill, pickLang, resolveEntities, entryOf, uiState, request, periodLabel, step, buildModel, isoDay, rangeOf } });
+    esc, num, fill, pickLang, resolveEntities, entryOf, uiState, request, periodLabel, step, buildModel, isoDay, rangeOf, civilDate } });
   if (window.__dcmReportsBoot) window.__dcmReportsBoot();
 })();

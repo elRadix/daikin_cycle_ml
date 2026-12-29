@@ -107,6 +107,14 @@ async def _series(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: fl
                   end: float, *, complete_bank: bool = False, complete_load: bool = False) -> dict[str, dict[float, float]]:
     stats = await _stats(hass, m, start, end)
     series = _merge_series(m, stats)
+    # Forecast bias learns a total generation series, not whichever inverter
+    # happened to report. Recorder resets may also cancel out a valid member's
+    # output when summed before validation.
+    solar = set(m.get("solar", ()))
+    if solar:
+        observed = set.intersection(*({h for h, v in stats.get(meter, {}).items()
+                                      if math.isfinite(v) and v >= 0} for meter in solar))
+        series["solar"] = {h: v for h, v in series["solar"].items() if h in observed}
     if complete_bank:
         # A missing member is unknown, not zero charging/discharging. Keep
         # only hours with independent valid observations from every bank

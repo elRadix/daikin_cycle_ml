@@ -7202,11 +7202,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         if not passes_filters('cop_low', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
-        last = self._last_alert_sent.get('cop_low', 0.0)
+        last = self._last_alert_sent.get('cop_low')
         _cop_window_min = float(
             self.options.get('alert_agg_cop_low_min', 30)
         )
-        if (now - last) < _cop_window_min * 60.0:
+        if last is not None and 0 <= now - last < _cop_window_min * 60.0:
             return
         from types import SimpleNamespace
 
@@ -7228,9 +7228,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             },
         )
         try:
-            await self._emit_alert(alert)
-            self._last_alert_sent['cop_low'] = now
-            self._schedule_alert_save()
+            delivery = await self._emit_alert(alert)
+            if delivery.succeeded:
+                self._last_alert_sent['cop_low'] = now
+                self._schedule_alert_save()
         except Exception:
             _LOGGER.exception('cop_low notify failed')
 
@@ -7253,11 +7254,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         if not passes_filters('stooklijn_advies', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
-        last = self._last_alert_sent.get('stooklijn_advies', 0.0)
+        last = self._last_alert_sent.get('stooklijn_advies')
         _stook_window_min = float(
             self.options.get('alert_agg_stooklijn_advies_min', 10080)
         )
-        if (now - last) < _stook_window_min * 60.0:
+        if last is not None and 0 <= now - last < _stook_window_min * 60.0:
             return
         from types import SimpleNamespace
 
@@ -7274,9 +7275,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             alert_type='stooklijn_advies',
         )
         try:
-            await self._emit_alert(alert)
-            self._last_alert_sent['stooklijn_advies'] = now
-            self._schedule_alert_save()
+            delivery = await self._emit_alert(alert)
+            if delivery.succeeded:
+                self._last_alert_sent['stooklijn_advies'] = now
+                self._schedule_alert_save()
         except Exception:
             _LOGGER.exception('stooklijn notify failed')
 
@@ -8162,7 +8164,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             rows = await _db.async_daily_summary(days=7)
             _events: dict[str, dict[str, Any]] = {}
             try:
-                _ev = await _db.async_runtime_events_by_day()
+                # Legacy runtime rows may contain BUH minutes but no defrost
+                # count. Only an observed zero may override the cycle fallback.
+                _ev = await _db.async_runtime_events_by_day(preserve_unknown_defrost=True)
                 if isinstance(_ev, dict):
                     _events = _ev
                 await self._refresh_defrost_limit(_db, rows, _events)

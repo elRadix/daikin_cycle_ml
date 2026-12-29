@@ -16,7 +16,7 @@ import json
 import logging
 import sqlite3
 import time
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -35,9 +35,10 @@ from .native_execution import FEATURE
 from .native_fleet import announcer
 from .native_journal import Record, encode
 from .native_liveness import POLLED_S, reported
+from .native_ownership import shared_device
 from .native_p1p2 import is_deviation
 from .native_p1p2_receipts import ANSWER_S, SKEW, TTL, Receiver, proven, receiver_of, steady
-from .native_provider import Blocked, require
+from .native_provider import Blocked, channel, require
 from .native_routes import Route, observe
 
 if TYPE_CHECKING:
@@ -95,7 +96,7 @@ class Line:
         value = float(observe(hass, route, now)[0][0])
         state = hass.states.get(self.target)
         assert state
-        require(now - reported(hass, state, now) <= POLLED_S, "feedback_disagrees_or_stale")
+        require(self.shown(hass, now) == value, "feedback_disagrees_or_stale")
         return value
 
     def confirmed(self, hass: HomeAssistant, now: float, command: dict[str, Any], returning: bool) -> bool:
@@ -125,10 +126,15 @@ class Line:
         """A step next to a change by the weather proves nothing, so P1/P2 waits for a still target."""
         return self.backend == "p1p2" and steady(list(self.receiver(hass).answers), now) is None
 
-    def shown(self, hass: HomeAssistant) -> float | None:
-        """What the control shows, whatever the reading says."""
+    def shown(self, hass: HomeAssistant, now: float | None = None) -> float | None:
+        """What the control reliably shows, whatever the independent reading says."""
         state = hass.states.get(self.target)
-        if state is None or state.state in ("unknown", "unavailable"):
+        if state is None or state.state in ("unknown", "unavailable") or any(
+                state.attributes.get(flag) for flag in ("retained", "assumed_state", "restored")):
+            return None
+        now = time.time() if now is None else now
+        age = now - reported(hass, state, now)
+        if age < 0 or (self.backend == "onecta" and age > POLLED_S):
             return None
         return _num(state.attributes.get("temperature") if self.backend == "p1p2" else state.state)
 
@@ -136,6 +142,38 @@ class Line:
 def line(row: Record, sensor: str) -> Line:
     inputs = json.loads(row.original)["inputs"]
     return Line(inputs["offset_entity"], sensor, inputs["backend"])
+
+
+def recovery_binding(site: Autonomous) -> dict[str, Any]:
+    """The physical channels at the moment this effect was authorized."""
+    return {"target": asdict(site.route.target), "feedback": asdict(site.route.feedback)}
+
+
+def recovery_matches(runtime: NativeRuntime, row: Record, link: Line, command: dict[str, Any],
+                     *, confirm: bool = False) -> bool:
+    """Return only to the same actuator; only the same independent sensor may close it.
+
+    A source outage must not prevent restoring its original setting, but an
+    entity ID reassigned to another registry row/device is not the original
+    equipment. Legacy pending effects need their existing mandate re-proved.
+    """
+    try:
+        binding = command.get("recovery_binding")
+        if binding is None:
+            from .native_autonomy import Autonomous, Mandate
+
+            binding = recovery_binding(Autonomous(runtime, row, Mandate.load(row)))
+        if not isinstance(binding, dict):
+            return False
+        target = channel(runtime.hass, link.target, "mqtt" if link.backend == "p1p2" else "daikin_onecta")
+        if binding.get("target") != asdict(target) or shared_device(runtime.hass, row.entry, target.device):
+            return False
+        if not confirm:
+            return True
+        feedback = channel(runtime.hass, link.sensor, "mqtt")
+        return binding.get("feedback") == asdict(feedback) and not shared_device(runtime.hass, row.entry, feedback.device)
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return False
 
 
 async def _send(runtime: NativeRuntime, row: Record, link: Line, value: float) -> None:
@@ -163,7 +201,8 @@ async def _return(runtime: NativeRuntime, row: Record, link: Line, now: float) -
     # Ownership may disappear while committing the return marker. A manual
     # value must never be replaced by the command we were about to return.
     shown = link.shown(runtime.hass)
-    if (runtime.current() and shown in (command["before"], command["wanted"])
+    if (runtime.current() and recovery_matches(runtime, row, link, command)
+            and shown in (command["before"], command["wanted"])
             and not (again and link.backend == "p1p2" and shown == command["before"])):
         await _send(runtime, row, link, command["before"])      # the same value again would prove nothing
     return row
@@ -212,6 +251,9 @@ async def settle(runtime: NativeRuntime, row: Record, mandate: Mandate, status: 
     hass, now = runtime.hass, time.time()
     link, command = line(row, mandate.sensor), json.loads(row.command)
     status.update(mode=row.mode, autonomous="stopping" if mandate.stopping else "running")
+    if not recovery_matches(runtime, row, link, command):
+        status["reason"] = "binding_changed"
+        return row
     shown = link.shown(hass)
     if shown is None:
         status["reason"] = "target_offline"
@@ -232,7 +274,7 @@ async def settle(runtime: NativeRuntime, row: Record, mandate: Mandate, status: 
         return await _close(runtime, row, release=True)
     if row.phase != "held":
         try:
-            answered = link.confirmed(hass, now, command, returning)
+            answered = recovery_matches(runtime, row, link, command, confirm=True) and link.confirmed(hass, now, command, returning)
         except Blocked as error:
             status["reason"], answered = str(error), False
         if answered and returning:
@@ -282,7 +324,7 @@ async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Au
     require(not link.moving(runtime.hass, now), "water_target_moving")
     token = uuid4().hex
     command = dict(id=token, before=before, wanted=site.wanted.magnitude, unit=site.wanted.unit.value, sent=now, begun=now,
-                   demand=emhass_loop.identity(site.demand),
+                   demand=emhass_loop.identity(site.demand), recovery_binding=recovery_binding(site),
                    heat={key: getattr(sample, key) for key in ("power_step", "room_c", "room_peak_c", "room_ceiling_c")})
     prior = row
     row = await runtime.journal.advance(row, "sending", claim=("proposal:" + token,), command=encode(command),
@@ -296,6 +338,7 @@ async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Au
                     and time.monotonic() - tick < 30 - (now - mandate.since), "stale_proposal")
         current = site.measure()
         require(current.offset == sample.offset
+                and recovery_matches(runtime, row, link, command, confirm=True)
                 and offset_advice(site.current_plan(), current, site.now()) == site.wanted
                 and permits(runtime.hass, row.entry, site.wanted.magnitude - before)
                 and not link.moving(runtime.hass, time.time()), "no_safe_step")

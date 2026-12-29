@@ -632,6 +632,9 @@ class NativeRuntime:
                       auto.get("defrost"), auto.get("curve_learning"), manual,
                       auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto),
                       room_learned(coordinator), local_minute(now), planned=room_planned(coordinator, items, now))
+        room = next((dict(item.inputs) for item in items if item.feature == profiles.ROOM and item.enabled), None)
+        if room is not None:
+            frame = replace(frame, night_cold=native_room_night.cold_latched(self.tracker, room, frame.outdoor_c, now))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

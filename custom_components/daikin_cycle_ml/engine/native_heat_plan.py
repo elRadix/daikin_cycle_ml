@@ -32,6 +32,7 @@ class Frame:
     minute: int | None = None        # of the local day, for a night target (#1642)
     paused: bool = False             # the unit stopped its compressor in a heating run (#1644)
     planned: str | None = None       # EMHASS plans "heat" or "rest" for the rooms now (#1893)
+    night_cold: bool = False         # same night/profile cold latch as the live signal
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +83,11 @@ def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
 
     At night the night target counts, when it is lower (#1642) and not below the turnover limit (#1906)."""
     if not room.get("follow_room_setpoint"):
-        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c)
+        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold)
     value = frame.target_c
     if value is None or not _number(value) or not 10 <= value <= 30:
         return None
-    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c)
+    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold)
 
 
 def _stop_k(frame: Frame, room: dict[str, Any]) -> float:

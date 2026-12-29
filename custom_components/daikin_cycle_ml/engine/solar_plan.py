@@ -37,6 +37,7 @@ learned ramp-up earlier. Pure: no Home Assistant import.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from statistics import median
 from typing import Any
@@ -82,7 +83,7 @@ def remember(state: dict[str, Any], forecast_kwh: Mapping[float, float], now: fl
     """Keep the forecast of every hour that has not started yet."""
     pend = state["pending"]
     for ts, kwh in forecast_kwh.items():
-        if ts >= now:
+        if ts >= now and math.isfinite(kwh) and kwh >= 0:
             pend[str(int(ts))] = round(float(kwh), 4)
     for k in [k for k in pend if float(k) < now - KEEP_PENDING_S]:
         del pend[k]
@@ -102,7 +103,12 @@ def learn(state: dict[str, Any], actual_kwh: Mapping[float, float], now: float,
         ts = float(key)
         if ts + H > now or ts not in actual_kwh:
             continue
-        f, a = float(pend.pop(key)), max(0.0, float(actual_kwh[ts]))
+        a = float(actual_kwh[ts])
+        if not math.isfinite(a) or a < 0:
+            continue  # the meter can recover/reconcile; retain the pending forecast
+        f = float(pend.pop(key))
+        if not math.isfinite(f) or f < 0:
+            continue  # reject invalid pending rows restored from earlier versions
         if f < MIN_FORECAST_KWH and a < MIN_FORECAST_KWH:
             continue
         s = slots.setdefault(str(slot_of(ts)), {"n": 0, "f": 0.0, "a": 0.0, "e_raw": 0.0, "e_cor": 0.0})

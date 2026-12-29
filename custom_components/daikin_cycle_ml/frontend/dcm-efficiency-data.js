@@ -99,13 +99,13 @@
       let found = null;
       for (const id of Object.keys(ents)) {
         const e = ents[id];
-        if (!e || e.platform !== DOMAIN || e.translation_key !== role) continue;
+        if (!e || e.disabled_by || e.platform !== DOMAIN || e.translation_key !== role) continue;
         if (id.indexOf(pre) !== 0 || !states[id]) continue;
         if (dev && e.device_id !== dev) continue;
         found = id; break;
       }
       if (!found && !dev) {
-        const ids = Object.keys(states).filter((i) => i.indexOf(pre) === 0);
+        const ids = Object.keys(states).filter((i) => i.indexOf(pre) === 0 && !ents[i]?.disabled_by);
         for (const sfx of SUFFIX[role]) {
           found = (prefix && ids.find((i) => i === pre + prefix + "_" + sfx))
             || (prefix ? null : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx)) || ids.find((i) => i.endsWith("_" + sfx))) || null;
@@ -145,8 +145,8 @@
 
   // All room readings reaching the verdicts and Advice renderer must be Celsius.
   function roomC(value, unit) {
-    const n = num(value);
-    if (n === null) return null;
+    const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+    if (!Number.isFinite(n)) return null;
     if (unit === "°F") return (n - 32) * 5 / 9;
     if (unit === "K") return n - 273.15;
     return unit === "°C" || unit == null ? n : null;   // legacy unitless room helpers
