@@ -84,6 +84,12 @@ def detect(hass: HomeAssistant, prefix: str | None = None) -> p1p2.Detection:
     return p1p2.detect(hass.states.async_entity_ids(), prefix)
 
 
+def selected_bridge(hass: HomeAssistant, mapping: Mapping[str, str]) -> p1p2.Detection:
+    """Discover optional roles only on the bridge the submitted map selects."""
+    prefix = p1p2.detect(mapping.values()).prefix
+    return detect(hass, prefix) if prefix is not None else p1p2.Detection()
+
+
 def is_p1p2(data: Mapping[str, Any]) -> bool:
     return data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2
 

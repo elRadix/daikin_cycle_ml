@@ -251,9 +251,9 @@
     const rows = attrs(hass, ids.control).advice_log;
     if (!Array.isArray(rows)) return [];
     let date;
-    const fmtOpts = { dateStyle: "medium", timeStyle: "short", timeZone: hass.config && hass.config.time_zone };
+    const fmtOpts = { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: hass.config && hass.config.time_zone };
     try { date = new Intl.DateTimeFormat(lang, fmtOpts); }
-    catch (e) { date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }); }
+    catch (e) { date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }); }
     return rows.filter((r) => r && typeof r.action === "string" && r.action.trim()
       && typeof r.ts === "number" && Number.isFinite(r.ts) && Math.abs(r.ts) < 8.64e12)
       .sort((a, b) => b.ts - a.ts).slice(0, 30)
@@ -494,7 +494,7 @@
     const copy = NOTICE_WORDS[m.lang] || NOTICE_WORDS.en, esc = P.model.esc;
     const words = ACTION_WORDS[m.lang] || ACTION_WORDS.en;
     const label = (family, key) => copy[family][NOTICE_KEYS[family].indexOf(NOTICE_ALIASES.get(key) || key)] || "";
-    const opts = {dateStyle: "medium", timeStyle: "short", timeZone: m.hass.config?.time_zone};
+    const opts = {dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: m.hass.config?.time_zone};
     let date;
     try { date = new Intl.DateTimeFormat(m.lang, opts); }
     catch (e) { date = new Intl.DateTimeFormat(m.lang, {...opts, timeZone: undefined}); }

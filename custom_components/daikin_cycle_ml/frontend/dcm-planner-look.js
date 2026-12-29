@@ -48,7 +48,7 @@
   const seg = (label, items) => `<span class="dp-seg" role="group" aria-label="${E(label)}">${items.map(([attrs, text, on, off]) =>
     `<button type="button" ${attrs} aria-pressed="${!!on}" class="${on ? "on" : ""}"${off ? ` disabled title="${E(off)}"` : ""}>${E(text)}</button>`).join("")}</span>`;
   const more = (attrs, text) => `<button type="button" class="dp-more" ${attrs}>${E(text)} ›</button>`;
-  const back = (attrs, text, label) => `<button type="button" class="dp-back" ${attrs} aria-label="${E(label)}">‹ <b>${E(text)}</b></button>`;
+  const back = (attrs, text, label) => `<button type="button" class="dp-back" ${attrs} aria-label="${E(text === label ? text : text + " · " + label)}">‹ <b>${E(text)}</b></button>`;
   const old = (html, kind = "") => (html ? `<div class="dp-old${kind}">${html}</div>` : "");
 
   const style = `

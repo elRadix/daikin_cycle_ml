@@ -428,6 +428,23 @@
         if (id) this.load();
       } else this.refreshComfortTarget?.();
     }
+    keepFocusedFieldVisible(field = this.getRootNode()?.activeElement) {
+      // The sticky profile toolbar can cover a focused field even though it is
+      // inside the browser viewport. Reposition only when the field overlaps it.
+      if (!field?.closest("[data-profile-form]") || !this.contains(field) || field.closest(".pf-bar")) return;
+      requestAnimationFrame(() => {
+        if (this.getRootNode()?.activeElement !== field || !this.contains(field)) return;
+        const target = field.getBoundingClientRect(), footer = this.querySelector(".pf-bar")?.getBoundingClientRect(),
+          header = this.querySelector(".pf-top")?.getBoundingClientRect();
+        if ((footer && target.bottom > footer.top && target.top < footer.bottom)
+          || (header && target.top < header.bottom && target.bottom > header.top))
+          field.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+      });
+    }
+    constructor() {
+      super();
+      this.addEventListener("focusin", event => this.keepFocusedFieldVisible(event.target));
+    }
     disconnectedCallback() { clearTimeout(this.proposalTimer); }
     reset() {
       clearTimeout(this.proposalTimer);
@@ -580,6 +597,7 @@
       line.dataset.kind = kind;
       line.textContent = text;
       if (code) line.title = code; else line.removeAttribute("title");
+      this.keepFocusedFieldVisible();
     }
     // The connection dropped or Home Assistant restarts: keep what was typed.
     offline(lost) {
@@ -591,13 +609,22 @@
     get focusKey() {
       const at = this.getRootNode()?.activeElement;
       if (!at || !this.contains(at)) return null;
-      return at.dataset.preference ? `[data-preference="${at.dataset.preference}"]`
+      return at.dataset.clockFocus ? `[data-clock-focus="${at.dataset.clockFocus}"]`
+        : at.dataset.preference ? `[data-preference="${at.dataset.preference}"]`
         : at.dataset.act ? `[data-act="${at.dataset.act}"]` : "[data-profile-heading]";
+    }
+    focusField(focus, selection) {
+      if (!focus) return;
+      const field = this.querySelector(focus + ":not(:disabled)") || this.querySelector("[data-profile-heading]");
+      field?.focus({preventScroll:true});
+      if (selection && typeof field?.selectionStart === "number") field.setSelectionRange(...selection);
     }
     async load(action = "read_profiles", data = {}) {
       if (this.request || !this.entry) return;
       const token = this.request = {}, first = !this.view, reading = action === "read_profiles", t = this.say;
       const focus = this.focusKey, draft = reading && this.edited ? this.edited() : null;
+      const at = this.getRootNode()?.activeElement;
+      const selection = focus && typeof at?.selectionStart === "number" ? [at.selectionStart, at.selectionEnd, at.selectionDirection] : null;
       const held = [...this.querySelectorAll("button,select,input")].filter(el => !el.disabled && !el.hasAttribute("data-pc-profile"));
       held.forEach(el => { el.disabled = true; });
       if (!first) this.tell("busy", action === "save_profile" ? t.saving : t.busy);
@@ -607,7 +634,7 @@
         if (this.request !== token) return;
         this.view = response;
         const changed = draft && Object.keys(draft).length > 0;
-        this.render(focus || this.focusKey, draft);
+        this.render(focus || this.focusKey, draft, selection);
         const time = this.clock(Date.now()/1000, this.ha.language);
         if (["save_profile","undo_profile","reset_profile"].includes(action)) this.tell("ok", this.words[7]);
         else if (!first) this.tell(changed ? "dirty" : "ok", (changed ? t.kept : t.fresh).replace("{t}", time));
@@ -616,7 +643,7 @@
         const code = String(e?.message || "");
         if (first) this.render(focus || this.focusKey);
         held.forEach(el => { el.disabled = false; });
-        if (focus) this.querySelector(focus)?.focus({preventScroll:true});
+        this.focusField(focus, selection);
         const next = code === "hot_water_pending" ? t.water
           : window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
         this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? t.conflict
@@ -625,14 +652,14 @@
         if (this.request === token) this.request = null;
       }
     }
-    render(focus = this.focusKey, draft = null) {
+    render(focus = this.focusKey, draft = null, selection = null) {
       // Rebuild in one go. Focus moves last: focusing a half-built form makes
       // the browser scroll, and the whole card seemed to jump (#1559).
       const key = el => el.dataset.fold || el.textContent, was = new Map([...this.querySelectorAll("details > summary")].map(el => [key(el), el.parentElement.open]));
       this.build();
       for (const el of this.querySelectorAll("details > summary")) if (was.has(key(el))) el.parentElement.open = was.get(key(el));
       if (draft) this.apply?.(draft);
-      if (focus) (this.querySelector(focus + ":not(:disabled)") || this.querySelector("[data-profile-heading]"))?.focus({preventScroll:true});
+      this.focusField(focus, selection);
     }
     // P1/P2 as a reserve for heating on/off (#1823). Its own permission, off by default.
     reserve(parent, info, payload, language) {
@@ -984,7 +1011,7 @@
         const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
         const primary = new Set([...everyday, "quiet_hours", "day_targets", "follow_day_plan", "night_hours", "night_setpoint", "target_temp", "room_hysteresis", "min_room_c", "target_c",
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
-        const wrappers = {};
+        const wrappers = {}, clockDrafts = {};
         for (const [k,spec] of entries) {
           const home = pace && Object.hasOwn(timing, k) ? pace : (isTrim ? comfort.has(k) : primary.has(k) || k === "follow_room_setpoint") ? basics : more;
           const unit = isTrim && k === "deadband" ? "°C" : spec.unit;
@@ -1049,12 +1076,22 @@
           control.required = control.type !== "checkbox";
         }
         // The browser's own time field can show 10:00 PM. This one always shows 24 hours and also takes 2200 or 6.
+        const clockPattern = /^([01]?\d|2[0-3])(?:[:.h]?([0-5]\d))?$/;
+        const clockValue = value => {
+          const m = clockPattern.exec(value.trim());
+          return m ? m[1].padStart(2, "0") + ":" + (m[2] || "00") : "";
+        };
+        const clockError = value => value && !clockValue(value) ? (window.DcmNativeWords?.field(language, "clock_invalid") || "Enter a valid time from 00:00 to 23:59.") : "";
         const clock24 = el => {
           Object.assign(el, {type: "text", inputMode: "numeric", maxLength: 5, placeholder: "--:--"});
-          el.addEventListener("change", () => {
-            const m = /^([01]?\d|2[0-3])(?:[:.h]?([0-5]\d))?$/.exec(el.value.trim());
-            el.value = m ? m[1].padStart(2, "0") + ":" + (m[2] || "00") : "";    // no time: the form asks again
-          });
+          const validate = () => el.setCustomValidity(clockError(el.value));
+          el.addEventListener("input", validate);
+          const normalize = () => {
+            if (clockValue(el.value)) el.value = clockValue(el.value);
+            validate();    // keep the invalid text so an optional row is not silently discarded
+          };
+          el.addEventListener("change", normalize);
+          el.addEventListener("blur", normalize);  // a restored draft can blur without another change event
           return el;
         };
         if (inputs.night_hours && inputs.night_setpoint) {
@@ -1070,6 +1107,7 @@
             return el;
           };
           const on = line("night_hours", "checkbox"), from = clock24(line("night_from", "text")), until = clock24(line("night_until", "text"));
+          from.dataset.clockFocus = "night-from"; until.dataset.clockFocus = "night-until";
           basics.append(wrappers.night_setpoint);
           const help = add(basics, "small", word("night_help"));
           wrappers.night_hours.hidden = true;
@@ -1078,21 +1116,28 @@
           const show = () => {
             for (const el of [from.parentElement, until.parentElement, wrappers.night_setpoint, help]) el.style.display = on.checked ? "" : "none";
             from.required = until.required = on.checked;
+            from.disabled = until.disabled = !on.checked;
+            from.setCustomValidity(on.checked ? clockError(from.value) : "");
+            until.setCustomValidity(on.checked ? clockError(until.value) || (clockValue(from.value) && clockValue(from.value) === clockValue(until.value) ? word("day_twice") : "") : "");
           };
           const pull = () => {
             on.checked = saved.value !== "off";
             [from.value, until.value] = on.checked ? saved.value.split("-") : [from.value || "22:00", until.value || "06:00"];
             show();
           };
-          const push = () => {
-            // Equal times are no night. Leave the end empty, so that the browser asks for it.
-            if (on.checked && from.value === until.value) until.value = "";
-            saved.value = on.checked ? from.value + "-" + until.value : "off";
+          const push = event => {
+            // Equal times are no night. Do not erase the end while the user is still typing.
+            if (event?.type !== "input" && on.checked && clockValue(from.value) && clockValue(from.value) === clockValue(until.value)) until.value = "";
+            saved.value = on.checked ? clockValue(from.value) + "-" + clockValue(until.value) : "off";
             show();
           };
           on.onchange = from.onchange = until.onchange = push;
+          from.oninput = until.oninput = push;
           saved.oninput = pull;
           pull();
+          clockDrafts.night = {read:() => [on.checked, from.value, until.value], restore:([checked, a, b]) => {
+            on.checked = checked; from.value = a; until.value = b; push({type:"input"});
+          }};
         }
         if (inputs.day_targets) {
           // #1912: the saved value stays one text, "off" or "06:00=19,17:00=22". The form shows a switch and up to four lines.
@@ -1110,6 +1155,7 @@
             add(row, "span", word("day_from") + " " + (i + 1));
             const pair = add(row, "span"), time = field("input", "", pair), temp = field("input", "", pair);
             clock24(time);
+            time.dataset.clockFocus = "day-time-" + i; temp.dataset.clockFocus = "day-temp-" + i;
             time.setAttribute("aria-label", word("day_from") + " " + (i + 1));
             temp.type = "number";
             [temp.min, temp.max, temp.step] = [15, 26, 0.5];
@@ -1127,14 +1173,15 @@
           wrappers.day_targets.style.display = "none";
           saved.type = "hidden";
           const push = () => {
-            const used = lines.filter(l => l.time.value && l.temp.value);
-            saved.value = on.checked ? used.map(l => l.time.value + "=" + Number(l.temp.value)).sort().join(",") : "off";
+            const used = lines.filter(l => clockValue(l.time.value) && l.temp.value);
+            saved.value = on.checked ? used.map(l => clockValue(l.time.value) + "=" + Number(l.temp.value)).sort().join(",") : "off";
             lines.forEach(({row, time, temp}, i) => {
               row.style.display = on.checked ? "" : "none";
               // A half line, a time that is used twice or no line at all: the browser asks for it.
               time.required = on.checked && (i === 0 || !!temp.value);
               temp.required = on.checked && (i === 0 || !!time.value);
-              time.setCustomValidity(on.checked && time.value && lines.some((l, k) => k < i && l.time.value === time.value) ? word("day_twice") : "");
+              time.disabled = temp.disabled = !on.checked;
+              time.setCustomValidity(on.checked ? clockError(time.value) || (time.value && lines.some((l, k) => k < i && clockValue(l.time.value) === clockValue(time.value)) ? word("day_twice") : "") : "");
             });
             help.style.display = on.checked ? "" : "none";
             this.refreshComfortTarget?.();
@@ -1146,9 +1193,14 @@
             push();
           };
           on.onchange = push;
-          for (const l of lines) l.time.onchange = l.temp.onchange = push;
+          for (const l of lines) l.time.oninput = l.temp.oninput = l.time.onchange = l.temp.onchange = push;
           saved.oninput = pull;
           pull();
+          clockDrafts.day = {read:() => [on.checked, ...lines.map(l => [l.time.value, l.temp.value])], restore:([checked, ...raw]) => {
+            on.checked = checked;
+            lines.forEach((l,i) => { [l.time.value, l.temp.value] = raw[i]; });
+            push();
+          }};
           const plan = wrappers.follow_day_plan;
           if (plan) {
             const about = add(basics, "small", word("plan_help"));
@@ -1360,10 +1412,13 @@
           return values;
         };
         // What differs from the saved settings; also restores it after a refresh.
-        const saved = {...read(), "": mode.value};
+        const saved = {...read(), "": mode.value}, savedClocks = Object.fromEntries(Object.entries(clockDrafts).map(([k,d]) => [k,JSON.stringify(d.read())]));
         this.edited = () => {
           const now = {...read(), "": mode.value};
-          return Object.fromEntries(Object.entries(now).filter(([k,v]) => !Object.is(v, saved[k])));
+          const draft = Object.fromEntries(Object.entries(now).filter(([k,v]) => !Object.is(v, saved[k])));
+          const clocks = Object.fromEntries(Object.entries(clockDrafts).map(([k,d]) => [k,d.read()]).filter(([k,raw]) => JSON.stringify(raw) !== savedClocks[k]));
+          if (Object.keys(clocks).length) draft.__clockDrafts = clocks;  // UI-only: partial or invalid time rows are not in read().
+          return draft;
         };
         this.apply = draft => {
           for (const [k,v] of Object.entries(draft)) {
@@ -1376,6 +1431,7 @@
             el.oninput?.();
             el.onchange?.();
           }
+          for (const [k,raw] of Object.entries(draft.__clockDrafts || {})) clockDrafts[k]?.restore(raw);
           this.redraw?.();
         };
         const mark = () => { if (!this.request && !this.inert) this.dirty ? this.tell("dirty", this.say.dirty) : this.tell("", ""); };

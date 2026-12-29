@@ -24,7 +24,7 @@
   function render(s, lang, clock, timeZone) {
     if (!s || typeof s !== 'object') return '';
     const t = words(lang), p = s.periodic || {}, i=s.icing || {}, a=s.anomaly || {};
-    const updated = valid(s.as_of) && new Date(s.as_of*1000).getTime() <= 8640000000000000 ? new Intl.DateTimeFormat(lang,{dateStyle:'short',timeStyle:'short',timeZone}).format(s.as_of*1000) : '—';
+    const updated = valid(s.as_of) && new Date(s.as_of*1000).getTime() <= 8640000000000000 ? new Intl.DateTimeFormat(lang,{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone}).format(s.as_of*1000) : '—';
     const fresh = s.status !== 'stale' && s.status !== 'unavailable' && valid(s.as_of) && (!valid(clock) || s.as_of <= clock && clock-s.as_of <= 1800);
     const state= fresh?s.status:!valid(s.as_of)&&s.status==='learning'?'learning':s.status==='unavailable'?'unavailable':'stale';
     let body='<p>'+esc(tr(t,state)+' · '+t.updated+': '+updated)+'</p><dl style="margin:6px 0">';

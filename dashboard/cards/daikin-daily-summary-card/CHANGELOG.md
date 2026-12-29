@@ -6,6 +6,13 @@
 
 - Times always show 24 hours, also in English (#1912).
 
+### Fixed
+
+- Historical quality charts retain separate compressor runs when stored evidence confirms a real stop; short gaps alone no longer inflate qualified current scores.
+- Settings restore saved checkbox values when cancelling and refresh translated settings after a language change. Status, quality and alert colors have clearer contrast (#1911).
+- Hybrids: heat and COP exclude periods without reliable evidence of boiler-off operation, while electricity readings are retained (#1910).
+- Defrost details consistently use 24-hour time (#1912).
+
 ## [1.9.9] - Unreleased
 
 ### Changed

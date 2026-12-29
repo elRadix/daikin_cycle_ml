@@ -4,26 +4,33 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant, State, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
-from .temperature_sensor import celsius_temperature_action
 from . import emhass_loop
 from .blueprint_support import _num, _setpoint_of, installation_source_identity, paired_esp_controls
 from .engine import control_budget as cb
-from .engine import native_control_contracts as nc
 from .engine import native_control_admission_policy as policy
+from .engine import native_control_contracts as nc
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import TrimSample, offset_advice, room_target, with_target
-from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
+from .engine.native_trim_preferences import (
+    TrimPreview,
+    TrimSelection,
+    TrimSource,
+    native_preview,
+    preview_trim,
+)
 from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selection
 from .native_feedback import SensorCommission
 from .native_journal import CONSENT_S, Record, digest
 from .native_planning import Delivery
 from .native_trim_discovery import device_belongs_to
+from .temperature_sensor import celsius_temperature_action
 
 if TYPE_CHECKING:
     from .native_runtime import NativeRuntime
@@ -95,9 +102,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
     """Match a registered actuator to independently selected installation controls."""
     hass = runtime.hass
     if native and backend == "p1p2":
-        from .native_pairing import reviewed_p1p2
         from .native_p1p2 import live_offset
         from .native_p1p2_receipts import observation, trusted_state
+        from .native_pairing import reviewed_p1p2
 
         pair = reviewed_p1p2(hass, runtime.entry)
         # A review of another climate entity leaves an installation-scoped route alone (#1464).
@@ -257,12 +264,15 @@ class Provider:
     def room_target(self) -> float | None:
         """Own target or main room target (#1662). An older automation keeps its own meaning.
 
-        One house, one target: the targets of the day of Room start/stop go first (#1912)."""
-        by_day = getattr(self.runtime.tracker.coordinator, "room_day_target", None) if self.native else None
-        if by_day is not None:
-            return float(by_day)
+        The targets of the day of an active Room start/stop profile apply to
+        Comfort Trim only when it follows the main room target (#1912)."""
         prefs = {p.spec.name: p.value for p in self.plan.preferences}
-        return room_target(prefs, self.cycle().attributes["automation"] if self.native else {})
+        # Always verify the live installation before using even a shared target.
+        auto = self.cycle().attributes["automation"] if self.native else {}
+        by_day = getattr(self.runtime.tracker.coordinator, "room_day_target", None) if self.native else None
+        if by_day is not None and prefs.get("follow_room_setpoint"):
+            return float(by_day)
+        return room_target(prefs, auto)
 
     def current_plan(self) -> TrimPreview:
         target = self.room_target()

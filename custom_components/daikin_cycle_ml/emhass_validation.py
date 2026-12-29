@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
 import asyncio
+from typing import Any
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
+
 from .const import DOMAIN
-from .emhass_shared import fingerprint
+from .emhass_shared import discover, fingerprint
 from .engine.emhass_plan_compare import _finite
 from .engine.emhass_plan_packet import _utc_epoch, plan_slots, supported
 
@@ -85,6 +87,35 @@ def matches(proof: Json, cfg: Json, run: Json, rows: list[Json]) -> bool:
         and run["timestamp"] != proof["previous"]
         and proof["signature"] == signature(rows, cfg["shared"]["mapping"])
     )
+
+
+def require_shared_compressor_capacity(config: Json, info: Json, rows: list[Json]) -> None:
+    """A signed matching plan is not proof that one physical pump can meet it.
+
+    Passive monitoring keeps mixed-load accounting. Native control must not
+    follow a reviewed shared-source plan whose total electric load exceeds
+    the configured source power, even if the solver modeled separate flows.
+    """
+    if info["mode"] != "enrich" or not info.get("nco"):
+        return
+    mapping = info["mapping"]
+    if not mapping["other_hp_loads"]:
+        return
+    bound = discover(config, dhw=False)
+    if any(bound[key] != mapping[key] for key in ("source", "house", "load_index", "other_hp_loads", "step_seconds")):
+        raise ValueError("unverified shared compressor mapping")
+    (source,) = [
+        item for item in config["heat_topology"]["sources"]
+        if item["id"] == mapping["source"]
+    ]
+    capacity = source.get("nominal_power")
+    if not _finite(capacity) or capacity <= 0:
+        raise ValueError("unverified shared compressor capacity")
+    columns = [f"P_deferrable{index}" for index in [mapping["load_index"], *mapping["other_hp_loads"]]]
+    # Signature already validates each column and grid. The small absolute
+    # tolerance covers solver numerical roundoff, not concurrent full loads.
+    if any(sum(row[column] for column in columns) > capacity + 0.01 for row in rows):
+        raise ValueError("shared compressor exceeds configured nominal power")
 
 
 def monitor(config: Json, mapping: Json, rows: list[Json]) -> bool:

@@ -1816,14 +1816,15 @@
     if (!c || ![c.kwh, c.base_c].every(Number.isFinite)) return "";
     const text = compareText[m.lang] || compareText.en, {fill, fmt, money} = P.model, base = fmt(c.base_c, 1, m.lang);
     const paid = Number.isFinite(c.cost) && Math.abs(c.cost) >= 0.05;
-    if (Math.abs(c.kwh) < 0.2 && !paid) return fill(text[2], {base});
-    return fill(text[c.kwh > 0 ? 1 : 0], {kwh: fmt(Math.abs(c.kwh), 1, m.lang), base})
+    const energy = Math.abs(c.kwh) < 0.2 ? fill(text[2], {base})
+      : fill(text[c.kwh > 0 ? 1 : 0], {kwh: fmt(Math.abs(c.kwh), 1, m.lang), base});
+    return energy
       + (paid ? " " + fill(text[c.cost > 0 ? 4 : 3], {cash: money(m.hass, m.lang)(Math.abs(c.cost))}) : "");
   }
 
   function ownPlanned(m, w) {
     const step = ["rest", "heat"].indexOf(w?.planned), deg = v => P.model.fmt(v, 1, m.lang);
-    if (step < 0 || w.own_plan !== true || ![w.stop_c, w.target_c, w.until].every(Number.isFinite)) return "";
+    if (step < 0 || w.own_plan !== true || ![w.stop_c, w.target_c, w.until].every(Number.isFinite) || w.until <= Date.now() / 1000) return "";
     return P.model.fill((ownText[m.lang] || ownText.en)[step], {until: m.hhmm(w.until), stop: deg(w.stop_c), target: deg(w.target_c)});
   }
 

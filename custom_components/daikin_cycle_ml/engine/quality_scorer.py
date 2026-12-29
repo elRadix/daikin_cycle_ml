@@ -200,6 +200,18 @@ def _estimate_buh_s(
     return out
 
 
+def _known_segment(row: Mapping[str, Any] | None) -> bool | None:
+    """Positive flags are evidence; legacy default zero cannot prove a stop."""
+    if row is None:
+        return None
+    flag = row.get("is_run_segment")
+    if flag == 1:
+        return True
+    if row.get("quality_version") == CURRENT_QUALITY_VERSION and flag == 0:
+        return False
+    return None
+
+
 def rescore_history(
     rows: list[dict[str, Any]],
     options: Mapping[str, Any] | None = None,
@@ -210,8 +222,9 @@ def rescore_history(
     """Score stored cycles (ordered by start) with the #421 formula.
 
     Rebuilds what the live pipeline knew at close: the pause before each
-    cycle (start - previous end; a gap <= SEGMENT_GAP_S is a split, no
-    pause), split segments, and the day's short-run ratio. Cycles rebuilt
+    cycle (start - previous end; a gap <= SEGMENT_GAP_S can imply a split
+    only when explicit current flags do not rule it out), split segments,
+    and the day's short-run ratio. Cycles rebuilt
     from COP samples only (is_reconstructed, no dT) keep no score. The day
     resolver must match the calendar that keyed the daily runtime events.
     """
@@ -225,9 +238,14 @@ def rescore_history(
         prev = rows[i - 1] if i > 0 else None
         nxt = rows[i + 1] if i + 1 < len(rows) else None
         gap_before = start - float(prev["end_ts"]) if prev else None
-        continued = gap_before is not None and 0 <= gap_before <= SEGMENT_GAP_S
-        ends_split = nxt is not None and 0 <= float(nxt["start_ts"]) - end <= SEGMENT_GAP_S
-        segment = continued or ends_split
+        known = _known_segment(r)
+        # A known independent run is not a split merely because the measured
+        # pause was short. Legacy rows lacking reliable flags retain inference.
+        continued = (known is not False and _known_segment(prev) is not False
+                     and gap_before is not None and 0 <= gap_before <= SEGMENT_GAP_S)
+        ends_split = (known is not False and _known_segment(nxt) is not False
+                      and nxt is not None and 0 <= float(nxt["start_ts"]) - end <= SEGMENT_GAP_S)
+        segment = known if known is not None else continued or ends_split
         day = day_at(start)
         dur = _num(r.get("duration_s"))
         if not segment and dur is not None and dur < sr_s:

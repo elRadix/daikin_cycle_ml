@@ -6,6 +6,13 @@
 
 - Times always show 24 hours, also in English (#1912).
 
+### Fixed
+
+- Compact tabs keep both the visible abbreviation and localized full accessible name, including COP.
+- Settings restore saved checkbox values when cancelling and refresh translated settings after a language change. Control buttons, links, heat output and status badges have clearer contrast (#1911).
+- Datasheet comparison: valid COP ratings stay independent from capacity-only measurements; invalid temperatures leave the reference unavailable, and ERGA08EVH7 uses its own ratings (#1910).
+- Defrost details consistently use 24-hour time (#1912).
+
 ## [1.33.13] - Unreleased
 
 ### Fixed

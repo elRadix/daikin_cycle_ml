@@ -411,10 +411,13 @@
 
   function scene(m, L, t, f) {
     const E = P.model.esc, b = m.battery, hot = L.defrost ? DEFROST : HOT;
-    const btn = (k, inner) => `<g class="hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0" aria-label="${E(t[k] || k)}">${inner}</g>`;
+    // Include visible measurements in each interactive SVG label for speech input.
+    // Separate adjacent SVG text runs so their accessible visible text is not concatenated.
+    const btn = (k, inner, visible = []) => `<g class="hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0" aria-label="${E([t[k] || k, ...visible].join(" "))}">${inner.replaceAll("</text>", "</text> ")}</g>`;
+    const degrees = value => value === null ? "—" : f(value, 1) + "°";
     const lossK = m.published && b.loss !== null && m.peak.kw ? Math.max(0.2, Math.min(1, b.loss / m.peak.kw)) : 0.25;
     const side = L.ground.rad || L.ground.fc, rx = side ? 245 : 225;
-    let s = `<svg class="lv${L.night ? " night" : ""}" viewBox="0 0 360 250" role="img" aria-label="${E(t.walls)}">`
+    let s = `<svg class="lv${L.night ? " night" : ""}" viewBox="0 0 360 250" role="group" aria-label="${E(t.walls)}">`
       + `<defs><linearGradient id="lvSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>`
       + `<linearGradient id="lvRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78909C"/><stop offset="1" stop-color="#455A64"/></linearGradient>`
       + `<pattern id="lvTile" width="9" height="6" patternUnits="userSpaceOnUse"><path d="M0,5.5 H9 M4.5,0 V5.5" stroke="rgba(0,0,0,.18)" stroke-width="1"/></pattern>`
@@ -427,7 +430,7 @@
         + `<circle cx="28" cy="30" r="11" fill="#FFF8E1"/><circle cx="33" cy="26" r="10" class="mn"/>`
       : `<g class="sun">` + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="28" y1="14" x2="28" y2="10" transform="rotate(${a} 28 30)" class="ray"/>`).join("")
         + `</g><circle cx="28" cy="30" r="11" fill="#FDD835"/>`;
-    s += btn("out", `<rect x="4" y="6" width="96" height="62" fill="transparent"/>${sky}<text x="46" y="27" class="lb">${E(t.out)}</text><text x="46" y="45" class="bg">${L.out === null ? "—" : f(L.out, 1) + "°"}</text>`);
+    s += btn("out", `<rect x="4" y="6" width="96" height="62" fill="transparent"/>${sky}<text x="46" y="27" class="lb">${E(t.out)}</text><text x="46" y="45" class="bg">${degrees(L.out)}</text>`, [degrees(L.out)]);
     /* the house; heat leaving through the roof and walls */
     s += btn("walls", ``
       + (L.boiler ? `<rect x="288" y="44" width="14" height="34" class="chim"/><rect x="286" y="41" width="18" height="5" rx="1" class="chim"/>` : "")
@@ -502,7 +505,7 @@
     /* ground floor: room, emitters, screed */
     s += btn("room", `<rect x="${side ? 186 : 150}" y="${G.top + 6}" width="${side ? 120 : 150}" height="${G.bot - G.top - 12}" fill="transparent"/>`
       + `<text x="${rx}" y="${G.top + (two ? 15 : 32)}" text-anchor="middle" class="lb">${E(t.room)}</text>`
-      + `<text x="${rx}" y="${G.top + (two ? 38 : 60)}" text-anchor="middle" class="${two ? "tin2" : "tin"}">${L.room === null ? "—" : f(L.room, 1) + "°"}</text>`);
+      + `<text x="${rx}" y="${G.top + (two ? 38 : 60)}" text-anchor="middle" class="${two ? "tin2" : "tin"}">${degrees(L.room)}</text>`, [degrees(L.room)]);
     s += emit(L.ground, G.top, G.bot);
     const sTop = G.bot, sH = 212 - G.bot, cyL = sTop + sH / 2;
     let fl = `<rect x="126" y="${sTop}" width="198" height="${sH}" class="screed"/>`
@@ -515,25 +518,28 @@
       }
       if (b.level !== null) fl += `<rect x="280" y="${sTop - 18}" width="40" height="15" rx="7" class="bdg"/><text x="300" y="${sTop - 7}" text-anchor="middle" class="sm b">🔋 ${f(b.level, 0)}%</text>`;
     }
-    s += btn("floor", fl);
+    s += btn("floor", fl, L.ground.floor && b.level !== null ? ["🔋 " + f(b.level, 0) + "%"] : []);
     /* outdoor unit */
     const fanS = L.run && L.rps ? Math.max(0.2, Math.min(2, 20 / L.rps)) : 0;
+    const rpsLabel = L.run && L.rps !== null ? f(L.rps, 0) : "—";
+    const heatLabel = (m.model || t.hp) + (L.heat === null && L.reportedHeat != null ? " · ≈" + f(L.reportedHeat, 1) + " kW" : L.delivering ? " · " + f(L.heat, 1) + " kW" : "");
+    const waterLabel = "ΔT " + (L.dt === null ? "—" : f(L.dt, 1) + " K") + (L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min");
     s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="ou${L.solarCovers ? " sol" : ""}"/>`
       + `<text x="49" y="169.5" text-anchor="middle" class="brand">DAIKIN</text>`
       + [0, 1, 2, 3].map((i) => `<line x1="${21 + i * 5}" y1="175" x2="${21 + i * 5}" y2="207" class="ogr"/>`).join("")
       + `<circle cx="33" cy="191" r="13" class="oring"/>`
       + `<g class="${fanS ? "fan" : ""}" style="transform-origin:33px 191px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M33,191 L33,180 M33,191 L42.5,196.5 M33,191 L23.5,196.5" class="oblade"/></g>`
-      + `<text x="66" y="192" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="66" y="202" text-anchor="middle" class="ou-s">rps</text>`
+      + `<text x="66" y="192" text-anchor="middle" class="rps">${rpsLabel}</text><text x="66" y="202" text-anchor="middle" class="ou-s">rps</text>`
       + (L.defrost ? `<text x="62" y="210" class="frost">❄</text>` : "")
-      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.heat === null && L.reportedHeat != null ? " · ≈" + f(L.reportedHeat, 1) + " kW" : L.delivering ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
-      + `<text x="8" y="243" class="sm">ΔT ${L.dt === null ? "—" : f(L.dt, 1) + " K"}${L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min"}</text>`);
+      + `<text x="8" y="229" class="sm b">${E(heatLabel)}</text>`
+      + `<text x="8" y="243" class="sm">${E(waterLabel)}</text>`, ["DAIKIN", rpsLabel, "rps", ...(L.defrost ? ["❄"] : []), heatLabel, waterLabel]);
     /* pipes with the flow, drawn in its direction */
     const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");
     const mv = L.flowing ? ` style="animation-duration:${L.dur.toFixed(2)}s${L.defrost ? ";animation-direction:reverse" : ""}"` : "";
     s += pipe(sup, hot, "pipe", "") + pipe(rtn, COLD, "pipe", "")
       + (L.flowing ? pipe(sup.concat(rtn), "#fff", "dots mv", mv) : "");
-    s += btn("sup", `<path d="M84,176 H106" class="hit"/><text x="86" y="170" class="sm b" style="fill:${hot}">${L.lwt === null ? "—" : f(L.lwt, 1) + "°"}</text>`);
-    s += btn("ret", `<path d="M84,198 H98" class="hit"/><text x="88" y="216" class="sm b" style="fill:${COLD}">${L.ret === null ? "—" : f(L.ret, 1) + "°"}</text>`);
+    s += btn("sup", `<path d="M84,176 H106" class="hit"/><text x="86" y="170" class="sm b" style="fill:${hot}">${degrees(L.lwt)}</text>`, [degrees(L.lwt)]);
+    s += btn("ret", `<path d="M84,198 H98" class="hit"/><text x="88" y="216" class="sm b" style="fill:${COLD}">${degrees(L.ret)}</text>`, [degrees(L.ret)]);
     return s + `</svg>`;
   }
 

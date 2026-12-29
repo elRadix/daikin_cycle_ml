@@ -39,8 +39,15 @@ def scores_now(
         return report_dates.local_day(ts, tz)
 
     was = rescore_history(runs, options, day_at=day_at)
-    now = rescore_history(
-        [{**r, "quality_version": CURRENT_QUALITY_VERSION} for r in runs], options, day_at=day_at)
+    # The display changes the scoring rule, not the age of the persisted
+    # segment evidence. A migrated legacy default zero remains unknown.
+    current_runs = [
+        {**r, "quality_version": CURRENT_QUALITY_VERSION,
+         "is_run_segment": r.get("is_run_segment") if r.get("quality_version") == CURRENT_QUALITY_VERSION
+         or r.get("is_run_segment") == 1 else None}
+        for r in runs
+    ]
+    now = rescore_history(current_runs, options, day_at=day_at)
     out: dict[int, int | None] = {}
     for run in runs:
         key, stored, version = run["id"], run["quality_score"], run["quality_version"]
@@ -69,7 +76,7 @@ async def annotate(db: Any, rows: Sequence[dict[str, Any]], options: Mapping[str
     since = report_dates.day_start_ts(min(r["day"] for r in (*old, *carried)), tz)
     async with db._require().execute(
         "SELECT id, start_ts, end_ts, duration_s, mode, dT_max, buh_used, buh_s, defrost_used, "
-        "defrost_s, dhw_tank_temp, COALESCE(is_transient, 0) AS is_transient, is_reconstructed, "
+        "defrost_s, dhw_tank_temp, COALESCE(is_transient, 0) AS is_transient, is_reconstructed, is_run_segment, "
         "quality_score, quality_version FROM cycles WHERE end_ts IS NOT NULL AND end_ts > ? "
         "AND end_ts <= ? AND start_ts <= end_ts ORDER BY start_ts", (since - 2 * DAY_S, time.time()),
     ) as cur:

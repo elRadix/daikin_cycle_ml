@@ -249,8 +249,9 @@
       .ph-line{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}
       .ph-row small,.ph-detail{display:block;color:var(--secondary-text-color);font-size:.79rem;line-height:1.35;margin-top:3px}
       .ph-state{font-size:.78rem;font-weight:600;border:1px solid currentColor;border-radius:6px;padding:1px 5px}
-      .ph-available{color:var(--success-color,#238341)}.ph-partial,.ph-stale,.ph-learning,.ph-cached{color:var(--warning-color,#b56c15)}
-      .ph-missing{color:var(--error-color,#b53b38)}.ph-optional,.ph-unknown,.ph-unconfirmed{color:var(--secondary-text-color)}
+      .ph-available{color:var(--dp-gi,#0a5a1c)}.ph-partial,.ph-stale,.ph-learning,.ph-cached{color:#845000}
+      :host(.dp-dark) :is(.ph-partial,.ph-stale,.ph-learning,.ph-cached){color:#f6d183}
+      .ph-missing{color:#98251c}:host(.dp-dark) .ph-missing{color:#ffb4ab}.ph-optional,.ph-unknown,.ph-unconfirmed{color:var(--secondary-text-color)}
       .ph-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;min-width:0}
       .ph-actions button{min-height:44px;max-width:100%;white-space:normal;text-align:left}
       </style><details data-planner-health-disclosure${open ? " open" : ""}><summary class="ph-summary"><strong>${esc(T.title)}</strong><span class="ph-sub">${esc(h.ts === null ? T.no_snapshot : summary)}</span></summary><p class="ph-sub">${esc(T.scope)}</p><p class="ph-sub">${esc(h.ts === null ? T.no_snapshot : M.fill(T.snapshot,{time:when(h.ts)}))}</p>

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Interactive diagram hotspots expose their measured values and keyboard-operable controls; heat-flow rows have larger touch targets.
+- Settings restore saved checkbox values when cancelling and refresh translated settings after a language change; improve button, link and thermal-balance contrast (#1911).
 - The measured peak is "19 % below" the calculation, no longer "-19 % below"; the room text leaves out an unknown solar gain (#1881).
 - Settings: no "default null" for a setting without a default (#1881).
 

@@ -324,19 +324,29 @@ class NotificationCenter:
             prior_value=notice.prior_value,
         )
 
+    def _suppress_quiet(self, notice: Entry) -> bool:
+        """Ordinary notices must be allowed both when created and handed off."""
+        if notice.mode not in {"advise", "plan"}:
+            return False
+        options = dict(self.entry.options)
+        zone = dt_util.get_time_zone(self.hass.config.time_zone)
+        if not (_quiet_now(options, notice.ts, zone=zone)
+                or _quiet_now(options, time.time(), zone=zone)):
+            return False
+        notice.channels["quiet_hours"] = "suppressed"
+        self.record(notice)
+        return True
+
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
         if self.closed or not self.runtime.current() or not self.settings.enabled:
             return
         settings = self.settings
-        zone = dt_util.get_time_zone(self.hass.config.time_zone)
-        if notice.mode in {"advise", "plan"} and _quiet_now(dict(self.entry.options), notice.ts, zone=zone):
-            notice.channels["quiet_hours"] = "suppressed"
-            self.record(notice)
+        if self._suppress_quiet(notice):
             return
         title, text = self.render(notice)
         path = await native_notification_link.link(self.hass, self.entry.entry_id, settings.path,
                                                    native_notification_link.tab(notice.mode, notice.status, notice.feature), notice.ts)
-        if self.closed or not self.runtime.current():
+        if self.closed or not self.runtime.current() or self._suppress_quiet(notice):
             return
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
@@ -358,7 +368,10 @@ class NotificationCenter:
             ok = await sender(mobile, message)
             if self.closed or not self.runtime.current():
                 return
+            notice.channels["mobile"] = "sent" if ok else "failed"
             if not ok and self.hass.services.has_service("notify", settings.mobile.removeprefix("notify.")):
+                if self._suppress_quiet(notice):
+                    return
                 try:
                     # An unverified app registration gets a local URI, never a remote approval token.
                     await self.hass.services.async_call(
@@ -374,6 +387,8 @@ class NotificationCenter:
                     return
             notice.channels["mobile"] = "sent" if ok else "failed"
         if settings.telegram_event and settings.telegram_chat is not None:
+            if self._suppress_quiet(notice):
+                return
             telegram = TelegramBinding(settings.admin, settings.telegram_entry, settings.telegram_event,
                                        settings.telegram_chat, settings.telegram_chat)
             ok = await sender(telegram, message)
@@ -381,11 +396,15 @@ class NotificationCenter:
                 return
             notice.channels["telegram"] = "sent" if ok else "failed"
         if settings.notify.startswith("notify.") and settings.notify != settings.mobile:
+            if self._suppress_quiet(notice):
+                return
             ok = await async_send_notification(self.hass, settings.notify, f"{title}\n{text}")
             if self.closed or not self.runtime.current():
                 return
             notice.channels["notify"] = "sent" if ok else "failed"
         if not any(value == "sent" for value in notice.channels.values()):
+            if self._suppress_quiet(notice):
+                return
             persistent_notification.async_create(self.hass, text, title=title,
                 notification_id=f"dcm_native_notice_{self.entry.entry_id}_{notice.mode}_{notice.feature or 'all'}")
             notice.channels["home_assistant"] = "sent"

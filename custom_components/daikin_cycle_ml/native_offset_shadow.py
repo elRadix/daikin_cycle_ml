@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -51,6 +51,8 @@ class Binding:
     wd: str
     local: dict[str, str]
     signature: str
+    # Compatibility receipt, never an additional required reading.
+    legacy_signature: str | None = field(default=None, compare=False, repr=False)
 
 
 def bind(hass: HomeAssistant, entry: ConfigEntry, target: str) -> Binding | None:
@@ -96,7 +98,17 @@ def bind(hass: HomeAssistant, entry: ConfigEntry, target: str) -> Binding | None
                 return None
             local[key] = candidates[0]
     facts = [entry.entry_id, source, destination, "main", *[identity(hass, eid) for eid in (target, mode[0].entity_id, *local.values())]]
-    return Binding(target, mode[0].entity_id, local, digest(encode(facts)))
+    legacy_signature = None
+    if "packet" not in local:
+        # The previous split-source receipt included the quiet sensor. Accept
+        # that exact receipt only while all original registry identities can
+        # still be proved on this source; do not require its state/report.
+        quiet = [r.entity_id for r in er.async_entries_for_device(registry, source[0])
+                 if r.domain == "binary_sensor" and r.unique_id.lower() == "espaltherma_low_noise_control"
+                 and installation_entity_identity(hass, r.entity_id, "mqtt") == source]
+        if len(quiet) == 1:
+            legacy_signature = digest(encode([*facts, identity(hass, quiet[0])]))
+    return Binding(target, mode[0].entity_id, local, digest(encode(facts)), legacy_signature)
 
 
 def _fresh(hass: HomeAssistant, entity: str, now: float, *, local: bool = True) -> State:
@@ -119,7 +131,9 @@ def sample(hass: HomeAssistant, entry: ConfigEntry, settings: dict[str, Any], no
     blocked = "pairing"
     try:
         route = bind(hass, entry, str(settings["target"]))
-        if route is None or route.signature != settings["signature"]:
+        signature = settings["signature"]
+        if (route is None or not isinstance(signature, str)
+                or signature not in (route.signature, route.legacy_signature)):
             return blocked, now
         blocked = "onecta"
         number = _fresh(hass, route.target, now, local=False)
