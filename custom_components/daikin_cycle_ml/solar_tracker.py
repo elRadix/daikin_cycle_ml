@@ -359,6 +359,14 @@ def _cap_kwh(coordinator: Any) -> float | None:
     return float(vals[0]) / float(vals[1]) if len(vals) == 2 else None
 
 
+def _missed_30d(stored: Mapping[str, Mapping[str, Any]], today: dt.date, cap_kwh: float | None) -> dict[str, Any] | None:
+    """#1921: the exported solar the heat pump could have used in the last 30 days."""
+    first = (today - dt.timedelta(days=30)).isoformat()
+    days = [b for d, b in stored.items() if first <= d < today.isoformat() and ss.complete(b)]
+    return {"days": len(days), "solar_kwh": round(sum((ss.missed(b, cap_kwh=cap_kwh) or {}).get("could_kwh", 0.0) for b in days), 1)
+            } if days else None
+
+
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
     """Today so far and the periods for the ``solar`` sensor."""
     now = time.time() if now is None else now
@@ -397,6 +405,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if not _has_boost(coordinator):        # #641 PR 5: advice without the blueprint
             yb = stored.get(y) or live[y]
             out["missed"] = ss.missed({**yb, "day": y} if yb else None, cap_kwh=_cap_kwh(coordinator))
+        out["missed_30d"] = _missed_30d(stored, today, _cap_kwh(coordinator))
         out["reason"] = (None if any(ss.complete(b) for b in stored.values())
                          else "incomplete" if stored else "no_days")
     coordinator.solar = out

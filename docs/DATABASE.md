@@ -234,6 +234,7 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `baseline_state` | Behaviour baseline ([ML §3](ML.md#3-behaviour-baseline-and-ml_anomaly)) |
 | `savings_baseline` | The frozen savings baseline (#639): `source` (`blueprint`, `own_history`, `reset`), `freeze_day`, the #547 fit, COP bands and hot-water model of that day, `heat_scale`, starts per running hour, BUH minutes per degree day, quality ([Reports §7](REPORTS.md#9-savings)) |
 | `energy_totals` | The running totals of the four statistics sensors (#646 §9): `savings_kwh`, `avoided_cost`, `heat_cost`, `green_kwh`, the days in each (`days_*`), `first_day`, `through` ([Entities](ENTITIES.md#totals-for-long-term-statistics)) |
+| `dhw_move_log` | Per hot-water run of the last 30 days: the usual and the best start, the electricity and own solar power between them, and whether DCM moved the run (#1921) |
 | `forecast_log.<day>` | The day-ahead weather forecast of that day (`el_kwh`, `heat_kwh`, `t_out`, `cloud_pct`, `made_ts`, `entity`), written hourly until the day begins (#547, [Reports §1.3](REPORTS.md#13-with-a-weather-forecast)) |
 | `adaptive_thresholds` | Run and pause samples per mode ([ML §4](ML.md#4-adaptive-thresholds)) |
 | `kmeans_state` | Clusters per mode and retrain status |
