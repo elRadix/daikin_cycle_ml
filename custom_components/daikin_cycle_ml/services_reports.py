@@ -6,7 +6,7 @@ the reports never sit in large state attributes (R401).
 """
 from __future__ import annotations
 
-import asyncio
+from asyncio import sleep as _report_retry_sleep
 import datetime as dt
 import json
 import sqlite3
@@ -266,7 +266,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
     except sqlite3.OperationalError as err:
         if not is_busy(err):
             raise
-        await asyncio.sleep(0.1)
+        await _report_retry_sleep(0.1)
     async with _report_snapshot(coord) as conn:
         return await _read_report(conn, hass, coord, data, tz, today, season_start)
 

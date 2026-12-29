@@ -392,7 +392,7 @@ async def test_real_read_contention_retry_and_unload_after_busy(hass, tmp_path, 
                     c.db = None
                 await original_sleep(0)
             with monkeypatch.context() as patch:
-                patch.setattr(co.asyncio, "sleep", unload_on_backoff)
+                patch.setattr(co, "_report_retry_sleep", unload_on_backoff)
                 assert await c.async_build_reports() is None
             c.async_refresh_report_summary.assert_not_awaited()
             assert not hasattr(c, "_reports_built_at")

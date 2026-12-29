@@ -5,6 +5,7 @@ from .model_metadata import effective_supply_phases
 from . import split_power_display as _split_power
 
 import asyncio
+from asyncio import sleep as _report_retry_sleep
 import contextlib
 import functools
 import json
@@ -5108,7 +5109,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # only replay the idempotent report build after a busy refusal.
                 if (not attempt and isinstance(err, sqlite3.OperationalError) and is_busy(err)
                         and self.db is db and db.is_open and not db._require().in_transaction):
-                    await asyncio.sleep(0.1)
+                    await _report_retry_sleep(0.1)
                     if self.db is not db or not db.is_open or db._require().in_transaction:
                         return None
                     continue
