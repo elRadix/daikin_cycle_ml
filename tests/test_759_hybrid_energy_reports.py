@@ -7,7 +7,7 @@ import pytest
 from freezegun import freeze_time
 
 from custom_components.daikin_cycle_ml.const import (
-    ATTR_BOILER_OPERATION_DEMAND, ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T,
+    ATTR_BOILER_DHW_DEMAND, ATTR_BOILER_OPERATION_DEMAND, ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T,
     ATTR_LEAVING_WATER_AFTER_BUH,
 )
 from custom_components.daikin_cycle_ml.engine.period_reports import aggregate
@@ -21,7 +21,8 @@ NEXT = "2026-10-26"
 
 def _sample(c, *, boiler, watts=1000, supply=36, mode="heating"):
     start = c._last_energy_tick_ts
-    attrs = {ATTR_BOILER_OPERATION_DEMAND: boiler, ATTR_FLOW_SENSOR: 15,
+    attrs = {ATTR_BOILER_OPERATION_DEMAND: boiler and mode == "heating",
+             ATTR_BOILER_DHW_DEMAND: boiler and mode == "dhw", ATTR_FLOW_SENSOR: 15,
              ATTR_LEAVING_WATER_AFTER_BUH: supply, ATTR_INLET_WATER_R4T: 28}
     status = SimpleNamespace(is_hybrid=c._is_hybrid_install(), is_bivalent=False)
     confirmed = boiler_active_from_attrs(attrs) and boiler_signals_trusted(status)

@@ -64,10 +64,14 @@ def solve(steps: Sequence[Step], *, room_c: float, ua_kw_k: float, capacity_kwh_
             for on in (False, True):
                 if on != was and held < need[was]:
                     continue
+                # Frost/turnover protection is a constraint, never a price
+                # penalty. Honour an existing mandatory rest, then request heat.
+                if s.stays_on and not on and (was or held >= need[False]):
+                    continue
                 end = path.room_c + h * ((s.heat_kw if on else 0.0) + gains_kw - ua_kw_k * (path.room_c - s.outdoor_c)) / capacity_kwh_k
                 cost = path.cost + (s.heat_kw / s.cop * h * s.price if on else 0.0) + (start_cost if on and not was else 0.0)
                 over = max(0.0, s.target_c - margin_k - end) + (max(0.0, end - s.target_c - margin_k) if on and not s.stays_on else 0.0)
-                cost += OUTSIDE_COST * h * (over + (1.0 if s.stays_on and not on else 0.0))
+                cost += OUTSIDE_COST * h * over
                 key = (round(end / GRID_K), on, min(need[on], held + 1 if on == was else 1))
                 if key not in ahead or cost < ahead[key].cost:
                     ahead[key] = _Path(cost, end, (path.chain, on))
@@ -123,10 +127,10 @@ def build(*, now: float, room_c: float | None, target_at: Callable[[float, float
 
 
 def asks(plan: Any, now: float, run_s: float, rest_s: float) -> str | None:
-    """What the plan wants now: "heat" or "rest". None without a current plan or for a block that is too short."""
+    """What the plan wants now: "heat" or "rest". None without a current plan or when too little of its block remains."""
     if not isinstance(plan, Mapping) or not 0 <= now - plan["ts"] <= MAX_AGE_S:
         return None
     for block in plan["blocks"]:
         if block["start"] <= now < block["end"]:
-            return ("heat" if block["on"] else "rest") if block["end"] - block["start"] >= (run_s if block["on"] else rest_s) else None
+            return ("heat" if block["on"] else "rest") if block["end"] - now >= (run_s if block["on"] else rest_s) else None
     return None

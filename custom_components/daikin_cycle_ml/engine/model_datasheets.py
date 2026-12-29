@@ -383,7 +383,18 @@ def get_datasheet(
     merged: dict[str, Any], model: str
 ) -> dict[str, Any] | None:
     """Return datasheet for model, or None when missing or points empty."""
-    entry = merged.get(MODEL_ALIASES.get(model, model))
+    canonical = MODEL_ALIASES.get(model, model)
+    fallback = merged.get(canonical)
+    entry = merged.get(model, fallback)
+    # Exact bundled model data must not be hidden by a hardware-profile alias.
+    # Preserve the explicit canonical user override used by legacy alias imports.
+    if (
+        isinstance(fallback, dict)
+        and fallback.get("source") == "user"
+        and isinstance(entry, dict)
+        and entry.get("source") != "user"
+    ):
+        entry = fallback
     if not isinstance(entry, dict):
         return None
     if not entry.get("nom_cop") and not entry.get("points"):

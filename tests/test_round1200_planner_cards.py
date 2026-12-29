@@ -140,7 +140,7 @@ check("R1086 service button explicitly non-submit",()=>P.look.more("data-x","Mor
 check("R1087 icon decorative for screen reader",()=>P.look.icon("rain").includes('aria-hidden="true"'));
 check("R1088 unknown icon safe fallback",()=>P.look.icon("unknown")===P.look.icon("ok"));
 check("R1089 table invalid text escaped",()=>P.look.table([["<script>","x"]]).includes("<script>"),false);
-check("R1090 return navigation has accessible label",()=>P.look.back("data-x","Page","Back").includes('aria-label="Back"'));
+check("R1090 return navigation has accessible label",()=>P.look.back("data-x","Page","Back").includes('aria-label="Page · Back"'));
 check("R1091 plan forecast normalization excludes naive time",()=>P.plan.normalize([{datetime:"2026-12-28T12:00",temperature:12}],"°C").length,0);
 check("R1092 forecast duplicates excluded",()=>P.plan.normalize([{datetime:"2026-12-28T12:00Z",temperature:12},{datetime:"2026-12-28T12:00Z",temperature:13}],"°C").length,0);
 check("R1093 forecast Fahrenheit conversion",()=>P.plan.normalize([{datetime:"2026-12-28T12:00Z",temperature:50}],"°F")[0].temperature,10);

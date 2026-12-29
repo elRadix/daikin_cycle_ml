@@ -52,7 +52,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           }
           assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
           if (width===320 && lang==="fr") {
-            const today = bar.getByRole("tab",{name:/^Aujourd'hui/});
+            const today = bar.getByRole("tab",{name:/^Ce jour · Aujourd'hui/});
             assert.equal(await today.locator(".tn").innerText(),"Ce jour");
             await today.tap();
             assert.equal(await today.getAttribute("aria-selected"),"true");

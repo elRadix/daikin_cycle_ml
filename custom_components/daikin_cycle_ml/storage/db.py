@@ -2769,7 +2769,7 @@ class CycleDB:
         async with conn.execute(
             "SELECT id, start_ts, end_ts, duration_s, mode, dT_max, buh_used, "
             "buh_s, defrost_used, defrost_s, dhw_tank_temp, is_transient, "
-            "is_reconstructed, quality_score, quality_version FROM cycles "
+            "is_reconstructed, is_run_segment, quality_score, quality_version FROM cycles "
             "WHERE end_ts IS NOT NULL ORDER BY start_ts"
         ) as cur:
             rows = [dict(r) for r in await cur.fetchall()]

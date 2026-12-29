@@ -327,7 +327,12 @@ BROWSER = PRELUDE + r"""
     await on.check(); await from.fill("22:30"); await until.fill("22:30"); await until.blur();
     await save.click();
     assert.equal(await p.evaluate(()=>window.calls.length),0);          // equal times are no night
-    await until.fill("06:30"); await target.fill("20.5");
+    await until.fill("24:10"); await save.click();
+    assert.equal(await until.inputValue(), "24:10");
+    assert.equal(await until.evaluate(e=>e.validationMessage), "Voer een geldige tijd in van 00:00 tot 23:59.");
+    assert.equal(await p.evaluate(()=>window.calls.length),0);
+    await until.fill("630"); await target.fill("20.5");
+    assert.equal(await until.inputValue(),"06:30");
     await save.click();
     out.saved=await sent(1);
     assert(await parts(f)[0].isChecked());

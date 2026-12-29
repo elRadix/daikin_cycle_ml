@@ -450,12 +450,22 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    def _update_and_abort(self, entry: ConfigEntry, *, title: str | None, **kwargs: Any) -> ConfigFlowResult:
+    def _update_and_abort(self, entry: ConfigEntry, *, title: str | None,
+                          data_updates: dict[str, Any], **kwargs: Any) -> ConfigFlowResult:
         """async_update_and_abort with a title only when the entry is renamed:
         HA 2026.12 deprecates passing its UNDEFINED sentinel."""
+        old_model = entry.data.get("model")
+        new_model = data_updates.get("model", old_model)
+        code = data_updates.get("model_code", entry.data.get("model_code"))
+        if new_model != old_model and isinstance(code, str) and code:
+            matched = resolve_setup_text(code, existing=old_model)
+            if new_model != matched.key and new_model not in matched.candidates:
+                # An indoor model code can supply the tank volume and other
+                # evidence. Do not retain it after choosing an incompatible unit.
+                data_updates = {**data_updates, "model_code": None}
         if title is None:
-            return self.async_update_and_abort(entry, **kwargs)
-        return self.async_update_and_abort(entry, title=title, **kwargs)
+            return self.async_update_and_abort(entry, data_updates=data_updates, **kwargs)
+        return self.async_update_and_abort(entry, title=title, data_updates=data_updates, **kwargs)
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -554,10 +564,12 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             mapping, errors = _p1.validate(self.hass, user_input)
             if not errors:
-                # roles the form does not ask for keep their detected entity
-                extra = {k: v for k, v in det.mapping.items() if k not in _p1.FORM_ROLES}
+                # The submitted roles identify the user's selected bridge;
+                # the initial discovery may have suggested another installation.
+                selected = _p1.selected_bridge(self.hass, mapping)
+                extra = {k: v for k, v in selected.mapping.items() if k not in _p1.FORM_ROLES}
                 self._data[CONF_P1P2_MAP] = {**extra, **mapping}
-                self._data[CONF_P1P2_PREFIX] = det.prefix
+                self._data[CONF_P1P2_PREFIX] = selected.prefix
                 return await self.async_step_model()
             current = {k: str(v) for k, v in user_input.items() if v}
         return self.async_show_form(
@@ -705,8 +717,9 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         # auto mode when no monolithic entity exists (GAP-1).
         _st = self._data.get(CONF_SOURCE_TYPE, SOURCE_TYPE_MONOLITHIC)
         _is_individual = _st in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_P1P2)
-        if not _is_individual and _st == SOURCE_TYPE_AUTO:
-            # Runtime check: does the monolithic source exist?
+        if not _is_individual and _st == SOURCE_TYPE_AUTO and user_input is not None:
+            # Resolve auto only after the user chose a source. The default may
+            # be absent while a renamed monolithic sensor is selected on this form.
             _mono_eid = (
                 (user_input or {}).get("source_sensor")
                 or SOURCE_SENSOR_ENTITY

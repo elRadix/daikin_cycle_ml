@@ -609,6 +609,10 @@ def _cop_coord(state: str, boiler_active: bool):
     snap.state = state
     snap.boiler_active = boiler_active
     snap.attrs = {
+        # This fixture models a known active/inactive boiler, not a missing
+        # report. Supply explicit observations for its two demand roles.
+        "Boiler Operation Demand": boiler_active,
+        "Boiler DHW Demand": False,
         "Operation Mode": "Heating",
         "Outdoor air temp.(R1T)": 10.0,
         "Flow sensor (l/min)": 15.0,
@@ -1855,6 +1859,8 @@ async def _run_collect_cop_sample(
     snap.boiler_heat_active = boiler_heat_active
     snap.boiler_dhw_active = boiler_dhw_active
     snap.attrs = {
+        "Boiler Operation Demand": boiler_heat_active,
+        "Boiler DHW Demand": boiler_dhw_active,
         "Operation Mode": "Heating",
         "Outdoor air temp.(R1T)": 10.0,
         "Flow sensor (l/min)": 15.0,

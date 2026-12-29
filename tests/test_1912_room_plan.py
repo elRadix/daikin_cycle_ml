@@ -7,17 +7,19 @@ from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.util import dt as dt_util
 
-from custom_components.daikin_cycle_ml import emhass_energy, native_observation, native_room_night, native_room_plan as own
+from custom_components.daikin_cycle_ml import emhass_energy, native_observation, native_room_night
 from custom_components.daikin_cycle_ml import native_profiles as profiles
+from custom_components.daikin_cycle_ml import native_room_plan as own
 from custom_components.daikin_cycle_ml.engine import room_compare, room_day, room_plan
 from custom_components.daikin_cycle_ml.engine.native_feature_inventory import FeatureCopy
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import room_advice, room_target
 from custom_components.daikin_cycle_ml.native_profiles import ROOM
 from custom_components.daikin_cycle_ml.native_provider import Blocked, Provider
+from homeassistant.util import dt as dt_util
 from tests.test_1535_room_stop import FRAME, PREFS, home, room
-from tests.test_1893_emhass_follow import home as emhass_home, plan as emhass_plan
+from tests.test_1893_emhass_follow import home as emhass_home
+from tests.test_1893_emhass_follow import plan as emhass_plan
 
 PREFS = {"min_on_minutes": 60, "house_settings": False, "setpoint_entity": "", "setpoint_unit": "auto", **PREFS}
 DAY = "06:00=19,17:00=22,22:00=18"
@@ -100,7 +102,7 @@ def test_what_the_plan_asks_now():
     plan = {"ts": T, "blocks": [{"start": T, "end": T + 7200, "on": False}, {"start": T + 7200, "end": T + 9000, "on": True},
                                 {"start": T + 9000, "end": T + 20000, "on": True}]}
     ask = lambda now, held=plan: room_plan.asks({**held, "ts": now} if held else held, now, 3600, 2700)      # noqa: E731
-    assert [ask(T + s) for s in (0, 7199, 7200, 9000, 20000)] == ["rest", "rest", None, "heat", None]
+    assert [ask(T + s) for s in (0, 7199, 7200, 9000, 20000)] == ["rest", None, None, "heat", None]
     assert ask(T, None) is None
     assert room_plan.asks(plan, T + room_plan.MAX_AGE_S + 1, 3600, 2700) is None and room_plan.asks(plan, T - 1, 3600, 2700) is None
 
@@ -245,10 +247,17 @@ def test_comfort_trim_messages_and_past_days_use_the_same_target(monkeypatch):
     c = NS(room_rules={"x": 1})
     runtime = NS(tracker=NS(state={}, coordinator=c))
     row = {"values": {**PREFS, "day_targets": DAY}, "effective": "act"}
-    native_room_night.update(runtime, {ROOM: row}, {}, {})
+    native_room_night.update(runtime, {ROOM: row}, {ROOM: "act"}, {})
     assert c.room_day_target == 19 and c.room_rules
     assert native_room_night.lowered_auto({"room_setpoint_c": 21}, c) == {"room_setpoint_c": 19}
-    site = NS(native=True, runtime=runtime)
+    from custom_components.daikin_cycle_ml.engine.native_trim_preferences import preview_trim
+    from tests.native_trim_replay import installation
+
+    installed, selected, _ = installation("act")
+    trim = preview_trim((installed,), selected)
+    trim = replace(trim, preferences=tuple(
+        replace(p, value=True) if p.spec.name == "follow_room_setpoint" else p for p in trim.preferences))
+    site = NS(native=True, runtime=runtime, plan=trim, cycle=lambda: NS(attributes={"automation": {}}))
     assert Provider.room_target(site) == 19.0
     native_room_night.update(runtime, {ROOM: {**row, "effective": "off"}}, {}, {})
     assert c.room_day_target is None and c.room_rules is None

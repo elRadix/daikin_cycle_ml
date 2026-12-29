@@ -524,6 +524,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             measured.setdefault(h, o)
     weather = coordinator._weather_aligned(now, for_planning=True)   # pylint: disable=protected-access
     wrows = weather.get("rows") or []
+    from . import native_room_plan  # pylint: disable=import-outside-toplevel
+    room_receipt = native_room_plan.source_receipt(hass, coordinator, now)
     original_prices = dict((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {})
     original_source = price_source(coordinator)
     import_quote = plan_tariff_evidence.snapshot(hass, (original_source or {}).get("entity"))
@@ -568,7 +570,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     from .coordinator import _open_cycle_from_detector  # pylint: disable=import-outside-toplevel
     listed = published_prices(hass, coordinator) if kind == "entity" else []
-    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator, now=now) if original_source or not shared else shared.export,
+    original_export = original_prices.get("export_price") or {}
+    use_own_export = bool(original_export.get("entity") or "number" in original_export)
+    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed,
+           "export_price": export_price(hass, coordinator, now=now) if use_own_export or not shared else shared.export,
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], civil_end, now,
@@ -636,12 +641,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if model_start is not None and basis is not None
         and basis is getattr(coordinator, "_heat_arrival_basis", None) else None
     )
-    from . import native_room_plan  # pylint: disable=import-outside-toplevel
-
-    await native_room_plan.async_update(
+    local_spare = {float(r["ts"]): float(r["spare"]) for r in (solar_plan or {}).get("rows") or []}
+    native_candidate = await native_room_plan.async_update(
         hass, coordinator, now=now, civil_end=civil_end, house=house, prices=pr, kind=kind, listed=listed,
         export_price=inp["export_price"], forecast=complete_forecast,
-        spare={float(r["ts"]): float(r["spare"]) for r in (solar_plan or {}).get("rows") or []} or (shared.spare if shared else {}))
+        spare=local_spare or (shared.spare if shared else {}),
+        spare_step=dp.H if local_spare or not shared else shared.step, publish=False)
     if model_start is not None and schedule is None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
             now=now, hours=[*hours, *(ts for ts, _, _ in look_ahead(hours[-1] + dp.H))], prices=pr, forecast_window=complete_forecast,
@@ -778,6 +783,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             *inp["dhw"].get("native_reheats", []), *future_water.get("native_reheats", [])])
     if charge is not None:
         res["battery_advice"] = charge
+    native_room_plan.commit(coordinator, native_candidate, room_receipt, hass, now, rolling)
     coordinator.day_plan = res
     if charge is not None:
         await battery_advice_inputs.async_journal(hass, coordinator, charge, now, tz)

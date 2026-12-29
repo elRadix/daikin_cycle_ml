@@ -22,10 +22,10 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .emhass_history import History
 from . import emhass_energy, emhass_loop
 from . import emhass_shared as shared
 from . import emhass_validation as check
+from .emhass_history import History
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import _utc_epoch, plan_from_packets, plan_slots, supported
 
@@ -260,6 +260,7 @@ class Bridge:
                 self.validation=state
                 if state!="pending" or not check.matches(proof,cfg,run,packet["plan"]):
                     raise ValueError("unmatched live plan")
+                check.require_shared_compressor_capacity(config, cfg["shared"], packet["plan"])
                 self.validation="matched"
                 self.forecast_cost=proof.get("forecast_cost")
         # A pump meter covers every electrical output of the same source.
@@ -275,9 +276,11 @@ class Bridge:
             ))
         mapping = cfg.get("shared", {}).get("mapping", {})
         directives = emhass_loop.directives(packet["plan"], mapping, list(heating))
+        energy = emhass_energy.rows(packet["plan"], mapping, list(heating))
         old = self.latest
         if old is not None and plan.generated_ts <= old.generated_ts:
-            if old.generated_ts != plan.generated_ts or old.slots != plan.slots or self.heating != heating or self.directives != directives:
+            if (old.generated_ts != plan.generated_ts or old.slots != plan.slots or self.heating != heating
+                    or self.directives != directives or self.energy != energy):
                 raise ValueError("ambiguous or regressed plan")
             return
         if sync:
@@ -286,7 +289,7 @@ class Bridge:
         self.heating = heating
         self.comparison_scope = comparison_scope
         self.directives = directives
-        self.energy = emhass_energy.rows(packet["plan"], mapping, list(heating))
+        self.energy = energy
         self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:

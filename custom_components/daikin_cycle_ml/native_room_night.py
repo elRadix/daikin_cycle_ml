@@ -58,7 +58,10 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     values = row["values"]
     found: dict[str, Any] | None = None
     latch = ""
-    tracker.coordinator.room_day_target = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
+    by_day = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
+    acts = modes.get(ROOM) in ("act", "ask")
+    # Keep advisory comparison inputs separate from the shared control target.
+    tracker.coordinator.room_day_target = by_day if acts else None
     several = row["effective"] != "off" and bool(room_day.rows(values.get(room_day.TARGETS.name)))
     tracker.coordinator.room_targets = dict(values) if several else None
     if row["effective"] == "off":
@@ -78,9 +81,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
             phase = room_night.NIGHT if tracker.state.get(KEY) == began else room_night.WAITING
         start, end = values[room_night.HOURS.name].split("-")
         found = {"phase": phase, "night_c": float(values[room_night.SETPOINT.name]), "from": start, "until": end,
-                 "acts": modes.get(ROOM) in ("act", "ask")}
+                 "acts": acts}
         ua, cop = measured(tracker.coordinator)
-        target = tracker.coordinator.room_day_target or room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
+        target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
         # With several targets a day the card compares the whole day (#1912), so one figure and not two.
         found["advice"] = None if phase == room_night.COLD or several else room_night.advice(
             values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)

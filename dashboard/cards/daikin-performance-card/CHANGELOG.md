@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Settings restore saved checkbox values when cancelling and refresh translated settings after a language change; improve button and link contrast (#1911).
+- Datasheet references use the exact model and valid COP points; invalid extremes no longer crash the reference calculation (#1910).
 - Settings: no "default null" for a setting without a default (#1881).
 
 ## [1.12.3] - Unreleased

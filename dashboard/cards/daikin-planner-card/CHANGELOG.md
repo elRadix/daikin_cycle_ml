@@ -9,6 +9,21 @@
 - Settings, Room start/stop: **Follow DCM's day plan**. The row in Control says what is planned now and until when (#1912).
 - EMHASS tab, connection: shows whether DCM uses the prices and solar of EMHASS (#1912).
 
+### Fixed
+
+- Planner: keep keyboard-focused native profile fields visible above sticky Save/status controls on narrow screens.
+- Back buttons include the visible details or settings caption in their accessible name.
+- Quiet Hours keeps the owned return-to-prior-selector action safe when room or weather data become unavailable; ordinary notifications respect the delivery-time quiet policy.
+- Planner Settings: preserve incomplete schedule edits, cursor position and unsaved-change warnings when profiles are refreshed.
+- Planner: use readable warning, health and guide colors in light and dark themes.
+- Planner settings: invalid or incomplete time entries stay visible and prevent accidental partial schedule saves; valid shorthand still works (#1912).
+- EMHASS: reject oversized shared-compressor plans for native control; retain independent tariff sources, calculate spare solar from supported intervals, and withdraw conflicting or stale energy data instead of treating it as current (#1910, #1912).
+- Control: do not show a day plan with a too-short final heating window, unsafe cold-weather rest or outdated provider inputs. Comfort Trim uses its own fixed target or an authorized current Room target (#1912).
+- Room target comparisons withhold unsupported estimates, ensure feasible thermal convergence and show near-zero energy changes neutrally even with different costs (#1912).
+- Event, logbook and defrost details consistently use 24-hour time (#1912).
+- Improved mobile spacing and contrast, and refresh settings in the chosen Home Assistant language (#1911).
+- Control: the current DCM room-plan label disappears as soon as its block ends, even without a new Home Assistant state (#1912).
+
 ### Changed
 
 - Times always show and take 24 hours, also in English. You can type `1700` or `6` (#1912).

@@ -6,6 +6,11 @@
 
 - Times always show 24 hours, also in English (#1912).
 
+### Fixed
+
+- Settings restore the saved checkbox values when cancelling and refresh translated settings; improved explanation-link contrast (#1911).
+- Hybrid heat and COP are withheld when shared heat cannot be attributed reliably; electricity continues to be counted (#1910).
+
 ## [1.9.22] - Unreleased
 
 ### Changed

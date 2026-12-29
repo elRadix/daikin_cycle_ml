@@ -6,6 +6,7 @@ as part of #132 companion testing. Wired into thermal cascade in v1.19.9
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Literal
 
 # v1.19.9 #123/#127-Q1: Daikin expert confirmed 0.65 as the practical
@@ -133,16 +134,27 @@ DEFROST_DIP_ZONE_C = (-7.0, 7.0)
 LOW_OUTPUT_SHARE = 0.3
 
 
-def defrost_dip_factor(t_out: float, points: list[dict[str, Any]] | None) -> float:
-    """Factor (<= 1) for the defrost dip, 1.0 when the datasheet has a point
-    inside the defrost zone (an A2 point already carries it)."""
-    lo, hi = DEFROST_DIP_ZONE_C
+def _cop_points(points: list[dict[str, Any]] | None) -> list[tuple[float, float, float, str]]:
+    """Only finite COP-bearing rating/profile points establish a COP reference."""
+    candidates = []
     for p in points or []:
         try:
-            if lo < float(p["t_out"]) < hi:
-                return 1.0
-        except (KeyError, TypeError, ValueError):
+            cop, po, pw = float(p["cop"]), float(p["t_out"]), float(p["t_lwc"])
+        except (KeyError, TypeError, ValueError, OverflowError):
             continue
+        if not (math.isfinite(cop) and cop > 0 and -30 <= po <= 40 and 10 <= pw <= 80):
+            continue
+        if carnot_lift_factor(po, pw) is None:
+            continue
+        candidates.append((cop, po, pw, str(p.get("label") or f"A{po:g}/W{pw:g}")))
+    return candidates
+
+
+def defrost_dip_factor(t_out: float, points: list[dict[str, Any]] | None) -> float:
+    """Factor (<= 1) for the defrost dip; capacity-only rows are not COP evidence."""
+    lo, hi = DEFROST_DIP_ZONE_C
+    if any(lo < po < hi for _, po, _, _ in _cop_points(points)):
+        return 1.0
     if not lo < t_out < hi:
         return 1.0
     peak = DEFROST_DIP_PEAK_C
@@ -193,30 +205,26 @@ def datasheet_cop_at(
     a datasheet point the result is that point's COP; a model with only
     A7/W35 gets exactly the previous Carnot normalisation.
     """
-    lwts = []
-    for p in points or []:
-        try:
-            lwts.append(float(p["t_lwc"]))
-        except (KeyError, TypeError, ValueError):
-            continue
-    if lwts:
-        lwt = max(lwt, min(lwts))      # #569: never carried below the lowest published LWT
+    # These are generous live-sensor plausibility limits, not OEM operating
+    # ratings. They preserve meaningful off-grid estimates without overflow
+    # or letting corrupt sensors publish a reference.
+    if not (-50 <= t_out <= 60 and 0 <= lwt <= 100):
+        return None
+    if carnot_lift_factor(t_out, lwt) is None:
+        return None
+    valid = _cop_points(points)
+    if not valid:
+        return None
+    # #569: clamp to the lowest COP-bearing LWT, not an hmax-only point.
+    lwt = max(lwt, min(pw for _, _, pw, _ in valid))
     live = carnot_lift_factor(t_out, lwt)
-    if live is None:
-        return None
+    assert live is not None
     cands: list[tuple[float, str, float]] = []
-    for p in points or []:
-        try:
-            cop, po, pw = float(p["cop"]), float(p["t_out"]), float(p["t_lwc"])
-        except (KeyError, TypeError, ValueError):
-            continue
+    for cop, po, pw, label in valid:
         ref = carnot_lift_factor(po, pw)
-        if cop <= 0 or ref is None:
-            continue
-        dist = ((t_out - po) ** 2 + (lwt - pw) ** 2) ** 0.5
-        cands.append((dist, str(p.get("label") or f"A{po:g}/W{pw:g}"), cop * live / ref))
-    if not cands:
-        return None
+        assert ref is not None
+        dist = math.hypot(t_out - po, lwt - pw)
+        cands.append((dist, label, cop * live / ref))
     cands.sort(key=lambda c: c[0])
     near = cands[:REF_POINTS_USED]
     if near[0][0] < 0.05:
