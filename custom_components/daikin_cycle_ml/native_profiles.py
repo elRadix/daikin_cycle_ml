@@ -485,7 +485,13 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 if record.get("permit"):
                     from .native_live_settings import admit
                     admit(db, journal.entry, key, record, setting)
-                materialize(key, src, setting)
+                validated_setting = materialize(key, src, setting)
+                from .native_live_settings import peak_configured
+                # A nonzero per-function limit (or peak sensor) has no native
+                # command-specific power proof. Store it for Off/Advice only;
+                # saving cannot imply that Ask/Act will enforce it.
+                require(src.copy or setting["mode"] in ("off", "advise")
+                        or not peak_configured(dict(validated_setting.inputs)), "peak_limit_advice_only")
                 record["previous"], record["current"] = record["current"], setting
                 record["sensor"] = src.sensor
             changed = True

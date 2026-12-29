@@ -191,6 +191,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     await db.async_create_cop_hourly_v14()
     conn = db._require()
     state = await db.async_get_model_state(REPORTS_STATE_KEY) or {}
+    state = state if isinstance(state, dict) else {}
+    full = full or state.get("rebuild_pending") is True
     final_limit = _shift(today, -FINALISE_AFTER_DAYS)
     refresh_seasons = not full and season_refresh_needed(state, season_start_month)
     oldest = await store.first_source_day(conn, tz)
@@ -208,9 +210,16 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
             await db.async_set_model_state(REPORTS_STATE_KEY, {
                 **state, repairs.COOLING_FORECAST_REPAIR_KEY: True, RUNTIME_WEATHER_REPAIR_KEY: True,
                 RUNTIME_EVENTS_REPAIR_KEY: True,
+                **({"last_success_ts": time.time()} if seasons else {}),
             })
         return {"days": 0, "periods": len(seasons)}
     if full:
+        # A requested rebuild can be interrupted after its day batch commits.
+        # Retain the explicit rebuild intent until the periods and cursor are
+        # also committed, so a later normal refresh completes it after restart.
+        if not state.get("rebuild_pending"):
+            state = {**state, "rebuild_pending": True}
+            await db.async_set_model_state(REPORTS_STATE_KEY, state)
         await store.clear(conn)
     if full or not state.get("last_final_day"):
         first = oldest
@@ -273,7 +282,12 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     if rows:
         await store.upsert_days(conn, rows)
 
-    periods = {p for day in built for p in pr.periods_of_day(day, season_start_month)}
+    # Day rows commit before period rows. If a batch write was refused after
+    # the daily commit, the successful cursor is still old. Such finalized
+    # days must participate in period publication on retry, even though their
+    # measured values must not be rewritten. Ordinary cursor overlaps do not.
+    missed = {d for d in done if d > str(state.get("last_final_day") or "")}
+    periods = {p for day in set(built) | missed for p in pr.periods_of_day(day, season_start_month)}
     # #570: days stored with an older COP check are rechecked once (their
     # periods and expectations follow, frozen ones included)
     rechecked = [] if full else await recheck_stored_days(conn, state)
@@ -311,7 +325,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
            "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month,
            "season_modes_v": SEASON_MODE_KEYS_VERSION, repairs.COOLING_FORECAST_REPAIR_KEY: True,
            RUNTIME_WEATHER_REPAIR_KEY: True, RUNTIME_EVENTS_REPAIR_KEY: True, repairs.CLOCK_DAYS_KEY: True}
-    await db.async_set_model_state(REPORTS_STATE_KEY, out)
+    last_success = (time.time() if periods or recovered else state.get("last_success_ts"))
+    await db.async_set_model_state(REPORTS_STATE_KEY, {**out, "last_success_ts": last_success})
     return out
 
 

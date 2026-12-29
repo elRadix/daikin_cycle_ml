@@ -21,13 +21,18 @@ COLUMNS = ("day", "controller", "blueprint", "role", "kwh_delta", "cost_delta", 
            "actions", "followed", "share")
 
 
-async def migrate_v37(conn: Any) -> bool:
-    """Create the table on a database from before #652; True when it was
-    missing. Idempotent (CREATE ... IF NOT EXISTS)."""
+async def exists(conn: Any) -> bool:
+    """Read-only table discovery; callers that display data never migrate."""
     async with conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='control_savings'"
     ) as cur:
-        had = await cur.fetchone() is not None
+        return await cur.fetchone() is not None
+
+
+async def migrate_v37(conn: Any) -> bool:
+    """Create the table on a database from before #652; True when it was
+    missing. Idempotent (CREATE ... IF NOT EXISTS)."""
+    had = await exists(conn)
     await conn.execute(DDL)
     await conn.commit()
     return not had

@@ -107,6 +107,7 @@ async def test_single_day_range_uses_ha_timezone_for_hour_buckets(tmp_path, monk
             "INSERT INTO cop_hourly (ts_hour,mode,n_samples,cop_mean,updated_ts) VALUES (?,?,?,?,?)",
             [(int(ts.timestamp() // 3600), "heating", 1, 3.0, 0) for ts in timestamps],
         )
+        await conn.commit()  # the read-only service sees the committed snapshot
         hass = _hass(_coord(db))
         hass.config.time_zone = "Europe/Brussels"
         common = {"include_days": True, "compare": "none"}

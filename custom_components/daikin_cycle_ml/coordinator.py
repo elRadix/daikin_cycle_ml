@@ -5,6 +5,7 @@ from .model_metadata import effective_supply_phases
 from . import split_power_display as _split_power
 
 import asyncio
+from asyncio import sleep as _report_retry_sleep
 import contextlib
 import functools
 import json
@@ -5064,31 +5065,63 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._building_acc = _building_day.restore(payload)  # #495
         self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
 
+    def _report_build_lock(self) -> asyncio.Lock:
+        lock = getattr(self, "_reports_lock", None)
+        if lock is None:
+            self._reports_lock = lock = asyncio.Lock()
+        return lock
+
     async def async_refresh_reports_today(self) -> None:
-        """#1557: the nightly build knows only the first hours of today. Build
-        again when somebody looks at the reports, at most every 15 minutes."""
-        if time.monotonic() - getattr(self, "_reports_built_at", -math.inf) >= REPORTS_TODAY_S:
-            await self.async_build_reports()
+        """Current reports refresh every 15 minutes after a successful build.
+
+        Serialize concurrent card refreshes and ordinary builds. A failed
+        refresh gets only a short backoff, not a fictional 15-minute success.
+        """
+        async with self._report_build_lock():
+            now = time.monotonic()
+            if (now - getattr(self, "_reports_built_at", -math.inf) >= REPORTS_TODAY_S
+                    and now - getattr(self, "_reports_failed_at", -math.inf) >= 5.0):
+                await self._build_reports_locked()
 
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""
+        async with self._report_build_lock():
+            return await self._build_reports_locked(full=full)
+
+    async def _build_reports_locked(self, full: bool = False) -> dict[str, Any] | None:
         if self.db is None:
             return None
-        self._reports_built_at = time.monotonic()
-        try:
-            stats = await _report_builder.build_reports(
-                self.db,
-                today=self._report_day(time.time()),
-                full=full,
-                season_start_month=_period_reports.season_start_month(self.options),
-                sample_interval_s=COP_SAMPLE_INTERVAL_S,
-                tz=self._report_zone(),
-            )
-        except Exception:
-            _LOGGER.exception("period reports build failed")
-            return None
-        await self.async_refresh_report_summary()
-        return stats
+        from .storage.safe_connection import is_busy  # pylint: disable=import-outside-toplevel
+        db = self.db
+        for attempt in range(2):
+            try:
+                stats = await _report_builder.build_reports(
+                    db,
+                    today=self._report_day(time.time()),
+                    full=full,
+                    season_start_month=_period_reports.season_start_month(self.options),
+                    sample_interval_s=COP_SAMPLE_INTERVAL_S,
+                    tz=self._report_zone(),
+                )
+            except Exception as err:
+                # SafeConnection has already rolled back a refused implicit
+                # write. Never roll back someone else's shared transaction;
+                # only replay the idempotent report build after a busy refusal.
+                if (not attempt and isinstance(err, sqlite3.OperationalError) and is_busy(err)
+                        and self.db is db and db.is_open and not db._require().in_transaction):
+                    await _report_retry_sleep(0.1)
+                    if self.db is not db or not db.is_open or db._require().in_transaction:
+                        return None
+                    continue
+                self._reports_failed_at = time.monotonic()
+                _LOGGER.exception("period reports build failed")
+                return None
+            if self.db is not db or not db.is_open:
+                return None
+            self._reports_built_at = time.monotonic()
+            await self.async_refresh_report_summary()
+            return stats
+        return None  # pragma: no cover - every final attempt returns
 
     @property
     def degree_day_scheme(self) -> str:
@@ -5193,7 +5226,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
                 today = datetime.date.fromisoformat(self._report_day(time.time()))
                 yesterday = (today - datetime.timedelta(days=1)).isoformat()
-                if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
+                if (state.get("rebuild_pending") is True or not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
                         or not state.get(_report_builder.RUNTIME_WEATHER_REPAIR_KEY)

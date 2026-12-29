@@ -29,6 +29,7 @@ from .const import (
     SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_P1P2,
 )
 from .coordinator import DaikinCycleMLConfigEntry
+from .electricity_diagnostics import electricity_provenance
 from .engine.model_catalog import model_check
 from .engine import reference_ratings as _reference_ratings
 from .ha_clock import ha_timezone
@@ -1114,6 +1115,8 @@ async def async_get_config_entry_diagnostics(
     is_p1p2 = getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2
     if is_p1p2:
         source_resolution["bridge_discovery"] = _p1p2_discovery(hass, source_resolution)
+    now = time.time()
+    measurement = measurement_preflight(snap, hass.states, now=now)
     result = {  # DIAG-V1224
         "meta": _meta_envelope(coord),
         "source": _source_full(hass, coord),
@@ -1175,7 +1178,8 @@ async def async_get_config_entry_diagnostics(
         "healthy_reference": _healthy_reference_status(
             snap, now=time.time(), p1p2_resolution=source_resolution if is_p1p2 else None,
         ),  # #831 offline shadow preflight
-        "measurement_evidence": measurement_preflight(snap, hass.states, now=time.time()),
+        "measurement_evidence": measurement,
+        "electricity_provenance": electricity_provenance(coord, snap, hass.states, now=now, measurement=measurement),
         "ml_v3_cop": getattr(coord, "_ml_shadow", None),
         "adaptive": _adaptive_summary(coord),
         "clusters": await _cluster_summary(coord),

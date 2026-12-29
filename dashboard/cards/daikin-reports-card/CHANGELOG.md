@@ -1,5 +1,12 @@
 # Changelog · Reports card (native)
 
+## [1.9.24] - Unreleased
+
+### Fixed
+
+- Historical reports are displayed from stored results without a rebuild or savings-ledger migration.
+- Explain missing comparable function savings instead of presenting an unsupported split (#1887).
+
 ## [1.9.23] - Unreleased
 
 ### Changed

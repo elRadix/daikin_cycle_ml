@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Diagnostics: identify the electrical power source selected by DCM, the latest primary and backup-heater meter receipts,
+  and whether power was estimated; instantaneous power does not establish historical energy coverage (#1663, #1910).
+
 - EMHASS wizard: one question, "Who makes the plan?". With EMHASS, DCM turns on every option that fits your EMHASS
   configuration. With DCM, EMHASS only shows its plan. "My own choice" keeps the separate options (#1893).
 - EMHASS, fewer starts: DCM gives EMHASS a small cost per start, so it plans longer runs. Your own limits in EMHASS stay (#1893).
@@ -40,6 +43,15 @@ All notable changes to this project are documented here. The format is based on
   automations you linked yourself stay (#1893).
 
 ### Fixed
+
+- Reports: viewing an explicit period or custom date range that excludes today uses a committed read-only snapshot rather than
+  rebuilding reports or migrating the savings ledger. The refresh decision uses the same effective date range after sorting and
+  applying the existing 1,098-day limit. Current reports continue to refresh, and missing comparable savings evidence is explained (#1887).
+- Report preparation: serialize report builds, retry transient SQLite lock contention within a bounded limit, and expose the
+  last successful report publication time without claiming a failed refresh succeeded (#1910).
+- Planner Control: distinguish unsupported per-function peak limits from the global planning constraint. Preserve the existing
+  permission and outstanding restoration until an explicit, independently confirmed stop; save unsupported peak settings in
+  Advice only, never as an enforced physical power limit (#1915, #1916).
 
 - Planner: keep keyboard-focused native profile fields visible above sticky Save/status controls on narrow screens.
 - Onecta offset observation: retain a previously verified ESPAltherma association after quiet-mode telemetry becomes optional, but do not accept missing or differently registered legacy identities (#1439).

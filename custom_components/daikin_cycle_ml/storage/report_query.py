@@ -4,8 +4,8 @@ history and days, the summary of the last finished month, and exports.
 from __future__ import annotations
 
 import csv
-import io
 import datetime as dt
+import io
 import time
 from typing import Any
 
@@ -57,6 +57,15 @@ RANGE = "range"
 RANGE_MAX_DAYS = 3 * 366
 
 
+def effective_range(start: str, end: str) -> tuple[str, str]:
+    """Normalize the same inclusive date range for reads and refresh admission."""
+    if end < start:
+        start, end = end, start
+    if (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days + 1 > RANGE_MAX_DAYS:
+        start = (dt.date.fromisoformat(end) - dt.timedelta(days=RANGE_MAX_DAYS - 1)).isoformat()
+    return start, end
+
+
 def range_reference(start: str, end: str, against: str) -> tuple[str, str] | None:
     """The range a date range is compared with: the same number of days just
     before it, or the same dates one year earlier (29 February: the 28th)."""
@@ -82,10 +91,7 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
                            tz: dt.tzinfo | None = None, today: str | None = None) -> dict[str, Any]:
     """A report over any dates, aggregated on the fly from the day rows (the
     Reports card's date range): the same figures as a stored period."""
-    if end < start:
-        start, end = end, start
-    if (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days + 1 > RANGE_MAX_DAYS:
-        start = (dt.date.fromisoformat(end) - dt.timedelta(days=RANGE_MAX_DAYS - 1)).isoformat()
+    start, end = effective_range(start, end)
     out: dict[str, Any] = {"period_type": RANGE, "key": f"{start}..{end}", "mode": mode, "scheme": scheme,
                            "against": against, "available": [], "found": False}
     cur = await _range_data(conn, start, end, mode)
