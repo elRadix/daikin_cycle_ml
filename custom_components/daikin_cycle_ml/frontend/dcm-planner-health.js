@@ -121,7 +121,7 @@
       let known = hasPlan ? count(rows, predicate, rec.status === "cached" ? through : null) : null;
       let status = "unknown";
       if (hasPlan) {
-        if (stale || expired) { status = "stale"; known = null; }
+        if (stale || expired || rec.status === "stale") { status = "stale"; known = null; }
         else if (rec.status === "unavailable") { status = "missing"; known = null; }
         else if (known === 0) status = "missing";
         else if (cache && through === null) { status = "partial"; if (rec.status === "cached") known = null; }
@@ -157,7 +157,7 @@
       // new plan. In standalone models without HA, retain the snapshot only.
       let liveValue = null;
       if (hasPlan && !stale && selected && states) {
-        if (!live || ["unavailable", "unknown"].includes(live.state)) {
+        if (!live || m.hass?.entities?.[selected]?.disabled_by || ["unavailable", "unknown"].includes(live.state)) {
           status = "missing"; reason = null;
         } else {
           const attrs = live.attributes || {}, climate = kind === "target" && selected.startsWith("climate.");

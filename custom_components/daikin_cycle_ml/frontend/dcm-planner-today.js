@@ -71,7 +71,8 @@
     const stateOf = (key) => m.hass?.states?.[mapped?.[key]]?.state;
     const sourceUsable = m.hass?.connected !== false && (!mapped?.source_stale || stateOf("source_stale") === "off");
     // Never use a planned run as live evidence or label a stale detector idle.
-    const live = sourceUsable && raw && ["running", "idle"].includes(cycle.state) && Number.isFinite(reported)
+    const live = sourceUsable && raw && cycle.attributes?.restored !== true
+      && !(cycle.state === "idle" && raw.running === true) && ["running", "idle"].includes(cycle.state) && Number.isFinite(reported)
       && reported <= now + 30 && now - reported < 300 ? raw : null;
     const mode = live && (live.defrost === true || stateOf("defrost_active") === "on") ? 4
       : live && stateOf("dhw_active") === "on" ? 3 : live?.running === true

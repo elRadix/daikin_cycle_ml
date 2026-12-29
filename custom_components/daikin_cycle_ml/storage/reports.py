@@ -261,6 +261,10 @@ async def first_source_day(conn: Any, tz: dt.tzinfo | None = None) -> str | None
         row = await cur.fetchone()
         if row and row[0] is not None:
             days.append(local_day(int(row[0]) * 3600, tz))
+    async with conn.execute("SELECT MIN(ts) FROM cop_samples WHERE ts <= ?", (time.time(),)) as cur:
+        row = await cur.fetchone()
+        if row and row[0] is not None:
+            days.append(local_day(float(row[0]), tz))
     runtime_days = await _runtime_days(conn, "9999-12-31", lambda data:
                                        _weather_from_runtime(data) is not None or any(runtime_event_totals(data).values()))
     if runtime_days:

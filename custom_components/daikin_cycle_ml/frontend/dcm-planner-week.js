@@ -77,6 +77,10 @@
   const RUN_S = 2 * 3600;
   const DAY_S = 86400;
   const facts = (m) => m.hw?.attributes?.week_plan || null;
+  const scope = (m) => JSON.stringify([m.hwEntry, m.hass?.user?.id, m.hass?.user?.is_admin, facts(m)?.entity]);
+  const local = (m, ui) => ui?.scope === scope(m) ? ui : null;
+  const canEdit = (m) => !!m.hwEntry && !!m.hass?.user && m.hass.connected !== false
+    && m.hw?.state !== "unavailable" && !!facts(m)?.entity && !!facts(m)?.seen;
   const clock = (sec) => String(Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
   /* The weekday name in the language of the card; 1 January 2024 was a Monday. */
   const dayName = (index, lang, style = "long") => new Date(Date.UTC(2024, 0, 1 + index)).toLocaleDateString(lang, { weekday: style, timeZone: "UTC" });
@@ -110,9 +114,9 @@
   }
 
   function render(m) {
-    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = m.weekPlan || {};
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.weekPlan) || {};
     if (!d || !Array.isArray(d.days) || !d.days.some((r) => r.runs.length || r.advice)) return "";
-    const now = status(d, ui), locked = Boolean(d.reason) || now === "busy" || now === "wait", edit = locked ? null : ui.edit || null;
+    const now = status(d, ui), locked = !canEdit(m) || Boolean(d.reason) || now === "busy" || now === "wait", edit = locked ? null : ui.edit || null;
     const button = (act, label, data = {}, cls = "", title = "") => `<button type="button" class="btn${cls}" data-hw-week="${act}" data-entry="${E(m.hwEntry || "")}"`
       + Object.entries(data).map(([k, v]) => ` data-${k}="${E(v)}"`).join("") + (title ? ` aria-label="${E(title)}" title="${E(title)}"` : "") + `>${E(label)}</button>`;
     const what = (tip) => fill(L.advice[tip.kind] || "", { time: clock(tip.time_s), n: tip.times, of: tip.of, t: d.target_c === null ? "—" : Math.round(d.target_c) + " °C" });
@@ -164,12 +168,13 @@
   function click(card, el) {
     const act = el.getAttribute("data-hw-week");
     if (!act) return false;
-    const d = card._m && facts(card._m), ui = card._ui.weekPlan || {}, edit = ui.edit;
+    const m = card._m, d = m && facts(m), ui = m && local(m, card._ui.weekPlan) || {}, edit = ui.edit;
     if (el.disabled || !d || ui.busy) return true;
-    const keep = (next) => { card._ui.weekPlan = next; card._draw(true); };
+    const key = scope(m);
+    const keep = (next) => { const value = { ...next, scope: key }; card._ui.weekPlan = value; card._draw(true); return value; };
     const index = Number(el.getAttribute("data-day")), at = Number(el.getAttribute("data-time")), open = ui.open;
     if (act === "open") { keep({ ...ui, error: undefined, edit: null, open: open === index ? null : index }); return true; }
-    if (d.reason) return true;
+    if (!canEdit(m) || d.reason || status(d, ui) === "wait") return true;
     const start = (change, from, time) => {
       const level = from !== null && d.days[open].eco?.includes(from) ? "eco" : "comfort";
       keep({ open, edit: { change, from, time, level, was: level, days: [open] } });
@@ -185,11 +190,30 @@
     else if (act === "send") {
       const days = chosen(d, edit);
       if (!days.length || days.length !== edit.days.length) { keep({ open, edit, error: "overlap" }); return true; }
-      keep({ open, busy: true });
-      /* What the user saw goes along: DCM refuses when Daikin has another schedule by now. */
-      Promise.resolve().then(() => card._hass.callWS({ type: COMMAND, entry_id: el.getAttribute("data-entry"), entity: d.entity, seen: d.seen,
-        change: edit.change, weekdays: days.map((i) => d.days[i].weekday), time: clock(edit.change === "add" ? edit.time : edit.from), ...(edit.change === "move" ? { to: clock(edit.time) } : {}), ...(d.eco && edit.change !== "remove" ? { level: edit.level } : {}) }))
-        .then((r) => keep({ sent: r?.at || 0 }), (e) => keep({ open, error: WORDS.en.error[e?.code] ? e.code : "failed" }));
+      const entry = m.hwEntry, seen = d.seen, user = m.hass.user;
+      if (el.getAttribute("data-entry") !== entry) return true;
+      const request = { type: COMMAND, entry_id: entry, entity: d.entity, seen,
+        change: edit.change, weekdays: days.map((i) => d.days[i].weekday), time: clock(edit.change === "add" ? edit.time : edit.from), ...(edit.change === "move" ? { to: clock(edit.time) } : {}), ...(d.eco && edit.change !== "remove" ? { level: edit.level } : {}) };
+      const pending = keep({ open, busy: true });
+      const matching = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
+        && card._hass?.connected !== false && !!card._hass?.user
+        && card._hass.user.id === user.id && card._hass.user.is_admin === user.is_admin && card._ui.weekPlan === pending;
+      /* Revalidate after the draw and before sending. A late reply belongs only to its original draft. */
+      Promise.resolve().then(async () => {
+        if (!matching()) return;
+        const latest = facts(card._m);
+        if (latest.seen !== seen || latest.reason || status(latest, {}) === "wait") {
+          keep({ open, edit, error: "changed" }); return;
+        }
+        try {
+          const r = await card._hass.callWS(request);
+          if (matching()) keep({ sent: r?.at || 0 });
+        } catch (e) {
+          if (matching()) keep({ open, error: WORDS.en.error[e?.code] ? e.code : "failed" });
+        }
+      }).finally(() => {
+        if (card._ui.weekPlan === pending) { card._ui.weekPlan = null; card._draw(true); }
+      });
     }
     return true;
   }

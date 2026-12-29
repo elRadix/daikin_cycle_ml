@@ -419,6 +419,8 @@ class DhwOneOff:
                 if not self._own_hold():
                     await self._save({**row, "state": "unavailable", "reason": "manual_override"})
             elif allow_start and now >= row["start_ts"]:
+                # Only this completed reevaluation may renew start eligibility.
+                self._checked = None
                 # An unconfirmed proposal is not permission. Re-evaluate the
                 # same need in the original window; paused or busy means wait.
                 candidate, _ = self._candidate()

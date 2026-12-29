@@ -46,7 +46,7 @@ REAL = {"water_heater.water_heater": {"schedules": {"heating": {"scheduleHeating
     "settable": True,
     "name": {"settable": False, "requiresReboot": False, "value": "User defined"},
     "meta": {"isReadOnly": False, "actionPeriods": list(ds.WEEKDAYS)},
-    "actions": {**{d: _DAY for d in ds.WEEKDAYS[:6]},
+    "actions": {**dict.fromkeys(ds.WEEKDAYS[:6], _DAY),
                 "sunday": {t: {"domesticHotWaterTemperature": "turn_off"} for t in _DAY}}}}}}}
 
 
@@ -240,7 +240,7 @@ async def test_legionella_from_the_tank_series(hass: HomeAssistant) -> None:
     entry = await _setup(hass)
     usage = entry.runtime_data.dhw_tank
     now = time.time()
-    await du.ds.insert(usage._conn(), [(now - 20 * 86400, 48.0, 0), (now - 2 * 86400, 61.0, 1), (now - 86400, 50.0, 0)])
+    await du.ds.insert(usage._conn(), [(now - 20 * 86400, 48.0, 0), (now - 2 * 86400, 61.0, 5), (now - 86400, 50.0, 0)])
     assert await du.ds.last_at_or_above(usage._conn(), 60.0) == float(int(now - 2 * 86400))
     leg = (await usage.async_judge_schedule(now))["legionella"]
     assert leg["status"] == "ok" and leg["days_since"] == 2.0

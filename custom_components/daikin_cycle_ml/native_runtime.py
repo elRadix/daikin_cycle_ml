@@ -54,7 +54,7 @@ from .native_managed import ConfigurationOwner
 from .native_migration import Editor, Transfer
 from .native_notification_center import NotificationCenter
 from .native_planning import horizon, opportunities
-from .native_provider import Blocked, Provider
+from .native_provider import Blocked, Provider, require
 from .native_quiet import local_minute
 from .native_routes import room_learned, room_planned, room_setpoint
 from .native_trim_discovery import InstalledTrim
@@ -361,12 +361,14 @@ class NativeRuntime:
         if not cycle or not self.current():
             raise Blocked("no_verified_source")
         items, instances = await self.inventory(cycle)
+        require(self.current(), "no_verified_source")
         if request.get("feature") == FEATURE:
             row = await self.journal.read()
+            require(self.current(), "no_verified_source")
             if row and row.native and (row.autonomy or row.command):
                 raise Blocked("stop_unattended_first")
             self.anchor = ""
-        view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
+        view, enabled = await profiles.update(self.journal, cycle, items, instances, request, active=self.current)
         self.schedule()
         profile = view["profiles"][FEATURE]
         if profile["mode"] in ("ask", "act") and self.status.get("mode") == profile["mode"] and self.anchor:

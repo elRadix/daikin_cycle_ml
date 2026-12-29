@@ -21,11 +21,15 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, websocket_command
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_state_report_event
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+    async_track_state_report_event,
+)
 
 from .blueprint_support import installation_entity_identity
 from .const import DOMAIN
@@ -57,10 +61,12 @@ def _sources(hass: HomeAssistant, control: str, tank: str | None) -> dict[str, s
     registry, out = er.async_get(hass), dict[str, str | None]()
     for entity in (control, tank):
         row = registry.async_get(entity) if entity else None
-        if row is None or not row.device_id or row.platform != "mqtt":
+        scope = installation_entity_identity(hass, entity, "mqtt") if entity else None
+        if row is None or not row.device_id or scope is None:
             continue
         found = [r.entity_id for r in er.async_entries_for_device(registry, row.device_id)
-                 if r.domain == "sensor" and r.platform == "mqtt" and r.unique_id.endswith(_READING)]
+                 if r.domain == "sensor" and r.unique_id.endswith(_READING)
+                 and installation_entity_identity(hass, r.entity_id, "mqtt") == scope]
         if found:
             if len(found) == 1:
                 out[found[0]] = None
@@ -70,10 +76,17 @@ def _sources(hass: HomeAssistant, control: str, tank: str | None) -> dict[str, s
     return out
 
 
+def _trusted(state: State | None) -> bool:
+    return bool(state and state.state not in ("unknown", "unavailable")
+                and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
+                and not state.context.user_id and not state.context.parent_id)
+
+
 def _value(hass: HomeAssistant, entity: str, attribute: str | None) -> float | None:
     state = hass.states.get(entity)
-    if state is None or state.state in ("unknown", "unavailable"):
+    if not _trusted(state):
         return None
+    assert state is not None
     return _number(state.attributes.get(attribute) if attribute else state.state)
 
 
@@ -120,7 +133,7 @@ class TargetChange:
 
     def _confirmed(self, asked: dict[str, Any], found: dict[str, Any], tank: str | None) -> bool:
         control = self.hass.states.get(asked["entity"])
-        if control is None or found["reason"] is not None or tank != asked["tank"]:
+        if control is None or not _trusted(control) or found["reason"] is not None or tank != asked["tank"]:
             return False
         if asked["route"] == "espaltherma" and (                  # it tells whether it holds a target
                 control.last_reported.timestamp() <= asked["at"]
@@ -136,8 +149,8 @@ class TargetChange:
                 return False                    # the unit is not there yet, or two sources disagree
             before = asked["before"].get(entity)
             # The other controls do not tell who set it: only a reading that moved to the new value does.
-            proven = proven or entity in asked["before"] and (
-                asked["route"] == "espaltherma" or before is not None and abs(value - before) > NEAR_K)
+            proven = proven or (entity in asked["before"] and (
+                asked["route"] == "espaltherma" or (before is not None and abs(value - before) > NEAR_K)))
         return proven
 
     def _follow(self, asked: dict[str, Any], found: dict[str, Any]) -> None:
@@ -145,7 +158,7 @@ class TargetChange:
         control = self.hass.states.get(asked["entity"])
         if found["by"] == "smart":
             self._forget()                      # from here on Smart hot water decides
-        elif control is None or found["reason"] is not None or control.last_reported.timestamp() <= asked["confirmed"]:
+        elif control is None or not _trusted(control) or found["reason"] is not None or control.last_reported.timestamp() <= asked["confirmed"]:
             return
         elif found["by"] == "curve":
             asked.update(state="released", released=control.last_reported.timestamp())

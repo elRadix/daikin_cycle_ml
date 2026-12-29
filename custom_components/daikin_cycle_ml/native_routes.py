@@ -870,7 +870,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
             tank = coordinator.dhw_tank
             cur = sched.get("current") or {}
             return replace(c, move=dict(raw=tank.schedule_raw, read_ts=tank.schedule_ts, mode=cur.get("mode"),
-                                        sched_id=cur.get("id"), boost=boost, day_start=day, held=None),
+                                        sched_id=cur.get("id"), boost=boost, day_start=day, held=None,
+                                        zone=str(dt_util.get_default_time_zone())),
                            regret=native_schedule.regret(coordinator, now))
     solar = auto.get("solar_boost") or {}
     signal = {HOT: auto.get("dhw_boost"), SUN: solar, PRICE: auto.get("price_shift")}[name] or {}

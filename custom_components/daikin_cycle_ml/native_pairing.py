@@ -103,7 +103,8 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     if not siblings and (backend, operation) == ("onecta", "heating_offset"):
         # Onecta has no readback of its own. The bridge reads the same offset from the bus (#1553).
         # ESPAltherma's water setpoint is no proof: the weather moves it as well (#1651).
-        return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)]
+        return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)
+                and (not entry_id or not shared_device(hass, entry_id, r.device_id or ""))]
     if not siblings and operation == "hot_water_schedule":
         return native_schedule.readback(hass, row)
     if not siblings and (backend, operation) == ("espaltherma_v2", "hot_water_target"):
@@ -438,6 +439,14 @@ def readiness_controls(hass: HomeAssistant, entry: Any, controls: dict[str, Any]
     return {**controls, "p1p2": {"lwt_offset": pair.target, "write_budget": pair.budget}}
 
 
+def _runtime(entry: Any) -> Any:
+    return getattr(getattr(getattr(entry, "runtime_data", None), "control", None), "native", None)
+
+
+def _claimed(runtime: Any) -> bool:
+    return bool(runtime.provider is not None or runtime.transfer is not None or runtime.reserved or runtime.live.field.pins)
+
+
 async def _in_use(entry: Any) -> bool:
     """Native control still holds or returns a value, or a function is enrolled.
 
@@ -445,16 +454,30 @@ async def _in_use(entry: Any) -> bool:
     replacing a review, because the return path re-resolves its route through
     that review (#1464). Stop native control first, then edit the review.
     """
-    runtime = getattr(getattr(getattr(entry, "runtime_data", None), "control", None), "native", None)
+    runtime = _runtime(entry)
     if runtime is None:
         return False
-    if runtime.provider is not None or runtime.transfer is not None or runtime.reserved or runtime.live.field.pins:
+    if _claimed(runtime):
         return True
     row = await runtime.journal.read()
-    return bool(row and (row.autonomy or row.command))
+    # While the journal read awaited disk, a new owner or load may have appeared.
+    return _runtime(entry) is not runtime or _claimed(runtime) or bool(row and (row.autonomy or row.command))
 
 
 async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[str, Any]) -> dict[str, Any]:
+    # Native scans hold the entry lock before the global review lock. Use the
+    # same order for writes, so authorization cannot interleave with removing
+    # a reviewed return route while its store is committing.
+    runtime = _runtime(entry)
+    lock = getattr(runtime, "lock", None) if request["action"] in ("remove", "confirm") else None
+    if lock is not None:
+        async with lock:
+            require(_runtime(entry) is runtime, "route_in_use")
+            return await _administer(hass, entry, user, request)
+    return await _administer(hass, entry, user, request)
+
+
+async def _administer(hass: HomeAssistant, entry: Any, user: str, request: dict[str, Any]) -> dict[str, Any]:
     review = _review(hass)
     action = request["action"]
     async with review.lock:

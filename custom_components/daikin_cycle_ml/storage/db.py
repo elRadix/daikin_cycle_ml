@@ -2950,10 +2950,12 @@ class CycleDB:
 
     async def _summary_cycle_days(self, *, include_open: bool = False) -> list[str]:
         """Days touched by retained cycles in HA's reporting timezone."""
-        sql = "SELECT DISTINCT start_ts, end_ts FROM cycles"
+        sql = ("SELECT DISTINCT start_ts, end_ts FROM cycles WHERE start_ts <= ? "
+               "AND (end_ts IS NULL OR (end_ts <= ? AND start_ts <= end_ts))")
         if not include_open:
-            sql += " WHERE end_ts IS NOT NULL"
-        async with self._require().execute(sql) as cur:
+            sql += " AND end_ts IS NOT NULL"
+        now = time.time()
+        async with self._require().execute(sql, (now, now)) as cur:
             rows = await cur.fetchall()
         days: set[str] = set()
         for start_ts, end_ts in rows:
@@ -3797,16 +3799,16 @@ class CycleDB:
         cutoff_day = (local_today - _dt.timedelta(days=days)).isoformat()
         if mode:
             sql = (
-                "SELECT * FROM daily_summary WHERE day >= ? AND mode = ? "
+                "SELECT * FROM daily_summary WHERE day >= ? AND day <= ? AND mode = ? "
                 "ORDER BY day ASC"
             )
-            params: tuple[Any, ...] = (cutoff_day, mode)
+            params: tuple[Any, ...] = (cutoff_day, local_today.isoformat(), mode)
         else:
             sql = (
-                "SELECT * FROM daily_summary WHERE day >= ? "
+                "SELECT * FROM daily_summary WHERE day >= ? AND day <= ? "
                 "ORDER BY day ASC, mode ASC"
             )
-            params = (cutoff_day,)
+            params = (cutoff_day, local_today.isoformat())
         async with conn.execute(sql, params) as cur:
             rows = await cur.fetchall()
         out: list[dict[str, Any]] = []
@@ -3856,8 +3858,9 @@ class CycleDB:
         async with conn.execute(
             "SELECT start_ts, end_ts, mode, quality_score, quality_version, id FROM cycles "
             "WHERE end_ts IS NOT NULL AND start_ts < ? AND end_ts > ? "
+            "AND end_ts <= ? AND start_ts <= end_ts "
             "AND COALESCE(is_transient, 0) = 0 AND quality_score IS NOT NULL",
-            (hi, lo),
+            (hi, lo, time.time()),
         ) as cur:
             runs = [tuple(r) for r in await cur.fetchall()]
         for d in todo:

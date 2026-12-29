@@ -202,14 +202,17 @@ def assign(
     """Global cluster id of a cycle, or None (no model for the mode)."""
     if not isinstance(state, Mapping):
         return None
-    model = (state.get("modes") or {}).get(mode or "unknown")
+    modes = state.get("modes")
+    if not isinstance(modes, Mapping):
+        return None
+    model = modes.get(mode or "unknown")
     if not isinstance(model, Mapping) or vals.get("duration_s") is None:
         return None
     try:
         vec = _vector(vals, model["dims"], model["mu"], model["sd"])
         i = nearest_centroid(vec, model["centroids"])
         return None if i is None else int(model["id_base"]) + i
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
         return None
 
 
