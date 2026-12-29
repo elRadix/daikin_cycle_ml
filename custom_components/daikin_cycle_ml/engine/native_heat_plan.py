@@ -33,6 +33,7 @@ class Frame:
     paused: bool = False             # the unit stopped its compressor in a heating run (#1644)
     planned: str | None = None       # EMHASS, or DCM itself (#1912), plans "heat" or "rest" for the rooms now (#1893)
     night_cold: bool = False         # same night/profile cold latch as the live signal
+    night_lead: int = 0              # minutes the night ends earlier, to be warm in time (#1923)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,13 +84,13 @@ def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
 
     At night the night target counts, when it is lower (#1642) and not below the turnover limit (#1906)."""
     if not room.get("follow_room_setpoint"):
-        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold)
+        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead)
     value = frame.target_c
     if room_day.at(room, frame.minute) is not None:
         value = 0.0                     # the targets of the day count instead (#1912)
     elif value is None or not _number(value) or not 10 <= value <= 30:
         return None
-    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold)
+    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead)
 
 
 def _stop_k(frame: Frame, room: dict[str, Any]) -> float:
@@ -163,12 +164,13 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
 def pause_stop(frame: Frame, room: dict[str, Any]) -> bool:
     """Heating is on, but the unit paused its own compressor: a warm room needs no next run (#1644).
 
-    The minimum run does not count here: this cuts no run short."""
+    The minimum run does not count here: this cuts no run short. Nor does a short run after the rest:
+    without a stop the unit starts its next short run even sooner (#1923)."""
     target = room_target(frame, room)
     if not frame.paused or target is None or frame.room_c <= target + _stop_k(frame, room):
         return False
     mild = not room["only_above_turnover"] or frame.outdoor_c > room["turnover_fallback"]
-    return bool(mild and frame.outdoor_c > room["frost_guard"] and not (stop_review(frame, room) or {}).get("wait"))
+    return bool(mild and frame.outdoor_c > room["frost_guard"] and (stop_review(frame, room) or {}).get("wait") != "rest")
 
 
 def source_advice(frame: Frame, now: float, *, electricity: float, gas: float, efficiency: float,

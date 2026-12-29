@@ -1187,6 +1187,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     # Batch 14c-2 class-level defaults (R52)
     indoor_temp_entity: str | None = None
     room_night: dict[str, Any] | None = None  # #1642: the night of Room start/stop
+    room_night_lead: int = 0  # #1923: minutes it ends earlier, to be warm in time
     room_day_target: float | None = None       # #1912: the target of this part of the day
     room_rules: dict[str, Any] | None = None    # #1912: Room start/stop wants DCM's own plan with these settings
     room_plan: dict[str, Any] | None = None

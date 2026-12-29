@@ -285,6 +285,15 @@ BROWSER = PRELUDE + r"""
         el.hass=old;
         return text;
       },{D,control:D.control,lang});
+      out["ready."+lang]=await p.evaluate(({D,control})=>D.ready.map((step,i)=>{      // #1923
+        const el=window.el, old=el.hass, state=structuredClone(D.fixture.states[control]);
+        state.attributes.native_control.native_advice.room_night=step;
+        state.last_updated=`2026-12-25T0${4+i}:00:00Z`;
+        el.hass={...old,states:{...old.states,[control]:state}};
+        const text=[...el.shadowRoot.querySelectorAll("[data-pc-night-tip]")].map(e=>e.textContent);
+        el.hass=old;
+        return text;
+      }),{D,control:D.control});
       out["tips."+lang]=await p.evaluate(()=>{
         const row=window.el.shadowRoot.querySelector('[data-pc-feature="room_temp_climate_start_stop"]');
         row.querySelectorAll("details").forEach(d=>d.open=true);
@@ -332,12 +341,15 @@ BROWSER = PRELUDE + r"""
     assert.equal(await until.evaluate(e=>e.validationMessage), "Voer een geldige tijd in van 00:00 tot 23:59.");
     assert.equal(await p.evaluate(()=>window.calls.length),0);
     await until.fill("630"); await target.fill("20.5");
+    const ready=f.locator('[data-preference="night_ready"]');
+    assert(!await ready.isChecked()); await ready.check();
     assert.equal(await until.inputValue(),"06:30");
     await save.click();
     out.saved=await sent(1);
     assert(await parts(f)[0].isChecked());
     assert.equal(await parts(f)[1].inputValue(),"22:30");
     await parts(f)[0].uncheck();
+    assert(!await f.locator('[data-preference="night_ready"]').isVisible());
     await f.locator('[data-act="save"]').click();
     out.off=await sent(2);
     process.stdout.write(JSON.stringify(out));
@@ -365,7 +377,11 @@ async def test_settings_and_planner_row_in_every_language(hass):
                        "langs": card.LANGS, "control": CONTROL, "out": str(shots), "fields": row["fields"], "values": row["values"],
                        "steps": [None, {"phase": "day", **step, "advice": {**tip, "warm_min": 0, "ready": None, "saved_kwh": None}},
                                  {"phase": "night", **step, "advice": None}, {"phase": "cold", **step, "advice": None},
-                                 {"phase": "waiting", **step, "advice": tip}]}, default=str)
+                                 {"phase": "waiting", **step, "advice": tip}],
+                       "ready": [{"phase": "night", **step, "until": "04:45", "ready": "06:00", "lead_min": 75, "advice": tip},
+                                 {"phase": "night", **step, "ready": "06:00", "lead_min": None, "advice": None},
+                                 {"phase": "night", **step, "ready": "06:00", "lead_min": 0, "advice": {**tip, "saved_kwh": None}},
+                                 {"phase": "cold", **step, "ready": "06:00", "lead_min": 0, "advice": None}]}, default=str)
     result = await hass.async_add_executor_job(lambda: subprocess.run(
         ["node", "-e", BROWSER], text=True, capture_output=True, timeout=110, check=False, input=data))
     assert result.returncode == 0, result.stderr[-1800:]
@@ -379,10 +395,15 @@ async def test_settings_and_planner_row_in_every_language(hass):
         assert all(part in warm for part in ("06:00", "75 min", degrees.replace("20", "21"), "07:15"))
         assert ("0.3 kWh" if lang == "en" else "0,3 kWh") in saving
         assert "{" not in warm + saving
+        early, learning, warm_enough, frost = out["ready." + lang]
+        assert len(early) == 2 and "04:45" in early[0] and "06:00" in early[0] and warm not in early and "{" not in early[0]
+        assert len(learning) == 1 and "06:00" in learning[0] and learning[0] != early[0]
+        assert warm_enough == frost == []                                   # no advice to choose an earlier time yourself
         assert len(out["stay." + lang]) == 1 and "06:00" in out["stay." + lang][0]
     assert len({text for lang in card.LANGS for text in out[lang]}) == 4 * len(card.LANGS) + 1
     assert len({text for texts in out["labels"].values() for text in texts}) == 4 * len(card.LANGS)
     assert (out["saved"]["night_hours"], out["saved"]["night_setpoint"]) == ("22:30-06:30", 20.5)
+    assert out["saved"]["night_ready"] is True
     assert out["off"] == {**out["saved"], "night_hours": "off"}
     assert room(s, **{k: v for k, v in out["saved"].items() if k != "backend_order"})        # DCM accepts what the form sends
 

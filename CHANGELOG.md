@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Room start/stop: **Room warm at that time**, an option of the lower target at night. DCM ends the night earlier, by the
+  warm-up time that your home showed. Off by default (#1923).
 - Planner, Savings: **You could have saved** estimates what each function that is off, or only advises, could have done in the
   last 30 days. Hot-water runs that DCM moved show their extra own solar power (#1921).
 - Planner, Savings: shows up to which day it counts, and how much of the saving comes from a cooler home (#1918).
@@ -47,6 +49,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room start/stop: DCM now also stops heating in a pause of the heat pump itself when your home warms up fast, or when the room is
+  already cooling. It used to wait, and the heat pump then made a series of short runs (#1923).
 - Savings, hot water: the electricity is compared with what the same heat cost under your earlier schedule. A day with more
   hot water no longer looks like a loss, and using less is no longer a saving. Earlier days are corrected once (#1918).
 - Reports: viewing an explicit period or custom date range that excludes today uses a committed read-only snapshot rather than

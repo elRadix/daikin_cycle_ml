@@ -774,6 +774,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
             water = {k: v for k, v in water.items() if k != "status"}
         veto = defer(c.day, water, now, prefs["setpoint"] if target_c is None else target_c, prefs["hysteresis"],
                      60 * prefs["min_on_minutes"], -1 if stopping else 1)
+        if veto == "predicted_comfort_recovery" and stopping and not c.frame.running:
+            veto = None         # the room cools because the unit rests: that starts the next short run (#1923)
         return replace(c, veto=veto or "")
     if name not in (HOT, SUN, PRICE):
         return c
@@ -960,9 +962,10 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
     if item.feature == HOT:
         return water_frame(frame, auto, held)
     if item.feature == ROOM:
-        from .native_room_night import cold_latched
+        from .native_room_night import cold_latched, frame_lead
 
-        frame = replace(frame, night_cold=cold_latched(tracker, dict(item.inputs), frame.outdoor_c, now))
+        frame = replace(frame, night_cold=cold_latched(tracker, dict(item.inputs), frame.outdoor_c, now),
+                        night_lead=frame_lead(tracker, dict(item.inputs), frame, now))
         # Many units name no mode during their own pause. The last run says that it was heating.
         known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto
         frame = replace(frame, paused=idle_room(frame, now, (item,), known, snap, held) is not None)

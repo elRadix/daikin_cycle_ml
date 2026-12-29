@@ -50,7 +50,7 @@ ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
 # Room start/stop may follow the room setpoint that is configured in DCM (#1535).
 # The default is for a profile saved before this field existed: it keeps its own target.
 FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
-ROOM_EXTRA = (room_day.TARGETS, room_plan.FOLLOW)     # #1912: only stored in a profile that uses them
+ROOM_EXTRA = (room_day.TARGETS, room_plan.FOLLOW, room_night.READY)     # #1912, #1923: only stored in a profile that uses them
 
 
 def priority(values: dict[str, Any]) -> list[str]:
@@ -270,7 +270,7 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         if name == ROOM:
             follow = values.pop(FOLLOW.name, FOLLOW.default)
             require(type(follow) is bool and room_night.valid(values) and room_day.valid(values), "invalid_preferences")
-            require(type(values.get(room_plan.FOLLOW.name, False)) is bool, "invalid_preferences")
+            require(all(type(values.get(spec.name, False)) is bool for spec in (room_plan.FOLLOW, room_night.READY)), "invalid_preferences")
             extra = tuple((spec.name, chosen) for spec in ROOM_EXTRA if (chosen := values.pop(spec.name, spec.default)) != spec.default)
             night = tuple((spec.name, values.pop(spec.name, spec.default)) for spec in room_night.FIELDS)
     schedule = "off"
