@@ -823,7 +823,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SEND_TEST_NOTIFICATION,
-        partial(_handle_send_test_notification, hass),
+        partial(admin_if_user, hass, _handle_send_test_notification),
         schema=SCHEMA_SEND_TEST,
         supports_response=SupportsResponse.OPTIONAL,
     )

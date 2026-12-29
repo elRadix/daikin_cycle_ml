@@ -323,6 +323,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           }
           assert.equal(await card.locator('[data-planner-native-mode="ask"]').count(),1);
           assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
+          if (tab === "control") {
+            const lines=card.locator(".pc-about > small");
+            assert(await lines.count()>0,language+" control descriptions");
+            assert(await lines.evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).display==="block")),language+" separate explanations");
+          } else {
+            const health=card.locator(".ph-summary");
+            assert.equal(await health.count(),1,language+" health summary");
+            assert(await health.evaluate(el=>getComputedStyle(el).flexWrap==="wrap"&&parseFloat(getComputedStyle(el).columnGap)>=12),language+" health heading spacing");
+          }
+
           if (language === "en" && process.env.DCM_PROFILE_SHOTS)
             await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
         }

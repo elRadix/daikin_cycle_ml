@@ -97,14 +97,37 @@ def restore(raw: Any) -> dict[str, Any]:
                     and _valid_pair(row["pair_scores"], _valid_score)
                     and row["pair_scores"]["incumbent"][1] == row["pair_scores"]["candidate"][1] == row["score"][1]):
                 return empty
-        return dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
+        result = dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
+        if "source_since" in raw:
+            since = raw["source_since"]
+            if type(since) not in (int, float) or not math.isfinite(since) or since < 0:
+                return empty
+            result["source_since"] = since
+        if "training_source" in raw:
+            training_source = raw["training_source"]
+            if not isinstance(training_source, str) or len(training_source) != 64:
+                return empty
+            result["training_source"] = training_source
+        return result
     except (KeyError, TypeError, ValueError, OverflowError):
         return empty
 
 
-def observe(state: Mapping[str, Any], source: str | None) -> dict[str, Any]:
-    """Invalidate pending forecasts on an observed source/configuration transition."""
+def observe(
+    state: Mapping[str, Any], source: str | None, now: float | None = None,
+    *, establish_training: bool = False,
+) -> dict[str, Any]:
+    """Invalidate pending forecasts and fence training from a replaced source."""
     out = dict(state)
+    known_source = state.get("training_source") or (state["source"] if state["rows"] else None)
+    if source is not None and known_source is not None and source != known_source and now is not None:
+        out["source_since"] = max(now, state.get("source_since", 0))
+    if source is not None and (establish_training or (known_source is not None and state["source"] != source)):
+        out["training_source"] = source
+    elif known_source is not None and state["source"] != source:
+        # A temporary missing binding invalidates prospective proof, not
+        # the temperature history from the same probe when it returns.
+        out["training_source"] = known_source
     if state["source"] != source:
         out["source"] = source
         out["generation"] = state["generation"] + 1
@@ -134,7 +157,7 @@ def update(
     report: Mapping[str, Any], observations: learning.History,
 ) -> dict[str, Any]:
     """Freeze tomorrow once, then score only matured complete days at actual evaluation time."""
-    out = observe(state, source)
+    out = observe(state, source, now)
     today = dt.datetime.fromtimestamp(now, zone).date()
     observed_until = report.get("observation_cutoff", now)
     try:

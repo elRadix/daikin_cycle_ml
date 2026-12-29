@@ -63,7 +63,11 @@ class Snapshot:
 def _finite(v: Any) -> float | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
-    return float(v) if math.isfinite(v) else None
+    try:
+        value = float(v)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
 
 
 def _site(hass: HomeAssistant, entry_id: str) -> Observer:
@@ -142,7 +146,7 @@ def _bucket_between(rows: Mapping[str, Any], first: float, end: float,
             buckets[boundary] = covered + part, energy + value * (part / (until - begin))
             start += part
             boundary += HOUR
-    return {start: energy for start, (covered, energy) in buckets.items() if covered == HOUR}
+    return {start: energy for start, (covered, energy) in buckets.items() if covered == HOUR and math.isfinite(energy)}
 
 
 def _bucket(rows: Mapping[str, Any], hours: Sequence[float], site: Observer | None = None) -> dict[float, float]:
@@ -153,7 +157,7 @@ def _live_grid(raw: Mapping[str, Mapping[str, Any]], sites: Mapping[str, Observe
                first: float, end: float) -> dict[float, float]:
     lines = [_bucket_between(raw.get(eid, {}), first, end, site) for eid, site in sites.items()]
     common = set.intersection(*(set(line) for line in lines))
-    return {h: sum(r[h] for r in lines) for h in sorted(common)}
+    return {h: value for h in sorted(common) if math.isfinite(value := sum(r[h] for r in lines))}
 
 
 def _source_identities(hass: HomeAssistant, ids: Sequence[str]) -> dict[str, list[str]]:
@@ -209,7 +213,10 @@ def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[
     future = [h for h in hours if h + HOUR > now]
     for h in hours:
         if all(h in r for r in lines):
-            combined[h] = sum(r[h][0] for r in lines)
+            value = sum(r[h][0] for r in lines)
+            if not math.isfinite(value):
+                continue
+            combined[h] = value
             # Keep elapsed values for the chart, but report freshness for the outlook.
             if h + HOUR > now:
                 if not all(h in r for r in fresh):
@@ -302,4 +309,4 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
     outlook = [_bucket(raw.get(eid, {}), outlook_hours, sites[eid]) if eid in sources else {} for eid in ids]
     common = set.intersection(*(set(line) for line in outlook))
     return Snapshot(combined.watt_hours, combined.status,
-                    {h: sum(r[h] for r in outlook) for h in sorted(common)}, combined.cached)
+                    {h: value for h in sorted(common) if math.isfinite(value := sum(r[h] for r in outlook))}, combined.cached)

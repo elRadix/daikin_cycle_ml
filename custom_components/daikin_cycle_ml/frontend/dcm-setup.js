@@ -289,7 +289,7 @@
     .dsb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
     .dsb button { font: inherit; font-size: 12px; font-weight: 700; min-height: 32px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
       border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
-    .dsb button[aria-expanded="true"] { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
+    .dsb button[aria-expanded="true"] { background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); border-color: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; }
     [data-ds-screen] > :not([data-ds-header]) { display: none !important; }
     .dsb.ds-header-mode button, .ds-back button { min-height: 44px; }
     .dsb.ds-header-mode .ctl, .dsb.ds-header-mode .sv, .dsb.ds-header-mode .wn { color: var(--primary-text-color); }
@@ -320,11 +320,11 @@
     .dsf small { color: var(--secondary-text-color); font-size: .76em; line-height: 1.3; }
     .dsa { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: .86em; }
     .dsa .ok { color: #43A047; } .dsa .err { color: #E53935; }
-    .dsbtn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; font: inherit; font-weight: 700;
+    .dsbtn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-action-background, color-mix(in srgb, var(--dcm-accent, #0097E0) 65%, #000)); color: #fff; font: inherit; font-weight: 700;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
     .dsbtn[disabled] { opacity: .5; cursor: default; }
     .dsl { display: flex; flex-wrap: wrap; gap: 6px; }
-    .dsl a { font-size: .86em; font-weight: 600; color: var(--dcm-accent, #0097E0); text-decoration: none; border: 1px solid var(--divider-color); border-radius: 999px; padding: 4px 12px; }
+    .dsl a { font-size: .86em; font-weight: 600; color: var(--dcm-text-accent, color-mix(in srgb, var(--dcm-accent, #0097E0) 45%, var(--primary-text-color, #202020))); text-decoration: none; border: 1px solid var(--divider-color); border-radius: 999px; padding: 4px 12px; }
     .dsm { color: var(--secondary-text-color); font-size: .84em; line-height: 1.35; }
     @container (max-width: 520px) { .dsf { grid-template-columns: minmax(0, 1fr); } }
   `;
@@ -531,7 +531,7 @@
       if (entry === st.entry && key === actor) return false;
       actor = key;
       entryVersion += 1;
-      Object.assign(st, { entry, actor: key, data: null, error: null, form: null, at: 0, scan: false });
+      Object.assign(st, { entry, actor: key, data: null, error: null, form: null, at: 0, scan: false, lang: null, requestLang: null, loading: false });
       panel.replaceChildren(); // Even identical field defaults must not keep the old device's draft.
       return true;
     };
@@ -557,28 +557,30 @@
     };
     const load = async (rescan) => {
       if (syncEntry()) draw();
-      const hass = el._hass, T = tr(lang()), entry = st.entry;
+      const requestLang = lang(), hass = el._hass, T = tr(requestLang), entry = st.entry;
       if (!hass || hass.connected === false || !hass.callWS) return;
       if (!entry) { st.error = T.noentry; draw(); return; }
-      st.at = Date.now();
+      st.at = Date.now(); st.loading = true; st.requestLang = requestLang;
       const version = entryVersion, request = ++requestVersion;
       const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === actorKey();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
-          service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
+          service_data: Object.assign({ card: opts.card, language: requestLang, entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
         if (!isCurrent()) return;
         st.data = res && res.response && res.response.entry_id === entry ? res.response : null;
+        st.lang = requestLang;
         st.error = st.data ? null : T.noentry;
       } catch (err) {
         if (!isCurrent()) return;
         st.error = fill(T.err, { msg: errText(err) });
       }
-      st.scan = false; draw();
+      st.loading = false; st.scan = false; draw();
     };
     const refresh = () => {
       const changed = syncEntry();
       if (changed || !st.open || opts.headerSettings) draw();
-      if (el._hass && (changed || (!st.data && !st.error && Date.now() - st.at > 60000))) load();
+      const differentLanguage = (st.loading || st.data || st.error) && st.requestLang !== lang();
+      if (el._hass && (changed || differentLanguage || (!st.loading && !st.data && !st.error && Date.now() - st.at > 60000))) load();
     };
     const save = async () => {
       if (el._hass?.connected === false || el._hass?.user?.is_admin !== true) return;
@@ -672,9 +674,11 @@
         if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { live.replaceChild(y, x); return; }
         if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
         const val = (x.nodeName === "INPUT" || x.nodeName === "SELECT") && x.getAttribute("value") !== y.getAttribute("value");
+        const checked = x.nodeName === "INPUT" && ["checkbox", "radio"].includes(y.type) && x.hasAttribute("checked") !== y.hasAttribute("checked");
         for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
         for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
         if (val && x.nodeName === "INPUT") x.value = y.getAttribute("value") || "";
+        if (checked) x.checked = y.hasAttribute("checked");
         sync(x, y);
       });
       for (let i = a.length - 1; i >= b.length; i--) live.removeChild(a[i]);

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -51,7 +52,11 @@ def _safe_float(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        try:
+            result = float(value)
+        except OverflowError:
+            return None
+        return result if math.isfinite(result) else None
     return None
 
 
@@ -102,10 +107,9 @@ def _float_list(value: Any) -> list[float]:
         return []
     out: list[float] = []
     for item in value:
-        if isinstance(item, bool):
-            continue
-        if isinstance(item, (int, float)):
-            out.append(float(item))
+        parsed = _safe_float(item)
+        if parsed is not None:
+            out.append(parsed)
     return out
 
 
@@ -448,8 +452,8 @@ class CycleDetector:
             return
         if payload.get("state") != STATE_RUNNING:
             return
-        start_ts = payload.get("start_ts")
-        if isinstance(start_ts, bool) or not isinstance(start_ts, (int, float)):
+        start_ts = _safe_float(payload.get("start_ts"))
+        if start_ts is None:
             return
         # #417: the gap is the time the detector did not see the cycle
         # (HA down), not the run's age: prod-1 runs last up to 11 h, and a
@@ -457,11 +461,11 @@ class CycleDetector:
         # #417 have no last_seen_ts and fall back to start_ts.
         seen = payload.get("last_seen_ts")
         ref = (
-            float(seen)
+            _safe_float(seen)
             if isinstance(seen, (int, float)) and not isinstance(seen, bool)
-            else float(start_ts)
+            else start_ts
         )
-        if not 0 <= start_ts <= ref <= now:
+        if ref is None or not 0 <= start_ts <= ref <= now:
             return
         gap = now - ref
         if gap > MAX_RESUME_GAP_S:
@@ -482,16 +486,8 @@ class CycleDetector:
         self._dt_samples = _float_list(payload.get("dt_samples"))
         self._outdoor_samples = _float_list(payload.get("outdoor_samples"))
         self._buh_used = bool(payload.get("buh_used", False))
-        _bs = payload.get("buh_s")
-        self._buh_s = (
-            float(_bs) if isinstance(_bs, (int, float)) and not isinstance(_bs, bool)
-            else 0.0
-        )
-        _ds = payload.get("defrost_s")
-        self._defrost_s = (
-            float(_ds) if isinstance(_ds, (int, float)) and not isinstance(_ds, bool)
-            else 0.0
-        )
+        self._buh_s = _safe_float(payload.get("buh_s")) or 0.0
+        self._defrost_s = _safe_float(payload.get("defrost_s")) or 0.0
         self._defrost_used = bool(payload.get("defrost_used", False))
         hold = _safe_float(payload.get("defrost_hold_s"))
         self._defrost_hold_s = (
@@ -506,12 +502,7 @@ class CycleDetector:
         self._thermal_kw_samples = _float_list(payload.get("thermal_kw_samples"))
         _pm = payload.get("pending_mode")
         self._pending_mode = _pm if isinstance(_pm, str) else None
-        _pms = payload.get("pending_mode_since")
-        self._pending_mode_since = (
-            float(_pms)
-            if isinstance(_pms, (int, float)) and not isinstance(_pms, bool)
-            else 0.0
-        )
+        self._pending_mode_since = _safe_float(payload.get("pending_mode_since")) or 0.0
         _bs = payload.get("boiler_samples")
         self._boiler_samples = (
             int(_bs) if isinstance(_bs, int) and not isinstance(_bs, bool) else 0

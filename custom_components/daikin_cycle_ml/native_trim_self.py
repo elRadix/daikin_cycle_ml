@@ -107,7 +107,13 @@ class Line:
         if self.offset(hass, now) != new:
             return False
         if self.backend != "p1p2":
-            return True
+            # An unchanged baseline from before the return may still agree
+            # with Onecta while the first command is in flight. A current
+            # value alone is not a readback of this effect.
+            feedback = hass.states.get(self.sensor)
+            assert feedback
+            since = command.get("back", command["sent"]) if returning else command["sent"]
+            return bool(since < feedback.last_reported.timestamp() <= now)
         bus = self.receiver(hass)
         if not bus.answers or bus.answers[-1].value != new or not -SKEW <= now - bus.answers[-1].measured <= TTL:
             return False
@@ -399,15 +405,22 @@ async def rescue(runtime: NativeRuntime) -> bool:
         # The recovery obligation is unknown, not absent. Retry next scan
         # rather than crashing the refresh or postponing it for 30 minutes.
         return False
-    runtime.trim_checked = now
     if row is None or not row.autonomy or not row.command:
+        runtime.trim_checked = now
         return False
-    mandate = Mandate.load(row)
-    if not mandate.self_checked:
+    try:
+        mandate = Mandate.load(row)
+        if not mandate.self_checked:
+            runtime.trim_checked = now
+            return False
+        if not mandate.stopping:
+            mandate = replace(mandate, stopping=True, stopped_at=now)
+            row = await runtime.journal.advance(row, row.phase, autonomy=mandate.dump())
+            _tell(runtime, "DCM could not check the heat pump for 30 minutes, so it sends your own water offset back.")
+        await settle(runtime, row, mandate, {})
+    except (sqlite3.Error, OSError, ValueError):
+        # A failed durable transition or return attempt is not supervision.
+        # Leave the obligation and retry next scan.
         return False
-    if not mandate.stopping:
-        _tell(runtime, "DCM could not check the heat pump for 30 minutes, so it sends your own water offset back.")
-        mandate = replace(mandate, stopping=True, stopped_at=now)
-        row = await runtime.journal.advance(row, row.phase, autonomy=mandate.dump())
-    await settle(runtime, row, mandate, {})
+    runtime.trim_checked = now
     return True

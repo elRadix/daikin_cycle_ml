@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import datetime, timedelta
 from statistics import median
 from typing import Any
@@ -47,13 +48,15 @@ class History:
             rows = data.get("rows", {})
             if not isinstance(rows, dict):
                 return
+            now = time.time()
             for key, value in rows.items():
                 try:
                     start = int(key)
                 except (TypeError, ValueError):
                     continue
                 if (
-                    isinstance(value, (tuple, list))
+                    0 <= start <= now
+                    and isinstance(value, (tuple, list))
                     and len(value) == 2
                     and _finite(value[0])
                     and 0 <= value[0] <= 1000

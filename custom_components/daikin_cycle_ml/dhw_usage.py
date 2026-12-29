@@ -421,9 +421,14 @@ class DhwUsage:
         quiet = quiet and not any(tolerant_on(attrs.get(k)) for k in (
             ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
             ATTR_BOILER_DHW_DEMAND, "BSH"))
-        await self._observe_forecast_source(now, tank_entity)
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
+        binding_ok = await self._observe_forecast_source(
+            now, tank_entity, establish_training=dt_.observed(flags))
+        if self._forecast_source(tank_entity) is not None and not binding_ok:
+            # Never mix observed temperatures with an uncommitted replacement
+            # identity. A restart can retry the binding, but not replay this tick.
+            raise ds.SampleBusy("tank learning source not durably bound")
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
 
         def remember(restored: list[ds.Sample]) -> None:
@@ -474,15 +479,33 @@ class DhwUsage:
         chosen = (getattr(c, "_source_resolution", None) or {}).get("chosen", "")
         return forecast_evidence.fingerprint(tank_entity, known_tank_litres(c), dt_util.get_default_time_zone(), str(chosen))
 
+    def _invalidate_source_learning(self) -> dict[str, Any]:
+        """Do not publish old-probe learned advice while a binding is changing."""
+        self.profile = {}
+        self.advice = {}
+        self.volume_training = None
+        self.stock = None
+        self.meter_change = None
+        self.learner = learning.Learner()
+        self.week.learned = None
+        self.profile_ts = 0.0
+        return self.profile
+
     async def _observe_forecast_source(
         self, now: float, tank_entity: str | None, report: Mapping[str, Any] | None = None,
         observations: learning.History | None = None, *, expected_binding: tuple[str | None, int] | None = None,
-    ) -> None:
+        establish_training: bool = False,
+    ) -> bool:
         c = self.coordinator
         zone = dt_util.get_default_time_zone()
         source = self._forecast_source(tank_entity)
-        await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations,
-                                            expected_binding=expected_binding)
+        before = (self.forecast_evidence.state or {}).get("source_since")
+        ok = await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations,
+                                                  expected_binding=expected_binding, establish_training=establish_training)
+        after = (self.forecast_evidence.state or {}).get("source_since")
+        if before != after or (not ok and report is None and source is not None):
+            self._invalidate_source_learning()
+        return ok
 
     async def _record_temperature_validation(
         self, now: float, temp: float | None, latest: float | None, tank_entity: str | None,
@@ -855,15 +878,31 @@ class DhwUsage:
         source_at_cutoff = self._forecast_source(entity_at_cutoff)
         # Load the journal's epoch before awaiting history; an observed A→B→A
         # transition during learning must not masquerade as an unchanged source.
-        await self._observe_forecast_source(time.time(), entity_at_cutoff)
+        if not await self._observe_forecast_source(time.time(), entity_at_cutoff) and source_at_cutoff is not None:
+            return self._invalidate_source_learning()
         epoch_at_cutoff = (self.forecast_evidence.state or {}).get("generation")
         # A clock rollback or a queued future-dated sample must not make a
         # later refill/calibration available at this learning cutoff.
-        samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S, until=now)
+        since = now - dprof.WEEKS * WEEK_S
+        source_since = (self.forecast_evidence.state or {}).get("source_since")
+        if isinstance(source_since, (int, float)) and math.isfinite(source_since):
+            # Untagged history from an earlier probe/configuration is not
+            # training evidence for the newly selected source. Keep all raw rows.
+            since = max(since, math.ceil(source_since))
+        samples = await ds.fetch(self._conn(), since, until=now)
+        # Bind existing qualified history even before a forecast can be issued.
+        # Untagged legacy history is assigned once to the configured probe.
+        if (source_at_cutoff is not None and isinstance(epoch_at_cutoff, int)
+                and any(dt_.observed(flags) for _, _, flags in samples)
+                and not await self._observe_forecast_source(time.time(), entity_at_cutoff,
+                    expected_binding=(source_at_cutoff, epoch_at_cutoff), establish_training=True)):
+            return self._invalidate_source_learning()
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         draws = await self._measured_draws(samples, until=now)
         await self.week.async_learn(samples, draws, now)
+        if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+            return self._invalidate_source_learning()
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
 
@@ -896,6 +935,8 @@ class DhwUsage:
         volume_known = known_tank_litres(self.coordinator)
         if volume_known:
             observations = await self.hass.async_add_executor_job(learning.facts, samples, draws, today_d, zone)
+            if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+                return self._invalidate_source_learning()
             report = self.learner.update(observations, today_d, zone, volume_known)
             # Timestamp at actual completion; never backdate a replay into a forecast.
             entity = self.tank_entity()
@@ -909,6 +950,8 @@ class DhwUsage:
                                                     expected_binding=(source_at_cutoff, epoch_at_cutoff))
             else:
                 await self._observe_forecast_source(time.time(), entity)
+            if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+                return self._invalidate_source_learning()
             if report["adaptive"]:
                 self.profile["adaptive_reserve_kwh"] = report["reserve_kwh"]
             bounds = [dprof._day_bounds(today_d - timedelta(days=i), zone)[0] for i in (14, 7, 0)]
@@ -923,7 +966,11 @@ class DhwUsage:
             self.learner = learning.Learner()
             await self._observe_forecast_source(time.time(), None)
             self.meter_change = None
-        self.advice = await self.async_advise(now, samples)
+        advice = await self.async_advise(now, samples)
+        if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+            return self._invalidate_source_learning()
+        self.advice = advice
+        self.profile_ts = now
         return self.profile
 
     def setpoint(self) -> tuple[float | None, str | None]:

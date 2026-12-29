@@ -31,7 +31,10 @@ CONF_MIN_DAYS = 7
 def _num(v: Any) -> float | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
-    f = float(v)
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
     return f if math.isfinite(f) else None
 
 
@@ -61,8 +64,17 @@ def restore_hours(raw: Any) -> dict[str, dict[str, float]]:
     if not isinstance(raw, Mapping):
         return out
     for k, v in raw.items():
-        if isinstance(v, Mapping) and str(k).isdigit() and 0 <= int(k) <= 23:
-            out[str(int(k))] = {f: float(_num(v.get(f)) or 0.0) for f in ("out_sum", "out_s", "el", "th")}
+        if not isinstance(v, Mapping) or not str(k).isdecimal():
+            continue
+        try:
+            hour = int(str(k))
+        except ValueError:
+            continue
+        if 0 <= hour <= 23:
+            values = {f: _num(v.get(f)) for f in ("out_sum", "out_s", "el", "th")}
+            # A corrupt hour is missing evidence, not 0 C or zero consumption.
+            if all(value is not None for value in values.values()):
+                out[str(hour)] = {f: value for f, value in values.items() if value is not None}
     return out
 
 

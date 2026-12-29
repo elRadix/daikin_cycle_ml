@@ -245,7 +245,7 @@
     const turn = estimate ? b.turnoverEstimate : b.turnover;
     const estimatedNote = estimate ? F(B.turnover_estimated, { t: f(turn, 1) }) : "";
     let html = `<div class="bh"><div><div class="tk">${E(B.kicker)}</div><div class="bt">${E(b.floor ? B.title : B.title_house)}</div></div>`
-      + (b.flow ? `<span class="bp" style="color:${flowCol[b.flow]};border-color:${flowCol[b.flow]}">${E(B.flow[b.flow])}</span>` : "") + `</div>`;
+      + (b.flow ? `<span class="bp" style="color:color-mix(in srgb, ${flowCol[b.flow]} 45%, var(--primary-text-color, #202020));border-color:${flowCol[b.flow]}">${E(B.flow[b.flow])}</span>` : "") + `</div>`;
     html += scene(b, B, f);
     if (b.capacity !== null) {
       html += `<div class="muted bk">${b.stored === null ? "—" : f(b.stored, 1)} / ${f(b.capacity, 1)} kWh · `
@@ -259,7 +259,7 @@
     const w = Math.min(50, Math.abs(b.balance) / max * 50);
     const neg = b.balance < 0;
     html += `<div class="bal"><div class="row"><span class="tk">${E(B.balance)}</span>`
-      + `<b style="color:${neg ? COL.line : COL.new}">${b.balance > 0 ? "+" : ""}${f(b.balance, 1)} kW</b></div>`
+      + `<b style="color:color-mix(in srgb, ${neg ? COL.line : COL.new} 45%, var(--primary-text-color, #202020))">${b.balance > 0 ? "+" : ""}${f(b.balance, 1)} kW</b></div>`
       + `<div class="bar"><i style="left:${neg ? 50 - w : 50}%;width:${w}%;background:${neg ? COL.line : COL.new}"></i><b></b></div>`
       + `<div class="row muted"><span>${E(B.hp_in)} <b>${f(b.heat, 1)} kW</b></span><span>${E(B.loses)} <b>${f(b.loss, 1)} kW</b></span></div></div>`;
     html += `<div class="tiles t2">` + tile(B.keeps, b.keeps === null ? "—" : duration(B, b.keeps), "", "")

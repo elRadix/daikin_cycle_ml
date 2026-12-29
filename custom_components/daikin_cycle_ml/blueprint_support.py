@@ -35,6 +35,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .access import admin_if_user
 from .blueprint_notice_text import localized_notice, persistent_warnings
 from .const import (
     ATTR_DEFROST_OPERATION,
@@ -672,5 +673,5 @@ async def _handle_notify(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
 
 
 def async_register_blueprint_services(hass: HomeAssistant) -> None:
-    hass.services.async_register(DOMAIN, SERVICE_NOTIFY, partial(_handle_notify, hass),
+    hass.services.async_register(DOMAIN, SERVICE_NOTIFY, partial(admin_if_user, hass, _handle_notify),
                                  schema=SCHEMA_NOTIFY, supports_response=SupportsResponse.OPTIONAL)

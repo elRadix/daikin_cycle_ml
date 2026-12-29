@@ -192,7 +192,7 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
                 best = (k, c)
         k, c = best
         save = base - c
-        if k == hk or save < DHW_MIN_SAVING * base:
+        if k == hk or save < DHW_MIN_SAVING * abs(base):
             out.append({"kind": "dhw_reheat", "start": at, "end": at + H, "moved": False, "planned": at,
                         "saving_cost": 0.0, "saving_kwh": 0.0, "basis": "modelled"})
             continue

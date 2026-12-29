@@ -331,6 +331,12 @@ async def load_user(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
     models: dict[str, Any] = data.get("models", {})
     if not isinstance(models, dict):
         raise UserDatasheetError("store models not dict")
+    good = {key: model for key, model in models.items() if isinstance(model, dict)}
+    if len(good) != len(models):
+        if not good:
+            raise UserDatasheetError("store model entry not dict")
+        _LOGGER.warning("Ignoring malformed user datasheet entries; keeping valid model objects")
+        models = good
     # Earlier releases persisted alias keys. Prefer an existing canonical
     # entry if both were saved, otherwise activate the old alias override.
     normalized = {MODEL_ALIASES.get(k, k): v for k, v in models.items()}

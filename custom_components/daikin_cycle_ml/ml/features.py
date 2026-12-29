@@ -6,6 +6,7 @@ default to 0.0 to preserve vector shape.
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -39,9 +40,13 @@ REQUIRED_FOR_VALID: tuple[str, ...] = (
 def _as_float(value: Any) -> float | None:
     if isinstance(value, bool):
         return 1.0 if value else 0.0
-    if isinstance(value, (int, float)):
-        return float(value)
-    return None
+    if not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def extract_feature_vector(
@@ -62,11 +67,8 @@ def extract_feature_vector(
 }
     for name in FEATURE_NAMES:
         ov = overrides.get(name)
-        if ov is not None:
-            out.append(float(ov))
-        else:
-            v = _as_float(record.get(name))
-            out.append(v if v is not None else 0.0)
+        v = _as_float(ov if ov is not None else record.get(name))
+        out.append(v if v is not None else 0.0)
     return out
 
 

@@ -672,6 +672,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     rolling["input_freshness"] = res.get("input_freshness")
     if pv.status is not None:
         rolling["input_freshness"] = {**res["input_freshness"], "pv": pv.rolling_status(rolling["solar"], now)}
+    # The reversal projection runs an executor; complete it before validating
+    # the input snapshot so tariff evidence cannot change in the final await.
+    await defrost_learning_view.async_apply(hass, coordinator, res, rolling, weather, now)
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
     current = lines.get("import_price") or {}
     feed = lines.get("export_price") or {}
@@ -761,7 +764,6 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             *inp["dhw"].get("native_reheats", []), *future_water.get("native_reheats", [])])
     if charge is not None:
         res["battery_advice"] = charge
-    await defrost_learning_view.async_apply(hass, coordinator, res, rolling, weather, now)
     coordinator.day_plan = res
     if charge is not None:
         await battery_advice_inputs.async_journal(hass, coordinator, charge, now, tz)

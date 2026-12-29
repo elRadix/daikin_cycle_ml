@@ -448,7 +448,8 @@ def test_paired_dst_forecasts_use_same_civil_horizon(day, length):
     assert all(len(value) == length for value in state["rows"][0]["pair_forecasts"].values())
 
 
-async def test_learning_discards_pair_after_observed_source_round_trip(hass, monkeypatch):
+@pytest.mark.parametrize("stage", ["bind", "week", "facts", "journal", "advice"])
+async def test_learning_discards_pair_after_observed_source_round_trip(hass, monkeypatch, stage):
     await hass.config.async_set_time_zone("UTC")
     entry = await _setup(hass, options={"energy_tank": 230})
     c = entry.runtime_data
@@ -461,16 +462,56 @@ async def test_learning_discards_pair_after_observed_source_round_trip(hass, mon
     rows = [(ts,temp,f|v.learning.tank.OBSERVED) for i in range(14,0,-1)
             for ts,temp,f in _day(midnight-i*86400, [(7.,4.), (19.,3.)])]
     await ds.insert(tank._conn(), rows)
-    original = tank.week.async_learn
-    async def switched(*args):
-        await tank._observe_forecast_source(time.time(), "sensor.source_b")
-        await tank._observe_forecast_source(time.time(), source)
-        await original(*args)
-    monkeypatch.setattr(tank.week, "async_learn", switched)
+    original_observe = tank._observe_forecast_source
+
+    async def switched():
+        await original_observe(time.time(), "sensor.source_b")
+        await original_observe(time.time(), source)
+
+    if stage == "bind":
+        async def change_during_bind(*args, **kwargs):
+            result = await original_observe(*args, **kwargs)
+            if kwargs.get("establish_training"):
+                await switched()
+                return False
+            return result
+        monkeypatch.setattr(tank, "_observe_forecast_source", change_during_bind)
+    elif stage == "week":
+        original_week = tank.week.async_learn
+        async def change_during_week(*args):
+            await switched()
+            await original_week(*args)
+        monkeypatch.setattr(tank.week, "async_learn", change_during_week)
+    elif stage == "facts":
+        original_executor = hass.async_add_executor_job
+        async def change_during_facts(func, *args):
+            result = await original_executor(func, *args)
+            if func is v.learning.facts:
+                await switched()
+            return result
+        monkeypatch.setattr(hass, "async_add_executor_job", change_during_facts)
+    elif stage == "journal":
+        async def change_during_journal(*args, **kwargs):
+            if len(args) > 2:
+                await switched()
+            return await original_observe(*args, **kwargs)
+        monkeypatch.setattr(tank, "_observe_forecast_source", change_during_journal)
+    else:
+        original_advise = tank.async_advise
+        async def change_during_advice(*args):
+            result = await original_advise(*args)
+            await switched()
+            return result
+        monkeypatch.setattr(tank, "async_advise", change_during_advice)
+
     await tank.async_learn(now)
-    assert tank.learner.report["days"] >= 7
+    # A true probe transition during learning must withhold both the
+    # prospective journal and any old-source publishable learning.
+    assert not tank.learner.report
+    assert not tank.profile
+    assert not tank.advice
     saved = await c.db.async_get_model_state(v.KEY)
-    assert not saved["rows"]
+    assert not any(row["status"] in ("pending", "scored") for row in saved["rows"])
 
 
 @pytest.mark.parametrize("day", [dt.date(2026,3,28), dt.date(2026,10,24), DAY])

@@ -11,6 +11,7 @@ import time
 from collections.abc import Mapping
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
+from urllib.parse import unquote_plus
 from typing import (
     Any,
     cast,  # MYPY-FIX-V1224
@@ -51,7 +52,7 @@ TO_REDACT: set[str] = {  # # DIAG-V1224
     "IP", "ip_address",
     "api_key", "apikey",
     "token", "access_token", "refresh_token",
-    "password", "username", "client_secret",
+    "password", "username", "client_secret", "authorization",
     "latitude", "longitude", "elevation",
     # #495: the home profile's size of the house stays private
     "floor_area_m2", "floor_heating_area_m2", "calc_heat_loss_w",
@@ -71,14 +72,33 @@ ISSUE_KEYS_TO_REDACT: set[str] = TO_REDACT | {
 
 _NOTIFY_SERVICE_RE = re.compile(r"\bnotify\.[A-Za-z0-9_]+\b")  # # DIAG-V1224
 _URL_CREDS_RE = re.compile(r"(?P<scheme>https?://)[^/\s:@]+:[^/\s@]+@")
+_URL_QUERY_RE = re.compile(r"(?P<prefix>[?&])(?P<key>[^=&?\s#]+)=(?P<value>[^&\s#]*)")
+
+
+def _normalized_key(key: str) -> str:
+    return re.sub(r"[-_\s]", "", key.casefold())
+
+
+_CREDENTIAL_KEYS = frozenset(_normalized_key(k) for k in (
+    "authorization", "api_key", "token", "access_token", "refresh_token",
+    "password", "username", "client_secret",
+))
+
+
+def _redact_query_value(match: re.Match[str]) -> str:
+    if _normalized_key(unquote_plus(match["key"])) in _CREDENTIAL_KEYS:
+        return f'{match["prefix"]}{match["key"]}=**REDACTED**'
+    return match[0]
 
 
 def _redact_strings_recursive(obj: Any) -> Any:
-    """Value-level redaction: notify.* targets + URL credentials."""
+    """Redact notification targets, credentials and credential-bearing URLs."""
     if isinstance(obj, dict):
         return {
-            (_redact_strings_recursive(k) if isinstance(k, str) else k):
-            _redact_strings_recursive(v)
+            (_redact_strings_recursive(k) if isinstance(k, str) else k): (
+                "**REDACTED**" if isinstance(k, str) and _normalized_key(k) in _CREDENTIAL_KEYS
+                else _redact_strings_recursive(v)
+            )
             for k, v in obj.items()
         }
     if isinstance(obj, list):
@@ -86,7 +106,10 @@ def _redact_strings_recursive(obj: Any) -> Any:
     if isinstance(obj, tuple):
         return tuple(_redact_strings_recursive(v) for v in obj)
     if isinstance(obj, str):
-        return _NOTIFY_SERVICE_RE.sub("notify.**REDACTED**", _URL_CREDS_RE.sub(r"\g<scheme>**REDACTED**@", obj))
+        return _NOTIFY_SERVICE_RE.sub(
+            "notify.**REDACTED**",
+            _URL_QUERY_RE.sub(_redact_query_value, _URL_CREDS_RE.sub(r"\g<scheme>**REDACTED**@", obj)),
+        )
     return obj
 
 ATTRS_SAMPLE_CAP = 20
