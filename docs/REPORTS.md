@@ -477,3 +477,22 @@ price). The Daily summary's percentage is about the whole heat pump.
 Assistant's long-term statistics
 ([Entities](ENTITIES.md#totals-for-long-term-statistics)). A reset of the
 baseline changes no day already counted.
+
+### What you could have saved
+
+The Planner's **Savings** tab lists every function that is off or only
+advises, with an estimate for the last 30 days
+([#1921](https://github.com/elRadix/daikin_cycle_ml/issues/1921)):
+
+- Room start/stop, comfort trim and the mild-weather guard: DCM replays the
+  last 30 days as if the function had been on.
+- Smart hot water: before each run DCM compares the best start with the usual
+  one. It adds up the difference in electricity and own solar power. This
+  needs a hot-water schedule in Onecta and starts empty after the update.
+- Solar boost: the exported solar power the heat pump could have used, no
+  more than the house can store.
+
+These are estimates, not measurements. They are never added to the savings,
+and there is no total: two functions can count the same electricity. Below
+1 kWh the card says there is little to gain. When Smart hot water moved runs,
+**Per function** shows their extra own solar power.

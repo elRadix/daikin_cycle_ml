@@ -639,6 +639,27 @@
     return Math.abs(kwh || 0) < 0.1 ? "" : P.model.fill(kwh > 0 ? L.saves_cooler : L.saves_warmer, { v });
   }
 
+  /* What a function that is off, or only advises, could have done in the last 30 days (#1921). Estimates: never added to
+     the savings, and without a total, because two functions can use the same heat or the same solar power. */
+  function missedRows(m) {
+    const M = P.model, L = P.words(m.lang), state = P.control.nativeStatus(m), control = attrs(m.hass, m.ids?.control);
+    if (!state) return [];
+    const price = M.num(M.measuredTariff(m.hass, m.ids)?.periods?.month?.price_paid), solar = attrs(m.hass, m.ids.solar).missed_30d;
+    const water = attrs(m.hass, m.ids.dhw_usage).schedule?.move_log?.missed, found = {};
+    ["room_temp_climate_start_stop", "damped_lwt_comfort_trim", "mild_weather_turnover_guard"].forEach((id) => {
+      const r = control.backtest?.blueprints?.[id];
+      if (r && !r.reason) found[id] = { kwh: r.kwh_saved, days: r.days };
+    });
+    if (water?.runs) found.smart_hot_water = { kwh: water.kwh, solar: water.solar_kwh, days: water.runs };
+    if (solar?.days) found.solar_boost = { solar: solar.solar_kwh, days: solar.days };
+    const older = (control.active || []).map((id) => control.controllers?.[id]?.blueprint);   // a blueprint already does it
+    return Object.entries(found).filter(([id]) => !["ask", "act"].includes(state.functions[id]) && !state.unsuitable[id] && !older.includes(id)).map(([id, r]) => {
+      const kwh = M.num(r.kwh), sun = M.num(r.solar), show = (v) => M.fmt(v, 0, m.lang) + " kWh";
+      const parts = [kwh >= 1 ? show(kwh) + (price > 0 ? " · " + m.cash(kwh * price) : "") : "", sun >= 1 ? M.fill(L.more_sun, { v: show(sun) }) : ""].filter(Boolean);
+      return [controllerLabel(m, id), (parts.join(" · ") || L.missed_little) + (r.days < 28 ? " (" + M.fill(L.missed_days, { n: r.days }) + ")" : "")];
+    });
+  }
+
   function savingsModel(m, a, ui) {
     const M = P.model, T = m.T.s2;
     const periods = M.measuredTariff(m.hass, m.ids)?.periods || {};
@@ -674,7 +695,7 @@
 
   /* The facts of the Savings page; dcm-planner-pages.js puts them in place (#1828). */
   function savingsParts(m) {
-    const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m), ms = sv.measured;
+    const M = P.model, L = P.words(m.lang), T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m), ms = sv.measured;
     let how = "";
     if (ms) {
       const measured = (name, value, detail = "") => `<div class="summary-tile"><small>${esc(name)}</small><b>${esc(value)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</div>`;
@@ -707,9 +728,11 @@
         current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
     });
     const table = fk ? ledger.flatMap((row, i) => { const less = coolerHouse(m, listed[i][fk].less); return less ? [row, [less, ""]] : [row]; }) : ledger;
+    const sun = attrs(m.hass, m.ids?.dhw_usage).schedule?.move_log?.gained;
+    if (sun?.solar_kwh >= 1) table.push([M.fill(L.sun_gained, { n: sun.runs }), M.fmt(sun.solar_kwh, 0, m.lang) + " kWh"]);
     const other = m.savings.length ? `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
       + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>` : "";
-    return { how, ledger, functions: P.look.table(table) + (ledger.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };
+    return { how, ledger, functions: P.look.table(table) + (table.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };
   }
 
   function summaryCss() {
@@ -755,6 +778,6 @@
     return (NOTICE_WORDS[lang] || NOTICE_WORDS.en).feature[NOTICE_KEYS.feature.indexOf(id)] || id;
   }
 
-  P.views = { controllerLabel, featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, savingsParts, adviceModel, advicePage, notificationRows, noticeItems, adviceItems, potentialModel, details, PERIODS };
+  P.views = { controllerLabel, featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, savingsParts, missedRows, adviceModel, advicePage, notificationRows, noticeItems, adviceItems, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

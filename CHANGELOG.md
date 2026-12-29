@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner, Savings: **You could have saved** estimates what each function that is off, or only advises, could have done in the
+  last 30 days. Hot-water runs that DCM moved show their extra own solar power (#1921).
 - Planner, Savings: shows up to which day it counts, and how much of the saving comes from a cooler home (#1918).
 - Diagnostics: identify the electrical power source selected by DCM, the latest primary and backup-heater meter receipts,
   and whether power was estimated; instantaneous power does not establish historical energy coverage (#1663, #1910).

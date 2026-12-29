@@ -423,6 +423,10 @@ in **Settings** or **Configure → Energy**.
   The separate **Potential, not measured** line can appear when the solar
   sensor reports exported solar that a boost could have used. It is not
   added to the ledger or converted to a cost saving.
+  **You could have saved** lists each function that is off or only advises, with an
+  estimate for the last 30 days. It is not part of the savings above and has no total,
+  because two functions can count the same electricity
+  ([how DCM works it out](../../../docs/REPORTS.md#what-you-could-have-saved)).
   [See the measured cost and what DCM saved](screenshot-beta4-savings.png)
   (example price). With a fixed price the card compares in kWh.
   The text says up to which day it counts and which part comes from a

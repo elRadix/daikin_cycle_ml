@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.70.0] - Unreleased
+
+### Added
+
+- Savings: **You could have saved** shows what each function that is off, or only advises, could have done in the last
+  30 days (#1921).
+- Savings: the extra own solar power of hot-water runs that DCM moved (#1921).
+
 ## [2.69.0] - Unreleased
 
 ### Added

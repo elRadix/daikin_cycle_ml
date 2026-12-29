@@ -120,6 +120,7 @@
     // Whole amounts read faster; the cents stay in "How is this worked out?".
     const whole = (v) => (Math.abs(v) < 3 ? m.cash(Math.abs(v)) : new Intl.NumberFormat(m.lang, { style: "currency", currency: m.hass.config.currency, maximumFractionDigits: 0 }).format(Math.abs(v)));
     // A cost over some of the days never stands beside the kWh as if both were the whole period.
+    const missed = P.views.missedRows(m);
     const saved = stack(m), part = ms?.kwhAll > 0 && ms.daysAll > ms.days;
     return `<div class="dp-sw"><h3 class="dp-h" style="text-transform:none">${E(title.charAt(0).toUpperCase() + title.slice(1))}</h3>${K.seg(S.period, sv.periods.map((k) => [`data-sp="${k}"`, S.per[k], k === sv.sp]))}</div>`
       + (ms ? `<div class="dp-hero" data-savings-total><small>${E(L.measured_el)}</small><b>${E(part ? kwh(ms.kwhAll) : whole(ms.cost))}</b>${part ? `<small>${E(F(L.cost_part, { n: ms.days, d: ms.daysAll, v: whole(ms.cost), kwh: kwh(ms.kwh) }))}</small>` : ms.kwh === null ? "" : `<span>${E(kwh(ms.kwh))}</span>`}</div>` : `<p class="dp-note">${E(S.no_cost)}</p>`)
@@ -128,7 +129,8 @@
         said ? F(L.saves_how, { n: ms.compared }) : sv.energy?.sub || S.no_comparison)
       + (said && sv.energy ? `<p class="dp-note">${E(sv.energy.title + ". " + sv.energy.sub)}</p>` : "")
       + (saved ? saved.svg : "")
-      + (sv.energy?.split.length ? `<div class="dp-gap"></div><div data-savings-split>${K.table(sv.energy.split)}<p class="dp-note">${E(L.split_note)}</p></div>` : "") + `<div class="dp-gap"></div>`
+      + (sv.energy?.split.length ? `<div class="dp-gap"></div><div data-savings-split>${K.table(sv.energy.split)}<p class="dp-note">${E(L.split_note)}</p></div>` : "")
+      + (missed.length ? `<div data-savings-missed><h3 class="dp-h">${E(L.missed)}</h3>${K.table(missed)}<p class="dp-note">${E(L.missed_note)}</p>${m.tabs?.includes("control") ? K.more('data-tab="control"', L.missed_open) : ""}</div>` : "") + `<div class="dp-gap"></div>`
       + (saved ? K.fold(m, "days", L.saved_list, saved.title, `<div class="dp-days">${K.table(saved.list)}</div>`) : "") + K.fold(m, "function", L.f_function, parts.ledger.map(([name, v]) => name + " " + v).join(" · ") || L.f_function_none, K.old(parts.functions))
       + K.fold(m, "how", L.f_how, L.f_how_s, K.old(parts.how), !ms);
   }

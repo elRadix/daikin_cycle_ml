@@ -73,6 +73,7 @@ from .engine import dhw_forecast_evidence as forecast_evidence
 from .engine import dhw_learned, dhw_stock
 from .engine import dhw_learning as learning
 from .engine import dhw_move as dmove
+from .engine import dhw_move_log as move_log
 from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
@@ -310,6 +311,7 @@ class DhwUsage:
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
         self.moved: tuple[float, float] | None = None   # #1865: a run DCM moved in Onecta (its start now, its usual time)
+        self.move_log: move_log.Log | None = None       # #1921: best against usual start, per run
         self.profile: dict[str, Any] | None = None
         self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
@@ -1320,6 +1322,18 @@ class DhwUsage:
         async with self._schedule_lock:
             return await self._judge_snapshot(now)
 
+    async def _log_move(self, move: Mapping[str, Any], now: float) -> dict[str, Any]:
+        """#1921: keep what the best start gives against the usual one."""
+        db = self.coordinator.db
+        if self.move_log is None:
+            saved = await db.async_get_model_state(move_log.KEY)
+            self.move_log = saved if isinstance(saved, dict) else {}
+        log = move_log.update(self.move_log, move.get("compare"), self.moved, now)
+        if log != self.move_log:
+            await db.async_set_model_state(move_log.KEY, log)
+            self.move_log = log
+        return move_log.summary(log, now)
+
     async def _judge_snapshot(self, now: float) -> dict[str, Any]:
         from .plan_builder import export_price  # pylint: disable=import-outside-toplevel
         raw = await self._read_onecta()
@@ -1388,6 +1402,7 @@ class DhwUsage:
             move["quiet"] = comfort.quiet(*span, dt_util.get_default_time_zone(), self.profile or {})
             if (use.get("comfort_plan") or {}).get("status") == "low" and self._original_raw(raw) is raw:
                 move["wait"] = "no_use" if move["quiet"] else "tank_low"      # #1610: what Smart hot water will do
+        moves = await self._log_move(move, now)
         actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
@@ -1398,7 +1413,7 @@ class DhwUsage:
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
-               "error": self.schedule_error, "ts": now, "boost_plan": boost, "move_plan": move,
+               "error": self.schedule_error, "ts": now, "boost_plan": boost, "move_plan": move, "move_log": moves,
                "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C, until=now),
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}
