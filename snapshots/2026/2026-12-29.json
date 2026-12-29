@@ -1,0 +1,71 @@
+{
+ "date": "2026-12-29",
+ "first_retrieved_utc": "2026-12-29T03:47:37Z",
+ "github": {
+  "assets": {},
+  "closed_issues": 709,
+  "contributors": {
+   "bots": 0,
+   "humans": 5
+  },
+  "errors": {},
+  "forks": 7,
+  "open_issues": 72,
+  "release_count": 151,
+  "stars": 33,
+  "status": "ok",
+  "traffic_status": "not_configured",
+  "watchers": 0
+ },
+ "ha": {
+  "cohort": {
+   "airzoneclouddaikin": 16,
+   "daikin": 24,
+   "daikin_airbase_hotwater": 2,
+   "daikin_altherma": 229,
+   "daikin_br": 135,
+   "daikin_control": 7,
+   "daikin_cycle_ml": 45,
+   "daikin_d3net": 11,
+   "daikin_ha_ekrhh_modbus": 105,
+   "daikin_madoka": 63,
+   "daikin_onecta": 8767,
+   "daikin_residential": 5,
+   "daikinone": 269,
+   "godaikin": 87,
+   "ha_daikin_altherma4_modbus": 86,
+   "local_daikin": 68
+  },
+  "cohort_missing": [
+   "daikinskyport"
+  ],
+  "discovered": {},
+  "domain": {
+   "total": 45,
+   "versions": {
+    "1.38.0": 1,
+    "1.40.2": 1,
+    "1.41.1": 1,
+    "1.42.0": 1,
+    "1.42.1": 6,
+    "1.43.0": 13,
+    "1.44.0": 19,
+    "2.0.0-beta.16": 2,
+    "2.0.0-beta.17": 1
+   }
+  },
+  "domains_in_source": 7982,
+  "freshness": {
+   "age": "1747",
+   "cache-control": "public,max-age=0,must-revalidate",
+   "date": "Tue, 29 Dec 2026 03:47:38 GMT",
+   "etag": "W/\"db0deeaf9938311772728747e2169c5a-ssl\""
+  },
+  "source": "https://analytics.home-assistant.io/custom_integrations.json",
+  "status": "ok"
+ },
+ "provenance": "automated",
+ "retrieved_utc": "2026-12-29T03:47:37Z",
+ "revisions": 1,
+ "schema": 1
+}
