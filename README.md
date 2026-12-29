@@ -299,6 +299,7 @@ Start at the [documentation index](docs/README.md).
 | [Building](docs/BUILDING.md) | Heat loss (UA), peak load, W/m², home profile, thermal battery, turnover point, the Building card |
 | [Alerts](docs/ALERTS.md) | Every alert, delivery, quiet hours, templates |
 | [Machine learning](docs/ML.md) | Quality score, baseline, adaptive thresholds, clustering |
+| [Own day plan](docs/CONTROL.md#follow-dcms-day-plan) | Without EMHASS: planned rest, longer runs and [several room targets a day](docs/CONTROL.md#several-targets-a-day). Off by default. |
 | [EMHASS hot water](docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) | Follow tank-only slots through qualified NCO control on P1/P2, Onecta or ESPAltherma v2. Mode changes require an independently verified boost limit. |
 | [EMHASS power feedback](docs/EMHASS_BRIDGE.md#optional-closed-loop-heating) | Optionally request a native Comfort Trim when measured pump power and room comfort agree. Off by default. |
 | [Belgian Electricity Prices](docs/BELGIAN_ELECTRICITY_PRICES.md) | Select or switch installed Belgian contracts in the Planner; all-in hourly/quarter-hour prices. |

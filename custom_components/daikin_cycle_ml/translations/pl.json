@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Wyłączone",
     "offset_shadow_waiting": "Oczekiwanie na oddzielne świeże odczyty",
     "offset_shadow_correlated": "Ostatni krok skorelowany; nie dowód",
-    "offset_shadow_unconfirmed": "Brak użytecznego odczytu lub krok niepotwierdzony"
+    "offset_shadow_unconfirmed": "Krok niepotwierdzony",
+    "offset_shadow_pairing": "Źródła się zmieniły: sprawdź ustawienia i zapisz ponownie",
+    "offset_shadow_onecta": "Brak aktualnego przesunięcia Onecta lub brak trybu pogodowego",
+    "offset_shadow_stale": "Brak aktualnego odczytu ESPAltherma",
+    "offset_shadow_incomplete": "Brak nastawy wody, temperatury zewnętrznej, trybu lub odszraniania w ESPAltherma",
+    "offset_shadow_not_heating": "Teraz nie ogrzewa pomieszczeń",
+    "offset_shadow_defrost": "Trwa odszranianie",
+    "offset_shadow_limits": "Zbyt blisko końca krzywej lub limitu wody albo odczyty zbyt odległe w czasie"
   },
   "config": {
     "step": {
@@ -1026,6 +1033,7 @@
           "nco": "Ograniczaj sterowanie wbudowane",
           "follow_room": "Stosuj plan do ogrzewania pokoi",
           "fewer_starts": "Mniej startów",
+          "use_inputs": "Używaj cen i prognozy słońca z EMHASS",
           "closed_loop": "Podążaj za EMHASS z odpowiedzią NCO",
           "proactive": "Grzej na zapas w zakresie komfortu",
           "execute_dhw": "Stosuj okna CWU z EMHASS",
@@ -1047,6 +1055,7 @@
           "nco": "Zezwalaj tylko na zatwierdzone korekty ogrzewania zgodne z aktualnym planem. Brak danych blokuje nowe korekty.",
           "follow_room": "Funkcja start/stop według pokoju może zatrzymać ogrzewanie wcześniej w planowanej przerwie i wcześniej je wznowić, gdy plan przewiduje ciepło. Granice pokojowe, granica mrozu oraz najkrótszy cykl i przerwa mają pierwszeństwo. Wymaga Onecta lub P1/P2.",
           "fewer_starts": "Dodaje w EMHASS mały koszt każdego startu, aby planował dłuższe cykle. Limit ustawiony w EMHASS pozostaje. Nie dla Thermal battery.",
+          "use_inputs": "Tylko gdy DCM nie ma własnego źródła ceny lub słońca. DCM planuje wtedy na podstawie wartości z ostatniego planu EMHASS.",
           "closed_loop": "Włącz też „Ograniczaj sterowanie wbudowane”. Korekta 1 K jest żądana tylko wtedy, gdy zmierzona moc i komfort na to pozwalają. Tryb Pytaj wymaga zgody. Tryb Automatycznie może sam przywracać ustawienie.",
           "proactive": "Wymaga odpowiedzi NCO. Zezwala na korektę o 1 K poniżej temperatury zadanej, gdy prognoza daje czas na ogrzanie.",
           "execute_dhw": "Wymaga uzupełniania, uwzględnienia CWU i ograniczania sterowania wbudowanego. Użyj dodatkowego dogrzewania z ESPAltherma v2, P1/P2 lub Onecta. P1/P2 i Onecta wymagają zweryfikowanego limitu doładowania.",
@@ -1229,7 +1238,7 @@
       "controllers_in_use": "Sterowanie wbudowane działa lub przywraca wartość. Najpierw zatrzymaj je w karcie Planner i sterowanie.",
       "controllers_imported": "Te funkcje pochodzą z zaimportowanej automatyzacji i zachowują własne połączenie.",
       "controllers_failed": "Nie zapisano. Poczekaj na uruchomienie DCM, sprawdź funkcje w karcie Planner i sterowanie, a potem spróbuj ponownie.",
-      "offset_shadow_inputs": "Sprawdź pompę, rzeczywistą krzywą/limity i źródła ESPAltherma v2 (nastawa główna, zewnętrzna, ogrzewanie, odszranianie i cichy tryb)."
+      "offset_shadow_inputs": "Sprawdź pompę, rzeczywistą krzywą/limity i źródła ESPAltherma v2 (nastawa główna, zewnętrzna, ogrzewanie i odszranianie)."
     },
     "abort": {
       "native_pairing_expired": "Czas na sprawdzenie minął lub encje się zmieniły. Zacznij sprawdzanie od nowa.",

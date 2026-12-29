@@ -29,7 +29,8 @@ specific change in Ask or authorize automatic operation in Act. Before upgrading
 **Do I need EMHASS?**
 No. [Add Planner](../dashboard/cards/daikin-planner-card/README.md#installation)
 to see the built-in plan. The optional [EMHASS tab](EMHASS_BRIDGE.md#when-does-the-emhass-tab-appear)
-appears after you configure a connection for that heat pump.
+appears after you configure a connection for that heat pump. Room start/stop can also
+[follow DCM's own day plan](CONTROL.md#follow-dcms-day-plan).
 
 **Can I use it next to the official Daikin integration?**
 Yes. Different data sources, different entities.

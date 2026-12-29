@@ -4,7 +4,7 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [Belgian prices](#belgian-electricity-prices) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Coming next](#coming-after-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [Belgian prices](#belgian-electricity-prices) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
 **Check availability first.** Look for **v2.0.0-beta.18** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
@@ -138,6 +138,87 @@ Choose your installed Belgian supplier or contract directly in Planner Settings.
 See the [Belgian Electricity Prices guide](BELGIAN_ELECTRICITY_PRICES.md).
 All-in rates need no extra factor or surcharge, and DCM never changes your actual energy contract.
 Missing or stale published slots remain unknown.
+
+## Coming after beta.18
+
+> [!NOTE]
+> **These changes are not in 2.0.0-beta.18.** They are ready on the beta branch and come with the next beta release.
+> No new option turns itself on when you update.
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [CC. Several targets and a day plan](#cc-several-targets-and-a-day-plan) | Planner → Control → Room | Only when you allow it |
+| [DD. EMHASS with fewer steps](#dd-emhass-with-fewer-steps) | Configure → EMHASS | Only when you allow it |
+| [EE. Extra hot water now](#ee-extra-hot-water-now) | Planner → Hot water | Yes, when you press the button |
+| [FF. The night target in cold weather](#ff-the-night-target-in-cold-weather) | Planner → Control → Room | Only when you allow it |
+| [GG. Onecta offset observation](#gg-onecta-offset-observation) | Configure → Onecta offset observation | No |
+
+### CC. Several targets and a day plan
+
+**What is new:** *Room start/stop* has two new options. Both are off by default, and neither needs EMHASS.
+
+- **Several targets a day:** up to four times with their own target. The card says what they save or cost extra per day,
+  compared with one target all day. This is an expectation, not a measured saving.
+- **Follow DCM's day plan:** DCM plans rest and longer runs at good moments, from the price, the sun, the weather and the
+  heat loss of your home. Your frost limit, a cold room, the shortest run and the shortest rest always go first.
+
+| Settings of Room | Control |
+|---|---|
+| [![Room settings with three targets and Follow DCM's day plan on](images/control/guide/room-day-targets.png)](images/control/guide/room-day-targets.png) | [![Control with a planned rest until 22:00](images/control/guide/room-day-plan.png)](images/control/guide/room-day-plan.png) |
+
+1. Open **Control → Room → Temperature** and turn on the option you want. Press **Save settings**.
+2. Keep the function on **Advise** for the first days. Compare the line below **Room** with your room temperature.
+3. Is the advice right? Then choose **Ask** or **Automatic**.
+
+The day plan needs a published heat loss and heat storage (see the Building card). Until then the normal rules count.
+[How it works](CONTROL.md#follow-dcms-day-plan).
+
+**Tell us:** an expected saving that does not match your meter, a planned rest that made the room too cold, or heating at a moment you do not understand.
+
+### DD. EMHASS with fewer steps
+
+**What is new:**
+
+- One question, **Who makes the plan?**, turns on the options that fit your EMHASS settings.
+- An `http://` address works inside your home network.
+- Heating and hot water can follow the EMHASS plan, with fewer starts.
+- **Use prices and solar from EMHASS:** DCM uses them only where it has no source of its own.
+
+Follow the [EMHASS guide](EMHASS_BRIDGE.md#quick-start). No EMHASS? Use CC.
+
+**Tell us:** your EMHASS version and the text of a step that did not work.
+
+### EE. Extra hot water now
+
+**What is new:** with a Daikin Onecta schedule, the button **Extra hot water** starts one extra run, Eco or Comfort. DCM puts your
+own schedule back afterwards.
+
+1. Press the button when the tank has room.
+2. Check in the Onecta app that the run is there.
+3. Check after the run that your own schedule is back.
+
+**Tell us:** a schedule that did not come back.
+
+### FF. The night target in cold weather
+
+**What is new:** below the turnover limit the lower target at night no longer counts, because heating runs on in such a night.
+The day target counts, and the Planner says so.
+
+**Tell us:** the outdoor temperature and the target you saw in a cold night.
+
+### GG. Onecta offset observation
+
+**What is new:** the observation works without the ESPAltherma reading *Low noise control*, and also in quiet mode. The page
+now says what blocks a reading, for example "Defrosting now". It still only looks: it does not enable Comfort trim.
+
+**How to test:**
+
+1. Open **Configure → Onecta offset observation**. Does it say that the sources changed? Then check the settings and save again.
+2. Wait at least five minutes while the heat pump heats the rooms.
+3. Change the Onecta offset by 1 K **in Home Assistant**, not in the Onecta app: Home Assistant sees a change in the app too late.
+4. Wait five minutes and open the page again. Set your old offset back in the same way.
+
+**Tell us:** both counters, the status, and whether quiet mode was on.
 
 ## Check in beta.18
 

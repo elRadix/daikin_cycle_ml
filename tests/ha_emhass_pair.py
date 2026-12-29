@@ -26,6 +26,7 @@ ctx = ssl.create_default_context(cafile=str(base / "server.crt"))
 
 
 async def run():
+    await clear_of_the_grid()
     hass = HomeAssistant(tempfile.mkdtemp())
     hass.config.skip_pip = True
     loader.async_setup(hass)
@@ -91,6 +92,15 @@ async def run():
         await hass.async_stop(force=True)
 
 
+async def clear_of_the_grid(seconds=90):
+    """EMHASS starts a plan at the nearest half hour, so at :15 and :45 a preview and the real plan differ (#1912).
+
+    Wait before the setup: Home Assistant removes the simulated meter's device after a few seconds of waiting."""
+    left = (900 - time.time()) % 1800
+    if left < seconds:
+        await asyncio.sleep(left + 1)
+
+
 async def verify(hass):
     entry = SimpleNamespace(entry_id="demo", domain="daikin_cycle_ml", options={})
 
@@ -117,6 +127,7 @@ async def verify(hass):
             nco=True,
             follow_room=True,
             fewer_starts=True,
+            use_inputs=True,
             closed_loop=True,
             proactive=True,
             execute_dhw=True,
@@ -204,6 +215,8 @@ async def verify(hass):
         report = await bridge.update(None)
         assert report["status"] == "captured" and report["shared_status"] == "ready"
         assert len(report["plan"]) >= 47 and report["validation"] == "matched"
+        assert len(bridge.energy) >= 47 and {row[0] for row in bridge.energy.values()} == {0.30, 0.13, 0.39}
+        assert max(row[2] for row in bridge.energy.values()) == 3200
         assert report["feedback"] == dict(power="sensor.test_watts", watts=500, step=0)
         # Replay an unmixed slot of the actual solver output at its own time.
         # The physical meter is simulated. Never dispatch to a real device.

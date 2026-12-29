@@ -458,7 +458,7 @@
     if (pl) {
       h += `<h4>${E(S.today)}</h4>`;
       if (Number.isFinite(so.forecast)) h += `<div class="kvs">` + kv(so.forecastHours < so.dayHours ? S.partialForecast : S.forecast, so.forecast, kwh(so.forecast)) + `</div>`;
-      const time = { hour: "2-digit", minute: "2-digit", timeZone: m.timeZone };
+      const time = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: m.timeZone };
       const clock = new Intl.DateTimeFormat(m.lang, time);
       const withOffset = new Intl.DateTimeFormat(m.lang, { ...time, timeZoneName: "shortOffset" });
       const hhmm = (ts, offset = false) => (offset ? withOffset : clock).format(ts * 1000);

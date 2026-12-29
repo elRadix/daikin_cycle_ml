@@ -70,7 +70,7 @@
     if (n(a.capacity_limit_kw) !== null) h += row(T[11], fmt(a.capacity_limit_kw, " kW"));
     const window = Array.isArray(a.proposed?.window) ? a.proposed.window : [];
     const Z = allocation[m.lang] || allocation.en;
-    const clockOptions = {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset"};
+    const clockOptions = {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset"};
     let clock;
     try { clock = new Intl.DateTimeFormat(m.lang, {...clockOptions, timeZone: m.hass.config.time_zone}); }
     catch (_) { clock = new Intl.DateTimeFormat(m.lang, clockOptions); }

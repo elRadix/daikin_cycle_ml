@@ -50,6 +50,7 @@ from .native_profiles import (
 )
 from .native_provider import Blocked, require
 from .native_quiet import local_minute
+from .native_room_plan import room_planned
 from .native_suitability import quiet
 from .native_unit import same_source
 from .temperature_sensor import celsius_temperature_action
@@ -943,12 +944,6 @@ def room_learned(coordinator: Any) -> Learned:
     """What earlier heating pauses and runs showed about this home (#1606)."""
     found = getattr(getattr(getattr(coordinator, "dhw_tank", None), "room", None), "learned", None)
     return found if isinstance(found, Learned) else Learned()
-
-
-def room_planned(coordinator: Any, items: tuple[FeatureCopy, ...], now: float) -> str | None:
-    """What the EMHASS plan asks of Room start/stop now, within its own shortest run and rest (#1893)."""
-    room = next((dict(i.inputs) for i in items if i.feature == ROOM and i.enabled), None)
-    return emhass_loop.room_plan(coordinator, now, room["min_on_minutes"] * 60, room["min_off_minutes"] * 60) if room else None
 
 
 def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Frame:

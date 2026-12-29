@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Disattivato",
     "offset_shadow_waiting": "In attesa di misure fresche distinte",
     "offset_shadow_correlated": "Ultimo passo correlato; non prova",
-    "offset_shadow_unconfirmed": "Misura non valida o passo non confermato"
+    "offset_shadow_unconfirmed": "Passo non confermato",
+    "offset_shadow_pairing": "Fonti cambiate: controllare le impostazioni e salvare di nuovo",
+    "offset_shadow_onecta": "Nessun offset Onecta recente, o non climatico",
+    "offset_shadow_stale": "Nessuna misura ESPAltherma recente",
+    "offset_shadow_incomplete": "Setpoint acqua, temperatura esterna, modalità o sbrinamento mancante in ESPAltherma",
+    "offset_shadow_not_heating": "Ora non riscalda gli ambienti",
+    "offset_shadow_defrost": "Sbrinamento in corso",
+    "offset_shadow_limits": "Troppo vicino a un estremo della curva o a un limite dell'acqua, o misure troppo distanti"
   },
   "config": {
     "step": {
@@ -1026,6 +1033,7 @@
           "nco": "Limita controllo nativo",
           "follow_room": "Seguire il piano per le stanze",
           "fewer_starts": "Meno avvii",
+          "use_inputs": "Usa prezzi e solare di EMHASS",
           "closed_loop": "Segui EMHASS con retroazione NCO",
           "proactive": "Preriscalda nella fascia di comfort",
           "execute_dhw": "Segui gli intervalli ACS di EMHASS",
@@ -1047,6 +1055,7 @@
           "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate.",
           "follow_room": "L’avvio/arresto in base alla stanza può fermarsi prima in una pausa prevista e ripartire prima quando è previsto calore. Limiti della stanza, limite antigelo e durate minime hanno la precedenza. Richiede Onecta o P1/P2.",
           "fewer_starts": "Dà a EMHASS un piccolo costo per ogni avvio, così pianifica cicli più lunghi. Un limite impostato in EMHASS resta. Non per Thermal battery.",
+          "use_inputs": "Solo se DCM non ha una propria fonte per prezzo o solare. DCM pianifica allora con i valori dell’ultimo piano EMHASS.",
           "closed_loop": "Abilita anche il limite al controllo nativo. Una correzione di 1 K richiede concordanza tra potenza e comfort. Ask richiede conferma. Act può ripristinare il valore automaticamente.",
           "proactive": "Richiede la retroazione NCO. Consente 1 K sotto la temperatura ambiente desiderata se le previsioni lasciano margine.",
           "execute_dhw": "Richiede arricchimento, acqua calda e limite al controllo nativo. Usa Extra con ESPAltherma v2, P1/P2 o Onecta. P1/P2 e Onecta richiedono un limite di riscaldamento verificato.",
@@ -1229,7 +1238,7 @@
       "controllers_in_use": "Il controllo nativo è attivo o sta ripristinando un valore. Fermalo prima in Pianificazione e controllo.",
       "controllers_imported": "Queste funzioni provengono da un’automazione importata e mantengono il proprio adattatore.",
       "controllers_failed": "Non salvato. Attendi l’avvio di DCM, controlla le funzioni in Pianificazione e controllo e riprova.",
-      "offset_shadow_inputs": "Verificare pompa, curva e limiti effettivi e fonti ESPAltherma v2 richieste (setpoint principale, esterno, riscaldamento, sbrinamento e silenzioso)."
+      "offset_shadow_inputs": "Verificare pompa, curva e limiti effettivi e fonti ESPAltherma v2 richieste (setpoint principale, esterno, riscaldamento e sbrinamento)."
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",

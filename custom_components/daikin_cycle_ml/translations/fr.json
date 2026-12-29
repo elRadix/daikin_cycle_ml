@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Désactivé",
     "offset_shadow_waiting": "Attente de mesures fraîches distinctes",
     "offset_shadow_correlated": "Dernière étape corrélée ; pas de preuve",
-    "offset_shadow_unconfirmed": "Mesure inutilisable ou étape non confirmée"
+    "offset_shadow_unconfirmed": "Étape non confirmée",
+    "offset_shadow_pairing": "Sources modifiées : vérifier les réglages et enregistrer à nouveau",
+    "offset_shadow_onecta": "Pas de décalage Onecta récent, ou pas en mode climatique",
+    "offset_shadow_stale": "Pas de mesure ESPAltherma récente",
+    "offset_shadow_incomplete": "Consigne d'eau, température extérieure, mode ou dégivrage absent dans ESPAltherma",
+    "offset_shadow_not_heating": "Ne chauffe pas les pièces actuellement",
+    "offset_shadow_defrost": "Dégivrage en cours",
+    "offset_shadow_limits": "Trop près d'une extrémité de la courbe ou d'une limite d'eau, ou mesures trop espacées"
   },
     "config": {
         "step": {
@@ -1026,6 +1033,7 @@
                     "nco": "Limiter la régulation native",
                     "follow_room": "Suivre le planning pour les pièces",
                     "fewer_starts": "Moins de démarrages",
+                    "use_inputs": "Utiliser les prix et le solaire d’EMHASS",
                     "closed_loop": "Suivre EMHASS avec la régulation NCO",
                     "proactive": "Préchauffer dans la plage de confort",
                     "execute_dhw": "Suivre les créneaux d’eau chaude EMHASS",
@@ -1047,6 +1055,7 @@
                     "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées.",
                     "follow_room": "La fonction marche/arrêt selon la pièce peut arrêter plus tôt pendant une pause prévue et redémarrer plus tôt quand du chauffage est prévu. Les limites de la pièce, la limite de gel et les durées minimales passent d’abord. Nécessite Onecta ou P1/P2.",
                     "fewer_starts": "Donne à EMHASS un petit coût par démarrage, pour des cycles plus longs. Une limite réglée dans EMHASS reste en place. Pas pour Thermal battery.",
+                    "use_inputs": "Seulement si DCM n’a pas sa propre source de prix ou de solaire. DCM planifie alors avec les valeurs du dernier plan EMHASS.",
                     "closed_loop": "Activez aussi la limitation native. Une correction de 1 K exige que puissance et confort concordent. Ask exige une approbation. Act peut rétablir la valeur automatiquement.",
                     "proactive": "Nécessite la régulation NCO. Autorise 1 K sous la consigne ambiante si la prévision laisse une marge.",
                     "execute_dhw": "Activez l’enrichissement, l’eau chaude et la limitation native. Utilisez Extra avec ESPAltherma v2, P1/P2 ou Onecta. P1/P2 et Onecta exigent une limite de chauffe vérifiée.",
@@ -1229,7 +1238,7 @@
             "controllers_in_use": "Le pilotage natif est actif ou rétablit une valeur. Arrêtez-le d’abord dans Planification et pilotage.",
             "controllers_imported": "Ces fonctions viennent d’une automatisation importée et gardent leur propre adaptateur.",
             "controllers_failed": "Non enregistré. Attendez le démarrage de DCM, vérifiez les fonctions dans Planification et pilotage, puis réessayez.",
-            "offset_shadow_inputs": "Vérifier la pompe, la courbe et les limites réelles, et les sources ESPAltherma v2 requises (consigne principale, extérieur, chauffage, dégivrage et silence)."
+            "offset_shadow_inputs": "Vérifier la pompe, la courbe et les limites réelles, et les sources ESPAltherma v2 requises (consigne principale, extérieur, chauffage et dégivrage)."
         },
         "abort": {
             "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",

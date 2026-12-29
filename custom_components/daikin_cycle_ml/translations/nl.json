@@ -52,7 +52,14 @@
     "offset_shadow_disabled": "Uitgeschakeld",
     "offset_shadow_waiting": "Wachten op afzonderlijke verse metingen",
     "offset_shadow_correlated": "Laatste stap correleert; geen bewijs",
-    "offset_shadow_unconfirmed": "Geen bruikbare meting of onbevestigde stap",
+    "offset_shadow_unconfirmed": "Stap niet bevestigd",
+    "offset_shadow_pairing": "Bronnen gewijzigd: controleer de instellingen en sla opnieuw op",
+    "offset_shadow_onecta": "Geen recente Onecta-offset, of niet weersafhankelijk",
+    "offset_shadow_stale": "Geen recente ESPAltherma-meting",
+    "offset_shadow_incomplete": "Watersetpoint, buitentemperatuur, modus of ontdooien ontbreekt in ESPAltherma",
+    "offset_shadow_not_heating": "Verwarmt de kamers nu niet",
+    "offset_shadow_defrost": "Ontdooit nu",
+    "offset_shadow_limits": "Te dicht bij een uiteinde van de stooklijn of een watergrens, of metingen te ver uit elkaar",
     "emhass_plain_http": "Deze verbinding is niet versleuteld. Gebruik ze alleen in je eigen netwerk."
   },
   "config": {
@@ -1026,6 +1033,7 @@
           "nco": "Lokale regeling beperken",
           "follow_room": "Het plan volgen voor de kamers",
           "fewer_starts": "Minder starts",
+          "use_inputs": "Prijzen en zon van EMHASS gebruiken",
           "closed_loop": "EMHASS volgen met NCO-terugkoppeling",
           "proactive": "Voorverwarmen binnen de comfortband",
           "execute_dhw": "Warm water volgens EMHASS",
@@ -1047,6 +1055,7 @@
           "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd.",
           "follow_room": "Kamer start/stop mag bij geplande rust eerder stoppen en bij geplande warmte eerder weer starten. Kamergrenzen, vorstgrens en de kortste beurt en rust gaan voor. Vereist Onecta of P1/P2.",
           "fewer_starts": "Geeft EMHASS een kleine kost per start, zodat het langere beurten plant. Een grens die je in EMHASS instelde, blijft staan. Niet voor Thermal battery.",
+          "use_inputs": "Alleen waar DCM zelf geen bron voor prijs of zon heeft. DCM plant dan met de waarden van het laatste EMHASS-plan.",
           "closed_loop": "Schakel ook Lokale regeling beperken in. Vraag alleen 1 K bijsturing als vermogen en kamercomfort overeenkomen. Ask vereist toestemming. Act kan automatisch herstellen.",
           "proactive": "Vereist NCO-terugkoppeling. Sta 1 K bijsturing toe onder de gewenste kamertemperatuur als de voorspelling ruimte laat.",
           "execute_dhw": "Vereist verrijking, warm water en beperking van de lokale regeling. Gebruik Extra met ESPAltherma v2, P1/P2 of Onecta. P1/P2 en Onecta vereisen een geverifieerde boostlimiet.",
@@ -1229,7 +1238,7 @@
       "controllers_in_use": "De native regeling is actief of zet een waarde terug. Stop ze eerst in Planning en regeling.",
       "controllers_imported": "Deze functies komen uit een geïmporteerde automatisering en houden hun eigen adapter.",
       "controllers_failed": "Niet bewaard. Wacht tot DCM gestart is, controleer de functies in Planning en regeling en probeer opnieuw.",
-      "offset_shadow_inputs": "Controleer dezelfde warmtepomp, werkelijke stooklijn/grenzen en de vereiste ESPAltherma v2-bronnen (hoofdaanvoersetpoint, buitentemperatuur, verwarmingsmodus, ontdooien en stille modus)."
+      "offset_shadow_inputs": "Controleer dezelfde warmtepomp, werkelijke stooklijn/grenzen en de vereiste ESPAltherma v2-bronnen (hoofdaanvoersetpoint, buitentemperatuur, verwarmingsmodus en ontdooien)."
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",

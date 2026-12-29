@@ -316,6 +316,6 @@ def room_stop(frame: Frame, items: tuple[FeatureCopy, ...], auto: dict[str, Any]
     if found and not (frame.running is True and auto.get("mode") == "heating"):
         found["wait"] = None            # nothing to stop now
     if room and found and frame.planned:
-        # #1893: the card says that EMHASS sets the time
+        # #1893, #1912: the card says that a plan sets the time
         found.update(planned=frame.planned, target_c=room_target(frame, room))
     return found

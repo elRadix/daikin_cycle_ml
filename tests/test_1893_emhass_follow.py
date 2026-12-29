@@ -16,7 +16,7 @@ from custom_components.daikin_cycle_ml import emhass_bridge as api
 from custom_components.daikin_cycle_ml import emhass_loop as loop
 from custom_components.daikin_cycle_ml import emhass_setup as ui
 from custom_components.daikin_cycle_ml import emhass_shared as shared
-from custom_components.daikin_cycle_ml import native_decisions, native_routes, plan_builder
+from custom_components.daikin_cycle_ml import native_decisions, native_room_plan, native_routes, plan_builder
 from custom_components.daikin_cycle_ml.engine import dhw_best_time as best
 from custom_components.daikin_cycle_ml.engine.native_action_facts import collect
 from custom_components.daikin_cycle_ml.engine.native_feature_inventory import FeatureCopy
@@ -174,8 +174,8 @@ def test_planned_heating_ends_a_stop_below_the_target():
 
 def test_the_frame_and_the_card_know_the_plan(monkeypatch):
     coordinator = home(plan(0, 0, 900))
-    assert native_routes.room_planned(coordinator, (ROOM,), T) == "rest"
-    assert native_routes.room_planned(coordinator, (), T) is None
+    assert native_room_plan.room_planned(coordinator, (ROOM,), T) == "rest"
+    assert native_room_plan.room_planned(coordinator, (), T) is None
     found = native_decisions.room_stop(frame(21.2, "rest"), (ROOM,), {"mode": "heating"})
     assert (found["planned"], found["stop_c"], found["target_c"]) == ("rest", 21.0, 21.0)
     assert "planned" not in native_decisions.room_stop(frame(21.2), (ROOM,), {"mode": "heating"})
@@ -252,6 +252,8 @@ async def wizard(hass, freezer, monkeypatch):
 async def test_dcm_makes_the_plan(wizard):
     info = (await wizard.ask(CONFIG, planner="dcm", nco=True, execute_dhw=True))["shared"]
     assert info["mode"] == "monitor" and not info["nco"] and "execute_dhw" not in info["mapping"]
+    own = (await wizard.ask(CONFIG, planner="custom", mode="monitor", dhw=False, nco=False, use_inputs=True))["shared"]
+    assert own["mapping"]["use_inputs"] and "use_inputs" not in info["mapping"]
 
 
 async def test_emhass_makes_the_plan(wizard):
@@ -260,6 +262,7 @@ async def test_emhass_makes_the_plan(wizard):
     info, mapping = cfg["shared"], cfg["shared"]["mapping"]
     assert info["mode"] == "enrich" and info["nco"] and info["profile"] and info["power"] == POWER
     assert mapping["follow_room"] and mapping["fewer_starts"] and mapping["execute_dhw"] and "proactive" not in mapping
+    assert mapping["use_inputs"]                                   # prices and solar, where DCM has none (#1912)
     assert "source.startup_penalty" in info["original"]
     options = await ui.save(wizard.hass, wizard.entry, cfg)
     assert options[loop.ROOM] == options[loop.DHW] == options[loop.LOOP] == cfg["revision"]

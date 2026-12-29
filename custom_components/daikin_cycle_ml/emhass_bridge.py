@@ -23,7 +23,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .emhass_history import History
-from . import emhass_loop
+from . import emhass_energy, emhass_loop
 from . import emhass_shared as shared
 from . import emhass_validation as check
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
@@ -81,7 +81,7 @@ def _mapping(cfg: dict[str, Any]) -> dict[str, Any]:
     return cfg
 
 
-CONTROLS = ("proactive", "execute_dhw", "follow_room", "fewer_starts")
+CONTROLS = ("proactive", "execute_dhw", "follow_room", "fewer_starts", "use_inputs")
 CONNECTION = vol.All(
     vol.Schema(
         {
@@ -148,6 +148,7 @@ class Bridge:
         self.latest: Plan | None = None
         self.heating: dict[float,float] = {}
         self.directives: dict[float, dict[str, float]] = {}
+        self.energy: dict[float, tuple[float, ...]] = {}
         self.frozen: dict[float, tuple[Plan, Slot]] = {}
         self.readings: dict[float, tuple[float, float]] = {}
         self.baselines: dict[float, tuple[float, float, str]] = {}
@@ -285,6 +286,7 @@ class Bridge:
         self.heating = heating
         self.comparison_scope = comparison_scope
         self.directives = directives
+        self.energy = emhass_energy.rows(packet["plan"], mapping, list(heating))
         self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:

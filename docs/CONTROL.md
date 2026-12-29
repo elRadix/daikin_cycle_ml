@@ -44,7 +44,7 @@ the card has no confirmed route to show.
    water-setpoint limits from the unit (not DCM's learned curve). Explicitly
    confirm that the selected Onecta number controls the physical pump and main
    zone whose local ESPAltherma telemetry DCM reads. The exact main water
-   setpoint, outdoor sensor, actual operating mode, defrost and quiet mode must
+   setpoint, outdoor sensor, actual operating mode and defrost must
    all be available on the configured MQTT device, either as individual v2
    entities or as canonical attributes in the configured combined sensor. With
    automatic source selection, an inactive or different-device combined packet
@@ -56,10 +56,12 @@ the card has no confirmed route to show.
    after each change. Each side requires three distinct, synchronized local
    reports within five minutes (each local reading no older than 120 seconds
    at collection; maximum 30-second separation). A changed source, invalid
-   curve, limit/end-point, stale reading, defrost, quiet or non-heating mode,
+   curve, limit/end-point, stale reading, defrost or non-heating mode,
    another visible transition or unexpected residual leaves the step unconfirmed.
+   Quiet mode is no condition, and its reading is optional. Reports that still show
+   the old setpoint just after the step are skipped.
    Forward and return observations are scored separately. The setup page shows
-   correlation and unconfirmed counts since reload; nothing is persisted in the
+   correlation and unconfirmed counts since reload, and what blocks a reading at this moment; nothing is persisted in the
    ML database. No new entities are created. Disable the study if physical
    curve settings change and enter their actual new values before restarting.
 
@@ -468,6 +470,48 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
+
+#### Several targets a day
+
+![Room settings with 19 °C from 06:00, 22 °C from 17:00 and 18 °C from 22:00, and Follow DCM's day plan on](images/control/guide/room-day-targets.png)
+
+1. Open **Planner & Control → Control → Room → Temperature**.
+2. Turn on **Several targets a day** and fill in each time with its target. An empty line does not count.
+3. Press **Save settings**.
+
+You can use up to four targets. Each target counts from its time until the next one. They replace the main room target,
+also for Comfort trim. When the night target is lower, the night target counts. It is off by default.
+
+**Do your targets save anything?** Below **Room**, the card compares your targets with one room target all day, for example:
+"Expected per day: 0.8 kWh less than with 21.0 °C all day. About €0.24 cheaper." Higher targets, or warming up in expensive hours, can
+cost more. The card says that too.
+
+- DCM calculates the next 24 hours twice, with the same weather, prices, heat loss and heat storage.
+- It is an expectation, not a measured saving, so it does not count in **Savings**.
+- In cold weather heating does not stop, so your targets then make almost no difference.
+- Without a price for the whole day you only see kWh. Without a published heat loss and heat storage you see nothing yet.
+
+#### Follow DCM's day plan
+
+Turn on **Follow DCM's day plan** to let DCM choose better moments for rest and heating. You do not need EMHASS.
+It is off by default.
+
+Every 15 minutes DCM plans up to 24 hours ahead. It uses the heat loss and heat storage of your home, your
+efficiency, the price, the weather forecast and spare solar power. Each start has a small cost, so DCM prefers
+longer runs. Without a price DCM still plans fewer starts.
+
+- In a planned rest, heating may stop as soon as the room is above the target. Without a plan, the margin comes on top.
+- In planned heating, a stop may end as soon as the room is below the target.
+- Your frost limit, a cold room, the shortest run and the shortest rest always go first.
+- When Room start/stop follows a plan of [EMHASS](EMHASS_BRIDGE.md), that plan goes first.
+
+DCM needs a published heat loss and heat storage (see *Building*) and a weather forecast. Until then the normal
+rules count. After a change of the settings, the new plan can take 15 minutes. The plan does not keep time free for
+hot water: hot water keeps its own priority.
+
+**Control** shows below *Room* what is planned now and until when:
+
+![Control with Room: DCM plans a rest until 22:00, heating may stop from 21.0 °C](images/control/guide/room-day-plan.png)
 
 ### Tank temperature through ESPAltherma v2
 

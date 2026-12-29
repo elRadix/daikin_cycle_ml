@@ -163,7 +163,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.9";
+  const CARD_VERSION = "1.9.10";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -841,7 +841,7 @@
     const nf0 = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
     const wd = new Intl.DateTimeFormat(lang, { weekday: "short" });
     const dm = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" });
-    const hm = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" });
+    const hm = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const date = (day) => { const p = String(day).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); };
     return {
       lang,

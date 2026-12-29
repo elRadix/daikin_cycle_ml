@@ -1400,7 +1400,7 @@
           + (adjustment.confirmed === true ? fact("confirmed",adjustment.wanted) : "")
           + fact("restore",adjustment.before);
         if (adjustment.confirmed === true && Number.isFinite(adjustment.applied_at)) {
-          const time = new Date(adjustment.applied_at*1000).toLocaleString(m.lang,{timeZone:m.hass.config?.time_zone});
+          const time = new Date(adjustment.applied_at*1000).toLocaleString(m.lang,{timeZone:m.hass.config?.time_zone, hourCycle: "h23"});
           action += `<p>${esc((advancedText[m.lang] || advancedText.en)[5])} · ${esc(time)}</p>`;
         }
       }
@@ -1499,7 +1499,7 @@
     const now = asked?.id === id && asked.until === until ? asked.state : "";
     if (now === "done") return "";
     const line = L[0].replace("{t}", new Date(until * 1000).toLocaleTimeString(m.lang,
-      { hour: "2-digit", minute: "2-digit", hour12: false, ...(zone ? { timeZone: zone } : {}) }));
+      { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(zone ? { timeZone: zone } : {}) }));
     return `<small class="pc-todo" data-pc-paused role="status">${esc(line)}${now === "failed" ? " " + esc(L[2]) : ""}</small>`
       + (m.pc?.admin && m.pc.entry ? `<button type="button" class="btn" data-pc-resume="${id}"${now === "sending" ? " disabled" : ""}>${esc(L[1])}</button>` : "");
   }
@@ -1642,7 +1642,7 @@
     const p = gate?.progress, learning = [];
     if (p && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)) {
       const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(lang, {
-        timeZone:zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+        timeZone:zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit", hourCycle: "h23"}) : "—";
       learning.push(h.advice+" · "+gate.advise_days+"/"+gate.need_days+" · "+
         (gate.advise_days >= gate.need_days ? h.complete : !p.last ? h.pending : p.collecting ? h.collecting : h.paused));
       if (p.reset === "scope") learning.push(h.scope);
@@ -1791,10 +1791,46 @@
     pl: ["EMHASS planuje teraz przerwę: ogrzewanie może się wyłączyć od {stop} °C.", "EMHASS planuje teraz ogrzewanie: po przerwie może wrócić poniżej {target} °C."],
   };
 
+  /* #1912: the same from DCM's own plan, with the time until which this block lasts. */
+  const ownText = {
+    en: ["DCM plans a rest until {until}: heating may stop from {stop} °C.", "DCM plans heating until {until}: after a stop, heating may come back below {target} °C."],
+    nl: ["DCM plant rust tot {until}: de verwarming mag stoppen vanaf {stop} °C.", "DCM plant warmte tot {until}: na een stop mag de verwarming onder {target} °C weer aan."],
+    fr: ["DCM prévoit une pause jusqu’à {until} : le chauffage peut s’arrêter à partir de {stop} °C.", "DCM prévoit du chauffage jusqu’à {until} : après un arrêt, il peut reprendre sous {target} °C."],
+    it: ["DCM prevede una pausa fino alle {until}: il riscaldamento può fermarsi da {stop} °C.", "DCM prevede calore fino alle {until}: dopo una pausa il riscaldamento può ripartire sotto {target} °C."],
+    de: ["DCM plant eine Pause bis {until}: Die Heizung darf ab {stop} °C stoppen.", "DCM plant Wärme bis {until}: Nach einer Pause darf die Heizung unter {target} °C wieder starten."],
+    pl: ["DCM planuje przerwę do {until}: ogrzewanie może się wyłączyć od {stop} °C.", "DCM planuje ogrzewanie do {until}: po przerwie może wrócić poniżej {target} °C."],
+  };
+
+  /* #1912: several targets a day against one target all day. An expectation, not a measured saving. */
+  const compareText = {
+    en: ["Expected per day: {kwh} kWh less than with {base} °C all day.", "Expected per day: {kwh} kWh more than with {base} °C all day.", "Expected: almost no difference with {base} °C all day.", "About {cash} cheaper.", "About {cash} more expensive."],
+    nl: ["Verwacht per dag: {kwh} kWh minder dan met de hele dag {base} °C.", "Verwacht per dag: {kwh} kWh meer dan met de hele dag {base} °C.", "Verwacht: bijna geen verschil met de hele dag {base} °C.", "Ongeveer {cash} goedkoper.", "Ongeveer {cash} duurder."],
+    fr: ["Prévu par jour : {kwh} kWh de moins qu’avec {base} °C toute la journée.", "Prévu par jour : {kwh} kWh de plus qu’avec {base} °C toute la journée.", "Prévu : presque aucune différence avec {base} °C toute la journée.", "Environ {cash} de moins.", "Environ {cash} de plus."],
+    it: ["Previsto al giorno: {kwh} kWh in meno rispetto a {base} °C tutto il giorno.", "Previsto al giorno: {kwh} kWh in più rispetto a {base} °C tutto il giorno.", "Previsto: quasi nessuna differenza rispetto a {base} °C tutto il giorno.", "Circa {cash} in meno.", "Circa {cash} in più."],
+    de: ["Erwartet pro Tag: {kwh} kWh weniger als mit {base} °C den ganzen Tag.", "Erwartet pro Tag: {kwh} kWh mehr als mit {base} °C den ganzen Tag.", "Erwartet: fast kein Unterschied zu {base} °C den ganzen Tag.", "Etwa {cash} günstiger.", "Etwa {cash} teurer."],
+    pl: ["Oczekiwane na dzień: {kwh} kWh mniej niż przy {base} °C przez cały dzień.", "Oczekiwane na dzień: {kwh} kWh więcej niż przy {base} °C przez cały dzień.", "Oczekiwane: prawie bez różnicy wobec {base} °C przez cały dzień.", "Około {cash} taniej.", "Około {cash} drożej."],
+  };
+
+  function targetsCompared(m, w) {
+    const c = w?.compared;
+    if (!c || ![c.kwh, c.base_c].every(Number.isFinite)) return "";
+    const text = compareText[m.lang] || compareText.en, {fill, fmt, money} = P.model, base = fmt(c.base_c, 1, m.lang);
+    const paid = Number.isFinite(c.cost) && Math.abs(c.cost) >= 0.05;
+    if (Math.abs(c.kwh) < 0.2 && !paid) return fill(text[2], {base});
+    return fill(text[c.kwh > 0 ? 1 : 0], {kwh: fmt(Math.abs(c.kwh), 1, m.lang), base})
+      + (paid ? " " + fill(text[c.cost > 0 ? 4 : 3], {cash: money(m.hass, m.lang)(Math.abs(c.cost))}) : "");
+  }
+
+  function ownPlanned(m, w) {
+    const step = ["rest", "heat"].indexOf(w?.planned), deg = v => P.model.fmt(v, 1, m.lang);
+    if (step < 0 || w.own_plan !== true || ![w.stop_c, w.target_c, w.until].every(Number.isFinite)) return "";
+    return P.model.fill((ownText[m.lang] || ownText.en)[step], {until: m.hhmm(w.until), stop: deg(w.stop_c), target: deg(w.target_c)});
+  }
+
   /* For the EMHASS tab: what its plan means for the rooms now. */
   function roomPlanned(m) {
     const w = nativeStatus(m)?.roomStop, step = ["rest", "heat"].indexOf(w?.planned);
-    if (step < 0 || ![w.stop_c, w.target_c].every(Number.isFinite)) return "";
+    if (step < 0 || w.own_plan === true || ![w.stop_c, w.target_c].every(Number.isFinite)) return "";
     const deg = v => P.model.fmt(v, 1, m.lang);
     return P.model.fill((plannedText[m.lang] || plannedText.en)[step], {stop: deg(w.stop_c), target: deg(w.target_c)});
   }
@@ -1810,7 +1846,7 @@
     const base = {on: fmt(w.on_below_c, 1, m.lang), stop: fmt(w.stop_c, 1, m.lang), rest: w.rest_min, run: w.run_min};
     const waits = w.wait === "rest" && Number.isFinite(w.cool_min) || w.wait === "run" && Number.isFinite(w.warm_min);
     return {
-      wait: waits ? fill(text[w.wait === "run" ? 1 : 0], {...base, cool: w.cool_min, warm: w.warm_min}) : "",
+      wait: waits ? fill(text[w.wait === "run" ? 1 : 0], {...base, cool: w.cool_min, warm: w.warm_min}) : ownPlanned(m, w),
       learned: !w.wait && cool && warm ? fill(text[2], {...base, cool, warm}) : "",
     };
   }
@@ -1835,7 +1871,7 @@
     const count = (value, total) => Number.isInteger(value) ? value + " / " + total : "—";
     const yes = ok => ok ? h.ok : h.pending;
     const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(m.lang, {
-      timeZone:m.hass.config?.time_zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+      timeZone:m.hass.config?.time_zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit", hourCycle: "h23"}) : "—";
     const row = (key, value) => `<div><dt>${esc(h[key])}</dt><dd>${esc(value)}</dd></div>`;
     const recovery = state.recovery || state.check?.stopping || state.check?.phase === "returning";
     const advice = FUNCTIONS.some(id => get(state.functions,id) === "advise");
@@ -1910,8 +1946,9 @@
       : learningLine ? [learningLine, " data-pc-learning-progress"]
       : effective !== "off" && Number.isFinite(stop?.on_below_c) && Number.isFinite(stop.stop_c) ? [fill(L.room_range,{on:deg(stop.on_below_c), off:deg(stop.stop_c)}), ""]
       : [get({act:id === "smart_hot_water" ? L.works_water : L.works, ask:L.asks, advise:id === "solar_boost" && result === "no_opportunity" ? L.waits_sun : L.only_tells, off:L.is_off},effective) || n.unknown, ""];
+    const compared = effective === "off" ? "" : targetsCompared(m, stop);
     const small = (text, extra = "") => text ? `<small${extra}>${esc(text)}</small>` : "";
-    return {id, name, mode:effective, chip:t.mode[effective] || n.unknown, line, attrs, after:paused ? `<div class="dp-pw">${paused}</div>` : "", paused:paused !== "",
+    return {id, name, mode:effective, chip:t.mode[effective] || n.unknown, line, attrs, after:paused ? `<div class="dp-pw">${paused}</div>` : compared ? `<small class="dp-cmp" data-pc-compared>${esc(compared)}</small>` : "", paused:paused !== "",
       about:small(guide.hint) + (line === featureNote ? "" : small(featureNote," data-pc-next-check")) + small(device || owner) + saved + fixedNote + guide.learning.map(x => small(x)).join("") + last
         + small(learnedRoom.learned," data-pc-room-learned") + small(learnedRoom.wait) + small(night) + nightTips(m,state,id).map(x => small(x," data-pc-night-tip")).join("")
         /* the internal code is for support: the line already explains it */

@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.23] - Unreleased
+
+### Changed
+
+- Times always show 24 hours, also in English (#1912).
+
 ## [1.9.22] - Unreleased
 
 ### Changed

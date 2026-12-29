@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Deaktiviert",
     "offset_shadow_waiting": "Warte auf getrennte frische Meldungen",
     "offset_shadow_correlated": "Letzter Schritt korreliert; kein Nachweis",
-    "offset_shadow_unconfirmed": "Keine nutzbare Meldung oder unbestätigter Schritt"
+    "offset_shadow_unconfirmed": "Schritt nicht bestätigt",
+    "offset_shadow_pairing": "Quellen geändert: Einstellungen prüfen und erneut speichern",
+    "offset_shadow_onecta": "Keine aktuelle Onecta-Abweichung oder nicht witterungsgeführt",
+    "offset_shadow_stale": "Keine aktuelle ESPAltherma-Meldung",
+    "offset_shadow_incomplete": "Wassersollwert, Außentemperatur, Modus oder Abtauung fehlt in ESPAltherma",
+    "offset_shadow_not_heating": "Heizt die Räume gerade nicht",
+    "offset_shadow_defrost": "Taut gerade ab",
+    "offset_shadow_limits": "Zu nah an einem Ende der Heizkurve oder einer Wassergrenze, oder Meldungen zu weit auseinander"
   },
   "config": {
     "step": {
@@ -1026,6 +1033,7 @@
           "nco": "Native Steuerung einschränken",
           "follow_room": "Dem Plan für die Räume folgen",
           "fewer_starts": "Weniger Starts",
+          "use_inputs": "Preise und Solar von EMHASS verwenden",
           "closed_loop": "EMHASS mit NCO-Rückmeldung folgen",
           "proactive": "Innerhalb des Komfortbereichs vorheizen",
           "execute_dhw": "Den Warmwasser-Zeitfenstern von EMHASS folgen",
@@ -1047,6 +1055,7 @@
           "nco": "Nur genehmigte Heizkorrekturen zulassen, die zum aktuellen Plan passen. Fehlende Daten blockieren neue Korrekturen.",
           "follow_room": "Die Raumregelung darf in einer geplanten Pause früher stoppen und bei geplanter Wärme früher wieder starten. Raumgrenzen, Frostgrenze und die kürzeste Lauf- und Pausenzeit gehen vor. Benötigt Onecta oder P1/P2.",
           "fewer_starts": "Gibt EMHASS kleine Kosten pro Start, damit es längere Läufe plant. Eine in EMHASS eingestellte Grenze bleibt. Nicht für Thermal battery.",
+          "use_inputs": "Nur wenn DCM keine eigene Quelle für Preis oder Solar hat. DCM plant dann mit den Werten des letzten EMHASS-Plans.",
           "closed_loop": "Aktiviere auch Native Steuerung einschränken. Fordere eine Korrektur um 1 K nur an, wenn gemessene Leistung und Raumkomfort übereinstimmen. Fragen erfordert eine Genehmigung. Handeln kann automatisch zurücksetzen.",
           "proactive": "Erfordert NCO-Rückmeldung. Eine Korrektur um 1 K unter dem Raumziel erlauben, wenn die Vorhersage Spielraum zum Aufwärmen lässt.",
           "execute_dhw": "Erfordert Anreichern, Warmwasser einbeziehen und Native Steuerung einschränken. Nutze Extra mit ESPAltherma v2, P1/P2 oder Onecta. P1/P2 und Onecta erfordern ein geprüftes Boost-Limit.",
@@ -1229,7 +1238,7 @@
       "controllers_in_use": "Die native Steuerung ist aktiv oder setzt einen Wert zurück. Beende sie zuerst unter Planung und Steuerung.",
       "controllers_imported": "Diese Funktionen stammen aus einer importierten Automation und behalten ihren eigenen Adapter.",
       "controllers_failed": "Nicht gespeichert. Warte, bis DCM gestartet ist, prüfe die Funktionen unter Planung und Steuerung und versuche es erneut.",
-      "offset_shadow_inputs": "Wärmepumpe, tatsächliche Kurve/Grenzen und benötigte ESPAltherma-v2-Sensoren prüfen (Hauptsollwert, Außenluft, Heizmodus, Abtauung und Leisemodus)."
+      "offset_shadow_inputs": "Wärmepumpe, tatsächliche Kurve/Grenzen und benötigte ESPAltherma-v2-Sensoren prüfen (Hauptsollwert, Außenluft, Heizmodus und Abtauung)."
     },
     "abort": {
       "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",

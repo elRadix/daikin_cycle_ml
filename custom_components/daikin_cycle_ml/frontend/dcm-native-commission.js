@@ -975,7 +975,7 @@
         const trimLabels = {target_temp: text[25], deadband: text[8], min_offset: text[12],
           max_offset: text[13], min_lwt: text[14], max_lwt: text[15], cooldown_hours: text[16]};
         const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
-        const primary = new Set([...everyday, "quiet_hours", "night_hours", "night_setpoint", "target_temp", "room_hysteresis", "min_room_c", "target_c",
+        const primary = new Set([...everyday, "quiet_hours", "day_targets", "follow_day_plan", "night_hours", "night_setpoint", "target_temp", "room_hysteresis", "min_room_c", "target_c",
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {};
         for (const [k,spec] of entries) {
@@ -1041,6 +1041,15 @@
           control.value = row.values[k];
           control.required = control.type !== "checkbox";
         }
+        // The browser's own time field can show 10:00 PM. This one always shows 24 hours and also takes 2200 or 6.
+        const clock24 = el => {
+          Object.assign(el, {type: "text", inputMode: "numeric", maxLength: 5, placeholder: "--:--"});
+          el.addEventListener("change", () => {
+            const m = /^([01]?\d|2[0-3])(?:[:.h]?([0-5]\d))?$/.exec(el.value.trim());
+            el.value = m ? m[1].padStart(2, "0") + ":" + (m[2] || "00") : "";    // no time: the form asks again
+          });
+          return el;
+        };
         if (inputs.night_hours && inputs.night_setpoint) {
           // #1642: the saved value stays one text, "off" or "22:00-06:00". The form shows a switch and two times.
           const saved = inputs.night_hours, word = key => window.DcmNativeWords?.field(language, key) || key;
@@ -1053,7 +1062,7 @@
             el.dataset.night = key;
             return el;
           };
-          const on = line("night_hours", "checkbox"), from = line("night_from", "time"), until = line("night_until", "time");
+          const on = line("night_hours", "checkbox"), from = clock24(line("night_from", "text")), until = clock24(line("night_until", "text"));
           basics.append(wrappers.night_setpoint);
           const help = add(basics, "small", word("night_help"));
           wrappers.night_hours.hidden = true;
@@ -1077,6 +1086,67 @@
           on.onchange = from.onchange = until.onchange = push;
           saved.oninput = pull;
           pull();
+        }
+        if (inputs.day_targets) {
+          // #1912: the saved value stays one text, "off" or "06:00=19,17:00=22". The form shows a switch and up to four lines.
+          const saved = inputs.day_targets, word = key => window.DcmNativeWords?.field(language, key) || key;
+          const box = add(basics, "div"), head = add(box, "label");
+          box.dataset.dayTargetsList = "";
+          head.className = "pf-row";
+          add(head, "span", word("day_targets"));
+          const on = field("input", "", head);
+          on.type = "checkbox";
+          on.dataset.dayTargets = "";
+          const lines = [0, 1, 2, 3].map(i => {
+            const row = add(box, "div");
+            row.className = "pf-row";
+            add(row, "span", word("day_from") + " " + (i + 1));
+            const pair = add(row, "span"), time = field("input", "", pair), temp = field("input", "", pair);
+            clock24(time);
+            time.setAttribute("aria-label", word("day_from") + " " + (i + 1));
+            temp.type = "number";
+            [temp.min, temp.max, temp.step] = [15, 26, 0.5];
+            temp.setAttribute("aria-label", word("day_temp") + " " + (i + 1));
+            row.style.gridTemplateColumns = "minmax(0,1fr) auto";
+            pair.style.cssText = "display:flex;gap:6px";
+            time.style.width = "72px";
+            temp.style.width = "72px";
+            temp.placeholder = "°C";
+            return {row, time, temp};
+          });
+          const help = add(box, "small", word("day_help"));
+          wrappers.day_targets.after(box);
+          wrappers.day_targets.hidden = true;
+          wrappers.day_targets.style.display = "none";
+          saved.type = "hidden";
+          const push = () => {
+            const used = lines.filter(l => l.time.value && l.temp.value);
+            saved.value = on.checked ? used.map(l => l.time.value + "=" + Number(l.temp.value)).sort().join(",") : "off";
+            lines.forEach(({row, time, temp}, i) => {
+              row.style.display = on.checked ? "" : "none";
+              // A half line, a time that is used twice or no line at all: the browser asks for it.
+              time.required = on.checked && (i === 0 || !!temp.value);
+              temp.required = on.checked && (i === 0 || !!time.value);
+              time.setCustomValidity(on.checked && time.value && lines.some((l, k) => k < i && l.time.value === time.value) ? word("day_twice") : "");
+            });
+            help.style.display = on.checked ? "" : "none";
+            this.refreshComfortTarget?.();
+          };
+          const pull = () => {
+            on.checked = saved.value !== "off";
+            const known = on.checked ? saved.value.split(",").map(x => x.split("=")) : [];
+            lines.forEach((l, i) => { [l.time.value, l.temp.value] = known[i] || ["", ""]; });
+            push();
+          };
+          on.onchange = push;
+          for (const l of lines) l.time.onchange = l.temp.onchange = push;
+          saved.oninput = pull;
+          pull();
+          const plan = wrappers.follow_day_plan;
+          if (plan) {
+            const about = add(basics, "small", word("plan_help"));
+            plan.after(about);
+          }
         }
         const ownTarget = isTrim ? "target_temp" : "setpoint";
         if (inputs.follow_room_setpoint && inputs[ownTarget]) {
@@ -1115,9 +1185,11 @@
               b.style.fontWeight = chosen ? "700" : "400";
               b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "var(--divider-color,#aaa)";
             });
-            own.hidden = follow.checked;
-            own.style.display = follow.checked ? "none" : "grid";
-            target.hidden = where.hidden = !follow.checked;
+            const daily = (inputs.day_targets?.value || "off") !== "off";    // #1912: these replace the one target
+            choices.style.display = daily ? "none" : "";
+            own.hidden = daily || follow.checked;
+            own.style.display = own.hidden ? "none" : "grid";
+            target.hidden = where.hidden = daily || !follow.checked;
             const state = this.ha.states[this.entity], auto = state?.attributes?.automation;
             const sourceStale = this.ha.states[state?.attributes?.entity_map?.binary_sensor?.source_stale]?.state;
             const live = this.ha.connected !== false && state && sourceStale !== "on"
@@ -1126,7 +1198,7 @@
             const known = Number.isFinite(live), source = auto?.room_setpoint_source;
             if (calm && room) {
               const by = follow.checked ? (known ? live : null) : fixed.valueAsNumber, night = inputs.night_hours?.value !== "off" && inputs.night_setpoint?.valueAsNumber;
-              basics.querySelector("summary small").textContent = !Number.isFinite(by) ? "" : Number.isFinite(night) ? wfill(L.f_temp_s, {d:degrees(by), n:degrees(night)}) : degrees(by);
+              basics.querySelector("summary small").textContent = daily ? inputs.day_targets.value.split(",").map(x => degrees(Number(x.split("=")[1]))).join(" · ") : !Number.isFinite(by) ? "" : Number.isFinite(night) ? wfill(L.f_temp_s, {d:degrees(by), n:degrees(night)}) : degrees(by);
             }
             target.textContent = text[7] + " · " + (known ? temp(live) + " · " + text[source === "entity" ? 28 : 29] : text[18]);
             // Offline or a stale source says nothing about the setting itself.

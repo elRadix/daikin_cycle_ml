@@ -18,9 +18,16 @@ All notable changes to this project are documented here. The format is based on
 - EMHASS guide: rewritten in plain English as seven steps, with new pictures of the wizard and the EMHASS tab (#1893).
 - Planner, Hot water: the button **Extra hot water** starts one extra run now, Eco or Comfort, with every strategy. DCM adds it to
   your Onecta schedule and puts the day back afterwards, also after a restart (#1903).
+- Room start/stop: **Follow DCM's day plan**, off by default. A home without EMHASS also gets planned rests and longer runs,
+  from price, spare solar power, forecast and the learned heat loss. Your limits, and a plan of EMHASS, go first (#1912).
+- Room start/stop: **Several targets a day**, up to four, also for Comfort trim. Off by default. The Planner says what they
+  save or cost extra per day against one target all day (#1912).
+- EMHASS: **Use prices and solar from EMHASS**, for a home that set them up only there. A source in DCM goes first (#1912).
+- Guides: the new options with pictures in CONTROL, EMHASS and BETA, and what comes after beta.18 (#1912).
 
 ### Changed
 
+- Cards: every time shows 24 hours, also in English and in the time fields of the settings (#1912).
 - Room start/stop: below the turnover limit the lower target at night no longer counts. Heating runs on in such a night, so
   DCM keeps the day target, Comfort trim may warm the water, and *Night target active* turns off for the rooms of another
   system. It counts again when it gets milder (#1906).
@@ -32,6 +39,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Onecta offset observation: no step counted when ESPAltherma did not send *Low noise control*. Quiet mode is no longer a
+  condition, a report that still shows the old setpoint no longer spoils the step, defrost may be sent as 0 or 1, and the page
+  says what blocks a reading (#1439).
 - Native control: wait for an independent report after a command or return before marking it confirmed. Recovery retains an
   outstanding obligation when the actuator has been replaced, the state is retained or a journal write fails. The nine safety
   gates remain in place; a qualified original route can still restore normally (#1911).
@@ -99,6 +109,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- tests/test_1912_room_plan.py, tests/test_1912_room_plan_card.py: the own day plan, several targets a day, and the values of
+  EMHASS. The EMHASS container test waits when a half-hour boundary is near (#1912).
 - Enterprise lab findings (#1910): consolidated regression fixes for 25 independently reproduced software defects, with
   deterministic boundary fuzz replay, native recovery and source-identity tests, savings comparison, and real Chromium
   settings, accessibility and responsive tests. Physical HIL and the separate 24-hour endurance qualification remain open (#1911).

@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from custom_components.daikin_cycle_ml import _cancel_coordinator_timers
 from custom_components.daikin_cycle_ml.const import MODEL_STATE_ADAPTIVE
 from custom_components.daikin_cycle_ml.dhw_forecast_evidence import ForecastEvidence
 from custom_components.daikin_cycle_ml.engine import dhw_forecast_evidence as e
@@ -37,6 +38,8 @@ async def test_new_tank_probe_does_not_inherit_training_from_old_probe_after_res
     freezer.move_to(dt.datetime.fromtimestamp(now, dt.UTC))
     entry = await _setup(hass, options={"energy_tank": 230})
     c = entry.runtime_data
+    # The jumps below also reach 03:00: nightly maintenance would still use the database while the test closes it.
+    _cancel_coordinator_timers(c)
     tank = c.dhw_tank
     source = "sensor.old_tank"
     original_observation = tank._tank_observation

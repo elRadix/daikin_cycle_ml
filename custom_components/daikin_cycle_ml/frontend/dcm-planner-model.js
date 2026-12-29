@@ -115,8 +115,8 @@
   function clock(hass, lang) {
     const tz = hass && hass.config && hass.config.time_zone;
     let f;
-    try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz || undefined }); }
-    catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false }); }
+    try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz || undefined }); }
+    catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
     const hhmm = (ts) => validTime(ts) ? f.format(new Date(ts * 1000)).replace(/^24/, "00") : "—";
     let offset, day;
     hhmm.day = ts => {

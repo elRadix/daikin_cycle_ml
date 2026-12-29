@@ -101,8 +101,10 @@ def test_rapid_reversal_and_missing_or_late():
     monitor.feed(after[0], 1000)
     monitor.feed(reading(1100, 0), 1090)
     assert monitor.correlated == 0 and monitor.unconfirmed == 1
-    monitor.feed(None, 1090)
-    assert monitor.unconfirmed == 2
+    monitor.feed("defrost", 1090)
+    assert monitor.unconfirmed == 2 and monitor.status == "defrost"
+    monitor.feed(reading(1100, 0, outdoor=19), 1090)
+    assert monitor.status == "limits"
     for point in before:
         monitor.feed(point, 700)
     monitor.feed(reading(1360, 1), 1000)
@@ -133,22 +135,24 @@ async def test_real_registry_capture_and_stale(hass, monkeypatch):
     now = hass.states.get(water).last_reported.timestamp()+.1
     result, stamp = shadow.sample(hass,s.entry,settings,now)
     assert result is not None and stamp <= now
-    assert shadow.sample(hass,s.entry,settings,now+121)[0] is None
+    assert shadow.sample(hass,s.entry,settings,now+121)[0] == "stale"
     saved_mode = hass.states.get(binding.wd)
     hass.states.async_set(binding.wd, 'fixed')
-    assert shadow.sample(hass,s.entry,settings,now+1)[0] is None
+    assert shadow.sample(hass,s.entry,settings,now+1)[0] == "onecta"
     hass.states.async_set(binding.wd, saved_mode.state)
     target_row = registry.async_get(s.offset)
     cloud_config = hass.config_entries.async_get_entry(target_row.config_entry_id)
     extra_mode = registry.async_get_or_create('sensor','daikin_onecta','duplicate_climateControlMainZone_setpointMode', config_entry=cloud_config, device_id=target_row.device_id, translation_key='setpointmode').entity_id
     assert shadow.bind(hass,s.entry,s.offset) is None
     registry.async_remove(extra_mode)
-    assert shadow.sample(hass,s.entry,{**settings,'signature':'bad'},now)[0] is None
+    assert shadow.sample(hass,s.entry,{**settings,'signature':'bad'},now)[0] == "pairing"
     hass.states.async_set(mode, 'DHW')
-    assert shadow.sample(hass,s.entry,settings,now+1)[0] is None
+    assert shadow.sample(hass,s.entry,settings,now+1)[0] == "not_heating"
     hass.states.async_set(mode, 'Heating')
     hass.states.async_set(defrost,'on')
-    assert shadow.sample(hass,s.entry,settings,now+1)[0] is None
+    assert shadow.sample(hass,s.entry,settings,now+1)[0] == "defrost"
+    hass.states.async_set(water, '36', {})
+    assert shadow.sample(hass,s.entry,settings,now+1)[0] == "incomplete"
     assert shadow.bind(hass,s.entry,s.climate) is None
     flow = options(hass, s.entry)
     old_options = dict(s.entry.options)
@@ -173,11 +177,14 @@ async def test_real_registry_capture_and_stale(hass, monkeypatch):
     monkeypatch.setattr(shadow, "async_track_time_interval", track)
     entry = SimpleNamespace(options=good["data"], entry_id=s.entry.entry_id, async_on_unload=unloads.append)
     original_sample = shadow.sample
-    monkeypatch.setattr(shadow, "sample", lambda *_: (None, now))
+    monkeypatch.setattr(shadow, "sample", lambda *_: ("stale", now))
     shadow.setup(hass, entry)
     assert shadow.status(hass,s.entry) == ('waiting',0,0)
     ticks[0](datetime.now(UTC))
-    assert shadow.status(hass,s.entry) == ('unconfirmed',0,0)
+    assert shadow.status(hass,s.entry) == ('stale',0,0)
+    hass.config_entries.async_update_entry(s.entry, options=good["data"])
+    placeholders = (await flow.async_step_offset_shadow())["description_placeholders"]
+    assert placeholders["status"] == "No recent ESPAltherma reading"
     unloads[0]()
     assert stops == [True] and shadow.status(hass,s.entry) == ('disabled',0,0)
     disabled = await flow.async_step_offset_shadow({"enabled": False})
@@ -197,16 +204,25 @@ async def test_real_registry_capture_and_stale(hass, monkeypatch):
     combined_cfg = {**settings,'signature':combined.signature}
     result, _ = original_sample(hass,s.entry,combined_cfg,now+1)
     assert result is not None and result.water_at == result.outdoor_at
-    for bad in ({'Defrost Operation':'ON'}, {'Low noise control':'ON'}, {'Operation Mode':'DHW'},
-                {'Outdoor air temp.(R1T)':3}, {'LW setpoint (main)':'invalid'}):
+    for bad, why in (({'Defrost Operation':'ON'}, 'defrost'), ({'Defrost Operation':'1'}, 'defrost'),
+                     ({'Operation Mode':'DHW'}, 'not_heating'), ({'Outdoor air temp.(R1T)':3}, 'incomplete'),
+                     ({'LW setpoint (main)':'invalid'}, 'incomplete')):
         hass.states.async_set(packet,'Online',{**attrs,**bad})
-        assert original_sample(hass,s.entry,combined_cfg,now+1)[0] is None
+        assert original_sample(hass,s.entry,combined_cfg,now+1)[0] == why
+    without = {k: v for k, v in attrs.items() if k not in ('Low noise control', 'Defrost Operation')}
+    hass.states.async_set(packet,'Online',without)
+    assert original_sample(hass,s.entry,combined_cfg,now+1)[0] == 'incomplete'      # defrost itself stays required
+    # Quiet mode is optional and no condition (#1439). A firmware may send 0 and 1.
+    hass.states.async_set(packet,'Online',{**without, 'Silent Mode':'ON', 'Defrost Operation':'0'})
+    assert original_sample(hass,s.entry,combined_cfg,now+1)[0].water == 36
     hass.states.async_set(packet,'Online',{**attrs,'retained':True})
-    assert original_sample(hass,s.entry,combined_cfg,now+1)[0] is None
+    assert original_sample(hass,s.entry,combined_cfg,now+1)[0] == 'stale'
     hass.states.async_set(packet,'Online',attrs)
-    assert original_sample(hass,s.entry,combined_cfg,now+121)[0] is None
+    assert original_sample(hass,s.entry,combined_cfg,now+121)[0] == 'stale'
     hass.config_entries.async_update_entry(s.entry,data=old)
     registry.async_remove(quiet)
+    assert shadow.bind(hass,s.entry,s.offset) == binding       # an installation without this reading
+    registry.async_remove(defrost)
     assert shadow.bind(hass,s.entry,s.offset) is None
     assert (await flow.async_step_offset_shadow(values))["errors"]["base"] == "offset_shadow_inputs"
     assert shadow.status(hass,s.entry) == ('disabled',0,0)
@@ -217,3 +233,29 @@ async def test_real_registry_capture_and_stale(hass, monkeypatch):
 def test_invalid_curve_settings():
     with pytest.raises(ValueError):
         shadow.curve_from(dict.fromkeys(shadow.FIELDS, 1))
+
+
+def test_a_step_as_reported_from_the_field():
+    """One step down and back up (#1439): the setpoint follows within 40 seconds, so one report still shows the old one."""
+    curve = Curve(-10, 15, 33, 27, 25, 37)
+
+    def at(ts, offset, water):
+        return Sample(ts, ts, ts, 10.0, water, offset, curve)
+    monitor = Monitor()
+    for ts in (820, 880, 940):
+        monitor.feed(at(ts, -1, 27.1), 700)
+    for ts, water in ((1015, 27.1), (1060, 26.1), (1120, 26.1), (1180, 26.1)):
+        monitor.feed(at(ts, -2, water), 1000)
+    assert (monitor.status, monitor.correlated, monitor.unconfirmed) == ("correlated", 1, 0)
+    for ts in range(1240, 1900, 60):
+        monitor.feed(at(ts, -2, 26.1), 1000)
+    for ts, water in ((1915, 26.1), (1960, 27.1), (2020, 27.1), (2080, 27.1)):
+        monitor.feed(at(ts, -1, water), 1900)
+    assert (monitor.correlated, monitor.unconfirmed) == (2, 0)
+    # A setpoint that never moves stays unconfirmed when the window ends.
+    monitor = Monitor()
+    for ts in (820, 880, 940):
+        monitor.feed(at(ts, -1, 27.1), 700)
+    for ts in (1060, 1120, 1180, 1240, 1301):
+        monitor.feed(at(ts, -2, 27.1), 1000)
+    assert (monitor.status, monitor.correlated, monitor.unconfirmed) == ("unconfirmed", 0, 1)

@@ -14,7 +14,7 @@ from math import isfinite
 from typing import Any
 
 from .backtest_runner import readiness
-from .engine import room_night
+from .engine import room_day, room_night
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import room_target
 from .engine.price_shift import tariff_basis
@@ -137,9 +137,10 @@ def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint
         error = wanted - room
         return 0 if abs(error) <= values["deadband"] else 1 if error > 0 else -1
     if name == ROOM:
-        target = setpoint if values.get("follow_room_setpoint") else values["setpoint"]
+        minute = local_minute(hour["ts"])
+        target = room_day.at(values, minute) or (setpoint if values.get("follow_room_setpoint") else values["setpoint"])
         if target is not None:
-            target = room_night.lowered(values, target, local_minute(hour["ts"]))
+            target = room_night.lowered(values, target, minute)
         mild = not values["only_above_turnover"] or outdoor > values["turnover_fallback"]
         return -1 if target is not None and mild and room > target + values["hysteresis"] else 0
     if name == MILD:

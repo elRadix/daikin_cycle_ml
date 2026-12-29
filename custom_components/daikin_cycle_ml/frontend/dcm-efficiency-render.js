@@ -19,7 +19,7 @@
   function makeFmt(lang) {
     const nf = (d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
     const f0 = nf(0), f1 = nf(1), f2 = nf(2);
-    const hm = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" });
+    const hm = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const ok = (v) => v !== null && v !== undefined && isFinite(v);
     return {
       n0: (v) => (ok(v) ? f0.format(v) : "—"), n1: (v) => (ok(v) ? f1.format(v) : "—"), n2: (v) => (ok(v) ? f2.format(v) : "—"),
@@ -128,7 +128,7 @@
     const w = { ...m.win, selected:m.liveSample, recorded:true, holds:!m.win.historical && !m.live.hydraulicsUnavailable }, pick = P.liveUI.pick(m.lang), bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
     const runs = [{ c: C.defrost, l: t.defrost }, { c: C.dhw, l: t.dhw }, { c: C.buh, l: t.buh }];
     const lang = m.lang, off = ui.hidden || {}, line = (plot, key, c, l) => ({ c, l, key: plot + ":" + key, off: off[plot + ":" + key] });   /* #1590: tap to hide */
-    const clock = new Intl.DateTimeFormat(lang, { hour:"2-digit", minute:"2-digit",
+    const clock = new Intl.DateTimeFormat(lang, { hour:"2-digit", minute:"2-digit", hourCycle: "h23",
       ...(m.liveTimeZone ? { timeZone:m.liveTimeZone } : {}) });
     const tm = ms => clock.format(ms), liveVerdict = key => w.historical ? "" : verdict(a, key, V, t, f);
     /* #617: now / min / avg / max of every line over the chosen range */

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any
 
-from . import hybrid_cost, joint_heat_advice as joint, room_night, room_pause, solar_boost
+from . import hybrid_cost, joint_heat_advice as joint, room_day, room_night, room_pause, solar_boost
 from .native_feature_inventory import FeatureCopy
 from . import blueprint_heat_shadow as shadow
 from .delayed_house_plan import Bounds, Physics
@@ -31,7 +31,7 @@ class Frame:
     learned: room_pause.Learned = room_pause.Learned()
     minute: int | None = None        # of the local day, for a night target (#1642)
     paused: bool = False             # the unit stopped its compressor in a heating run (#1644)
-    planned: str | None = None       # EMHASS plans "heat" or "rest" for the rooms now (#1893)
+    planned: str | None = None       # EMHASS, or DCM itself (#1912), plans "heat" or "rest" for the rooms now (#1893)
     night_cold: bool = False         # same night/profile cold latch as the live signal
 
 
@@ -85,7 +85,9 @@ def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
     if not room.get("follow_room_setpoint"):
         return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold)
     value = frame.target_c
-    if value is None or not _number(value) or not 10 <= value <= 30:
+    if room_day.at(room, frame.minute) is not None:
+        value = 0.0                     # the targets of the day count instead (#1912)
+    elif value is None or not _number(value) or not 10 <= value <= 30:
         return None
     return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold)
 
@@ -96,7 +98,7 @@ def _stop_k(frame: Frame, room: dict[str, Any]) -> float:
 
 
 def _planned_heat(frame: Frame, target: float) -> bool:
-    """EMHASS wants heat now and the room can use it: below the target, so a planned rest never follows at once."""
+    """The plan wants heat now and the room can use it: below the target, so a planned rest never follows at once."""
     return frame.planned == "heat" and frame.room_c < target
 
 

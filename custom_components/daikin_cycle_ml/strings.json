@@ -52,7 +52,14 @@
     "offset_shadow_disabled": "Disabled",
     "offset_shadow_waiting": "Waiting for distinct fresh reports",
     "offset_shadow_correlated": "Last step correlated; not proof",
-    "offset_shadow_unconfirmed": "No usable reading or unconfirmed step",
+    "offset_shadow_unconfirmed": "Step not confirmed",
+    "offset_shadow_pairing": "Sources changed: check the settings and save again",
+    "offset_shadow_onecta": "No recent Onecta offset, or not weather-dependent",
+    "offset_shadow_stale": "No recent ESPAltherma reading",
+    "offset_shadow_incomplete": "Water setpoint, outdoor temperature, mode or defrost missing in ESPAltherma",
+    "offset_shadow_not_heating": "Not heating the rooms now",
+    "offset_shadow_defrost": "Defrosting now",
+    "offset_shadow_limits": "Too close to an end of the curve or a water limit, or readings too far apart",
     "emhass_plain_http": "This connection is not encrypted. Use it only in your own network."
   },
   "config": {
@@ -1398,6 +1405,7 @@
           "nco": "Restrict native control",
           "follow_room": "Follow the plan for room heating",
           "fewer_starts": "Fewer starts",
+          "use_inputs": "Use prices and solar from EMHASS",
           "closed_loop": "Follow EMHASS with NCO feedback",
           "proactive": "Preheat inside the comfort band",
           "execute_dhw": "Follow EMHASS hot water slots",
@@ -1419,6 +1427,7 @@
           "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims.",
           "follow_room": "Room start/stop may stop earlier in a planned rest and start again earlier in planned heating. Room limits, frost limit and the shortest run and rest go first. Needs Onecta or P1/P2.",
           "fewer_starts": "Gives EMHASS a small cost for each start, so it plans longer runs. A limit you set in EMHASS stays. Not for Thermal battery.",
+          "use_inputs": "Only where DCM has no price or solar source of its own. DCM then plans with the values of the last EMHASS plan.",
           "closed_loop": "Also enable Restrict native control. Request a 1 K trim only when measured power and room comfort agree. Ask requires approval. Act can restore automatically.",
           "proactive": "Requires NCO feedback. Allow a 1 K trim below room target when the forecast leaves room to warm up.",
           "execute_dhw": "Requires Enrich, Include hot water and Restrict native control. Use Extra with ESPAltherma v2, P1/P2 or Onecta. P1/P2 and Onecta require a verified boost limit.",
@@ -1601,7 +1610,7 @@
       "controllers_in_use": "Native control is active or returning a value. Stop it in Planner & Control first.",
       "controllers_imported": "These functions come from an imported automation and keep their own adapter.",
       "controllers_failed": "Not saved. Wait until DCM has started and check the functions in Planner & Control, then try again.",
-      "offset_shadow_inputs": "Check the same-pump confirmation, actual curve/limits and required ESPAltherma v2 sources (main setpoint, outdoor, heating mode, defrost and quiet mode)."
+      "offset_shadow_inputs": "Check the same-pump confirmation, actual curve/limits and required ESPAltherma v2 sources (main setpoint, outdoor, heating mode and defrost)."
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
