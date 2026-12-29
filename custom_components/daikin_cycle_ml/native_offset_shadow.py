@@ -31,8 +31,9 @@ _LOCAL = {
     "outdoor": ("sensor", {"espaltherma_outdoor_air_tempr1t", "espaltherma_r1toutdoor_air_temp"}),
     "mode": ("sensor", {"espaltherma_operation_mode"}),
     "defrost": ("binary_sensor", {"espaltherma_defrost_operation"}),
-    "quiet": ("binary_sensor", {"espaltherma_low_noise_control"}),
 }
+# Quiet mode is no condition: it limits the compressor, not the water setpoint. Its two ESPAltherma
+# readings are optional, and the step itself has to match anyway (#1439).
 
 
 def curve_from(settings: dict[str, Any]) -> Curve:
@@ -108,45 +109,53 @@ def _fresh(hass: HomeAssistant, entity: str, now: float, *, local: bool = True) 
     return state
 
 
-def sample(hass: HomeAssistant, entry: ConfigEntry, settings: dict[str, Any], now: float) -> tuple[Sample | None, float]:
+def sample(hass: HomeAssistant, entry: ConfigEntry, settings: dict[str, Any], now: float) -> tuple[Sample | str, float]:
     """No synthetic peer freshness, cached observations or estimated weather.
 
     Onecta's number is only an observed intent/echo; it is never readback.
     The configured curve is explicitly not read back from the heat pump.
+    Without a sample the first value says why: a status of the setup page.
     """
+    blocked = "pairing"
     try:
         route = bind(hass, entry, str(settings["target"]))
         if route is None or route.signature != settings["signature"]:
-            return None, now
+            return blocked, now
+        blocked = "onecta"
         number = _fresh(hass, route.target, now, local=False)
         wd = _fresh(hass, route.wd, now, local=False)
         if (_setpoint_of(wd.state) != "weather_dependent"
                 or number.attributes.get("unit_of_measurement") not in ("°C", "K")):
-            return None, now
+            return blocked, now
+        offset = float(number.state)
+        blocked = "stale"
         states = {key: _fresh(hass, entity, now) for key, entity in route.local.items()}
+        blocked = "incomplete"
         if "packet" in states:
             packet = states["packet"]
             attrs = packet.attributes
             out_keys = [key for key in ("R1T-Outdoor air temp.", "Outdoor air temp.(R1T)") if key in attrs]
             # Canonical ESPAltherma attributes are Celsius values in the same
             # fresh packet. Missing/conflicting aliases or mode bits fail closed.
-            if (len(out_keys) != 1 or str(attrs.get("Operation Mode")).lower() != "heating"
-                    or str(attrs.get("Defrost Operation")).lower() != "off"
-                    or str(attrs.get("Low noise control")).lower() != "off"):
-                return None, now
+            if len(out_keys) != 1:
+                return blocked, now
+            mode, defrost = str(attrs["Operation Mode"]), str(attrs["Defrost Operation"])
             outdoor, water = float(attrs[out_keys[0]]), float(attrs["LW setpoint (main)"])
             outdoor_at = water_at = packet.last_reported.timestamp()
         else:
-            if (states["mode"].state.lower() != "heating" or states["defrost"].state != "off"
-                    or states["quiet"].state != "off"
-                    or any(states[key].attributes.get("unit_of_measurement") != "°C" for key in ("outdoor", "water"))):
-                return None, now
+            if any(states[key].attributes.get("unit_of_measurement") != "°C" for key in ("outdoor", "water")):
+                return blocked, now
+            mode, defrost = states["mode"].state, states["defrost"].state
             outdoor, water = float(states["outdoor"].state), float(states["water"].state)
             outdoor_at = states["outdoor"].last_reported.timestamp()
             water_at = states["water"].last_reported.timestamp()
-        return Sample(now, outdoor_at, water_at, outdoor, water, float(number.state), curve_from(settings)), number.last_changed.timestamp()
+        if mode.lower() != "heating":
+            return "not_heating", now
+        if defrost.lower() not in ("off", "0"):         # ESPAltherma can also send numbers
+            return "defrost", now
+        return Sample(now, outdoor_at, water_at, outdoor, water, offset, curve_from(settings)), number.last_changed.timestamp()
     except (ValueError, KeyError, TypeError, OverflowError):
-        return None, now
+        return blocked, now
 
 
 def status(hass: HomeAssistant, entry: ConfigEntry) -> tuple[str, int, int]:

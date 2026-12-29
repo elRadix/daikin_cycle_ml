@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Désactivé",
     "offset_shadow_waiting": "Attente de mesures fraîches distinctes",
     "offset_shadow_correlated": "Dernière étape corrélée ; pas de preuve",
-    "offset_shadow_unconfirmed": "Mesure inutilisable ou étape non confirmée"
+    "offset_shadow_unconfirmed": "Étape non confirmée",
+    "offset_shadow_pairing": "Sources modifiées : vérifier les réglages et enregistrer à nouveau",
+    "offset_shadow_onecta": "Pas de décalage Onecta récent, ou pas en mode climatique",
+    "offset_shadow_stale": "Pas de mesure ESPAltherma récente",
+    "offset_shadow_incomplete": "Consigne d'eau, température extérieure, mode ou dégivrage absent dans ESPAltherma",
+    "offset_shadow_not_heating": "Ne chauffe pas les pièces actuellement",
+    "offset_shadow_defrost": "Dégivrage en cours",
+    "offset_shadow_limits": "Trop près d'une extrémité de la courbe ou d'une limite d'eau, ou mesures trop espacées"
   },
     "config": {
         "step": {
@@ -1231,7 +1238,7 @@
             "controllers_in_use": "Le pilotage natif est actif ou rétablit une valeur. Arrêtez-le d’abord dans Planification et pilotage.",
             "controllers_imported": "Ces fonctions viennent d’une automatisation importée et gardent leur propre adaptateur.",
             "controllers_failed": "Non enregistré. Attendez le démarrage de DCM, vérifiez les fonctions dans Planification et pilotage, puis réessayez.",
-            "offset_shadow_inputs": "Vérifier la pompe, la courbe et les limites réelles, et les sources ESPAltherma v2 requises (consigne principale, extérieur, chauffage, dégivrage et silence)."
+            "offset_shadow_inputs": "Vérifier la pompe, la courbe et les limites réelles, et les sources ESPAltherma v2 requises (consigne principale, extérieur, chauffage et dégivrage)."
         },
         "abort": {
             "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",

@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Wyłączone",
     "offset_shadow_waiting": "Oczekiwanie na oddzielne świeże odczyty",
     "offset_shadow_correlated": "Ostatni krok skorelowany; nie dowód",
-    "offset_shadow_unconfirmed": "Brak użytecznego odczytu lub krok niepotwierdzony"
+    "offset_shadow_unconfirmed": "Krok niepotwierdzony",
+    "offset_shadow_pairing": "Źródła się zmieniły: sprawdź ustawienia i zapisz ponownie",
+    "offset_shadow_onecta": "Brak aktualnego przesunięcia Onecta lub brak trybu pogodowego",
+    "offset_shadow_stale": "Brak aktualnego odczytu ESPAltherma",
+    "offset_shadow_incomplete": "Brak nastawy wody, temperatury zewnętrznej, trybu lub odszraniania w ESPAltherma",
+    "offset_shadow_not_heating": "Teraz nie ogrzewa pomieszczeń",
+    "offset_shadow_defrost": "Trwa odszranianie",
+    "offset_shadow_limits": "Zbyt blisko końca krzywej lub limitu wody albo odczyty zbyt odległe w czasie"
   },
   "config": {
     "step": {
@@ -1231,7 +1238,7 @@
       "controllers_in_use": "Sterowanie wbudowane działa lub przywraca wartość. Najpierw zatrzymaj je w karcie Planner i sterowanie.",
       "controllers_imported": "Te funkcje pochodzą z zaimportowanej automatyzacji i zachowują własne połączenie.",
       "controllers_failed": "Nie zapisano. Poczekaj na uruchomienie DCM, sprawdź funkcje w karcie Planner i sterowanie, a potem spróbuj ponownie.",
-      "offset_shadow_inputs": "Sprawdź pompę, rzeczywistą krzywą/limity i źródła ESPAltherma v2 (nastawa główna, zewnętrzna, ogrzewanie, odszranianie i cichy tryb)."
+      "offset_shadow_inputs": "Sprawdź pompę, rzeczywistą krzywą/limity i źródła ESPAltherma v2 (nastawa główna, zewnętrzna, ogrzewanie i odszranianie)."
     },
     "abort": {
       "native_pairing_expired": "Czas na sprawdzenie minął lub encje się zmieniły. Zacznij sprawdzanie od nowa.",

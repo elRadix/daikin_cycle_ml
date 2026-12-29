@@ -52,7 +52,14 @@
     "offset_shadow_disabled": "Disabled",
     "offset_shadow_waiting": "Waiting for distinct fresh reports",
     "offset_shadow_correlated": "Last step correlated; not proof",
-    "offset_shadow_unconfirmed": "No usable reading or unconfirmed step",
+    "offset_shadow_unconfirmed": "Step not confirmed",
+    "offset_shadow_pairing": "Sources changed: check the settings and save again",
+    "offset_shadow_onecta": "No recent Onecta offset, or not weather-dependent",
+    "offset_shadow_stale": "No recent ESPAltherma reading",
+    "offset_shadow_incomplete": "Water setpoint, outdoor temperature, mode or defrost missing in ESPAltherma",
+    "offset_shadow_not_heating": "Not heating the rooms now",
+    "offset_shadow_defrost": "Defrosting now",
+    "offset_shadow_limits": "Too close to an end of the curve or a water limit, or readings too far apart",
     "emhass_plain_http": "This connection is not encrypted. Use it only in your own network."
   },
   "config": {
@@ -1603,7 +1610,7 @@
       "controllers_in_use": "Native control is active or returning a value. Stop it in Planner & Control first.",
       "controllers_imported": "These functions come from an imported automation and keep their own adapter.",
       "controllers_failed": "Not saved. Wait until DCM has started and check the functions in Planner & Control, then try again.",
-      "offset_shadow_inputs": "Check the same-pump confirmation, actual curve/limits and required ESPAltherma v2 sources (main setpoint, outdoor, heating mode, defrost and quiet mode)."
+      "offset_shadow_inputs": "Check the same-pump confirmation, actual curve/limits and required ESPAltherma v2 sources (main setpoint, outdoor, heating mode and defrost)."
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",

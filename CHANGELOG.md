@@ -39,6 +39,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Onecta offset observation: no step counted when ESPAltherma did not send *Low noise control*. Quiet mode is no longer a
+  condition, a report that still shows the old setpoint no longer spoils the step, defrost may be sent as 0 or 1, and the page
+  says what blocks a reading (#1439).
 - Native control: wait for an independent report after a command or return before marking it confirmed. Recovery retains an
   outstanding obligation when the actuator has been replaced, the state is retained or a journal write fails. The nine safety
   gates remain in place; a qualified original route can still restore normally (#1911).

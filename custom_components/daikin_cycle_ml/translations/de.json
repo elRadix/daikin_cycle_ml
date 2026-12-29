@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Deaktiviert",
     "offset_shadow_waiting": "Warte auf getrennte frische Meldungen",
     "offset_shadow_correlated": "Letzter Schritt korreliert; kein Nachweis",
-    "offset_shadow_unconfirmed": "Keine nutzbare Meldung oder unbestätigter Schritt"
+    "offset_shadow_unconfirmed": "Schritt nicht bestätigt",
+    "offset_shadow_pairing": "Quellen geändert: Einstellungen prüfen und erneut speichern",
+    "offset_shadow_onecta": "Keine aktuelle Onecta-Abweichung oder nicht witterungsgeführt",
+    "offset_shadow_stale": "Keine aktuelle ESPAltherma-Meldung",
+    "offset_shadow_incomplete": "Wassersollwert, Außentemperatur, Modus oder Abtauung fehlt in ESPAltherma",
+    "offset_shadow_not_heating": "Heizt die Räume gerade nicht",
+    "offset_shadow_defrost": "Taut gerade ab",
+    "offset_shadow_limits": "Zu nah an einem Ende der Heizkurve oder einer Wassergrenze, oder Meldungen zu weit auseinander"
   },
   "config": {
     "step": {
@@ -1231,7 +1238,7 @@
       "controllers_in_use": "Die native Steuerung ist aktiv oder setzt einen Wert zurück. Beende sie zuerst unter Planung und Steuerung.",
       "controllers_imported": "Diese Funktionen stammen aus einer importierten Automation und behalten ihren eigenen Adapter.",
       "controllers_failed": "Nicht gespeichert. Warte, bis DCM gestartet ist, prüfe die Funktionen unter Planung und Steuerung und versuche es erneut.",
-      "offset_shadow_inputs": "Wärmepumpe, tatsächliche Kurve/Grenzen und benötigte ESPAltherma-v2-Sensoren prüfen (Hauptsollwert, Außenluft, Heizmodus, Abtauung und Leisemodus)."
+      "offset_shadow_inputs": "Wärmepumpe, tatsächliche Kurve/Grenzen und benötigte ESPAltherma-v2-Sensoren prüfen (Hauptsollwert, Außenluft, Heizmodus und Abtauung)."
     },
     "abort": {
       "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",

@@ -44,7 +44,7 @@ the card has no confirmed route to show.
    water-setpoint limits from the unit (not DCM's learned curve). Explicitly
    confirm that the selected Onecta number controls the physical pump and main
    zone whose local ESPAltherma telemetry DCM reads. The exact main water
-   setpoint, outdoor sensor, actual operating mode, defrost and quiet mode must
+   setpoint, outdoor sensor, actual operating mode and defrost must
    all be available on the configured MQTT device, either as individual v2
    entities or as canonical attributes in the configured combined sensor. With
    automatic source selection, an inactive or different-device combined packet
@@ -56,10 +56,12 @@ the card has no confirmed route to show.
    after each change. Each side requires three distinct, synchronized local
    reports within five minutes (each local reading no older than 120 seconds
    at collection; maximum 30-second separation). A changed source, invalid
-   curve, limit/end-point, stale reading, defrost, quiet or non-heating mode,
+   curve, limit/end-point, stale reading, defrost or non-heating mode,
    another visible transition or unexpected residual leaves the step unconfirmed.
+   Quiet mode is no condition, and its reading is optional. Reports that still show
+   the old setpoint just after the step are skipped.
    Forward and return observations are scored separately. The setup page shows
-   correlation and unconfirmed counts since reload; nothing is persisted in the
+   correlation and unconfirmed counts since reload, and what blocks a reading at this moment; nothing is persisted in the
    ML database. No new entities are created. Disable the study if physical
    curve settings change and enter their actual new values before restarting.
 

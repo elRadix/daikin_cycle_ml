@@ -117,9 +117,12 @@ class Monitor:
         self.changed = self.offset = None
         self.status = "unconfirmed"
 
-    def feed(self, sample: Sample | None, changed_at: float) -> None:
-        if sample is None or sample.residual() is None:
+    def feed(self, sample: Sample | str, changed_at: float) -> None:
+        """A text instead of a sample is the reason why this moment does not count."""
+        reading = None if isinstance(sample, str) else sample.residual()
+        if isinstance(sample, str) or reading is None:
             self.reset()
+            self.status = sample if isinstance(sample, str) else "limits"
             return
         if self.offset is None:
             self.status = "waiting"
@@ -137,6 +140,8 @@ class Monitor:
                 return
             if min(sample.outdoor_at, sample.water_at) <= change:
                 return  # still waiting for the first genuinely subsequent report
+            if not self.after and self.before and abs(reading - self.before[-1].offset) <= TOLERANCE + 1e-9:
+                return  # the unit still shows the old setpoint; the window above bounds this wait
             if self.after and (sample.outdoor_at <= self.after[-1].outdoor_at or sample.water_at <= self.after[-1].water_at):
                 return
             self.after = (*self.after, sample)

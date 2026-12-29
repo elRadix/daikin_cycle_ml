@@ -52,7 +52,14 @@
     "offset_shadow_disabled": "Uitgeschakeld",
     "offset_shadow_waiting": "Wachten op afzonderlijke verse metingen",
     "offset_shadow_correlated": "Laatste stap correleert; geen bewijs",
-    "offset_shadow_unconfirmed": "Geen bruikbare meting of onbevestigde stap",
+    "offset_shadow_unconfirmed": "Stap niet bevestigd",
+    "offset_shadow_pairing": "Bronnen gewijzigd: controleer de instellingen en sla opnieuw op",
+    "offset_shadow_onecta": "Geen recente Onecta-offset, of niet weersafhankelijk",
+    "offset_shadow_stale": "Geen recente ESPAltherma-meting",
+    "offset_shadow_incomplete": "Watersetpoint, buitentemperatuur, modus of ontdooien ontbreekt in ESPAltherma",
+    "offset_shadow_not_heating": "Verwarmt de kamers nu niet",
+    "offset_shadow_defrost": "Ontdooit nu",
+    "offset_shadow_limits": "Te dicht bij een uiteinde van de stooklijn of een watergrens, of metingen te ver uit elkaar",
     "emhass_plain_http": "Deze verbinding is niet versleuteld. Gebruik ze alleen in je eigen netwerk."
   },
   "config": {
@@ -1231,7 +1238,7 @@
       "controllers_in_use": "De native regeling is actief of zet een waarde terug. Stop ze eerst in Planning en regeling.",
       "controllers_imported": "Deze functies komen uit een geïmporteerde automatisering en houden hun eigen adapter.",
       "controllers_failed": "Niet bewaard. Wacht tot DCM gestart is, controleer de functies in Planning en regeling en probeer opnieuw.",
-      "offset_shadow_inputs": "Controleer dezelfde warmtepomp, werkelijke stooklijn/grenzen en de vereiste ESPAltherma v2-bronnen (hoofdaanvoersetpoint, buitentemperatuur, verwarmingsmodus, ontdooien en stille modus)."
+      "offset_shadow_inputs": "Controleer dezelfde warmtepomp, werkelijke stooklijn/grenzen en de vereiste ESPAltherma v2-bronnen (hoofdaanvoersetpoint, buitentemperatuur, verwarmingsmodus en ontdooien)."
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",

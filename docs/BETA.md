@@ -151,6 +151,7 @@ Missing or stale published slots remain unknown.
 | [DD. EMHASS with fewer steps](#dd-emhass-with-fewer-steps) | Configure → EMHASS | Only when you allow it |
 | [EE. Extra hot water now](#ee-extra-hot-water-now) | Planner → Hot water | Yes, when you press the button |
 | [FF. The night target in cold weather](#ff-the-night-target-in-cold-weather) | Planner → Control → Room | Only when you allow it |
+| [GG. Onecta offset observation](#gg-onecta-offset-observation) | Configure → Onecta offset observation | No |
 
 ### CC. Several targets and a day plan
 
@@ -204,6 +205,20 @@ own schedule back afterwards.
 The day target counts, and the Planner says so.
 
 **Tell us:** the outdoor temperature and the target you saw in a cold night.
+
+### GG. Onecta offset observation
+
+**What is new:** the observation works without the ESPAltherma reading *Low noise control*, and also in quiet mode. The page
+now says what blocks a reading, for example "Defrosting now". It still only looks: it does not enable Comfort trim.
+
+**How to test:**
+
+1. Open **Configure → Onecta offset observation**. Does it say that the sources changed? Then check the settings and save again.
+2. Wait at least five minutes while the heat pump heats the rooms.
+3. Change the Onecta offset by 1 K **in Home Assistant**, not in the Onecta app: Home Assistant sees a change in the app too late.
+4. Wait five minutes and open the page again. Set your old offset back in the same way.
+
+**Tell us:** both counters, the status, and whether quiet mode was on.
 
 ## Check in beta.18
 

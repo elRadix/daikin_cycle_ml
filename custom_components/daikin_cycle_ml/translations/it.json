@@ -53,7 +53,14 @@
     "offset_shadow_disabled": "Disattivato",
     "offset_shadow_waiting": "In attesa di misure fresche distinte",
     "offset_shadow_correlated": "Ultimo passo correlato; non prova",
-    "offset_shadow_unconfirmed": "Misura non valida o passo non confermato"
+    "offset_shadow_unconfirmed": "Passo non confermato",
+    "offset_shadow_pairing": "Fonti cambiate: controllare le impostazioni e salvare di nuovo",
+    "offset_shadow_onecta": "Nessun offset Onecta recente, o non climatico",
+    "offset_shadow_stale": "Nessuna misura ESPAltherma recente",
+    "offset_shadow_incomplete": "Setpoint acqua, temperatura esterna, modalità o sbrinamento mancante in ESPAltherma",
+    "offset_shadow_not_heating": "Ora non riscalda gli ambienti",
+    "offset_shadow_defrost": "Sbrinamento in corso",
+    "offset_shadow_limits": "Troppo vicino a un estremo della curva o a un limite dell'acqua, o misure troppo distanti"
   },
   "config": {
     "step": {
@@ -1231,7 +1238,7 @@
       "controllers_in_use": "Il controllo nativo è attivo o sta ripristinando un valore. Fermalo prima in Pianificazione e controllo.",
       "controllers_imported": "Queste funzioni provengono da un’automazione importata e mantengono il proprio adattatore.",
       "controllers_failed": "Non salvato. Attendi l’avvio di DCM, controlla le funzioni in Pianificazione e controllo e riprova.",
-      "offset_shadow_inputs": "Verificare pompa, curva e limiti effettivi e fonti ESPAltherma v2 richieste (setpoint principale, esterno, riscaldamento, sbrinamento e silenzioso)."
+      "offset_shadow_inputs": "Verificare pompa, curva e limiti effettivi e fonti ESPAltherma v2 richieste (setpoint principale, esterno, riscaldamento e sbrinamento)."
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",
