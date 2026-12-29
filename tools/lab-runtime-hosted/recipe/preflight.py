@@ -81,7 +81,7 @@ def smoke(role: str) -> dict:
         with tempfile.TemporaryDirectory(prefix='dcm-fixture-') as tmp:
             root=Path(tmp); test=root/'test_ha_runtime.py'
             test.write_text('def test_runtime_hass(hass, tmp_path):\n    hass.config.config_dir = str(tmp_path)\n    assert hass is not None\n')
-            proc=subprocess.run([sys.executable,'-m','pytest','-q','-p','no:cacheprovider','--basetemp',str(root/'test-tmp'),str(test)],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90,check=False)
+            proc=subprocess.run([sys.executable,'-m','pytest','-q','-o','asyncio_mode=auto','-p','no:cacheprovider','--basetemp',str(root/'test-tmp'),str(test)],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90,check=False)
             if proc.returncode != 0:
                 print(proc.stdout[-12000:], file=sys.stderr)
                 raise RuntimeError(f'HA fixture pytest smoke failed with exit {proc.returncode}')
