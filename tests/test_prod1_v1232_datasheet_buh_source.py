@@ -201,7 +201,7 @@ class _DB:
     async def async_defrost_duration_since(self, ts):
         return 0.0
 
-    async def async_runtime_events_by_day(self):
+    async def async_runtime_events_by_day(self, *, preserve_unknown_defrost=False):
         if self._boom:
             raise RuntimeError("x")
         return self._events

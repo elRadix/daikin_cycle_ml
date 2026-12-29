@@ -85,6 +85,11 @@ def _open(schedules: Mapping[str, Any], mode: str, sched_id: str, read: bool = F
     return out, out[sched_id]["actions"], None
 
 
+def edit_reason(schedules: Mapping[str, Any], mode: str | None, sched_id: str | None) -> str | None:
+    """Why the selected schedule cannot be edited on the current read."""
+    return _open(schedules, str(mode), str(sched_id))[2]
+
+
 def day_of(schedules: Mapping[str, Any], mode: str, sched_id: str, weekday: str) -> dict[str, Any]:
     """The actions of one weekday as Daikin wrote them."""
     return dict(_open(schedules, mode, sched_id, read=True)[1].get(weekday) or {})
@@ -241,11 +246,11 @@ def once(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: str
 
 
 def put_back(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: str,
-             before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The day as it was before ``once``, with what the user changed since; None when it is already so."""
-    out, days, _ = _open(schedules, mode, sched_id)
+             before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[dict[str, Any] | None, bool]:
+    """(Write payload, confirmed restored). Only a readable matching day proves recovery."""
+    out, days, _ = _open(schedules, mode, sched_id, read=True)
     if out is None or not isinstance(days.get(weekday), Mapping):
-        return None
+        return None, False
     was, made, now = ({time_s(k): (k, a) for k, a in acts.items()} for acts in (before, after, days[weekday]))
 
     def same(one: Any, two: Any) -> bool:
@@ -256,6 +261,8 @@ def put_back(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday:
         if at not in made and at not in new or same(new.get(at), made.get(at)):
             new[at] = row
     if new.keys() == now.keys() and all(same(new[at], now[at]) for at in new):
-        return None
+        return None, True
+    if _open(schedules, mode, sched_id)[0] is None:
+        return None, False
     days[weekday] = {key: copy.deepcopy(action) for _, (key, action) in sorted(new.items(), key=lambda kv: kv[0] or 0)}
-    return {mode: out}
+    return {mode: out}, False

@@ -150,24 +150,33 @@ def _mark(entity: str | None, schedules: Mapping[str, Any], mode: str | None, sc
     return digest(json.dumps([entity, mode, sched_id, days], sort_keys=True))
 
 
-async def fresh(week: HotWaterWeek, msg: dict[str, Any]) -> str | None:
-    """Why the schedule the user saw cannot be changed now; None right after Daikin showed that very one."""
-    hass = week.usage.hass
+def claimed(week: HotWaterWeek, entity: str) -> bool:
+    """Smart hot water can claim the schedule while an asynchronous read is in flight."""
+    cloud = week.usage.hass.data.get(cloud_schedule.KEY, {}).get(entity)
+    return bool(cloud is not None and 0 <= time.time() - cloud.claimed < CLAIM_S and cloud.wanted)
+
+
+def current_request(week: HotWaterWeek, msg: dict[str, Any]) -> str | None:
+    """Revalidate the selected tank, schedule and ownership against the user request."""
     entity, schedules, mode, sched_id, why = week._place()
     if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
         return why or "changed"
-    cloud = hass.data.get(cloud_schedule.KEY, {}).get(entity)
-    if cloud is not None and 0 <= time.time() - cloud.claimed < CLAIM_S and cloud.wanted:
-        return "smart"
+    return "smart" if claimed(week, entity) else dhw_week_edit.edit_reason(schedules, mode, sched_id)
+
+
+async def fresh(week: HotWaterWeek, msg: dict[str, Any]) -> str | None:
+    """Why the schedule the user saw cannot be changed now; None right after Daikin showed that very one."""
+    hass = week.usage.hass
+    if why := current_request(week, msg):
+        return why
+    entity = msg["entity"]
     free = cloud_schedule.left(hass, entity, time.time())
     if free is not None and free < CALLS:
         return "quota"
     if not await week.check():
         return "offline"
-    entity, schedules, mode, sched_id, why = week._place()      # the user may have used the Onecta app
-    if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
-        return why or "changed"
-    return None
+    return current_request(week, msg)  # app or Smart may have changed while awaiting Daikin
+
 
 
 async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:

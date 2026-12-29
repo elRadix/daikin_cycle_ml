@@ -21,7 +21,7 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from .access import admin_if_user
 from .const import DOMAIN
-from .engine import control_savings as cs
+from .control_ledger import _currency_aggregate
 from .engine import period_reports as pr
 from .engine import solar_share
 from .price_cost_tracker import STATE_KEY as COST_KEY
@@ -148,13 +148,25 @@ async def _add_functions(conn: Any, report: dict[str, Any], coord: Any, currency
     first, last = report["first_day"], report["last_day"]
     await control_savings_store.migrate_v37(conn)      # a database without the table has no rows
     rows = await control_savings_store.fetch(conn, first, last)
-    parts = [cs.aggregate([r for r in rows if r["controller"] == name]) for name in sorted({r["controller"] for r in rows})]
+    parts = [_currency_aggregate([r for r in rows if r["controller"] == name], currency)
+             for name in sorted({r["controller"] for r in rows})]
     known = [p["kwh_delta"] for p in parts if p["kwh_delta"] is not None]
     if not known:
         return
     days = (await coord.db.async_get_model_state(COST_KEY) or {}).get("days") or {}
     paid = _published_period([v for d, v in days.items() if first <= d <= last], currency)
-    saving["functions"] = {"kwh": round(sum(known), 2), "price_paid": paid["price_paid"], "currency": currency}
+    price = paid["price_paid"]
+    functions = {"kwh": round(sum(known), 2), "price_paid": price, "currency": currency}
+    # Match the Planner: complete, same-currency amounts win per controller.
+    # Otherwise estimate the whole controller's kWh at the period price,
+    # never mistake a partly priced ledger for its full cost.
+    complete = [p for p in parts if p["kwh_delta"] is not None
+                and p["cost_delta"] is not None and p["cost_days"] == p["days_judged"]]
+    if complete:
+        costs = [p["cost_delta"] if p in complete else p["kwh_delta"] * price if price is not None else None
+                 for p in parts if p["kwh_delta"] is not None]
+        functions["cost_delta"] = sum(costs) if all(v is not None for v in costs) else None
+    saving["functions"] = functions
 
 
 async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:

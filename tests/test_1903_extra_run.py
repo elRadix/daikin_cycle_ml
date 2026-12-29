@@ -11,7 +11,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.daikin_cycle_ml import dhw_once as do
 from custom_components.daikin_cycle_ml import dhw_week as dw
@@ -41,7 +40,7 @@ def _once(src: Any, at: float, level: str | None = "eco") -> tuple[Any, int, str
 
 
 def _back(src: Any, before: Any, after: Any) -> Any:
-    got = edit.put_back(src, mode="heating", sched_id=ID, weekday="tuesday", before=before, after=after)
+    got, _ = edit.put_back(src, mode="heating", sched_id=ID, weekday="tuesday", before=before, after=after)
     return got["heating"][ID]["actions"]["tuesday"] if got else None
 
 

@@ -178,7 +178,8 @@ class DefrostEvidence:
         if row is None:
             return
         closed = {k: v for k, v in row.items() if not k.startswith("_")}
-        if self.events and self.events[-1]["start"] == row["start"]:
+        if (self.events and self.events[-1]["source"] == row["source"]
+                and self.events[-1]["start"] == row["start"]):
             self.events = [*self.events[:-1], closed]
         else:
             self.events = [*self.events, closed][-MAX_EVENTS:]

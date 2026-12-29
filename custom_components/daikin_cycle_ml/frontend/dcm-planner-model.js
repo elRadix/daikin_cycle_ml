@@ -63,11 +63,11 @@
     for (const role of Object.keys(SUFFIX)) {
       let found = Object.keys(ents).find((id) => {
         const e = ents[id];
-        return e && e.platform === DOMAIN && e.translation_key === role && id.indexOf("sensor.") === 0 && states[id]
+        return e && !e.disabled_by && e.platform === DOMAIN && e.translation_key === role && id.indexOf("sensor.") === 0 && states[id]
           && (!dev || e.device_id === dev);
       }) || null;
       if (!found && !dev) {
-        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0 && !ents[i]?.disabled_by);
         for (const sfx of SUFFIX[role]) {
           found = (prefix ? ids.find((i) => i === "sensor." + prefix + "_" + sfx)
             : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx))) || null;
@@ -382,8 +382,14 @@
       ["week", "month", "season", "total"].forEach((k) => {
         const b = c[k] || {}, was = row[k] || { cost: null, kwh: null }, kwh = num(b.kwh_delta);
         const priced = currencyMatches(b, hass) && !(num(b.cost_days) < num(b.days_judged)) ? num(b.cost_delta) : null;
-        const price = num((prices[k] || prices.year || prices.month)?.price_paid);
-        row[k] = { cost: plus(was.cost, priced ?? (kwh === null || price === null ? null : kwh * price)), kwh: plus(was.kwh, kwh) };
+        // The year view uses since-freeze totals only when the freeze
+        // belongs to this year. Never substitute another period's tariff.
+        const price = num((prices[k] || (k === "total" ? prices.year : null))?.price_paid);
+        if (kwh === null) { row[k] = was; return; }
+        const cost = priced ?? (price === null ? null : kwh * price);
+        // Missing cost on any judged segment makes the grouped amount
+        // unknown, not a silently incomplete amount for the whole function.
+        row[k] = { cost: was.kwh === null ? cost : was.cost === null || cost === null ? null : was.cost + cost, kwh: plus(was.kwh, kwh) };
       });
     });
     return Object.values(rows);

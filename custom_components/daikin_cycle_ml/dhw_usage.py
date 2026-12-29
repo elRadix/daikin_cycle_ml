@@ -49,7 +49,13 @@ from .dhw_forecast_evidence import ForecastEvidence
 from .dhw_history_prefill import HistoryPrefill
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
-from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
+from .dhw_probe_display import (
+    SECOND_ATTRIBUTE,
+    companion,
+    companion_display,
+    documented_layout,
+    reported_v2_model,
+)
 from .dhw_room_tracker import DhwRoom
 from .dhw_sources import RunSources
 from .dhw_standing_loss import StandingLoss
@@ -613,7 +619,7 @@ class DhwUsage:
                    and live_ts is not None and 0 <= now - live_ts <= comfort.FRESH_S
                    and advice["status"] != "unavailable")
         advice["heating"] = running_dhw if trusted else None
-        if tank_entity is not None and (reading := companion(self.hass, tank_entity)) is not None:
+        if tank_entity is not None and (reading := companion_display(self.hass, tank_entity)) is not None:
             advice["second_probe_display"] = reading
             if documented_layout(self.hass, tank_entity):
                 advice["tank_layout_r8t_upper"] = True

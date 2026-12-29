@@ -662,13 +662,13 @@
       let found = null;
       for (const id of Object.keys(ents)) {
         const e = ents[id];
-        if (!e || e.platform !== DOMAIN || e.translation_key !== role) continue;
+        if (!e || e.disabled_by || e.platform !== DOMAIN || e.translation_key !== role) continue;
         if (id.indexOf("sensor.") !== 0 || !states[id]) continue;
         if (dev && e.device_id !== dev) continue;
         found = id; break;
       }
       if (!found && !dev) {
-        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0 && !ents[i]?.disabled_by);
         for (const sfx of SUFFIX[role]) {
           found = (prefix && ids.find((i) => i === "sensor." + prefix + "_" + sfx))
             || (prefix ? null : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx)) || ids.find((i) => i.endsWith("_" + sfx))) || null;

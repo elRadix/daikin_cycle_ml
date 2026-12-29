@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import statistics
 from collections.abc import Mapping, Sequence
+from math import isfinite
 from typing import Any
 
 from .native_trim_preferences import InputSpec
@@ -44,13 +45,16 @@ def cold(room: Mapping[str, Any], outdoor: float | None, *, was: bool = False) -
     """Below the turnover limit heating runs on, so a lower target saves nothing (#1906).
 
     The same 0.5 K as where DCM ends a stop. ``was``: back to the night only above the limit itself."""
-    return bool(room.get("only_above_turnover") and outdoor is not None
-                and outdoor <= room["turnover_fallback"] - (0 if was else .5))
+    if not room.get("only_above_turnover"):
+        return False
+    if outdoor is None or type(outdoor) not in (int, float) or not isfinite(outdoor):
+        return was  # lack of evidence cannot release a proven cold latch
+    return bool(outdoor <= room["turnover_fallback"] - (0 if was else .5))
 
 
-def lowered(room: Mapping[str, Any], target: float, minute: int | None, outdoor: float | None = None) -> float:
+def lowered(room: Mapping[str, Any], target: float, minute: int | None, outdoor: float | None = None, *, was: bool = False) -> float:
     """The target of this minute. The night never raises it."""
-    return target if since(room, minute) is None or cold(room, outdoor) else min(target, float(room[SETPOINT.name]))
+    return target if since(room, minute) is None or cold(room, outdoor, was=was) else min(target, float(room[SETPOINT.name]))
 
 
 def valid(values: Mapping[str, Any]) -> bool:

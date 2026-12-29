@@ -13,7 +13,7 @@
   const COL = { bar: "#7FB8DA", hi: "#0097E0", cop: "#43A047", out: "#0097E0", lwt: "#FB8C00", ret: "#C2185B",
     band: "rgba(0,151,224,0.14)", run: "#8E24AA", buh: "#E53935", defrost: "#29B6F6" };
 
-  const ok = (v) => v !== null && v !== undefined && isFinite(v);
+  const ok = (v) => typeof v === "number" && Number.isFinite(v);
 
   /* round axis: min / max widened to a "nice" step, three gridlines */
   function axis(vals, zero) {
@@ -74,7 +74,7 @@
     const daily = Array.isArray(opts.civilDates);
     const stepSecs = daily ? 86400 : 3600;
     const times = daily ? opts.civilDates.map((date) =>
-      typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + "T00:00:00Z") / 1000 : NaN)
+      P.model.civilDate(date) ? Date.parse(date + "T00:00:00Z") / 1000 : NaN)
       : opts.hourlyTs;
     const timed = Array.isArray(times) && times.length === n
       && times.every((ts, i) => Number.isFinite(ts) && (!i || ts > times[i - 1])) ? times : null;
@@ -160,9 +160,9 @@
 
   /* labels of the days of a period: weekday in a week, day number in a month */
   function dayLabel(day, type, lang) {
-    const [y, m, d] = String(day).split("-").map(Number);
-    if (!y || !m || !d) return String(day);
-    const dt = new Date(Date.UTC(y, m - 1, d, 12));
+    const dt = P.model.civilDate(day);
+    if (!dt) return String(day);
+    const d = dt.getUTCDate();
     try {
       if (type === "week") return new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(dt);
       if (type === "month") return String(d);

@@ -76,16 +76,16 @@ def _missed(start: float, end: float, upper: Sequence[Point], samples: Sequence[
 def learn(samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]], runs: Sequence[Mapping[str, Any]],
           upper: Sequence[Point], stock: Stock | None, loss_kph: float | None, zone: dt.tzinfo) -> dict[str, Any]:
     """What happened between the runs: ``gaps`` (ran cold or not) and ``spare`` (water left at the start of a run)."""
-    samples = [s for s in samples if not s[2] & tank.HOURLY]
+    away = {_local(s[0], zone).date() for s in samples if s[2] & tank.HOLIDAY}
+    samples = [s for s in balance.calibration_samples(samples) if not s[2] & tank.HOURLY]
     real = [(r, end_c) for r, end_c in balance.ends(samples, runs) if float(r["end_ts"]) - float(r["start_ts"]) >= MIN_RUN_S]
     gaps: list[dict[str, Any]] = []
     spare: list[dict[str, Any]] = []
     temps = {int(s[0]) // tank.STEP_S: s[1] for s in samples}
-    away = {_local(s[0], zone).date() for s in samples if s[2] & tank.HOLIDAY}
     for (a, end_c), (b, _) in zip(real, real[1:], strict=False):
         start, stop = float(a["end_ts"]), float(b["start_ts"])
         if (not 0 < stop - start <= MAX_GAP_S or not balance._covered(samples, start, stop)
-                or away & {_local(start, zone).date(), _local(stop, zone).date()}):
+                or any(_local(start, zone).date() <= day <= _local(stop, zone).date() for day in away)):
             continue
         mine = [d for d in draws if start <= d["onset_ts"] < stop]
         hit = _missed(start, stop, upper, samples, mine)

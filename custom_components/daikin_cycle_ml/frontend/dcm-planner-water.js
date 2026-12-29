@@ -137,7 +137,7 @@
     const maxAge = typeof plan.freshness_s === "number" && Number.isFinite(plan.freshness_s) && plan.freshness_s > 0
       ? Math.min(ADVICE_MAX_AGE_S, plan.freshness_s) : ADVICE_MAX_AGE_S;
     const fresh = (ts) => ts !== null && ts <= now && now - ts <= maxAge;
-    const sourceAvailable = !["unknown", "unavailable"].includes(st.state);
+    const sourceAvailable = !["unknown", "unavailable"].includes(st.state) && st.attributes.restored !== true;
     const connected = hass.connected !== false;
     const stale = !connected || !sourceAvailable || !fresh(asOf) || !fresh(sample);
     const until = timestamp(plan.until_ts);
@@ -220,13 +220,13 @@
     const scheduled = plan.scheduled_reheat || {};
     const scheduledAt = timestamp(scheduled.start_ts), scheduledAsOf = timestamp(scheduled.as_of);
     const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
-    const normal = connected && st.state !== "unavailable" && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
+    const normal = connected && sourceAvailable && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
         target: temperature(temp(scheduled.target_c)), short: temp(scheduled.target_c) === null ? null : temperature(temp(scheduled.target_c), 0).replace(/ °[CF]$/, "°"), fallback: true} : null;
     // A native setpoint event does not imply a run duration. Retain an
     // overlapping window only when the schedule source reports both bounds.
     const scheduledEnd = timestamp(scheduled.end_ts);
-    const normalWindow = connected && st.state !== "unavailable" && scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
+    const normalWindow = connected && sourceAvailable && scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
       && scheduledEnd > now && scheduledAsOf !== null && scheduledAsOf <= now && now < scheduleExpiry
       ? {start: scheduledAt, end: scheduledEnd} : null;
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;

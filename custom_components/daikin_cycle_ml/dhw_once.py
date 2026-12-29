@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import persistent_notification
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, websocket_command
@@ -23,7 +24,7 @@ from homeassistant.util import dt as dt_util
 from . import native_schedule as cloud_schedule
 from .const import DOMAIN
 from .engine import dhw_week_edit
-from .engine.dhw_schedule import WEEKDAYS
+from .engine.dhw_schedule import WEEKDAYS, civil_stamp
 
 if TYPE_CHECKING:
     from .dhw_week import HotWaterWeek
@@ -63,23 +64,36 @@ class ExtraRun:
     def _plan(self, now: float, level: str | None) -> tuple[dict[str, Any] | None, dict[str, Any], str | None]:
         """The first start that fits: (schedules to send, what to remember, why not)."""
         entity, schedules, mode, sched_id, _ = self.week._place()
-        first, why = (int(now + LEAD_S) // dhw_week_edit.STEP_S + 1) * dhw_week_edit.STEP_S, None
-        for start in range(first, first + TRIES * dhw_week_edit.STEP_S, dhw_week_edit.STEP_S):
-            local = datetime.fromtimestamp(start, dt_util.get_default_time_zone())
+        zone = dt_util.get_default_time_zone()
+        ready = int(now + LEAD_S)
+        local = datetime.fromtimestamp(ready, zone)
+        step = dhw_week_edit.STEP_S
+        # The device uses civil ten-minute slots, not UTC-aligned ones.
+        first = ready + step - (local.hour * 3600 + local.minute * 60 + local.second) % step
+        why: str | None = "overlap"
+        for start in range(first, first + TRIES * step, step):
+            local = datetime.fromtimestamp(start, zone)
+            at_s = local.hour * 3600 + local.minute * 60
+            if civil_stamp(start, at_s, zone) != start:
+                why = "overlap"
+                continue  # never guess which instance of a repeated hour the unit uses
             weekday = WEEKDAYS[local.weekday()]
             payload, end, why = dhw_week_edit.once(schedules, mode=str(mode), sched_id=str(sched_id), weekday=weekday,
-                                                   at_s=local.hour * 3600 + local.minute * 60, level=level)
+                                                   at_s=at_s, level=level)
             if payload is not None:
-                length = end - local.hour * 3600 - local.minute * 60
+                end_ts = civil_stamp(start, end, zone)
+                if end_ts is None or end_ts - start < dhw_week_edit.MIN_S:
+                    why = "overlap"
+                    continue  # nonexistent/ambiguous stop, or too little real heating time
                 before, after = (dhw_week_edit.day_of(body, str(mode), str(sched_id), weekday) for body in (schedules, payload))
                 return payload, {"entity": entity, "mode": mode, "sched_id": sched_id, "weekday": weekday, "level": level,
-                                 "start_ts": float(start), "end_ts": float(start + length), "before": before, "after": after}, None
+                                 "start_ts": float(start), "end_ts": end_ts, "before": before, "after": after}, None
             if why != "overlap":
                 break
         return None, {}, why
 
     async def start(self, week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:
-        from .dhw_week import fresh, send  # pylint: disable=import-outside-toplevel,cyclic-import
+        from .dhw_week import current_request, fresh, send  # pylint: disable=import-outside-toplevel,cyclic-import
 
         if self.row:
             return "busy"
@@ -89,6 +103,14 @@ class ExtraRun:
         if payload is None:
             return why
         await self._save(row)
+        why = current_request(week, msg)
+        if why is None and not connection.user.permissions.check_entity(msg["entity"], POLICY_CONTROL):
+            why = "unauthorized"
+        if why is None and time.time() + LEAD_S > row["start_ts"]:
+            why = "changed"  # the durable write can stall until the planned time is too close
+        if why is not None:
+            await self._save({})
+            return why
         self.next_try = 0.0
         await send(week, {**msg, "change": "once"}, payload, connection.context(msg))
         return None
@@ -118,14 +140,18 @@ class ExtraRun:
 
     async def _put_back(self, row: dict[str, Any]) -> bool:
         """True when Daikin shows the day as it was. A change is only sent here; the next look confirms it."""
+        from .dhw_week import claimed  # pylint: disable=import-outside-toplevel,cyclic-import
+
         week, hass = self.week, self.week.usage.hass
         entity, _, _, _, why = week._place()
-        if entity != row["entity"] or why == "smart" or not await week.check():
+        if entity is None or entity != row["entity"] or why == "smart" or claimed(week, entity) or not await week.check():
             return False
-        schedules = week._place()[1]
-        payload = dhw_week_edit.put_back(schedules, **{k: row[k] for k in ("mode", "sched_id", "weekday", "before", "after")})
+        entity, schedules, _, _, why = week._place()
+        if entity is None or entity != row["entity"] or why == "smart" or claimed(week, entity):
+            return False
+        payload, confirmed = dhw_week_edit.put_back(schedules, **{k: row[k] for k in ("mode", "sched_id", "weekday", "before", "after")})
         if payload is None:
-            return True
+            return confirmed
         try:
             await hass.services.async_call(cloud_schedule.ONECTA, "set_schedule_data", {"entity_id": entity, "schedules": payload},
                                            blocking=True)

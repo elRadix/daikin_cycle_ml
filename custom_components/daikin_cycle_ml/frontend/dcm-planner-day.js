@@ -42,8 +42,14 @@
       used.push(r.mode);
       s += `<rect x="${X(r.start).toFixed(1)}" y="98" width="${Math.max(4, X(end) - X(r.start)).toFixed(1)}" height="24" rx="5" fill="${C[RUN[r.mode]]}"><title>${E(L[{ dhw: "water", heating: "heat", cooling: "cool" }[r.mode]] + " · " + clock(r.start) + "–" + clock(end))}</title></rect>`;
     }
-    const planned = slots.filter((r) => ["scheduled", "dhw_reheat"].includes(r.kind) && (now === null || (r.end ?? r.start) > now));
-    for (const r of planned) s += `<rect class="plan" x="${(X(r.start) + 1).toFixed(1)}" y="99" width="${Math.max(14, X(r.end ?? r.start + 3600) - X(r.start) - 2).toFixed(1)}" height="22" rx="5" stroke="${C.water}" stroke-width="2" stroke-dasharray="4 3"><title>${E(L.water_planned + " · " + clock(r.start))}</title></rect>`;
+    const planned = slots.filter((r) => ["scheduled", "dhw_reheat"].includes(r.kind) && !r.inputsExpired
+      && r.start < tl.end && (r.end ?? r.start) >= tl.start
+      && (now === null || (r.kind === "dhw_reheat" ? r.start >= now : (r.end ?? r.start) >= now)));
+    for (const r of planned) {
+      // A marker near midnight cannot extend into the next day's graph.
+      const left = Math.min(W - 1, X(r.start) + 1), width = Math.min(W - left, Math.max(14, X(r.end ?? r.start + 3600) - X(r.start) - 2));
+      s += `<rect class="plan" x="${left.toFixed(1)}" y="99" width="${width.toFixed(1)}" height="22" rx="5" stroke="${C.water}" stroke-width="2" stroke-dasharray="4 3"><title>${E(L.water_planned + " · " + clock(r.start))}</title></rect>`;
+    }
     if (now !== null && now > tl.start && now < tl.end) {
       const x = X(now), side = x < 40 ? "start" : x > W - 40 ? "end" : "middle";
       s += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="18" y2="126" stroke="var(--dp-ink)" stroke-width="2"/><text class="nw" x="${x.toFixed(1)}" y="12" text-anchor="${side}">${E(F(L.now, { t: clock(now) }))}</text>`;
@@ -70,7 +76,7 @@
   function events(m, slots, all) {
     const L = P.words(m.lang), native = P.control.nativeStatus(m), night = native?.roomNight, start = m.planTimeline.start, end = m.planTimeline.end;
     const tomorrow = m.planForecastDay === "tomorrow", now = tomorrow ? start : m.waterClock;
-    const rows = slots.filter((r) => (r.end == null ? r.start >= now : r.end > now) && !r.inputsExpired).map((r) => {
+    const rows = slots.filter((r) => (r.kind === "dhw_reheat" || r.end == null ? r.start >= now : r.end > now) && !r.inputsExpired).map((r) => {
       const [icon, color] = KIND[r.kind] || ["ok", "ok"], water = ["scheduled", "dhw_reheat"].includes(r.kind);
       const target = m.waterComfort?.normal?.start === r.start ? m.waterComfort.normal.short : null;
       return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water : m.T.td.kind[r.kind] || r.kind,
@@ -110,7 +116,11 @@
   function emptyTank(m) {
     const L = P.words(m.lang), c = m.waterComfort, next = c?.normal;
     if (!m.tabs.includes("water") || !fin(c?.tankC) || m.today.live.mode === 3 || c.heating) return "";
-    if (Math.max(c.tankC, c.secondProbe?.current ? c.secondProbe.celsius : c.tankC) >= EMPTY_C) return "";
+    // Do not substitute the lower probe for an unavailable companion: a
+    // stratified tank can still have hot water at the top. One-probe tanks
+    // retain the original warning when that is all the installation has.
+    if (c.secondProbe && (!c.secondProbe.current || !fin(c.secondProbe.celsius))) return "";
+    if (Math.max(c.tankC, c.secondProbe?.celsius ?? c.tankC) >= EMPTY_C) return "";
     const ahead = next && next.start - m.tl.end, when = next && (ahead < 0 ? m.hhmm(next.start) : ahead < 86400 ? F(L.tomorrow_at, { t: m.hhmm(next.start) }) : next.time);
     return [L.tank_empty, next ? F(L.tank_next, { t: when }) : ""].filter(Boolean).join(" ");
   }

@@ -399,7 +399,7 @@ def evaluate_alerts(
         _per_type_default = ALERT_DEDUP_DEFAULTS.get(alert_type, agg_min)
         _per_min = _opt_float(options, _per_key, _per_type_default)
         prev = last_sent.get(alert_type)
-        if isinstance(prev, (int, float)) and (now - float(prev)) < _per_min * 60.0:
+        if isinstance(prev, (int, float)) and 0 <= now - float(prev) < _per_min * 60.0:
             # #423: once per aggregation window, not on every tick
             if _SUPPRESS_LOGGED.get(alert_type) != prev:
                 _SUPPRESS_LOGGED[alert_type] = float(prev)
