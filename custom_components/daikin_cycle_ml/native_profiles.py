@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from itertools import permutations
 import sqlite3
 import time
@@ -582,7 +582,8 @@ def saved_config(config: dict[str, Any], item: FeatureCopy, uid: str) -> str:
 
 
 async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...], instances: dict[str, Any],
-                 request: dict[str, Any], *, archive: dict[str, Any] | None = None
+                 request: dict[str, Any], *, archive: dict[str, Any] | None = None,
+                 active: Callable[[], bool] | None = None
                  ) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
     from . import native_suitability
 
@@ -600,7 +601,12 @@ async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
                 found[key] = replace(src, original=original, artifact=instances[src.copy.instance]["pinned_artifact"],
                                      scope=digest(src.scope + original),
                                      reason="" if original else "saved_source_mismatch")
+        # Disk/config reads yielded to HA. Never persist a snapshot that
+        # lost its binding before the write transaction even started.
+        require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
+    require(active is None or active(), "no_verified_source")
     stored = await journal.hass.async_add_executor_job(transact, journal, found, request)
+    require(active is None or active(), "no_verified_source")
     require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
     if archive is not None:
         archive.update(stored["profiles"])

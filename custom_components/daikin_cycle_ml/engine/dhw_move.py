@@ -28,8 +28,9 @@ import hashlib
 import json
 from collections.abc import Mapping
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .dhw_schedule import WEEKDAYS, _hot, _num_of, _val, time_s
+from .dhw_schedule import WEEKDAYS, _hot, _num_of, _val, civil_stamp, time_s
 
 KEY_SUFFIX = "#schedule"
 WRITE_BEFORE_S = 300.0        # the moved schedule is written at least 5 min before the slot
@@ -151,7 +152,7 @@ def shift(before: Any, after: Any, weekday: str) -> tuple[int, int] | None:
 
 def decide(*, now: float, raw: Any, read_ts: float | None, mode: str | None, sched_id: str | None,
            boost: Mapping[str, Any] | None, day_start: float | None,
-           held: Mapping[str, Any] | None) -> dict[str, Any]:
+           held: Mapping[str, Any] | None, zone: str | None = None) -> dict[str, Any]:
     """The live move / restore decision for the blueprint.
 
     ``boost`` is the planned boost (``dhw_boost.plan``): ``start_ts``,
@@ -196,12 +197,24 @@ def decide(*, now: float, raw: Any, read_ts: float | None, mode: str | None, sch
     if weekday not in WEEKDAYS:
         out["reason"] = "no_plan"
         return out
+    if zone is not None:
+        try:
+            calendar = ZoneInfo(zone)
+            # The schedule operates on civil time, not seconds elapsed from
+            # midnight. Never edit a weekly block on a clock-change day.
+            if (civil_stamp(day_start, 0, calendar) != day_start
+                    or civil_stamp(day_start, 86400, calendar) != day_start + 86400):
+                out["reason"] = "no_plan"
+                return out
+        except (ValueError, ZoneInfoNotFoundError, OverflowError, OSError):
+            out["reason"] = "no_plan"
+            return out
     from_s, to_s = int(round(reheat_ts - day_start)), int(round(start_ts - day_start))
     payload, why, info = moved(es[1], mode=mode, sched_id=sched_id, weekday=weekday, from_s=from_s, to_s=to_s)
     if payload is None:
         out["reason"] = why
         return out
-    if read_ts is None or now - read_ts > FRESH_S:
+    if read_ts is None or not 0 <= now - read_ts <= FRESH_S:
         out["reason"] = "stale_read"
         return out
     until = day_start + max(info["end_s"], info["new_end_s"])

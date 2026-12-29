@@ -241,12 +241,7 @@ def advise(hass: HomeAssistant, coordinator: Any, rolling: Mapping[str, Any], *,
     return result
 
 
-async def async_journal(hass: HomeAssistant, coordinator: Any, advice: dict[str, Any],
-                        now: float, tz: dt.tzinfo) -> None:
-    """Freeze the first nightly input forecast and score measured load/PV only."""
-    options = getattr(coordinator, "options", None) or {}
-    if options.get("battery_reserve_soc") is None or options.get("battery_charge_efficiency_pct") is None:
-        return
+def _journal_binding(hass: HomeAssistant, coordinator: Any, tz: dt.tzinfo) -> tuple[str, tuple[Any, ...]]:
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
     line = lines.get("battery") or {}
     meters = solar_tracker.meters(hass, coordinator)
@@ -256,11 +251,28 @@ async def async_journal(hass: HomeAssistant, coordinator: Any, advice: dict[str,
         *[(lines.get(k) or {}).get("entity", (lines.get(k) or {}).get("number")) for k in ("import_price", "export_price")],
         hass.config.currency, str(tz)],
         default=str, sort_keys=True).encode()).hexdigest()
+    return source, receipt
+
+
+async def async_journal(hass: HomeAssistant, coordinator: Any, advice: dict[str, Any],
+                        now: float, tz: dt.tzinfo) -> None:
+    """Freeze the first nightly input forecast and score measured load/PV only."""
+    options = getattr(coordinator, "options", None) or {}
+    if options.get("battery_reserve_soc") is None or options.get("battery_charge_efficiency_pct") is None:
+        return
+    zone = hass.config.time_zone
+    source, receipt = _journal_binding(hass, coordinator, tz)
     observations = (getattr(coordinator, "_charge_advice_observed", None) or {}) if (
         getattr(coordinator, "_charge_advice_sources", None) == receipt) else {}
     db = coordinator.db
     try:
         previous = await db.async_get_model_state(journal.KEY)
+        current_options = getattr(coordinator, "options", None) or {}
+        if (source != _journal_binding(hass, coordinator, tz)[0] or zone != hass.config.time_zone
+                or current_options.get("battery_reserve_soc") is None
+                or current_options.get("battery_charge_efficiency_pct") is None):
+            advice["forecast_receipt"] = {"status": "unavailable"}
+            return
         records = journal.restore(previous)
         night = str(advice.get("night") or dt.datetime.fromtimestamp(now, tz).date().isoformat())
         current = journal.update(records, now=now, night=night, source=source, status=advice, observations=observations)

@@ -67,7 +67,7 @@
     const d = facts(m);
     return JSON.stringify([m.hwEntry, m.hass?.user?.id, m.hass?.user?.is_admin, d?.entity, d?.route]);
   };
-  const canEdit = (m) => !!m.hwEntry && m.hass?.connected !== false && !!m.hass?.user;
+  const canEdit = (m) => !!m.hwEntry && m.hass?.connected !== false && !!m.hass?.user && m.hw?.state !== "unavailable";
   const local = (m, ui) => ui?.scope === scope(m) ? ui : null;
   const deg = (v, lang) => Number(v).toLocaleString(lang, { maximumFractionDigits: 1 }) + " °C";
 

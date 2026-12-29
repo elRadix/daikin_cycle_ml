@@ -15,11 +15,11 @@ from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
-from .temperature_sensor import celsius_temperature_action
 from . import native_p1p2
 from .blueprint_support import installation_entity_identity, installation_source_identity
 from .native_pairing import paired_targets
 from .native_profiles import HOT
+from .temperature_sensor import celsius_temperature_action
 
 NUMBER = "_dhw_target"                # number.<name>_hot_water_target; ESPAltherma, include/topics.h
 ONECTA = "daikin_onecta"
@@ -110,17 +110,27 @@ def facts(hass: HomeAssistant, coordinator: Any, *, target_c: float | None, sour
         limits = _limits(hass, route, state)
         if limits is None:
             continue
+        warm = None
+        if route == "espaltherma":
+            try:
+                warm = _num(float(state.state))
+            except ValueError:
+                continue
+            if warm is None:
+                continue
         low, high, step = limits
         out.update(route=route, entity=entity, min=low, max=high, step=step, by="set", reason=None)
         attrs = state.attributes
         if route == "espaltherma":
             changed = (_num(attrs.get("curve_orig_hi")) or -1) >= 0 or (_num(attrs.get("held")) or -1) >= 0
-            warm, cold = _num(float(state.state)), _num(attrs.get("curve_low"))
+            cold = _num(attrs.get("curve_low"))
             if not changed:
                 out.update(by="curve", curve=[warm, cold] if cold is not None else None)
             row = er.async_get(hass).async_get(entity)
             button = er.async_get(hass).async_get_entity_id("button", "mqtt", f"{row.unique_id}_restore") if row else None
-            if changed and button and hass.states.get(button):
+            restore = hass.states.get(button) if button else None
+            if (changed and button and restore and restore.state != "unavailable"
+                    and installation_entity_identity(hass, button, "mqtt") == installation_entity_identity(hass, entity, "mqtt")):
                 out["restore"] = button
             out["saved"] = attrs.get("ram_only") is not True
             if attrs.get("restoring") is True:

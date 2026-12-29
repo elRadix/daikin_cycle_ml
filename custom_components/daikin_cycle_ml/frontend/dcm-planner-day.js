@@ -37,9 +37,10 @@
     for (const r of sun) s += `<rect x="${(X(r.ts) + 1).toFixed(1)}" y="${(92 - r.kw * scale).toFixed(1)}" width="${Math.max(2, X(r.ts + 3600) - X(r.ts) - 2).toFixed(1)}" height="${(r.kw * scale).toFixed(1)}" rx="3" fill="${C.sun}"><title>${E(clock(r.ts) + " · " + P.model.fmt(r.kw, 1, m.lang) + " kW")}</title></rect>`;
     const used = [];
     if (nowOn) for (const r of tl.runs || []) {
-      if (!RUN[r.mode] || r.end <= tl.start || r.start >= tl.end) continue;
+      if (!RUN[r.mode] || r.end <= tl.start || r.start >= tl.end || r.start >= now) continue;
+      const end = Math.min(now, r.end);
       used.push(r.mode);
-      s += `<rect x="${X(r.start).toFixed(1)}" y="98" width="${Math.max(4, X(r.end) - X(r.start)).toFixed(1)}" height="24" rx="5" fill="${C[RUN[r.mode]]}"><title>${E(L[{ dhw: "water", heating: "heat", cooling: "cool" }[r.mode]] + " · " + clock(r.start) + "–" + clock(r.end))}</title></rect>`;
+      s += `<rect x="${X(r.start).toFixed(1)}" y="98" width="${Math.max(4, X(end) - X(r.start)).toFixed(1)}" height="24" rx="5" fill="${C[RUN[r.mode]]}"><title>${E(L[{ dhw: "water", heating: "heat", cooling: "cool" }[r.mode]] + " · " + clock(r.start) + "–" + clock(end))}</title></rect>`;
     }
     const planned = slots.filter((r) => ["scheduled", "dhw_reheat"].includes(r.kind) && (now === null || (r.end ?? r.start) > now));
     for (const r of planned) s += `<rect class="plan" x="${(X(r.start) + 1).toFixed(1)}" y="99" width="${Math.max(14, X(r.end ?? r.start + 3600) - X(r.start) - 2).toFixed(1)}" height="22" rx="5" stroke="${C.water}" stroke-width="2" stroke-dasharray="4 3"><title>${E(L.water_planned + " · " + clock(r.start))}</title></rect>`;
@@ -69,7 +70,7 @@
   function events(m, slots, all) {
     const L = P.words(m.lang), native = P.control.nativeStatus(m), night = native?.roomNight, start = m.planTimeline.start, end = m.planTimeline.end;
     const tomorrow = m.planForecastDay === "tomorrow", now = tomorrow ? start : m.waterClock;
-    const rows = slots.filter((r) => (r.end ?? r.start) >= now && !r.inputsExpired).map((r) => {
+    const rows = slots.filter((r) => (r.end == null ? r.start >= now : r.end > now) && !r.inputsExpired).map((r) => {
       const [icon, color] = KIND[r.kind] || ["ok", "ok"], water = ["scheduled", "dhw_reheat"].includes(r.kind);
       const target = m.waterComfort?.normal?.start === r.start ? m.waterComfort.normal.short : null;
       return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water : m.T.td.kind[r.kind] || r.kind,

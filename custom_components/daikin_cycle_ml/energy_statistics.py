@@ -124,6 +124,8 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
         bounds = _green_day_bounds(d, tz)
         lo, hi = bounds
         day_hp = {h: v for h, v in hp.items() if lo <= h < hi}
+        reset = any(v < 0 or not math.isfinite(v) for entity in [m["heat_pump"], *m["solar"], *m["export"]]
+                    for h, v in stats.get(entity, {}).items() if lo <= h < hi)
         # Recorder hours are UTC buckets. A fractional local midnight cannot
         # be resolved by these coarse rows; leave the day's total incomplete.
         # Missing PV at an active heat-pump hour is not measured zero.
@@ -140,12 +142,12 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
         # Only a gap relevant to sunny hours can change this attribution.
         # An explicit zero in the current bucket is still valid evidence.
         incomplete_hp = any(
-            h not in day_hp or (day_hp[h] > 0 and h - HOUR_S not in hp)
+            h not in day_hp or (day_hp[h] > 0 and hp.get(h - HOUR_S, -1.0) < 0)
             for h, v in day_solar.items() if v > 0
         )
         out[d] = (
             et.green_hours(day_hp, day_solar, export)
-            if day_hp and _aligned(bounds) and not (incomplete_pv or incomplete_export or incomplete_hp) else None
+            if day_hp and _aligned(bounds) and not (reset or incomplete_pv or incomplete_export or incomplete_hp) else None
         )
     return out
 

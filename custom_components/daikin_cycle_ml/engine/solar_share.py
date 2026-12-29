@@ -74,7 +74,13 @@ def allocate(hours: Sequence[float], series: Mapping[str, Mapping[float, float]]
     st = dict(store) if store else store_empty()
     has_import = bool(series.get("import"))
     rows = []
+    previous = None
     for h in hours:
+        if previous is not None and h != previous + 3600:
+            # Unobserved charge or discharge breaks continuity of the
+            # modeled renewable stock. Never credit pre-gap energy.
+            st = store_empty()
+        previous = h
         r = hour({k: (series.get(k) or {}).get(h, 0.0) for k in SERIES}, st, mode, has_import)
         rows.append({"ts": h, **r})
     return rows, st

@@ -1010,7 +1010,7 @@ class DhwUsage:
             day_start = dt_util.start_of_local_day(local).timestamp()
         out = dmove.decide(now=now, raw=self.schedule_raw, read_ts=self.schedule_ts or None,
                            mode=cur.get("mode"), sched_id=cur.get("id"), boost=boost, day_start=day_start,
-                           held=row)
+                           held=row, zone=str(dt_util.get_default_time_zone()))
         # while the moved reheat runs: heat to the temperature planned with it (slot, tank hot, defrost)
         mv = out["move"] or {}
         tb = None
@@ -1338,7 +1338,7 @@ class DhwUsage:
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
                "error": self.schedule_error, "ts": now, "boost_plan": boost, "move_plan": move,
-               "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C),
+               "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C, until=now),
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}
         # No await between publishing the response, its age and the matching plan.

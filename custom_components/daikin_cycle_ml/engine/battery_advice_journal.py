@@ -20,26 +20,48 @@ def expected(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, float]]:
     start, end = number(rows[0].get("start")), number(rows[-1].get("end"))
     if start is None or end is None or not start < end <= start + 24 * H:
         return []
+    intervals: list[tuple[float, float, list[float]]] = []
+    previous_end = start
+    for row in rows:
+        a, b = number(row.get("start")), number(row.get("end"))
+        if a is None or b is None or a != previous_end or not 0 < b - a <= H:
+            return []
+        values = [number(row.get(k)) for k in ("pv_kwh", "house_kwh", "heat_kwh", "water_kwh", "ev_kwh")]
+        if any(v is None or v < 0 for v in values):
+            return []
+        intervals.append((a, b, [float(v or 0.) for v in values]))
+        previous_end = b
     result = []
     for h in range(math.ceil(start / H) * int(H), math.floor(end / H) * int(H), int(H)):
-        coverage = pv = load = 0.
-        for row in rows:
-            a, b = number(row.get("start")), number(row.get("end"))
-            if a is None or b is None or not 0 < b - a <= H:
-                return []
+        pv = load = 0.
+        for a, b, energy in intervals:
             span = min(b, h + H) - max(a, h)
             if span <= 0:
                 continue
-            values = [number(row.get(k)) for k in ("pv_kwh", "house_kwh", "heat_kwh", "water_kwh", "ev_kwh")]
-            if any(v is None or v < 0 for v in values):
-                return []
-            coverage += span
-            pv += float(values[0] or 0.) * span / (b - a)
-            load += sum(float(v or 0.) for v in values[1:]) * span / (b - a)
-        if abs(coverage - H) > 1e-6:
-            return []
+            pv += energy[0] * span / (b - a)
+            load += sum(energy[1:]) * span / (b - a)
         result.append({"ts": h, "pv": pv, "load": load})
     return result
+
+
+def _nonnegative(value: Any) -> bool:
+    n = number(value)
+    return n is not None and n >= 0
+
+
+def _valid_forecast(forecast: Any, end: float) -> bool:
+    if not isinstance(forecast, list) or not forecast:
+        return False
+    previous_end = None
+    for row in forecast:
+        if not isinstance(row, Mapping):
+            return False
+        ts = number(row.get("ts"))
+        if (ts is None or ts % H or ts + H > end or (previous_end is not None and ts != previous_end)
+                or not all(_nonnegative(row.get(key)) for key in ("pv", "load"))):
+            return False
+        previous_end = ts + H
+    return True
 
 
 def restore(payload: Any) -> list[dict[str, Any]]:
@@ -53,8 +75,7 @@ def restore(payload: Any) -> list[dict[str, Any]]:
                 or r.get("status") not in ("pending", "source_changed", "incomplete", "scored")):
             continue
         forecast = r.get("forecast")
-        if not isinstance(forecast, list) or not forecast or not all(isinstance(p, Mapping) and all(
-            number(p.get(k)) is not None for k in ("ts", "pv", "load")) for p in forecast):
+        if not _valid_forecast(forecast, float(r["end"])):
             continue
         records.append(dict(r))
     return records
@@ -73,8 +94,8 @@ def update(records: Sequence[Mapping[str, Any]], *, now: float, night: str, sour
         if now < record["end"] + MATURITY:
             continue
         scored = [(row, observations.get(row["ts"])) for row in record["forecast"]]
-        if not all(actual is not None and number(actual.get("pv")) is not None
-                   and number(actual.get("load")) is not None for _, actual in scored):
+        if not all(actual is not None and _nonnegative(actual.get("pv"))
+                   and _nonnegative(actual.get("load")) for _, actual in scored):
             if now >= record["end"] + WAIT:
                 record["status"] = "incomplete"
             continue

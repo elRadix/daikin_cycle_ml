@@ -217,7 +217,7 @@ class AdaptiveThresholds:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> AdaptiveThresholds:
-        if not data:
+        if not isinstance(data, Mapping) or not data:
             return cls()
         ms = data.get("min_samples")
         inst = cls(min_samples=ms if type(ms) is int and ms > 0 else 20)

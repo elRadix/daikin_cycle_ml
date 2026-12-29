@@ -42,7 +42,7 @@ async def _period_rows(conn: Any, ptype: str, key: str, today: str, final_limit:
     p_first, p_last = pr.period_bounds(ptype, key, season_start_month)
     n_days = len(pr.day_range(p_first, min(p_last, today)))
     by_mode: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in await store.fetch_days(conn, p_first, p_last):
+    for row in await store.fetch_days(conn, p_first, min(p_last, today)):
         by_mode[row["mode"]].append(row)
     final = p_last <= final_limit and all(r["finalised"] for r in by_mode.get(pr.ALL, []))
     return [(ptype, key, mode, p_first, p_last, pr.aggregate(mrows, n_days_in_period=n_days), final)

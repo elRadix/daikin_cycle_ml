@@ -8,6 +8,7 @@ of 22 hours looked like two of about 11.
 from __future__ import annotations
 
 import datetime as dt
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -21,12 +22,15 @@ async def annotate(db: Any, rows: Sequence[dict[str, Any]]) -> None:
     if not rows:
         return
     tz = db.report_tz
+    now = time.time()
+    today = report_dates.local_day(now, tz)
     whole: dict[Key, list[float]] = {}
     parts: dict[Key, list[float]] = {}
     since = report_dates.day_start_ts(min(str(r["day"]) for r in rows), tz)
     async with db._require().execute(
         "SELECT start_ts, end_ts, mode FROM cycles WHERE end_ts IS NOT NULL AND end_ts > ? "
-        "AND COALESCE(is_transient, 0) = 0 ORDER BY start_ts", (since,),
+        "AND end_ts <= ? AND start_ts <= end_ts "
+        "AND COALESCE(is_transient, 0) = 0 ORDER BY start_ts", (since, now),
     ) as cur:
         runs = [(float(start), float(end), mode or "unknown") async for start, end, mode in cur]
     for start, end, mode in runs:
@@ -41,5 +45,5 @@ async def annotate(db: Any, rows: Sequence[dict[str, Any]]) -> None:
         row["run_mins"] = whole.get(key, [])
         mins = parts.get(key, [])
         rest = round(float(row.get("total_duration_s") or 0) / 60.0 - sum(mins), 1)
-        row["part_open"] = int(row.get("runs") or 0) > len(mins) and rest > 0
+        row["part_open"] = key[0] == today and int(row.get("runs") or 0) > len(mins) and rest > 0
         row["part_mins"] = [*mins, rest] if row["part_open"] else mins

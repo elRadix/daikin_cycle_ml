@@ -12,7 +12,7 @@
   const COMMAND = "daikin_cycle_ml/hot_water_week";
   const LATEST = 22 * 3600 + 1800;
   const WORDS = {
-    en: { 
+    en: {
       once: { text: "One extra run, as soon as possible. Daikin starts it 15 to 30 minutes after you press. Then DCM puts your normal schedule back. If the day is full, a later run makes room for a while.", start: "Start {what}", plan: "Extra run ({what}) starts {time}. Then DCM puts your normal schedule back.", back: "The extra run is over. DCM is putting your normal schedule back.",
         error: { running: "Nothing was sent: hot water is already on in your schedule now.", soon: "Nothing was sent: a normal run already starts soon." } },
      title: "Hot-water week", none: "No run", intro: "The runs in your Onecta schedule. Tap a day to change it. DCM only proposes something when the same day shows it again and again.", use: "Your usual use", run: "Run", tip: "Proposal", today: "Today", open: "Change {day}", move: "Change", also: "Also on", take: "Use this proposal", save: "Save in Onecta",
@@ -25,7 +25,7 @@
       error: { changed: "Nothing was sent: the schedule has changed in the meantime. Look at it again and choose once more.", busy: "Another change is still under way. Wait a moment.", smart: "Smart hot water has moved a run right now. You can change the week as soon as it has put your own time back.",
         quota: "Nothing was sent: Daikin allows no more requests today. Try again tomorrow.", offline: "Nothing was sent: Daikin did not answer.", overlap: "Nothing was sent: there is no room for a run at that time. Choose another time.", full: "Nothing was sent: Daikin allows no more switching times on this day. Remove or move a run first.", last: "Nothing was sent: this is the only run of the week.", unauthorized: "You may not change this.", failed: "It is not certain that this was sent. Check the schedule in the Onecta app." },
       why: { no_schedule: "DCM can only change the week when Daikin Onecta gives it the hot-water schedule. Set the times on the heat pump or in the app you use.", off: "The hot-water schedule in Onecta is off. Turn it on in the Onecta app to use this week.", smart: "Smart hot water has moved a run right now. You can change the week as soon as it has put your own time back." } },
-    pl: { 
+    pl: {
       once: { text: "Jeden dodatkowy cykl, jak najszybciej. Daikin zaczyna go 15–30 minut po naciśnięciu. Potem DCM przywraca zwykły harmonogram. Jeśli dzień jest pełny, późniejszy cykl na chwilę ustępuje miejsca.", start: "Uruchom {what}", plan: "Dodatkowy cykl ({what}) zaczyna się {time}. Potem DCM przywraca zwykły harmonogram.", back: "Dodatkowy cykl się skończył. DCM przywraca zwykły harmonogram.",
         error: { running: "Nic nie wysłano: według harmonogramu ciepła woda jest już włączona.", soon: "Nic nie wysłano: wkrótce zaczyna się zwykły cykl." } },
      title: "Tydzień ciepłej wody", none: "Brak cyklu", intro: "Cykle z harmonogramu Onecta. Dotknij dnia, aby go zmienić. DCM proponuje coś dopiero wtedy, gdy ten sam dzień pokazuje to za każdym razem.", use: "Zwykłe zużycie", run: "Cykl", tip: "Propozycja", today: "Dziś", open: "Zmień: {day}", move: "Zmień", also: "Także w dni", take: "Użyj propozycji", save: "Zapisz w Onecta",
@@ -38,7 +38,7 @@
       error: { changed: "Nic nie wysłano: harmonogram zmienił się w międzyczasie. Sprawdź go i wybierz ponownie.", busy: "Trwa inna zmiana. Poczekaj chwilę.", smart: "Inteligentna ciepła woda właśnie przesunęła cykl. Tydzień można zmienić, gdy przywróci Twoją godzinę.",
         quota: "Nic nie wysłano: Daikin nie przyjmuje dziś więcej zapytań. Spróbuj jutro.", offline: "Nic nie wysłano: Daikin nie odpowiedział.", overlap: "Nic nie wysłano: o tej godzinie nie ma miejsca na cykl. Wybierz inną godzinę.", full: "Nic nie wysłano: Daikin nie pozwala na więcej przełączeń w tym dniu. Najpierw usuń lub przesuń cykl.", last: "Nic nie wysłano: to jedyny cykl w tygodniu.", unauthorized: "Nie możesz tego zmienić.", failed: "Nie ma pewności, czy to wysłano. Sprawdź harmonogram w aplikacji Onecta." },
       why: { no_schedule: "DCM może zmienić tydzień tylko wtedy, gdy Daikin Onecta udostępnia harmonogram ciepłej wody. Ustaw godziny w pompie ciepła lub w używanej aplikacji.", off: "Harmonogram ciepłej wody w Onecta jest wyłączony. Włącz go w aplikacji Onecta, aby korzystać z tego tygodnia.", smart: "Inteligentna ciepła woda właśnie przesunęła cykl. Tydzień można zmienić, gdy przywróci Twoją godzinę." } },
-    nl: { 
+    nl: {
       once: { text: "Eén extra beurt, zo snel mogelijk. Daikin start die 15 tot 30 minuten na je druk. Daarna zet DCM je gewone schema terug. Is de dag vol, dan maakt een latere beurt tijdelijk plaats.", start: "Start {what}", plan: "Extra beurt ({what}) start {time}. Daarna zet DCM je gewone schema terug.", back: "De extra beurt is voorbij. DCM zet je gewone schema terug.",
         error: { running: "Er is niets verstuurd: warm water staat nu al aan in je schema.", soon: "Er is niets verstuurd: er start binnenkort al een gewone beurt." } },
      title: "Weekplanner warm water", none: "Geen run", intro: "De runs in je Onecta-schema. Tik op een dag om die aan te passen. DCM stelt pas iets voor als dezelfde dag het telkens opnieuw toont.", use: "Je gewone verbruik", run: "Beurt", tip: "Voorstel", today: "Vandaag", open: "{day} aanpassen", move: "Aanpassen", also: "Ook op", take: "Voorstel gebruiken", save: "Bewaren in Onecta",
@@ -51,7 +51,7 @@
       error: { changed: "Er is niets verstuurd: het schema is intussen gewijzigd. Bekijk het opnieuw en kies nog eens.", busy: "Er loopt nog een andere wijziging. Wacht even.", smart: "Slim warm water heeft nu een run verplaatst. Je kunt de week aanpassen zodra het je eigen tijd heeft teruggezet.",
         quota: "Er is niets verstuurd: Daikin laat vandaag geen aanvragen meer toe. Probeer het morgen opnieuw.", offline: "Er is niets verstuurd: Daikin antwoordde niet.", overlap: "Er is niets verstuurd: op dat uur is er geen plaats voor een run. Kies een ander uur.", full: "Er is niets verstuurd: Daikin laat op deze dag niet meer schakelmomenten toe. Verwijder of wijzig eerst een run.", last: "Er is niets verstuurd: dit is de enige run van de week.", unauthorized: "Je mag dit niet wijzigen.", failed: "Het is niet zeker dat dit verstuurd is. Controleer het schema in de Onecta-app." },
       why: { no_schedule: "DCM kan de week alleen aanpassen als Daikin Onecta het warmwaterschema doorgeeft. Stel de tijden in op de warmtepomp of in de app die je gebruikt.", off: "Het warmwaterschema in Onecta staat uit. Zet het aan in de Onecta-app om deze week te gebruiken.", smart: "Slim warm water heeft nu een run verplaatst. Je kunt de week aanpassen zodra het je eigen tijd heeft teruggezet." } },
-    fr: { 
+    fr: {
       once: { text: "Une chauffe en plus, dès que possible. Daikin la lance 15 à 30 minutes après votre appui. Ensuite, DCM remet votre programme habituel. Si la journée est pleine, une chauffe plus tardive laisse sa place un moment.", start: "Lancer {what}", plan: "La chauffe en plus ({what}) démarre {time}. Ensuite, DCM remet votre programme habituel.", back: "La chauffe en plus est terminée. DCM remet votre programme habituel.",
         error: { running: "Rien n'a été envoyé : l'eau chaude est déjà active dans votre programme.", soon: "Rien n'a été envoyé : une chauffe habituelle démarre bientôt." } },
      title: "Semaine d'eau chaude", none: "Aucune chauffe", intro: "Les chauffes de votre programme Onecta. Touchez un jour pour le modifier. DCM ne propose rien tant que le même jour ne le montre pas à chaque fois.", use: "Votre usage habituel", run: "Chauffe", tip: "Proposition", today: "Aujourd'hui", open: "Modifier {day}", move: "Modifier", also: "Aussi le", take: "Utiliser la proposition", save: "Enregistrer dans Onecta",
@@ -64,7 +64,7 @@
       error: { changed: "Rien n'a été envoyé : le programme a changé entre-temps. Regardez-le à nouveau et choisissez encore une fois.", busy: "Un autre changement est en cours. Patientez un instant.", smart: "L'eau chaude intelligente a déplacé une chauffe. Vous pourrez modifier la semaine dès qu'elle aura remis votre heure.",
         quota: "Rien n'a été envoyé : Daikin n'accepte plus de demandes aujourd'hui. Réessayez demain.", offline: "Rien n'a été envoyé : Daikin n'a pas répondu.", overlap: "Rien n'a été envoyé : il n'y a pas de place pour une chauffe à cette heure. Choisissez une autre heure.", full: "Rien n'a été envoyé : Daikin n'autorise pas plus de changements d'état ce jour-là. Supprimez ou déplacez d'abord une chauffe.", last: "Rien n'a été envoyé : c'est la seule chauffe de la semaine.", unauthorized: "Vous ne pouvez pas modifier ceci.", failed: "Il n'est pas certain que la demande soit partie. Vérifiez le programme dans l'application Onecta." },
       why: { no_schedule: "DCM ne peut modifier la semaine que si Daikin Onecta lui donne le programme d'eau chaude. Réglez les heures sur la pompe à chaleur ou dans l'application que vous utilisez.", off: "Le programme d'eau chaude est désactivé dans Onecta. Activez-le dans l'application Onecta pour utiliser cette semaine.", smart: "L'eau chaude intelligente a déplacé une chauffe. Vous pourrez modifier la semaine dès qu'elle aura remis votre heure." } },
-    it: { 
+    it: {
       once: { text: "Un ciclo in più, appena possibile. Daikin lo avvia da 15 a 30 minuti dopo la pressione. Poi DCM ripristina il programma normale. Se il giorno è pieno, un ciclo più tardi lascia il posto per un po'.", start: "Avvia {what}", plan: "Il ciclo in più ({what}) parte {time}. Poi DCM ripristina il programma normale.", back: "Il ciclo in più è finito. DCM sta ripristinando il programma normale.",
         error: { running: "Non è stato inviato nulla: l'acqua calda è già attiva nel programma.", soon: "Non è stato inviato nulla: un ciclo normale parte tra poco." } },
      title: "Settimana dell'acqua calda", none: "Nessun ciclo", intro: "I cicli del tuo programma Onecta. Tocca un giorno per modificarlo. DCM propone qualcosa solo se lo stesso giorno lo mostra ogni volta.", use: "Il tuo uso abituale", run: "Ciclo", tip: "Proposta", today: "Oggi", open: "Modifica {day}", move: "Modifica", also: "Anche di", take: "Usa la proposta", save: "Salva in Onecta",
@@ -77,7 +77,7 @@
       error: { changed: "Non è stato inviato nulla: nel frattempo il programma è cambiato. Guardalo di nuovo e scegli ancora.", busy: "È in corso un'altra modifica. Attendi un momento.", smart: "L'acqua calda intelligente ha spostato un ciclo. Potrai modificare la settimana quando avrà ripristinato il tuo orario.",
         quota: "Non è stato inviato nulla: Daikin non accetta altre richieste oggi. Riprova domani.", offline: "Non è stato inviato nulla: Daikin non ha risposto.", overlap: "Non è stato inviato nulla: a quell'ora non c'è posto per un ciclo. Scegli un altro orario.", full: "Non è stato inviato nulla: Daikin non consente altre commutazioni in questo giorno. Rimuovi o sposta prima un ciclo.", last: "Non è stato inviato nulla: è l'unico ciclo della settimana.", unauthorized: "Non puoi modificarlo.", failed: "Non è certo che sia stato inviato. Controlla il programma nell'app Onecta." },
       why: { no_schedule: "DCM può modificare la settimana solo se Daikin Onecta fornisce il programma dell'acqua calda. Imposta gli orari sulla pompa di calore o nell'app che usi.", off: "Il programma dell'acqua calda in Onecta è spento. Attivalo nell'app Onecta per usare questa settimana.", smart: "L'acqua calda intelligente ha spostato un ciclo. Potrai modificare la settimana quando avrà ripristinato il tuo orario." } },
-    de: { 
+    de: {
       once: { text: "Ein zusätzlicher Lauf, so bald wie möglich. Daikin startet ihn 15 bis 30 Minuten nach dem Drücken. Danach stellt DCM Ihren normalen Zeitplan wieder her. Ist der Tag voll, macht ein späterer Lauf vorübergehend Platz.", start: "{what} starten", plan: "Der zusätzliche Lauf ({what}) startet {time}. Danach stellt DCM Ihren normalen Zeitplan wieder her.", back: "Der zusätzliche Lauf ist vorbei. DCM stellt Ihren normalen Zeitplan wieder her.",
         error: { running: "Es wurde nichts gesendet: Warmwasser ist im Zeitplan bereits an.", soon: "Es wurde nichts gesendet: Ein normaler Lauf startet bald." } },
      title: "Warmwasser-Woche", none: "Kein Lauf", intro: "Die Läufe in Ihrem Onecta-Zeitplan. Tippen Sie auf einen Tag, um ihn zu ändern. DCM schlägt erst etwas vor, wenn derselbe Tag es immer wieder zeigt.", use: "Ihr üblicher Verbrauch", run: "Lauf", tip: "Vorschlag", today: "Heute", open: "{day} ändern", move: "Ändern", also: "Auch am", take: "Vorschlag nutzen", save: "In Onecta speichern",
@@ -95,6 +95,10 @@
   const RUN_S = 2 * 3600;
   const DAY_S = 86400;
   const facts = (m) => m.hw?.attributes?.week_plan || null;
+  const scope = (m) => JSON.stringify([m.hwEntry, m.hass?.user?.id, m.hass?.user?.is_admin, facts(m)?.entity]);
+  const local = (m, ui) => ui?.scope === scope(m) ? ui : null;
+  const canEdit = (m) => !!m.hwEntry && !!m.hass?.user && m.hass.connected !== false
+    && m.hw?.state !== "unavailable" && !!facts(m)?.entity && !!facts(m)?.seen;
   const clock = (sec) => String(Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
   /* The weekday name in the language of the card; 1 January 2024 was a Monday. */
   const dayName = (index, lang, style = "long") => new Date(Date.UTC(2024, 0, 1 + index)).toLocaleDateString(lang, { weekday: style, timeZone: "UTC" });
@@ -108,30 +112,54 @@
     return known && ["wait", "done", "late", "refused"].includes(known.state) ? known.state : null;
   }
 
+  // Weekly edits and one-off runs share the same Onecta schedule.
+  const busy = (d, ...contexts) => Boolean(d.once) || contexts.some(ui => ["busy", "wait"].includes(status(d, ui || {})));
+
   /* One extra run now (#1903). Null when the week cannot be changed here: then the page has nothing to start. */
   function once(m) {
-    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = m.extraRun || {}, O = L.once;
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.extraRun) || {}, O = L.once;
     if (!d || !d.entity || !Array.isArray(d.days)) return null;
     const mine = d.request?.change === "once" || ui.busy || ui.sent, state = mine ? status(d, ui) : null, row = d.once, now = Date.now() / 1000;
     const temp = (v) => (v === "eco" ? d.eco_c : d.target_c), what = (v) => L[v || "comfort"] + (typeof temp(v) === "number" ? " · " + Math.round(temp(v)) + " °C" : "");
     const when = (ts) => new Intl.DateTimeFormat(m.lang, { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
       ...(m.hass?.config?.time_zone ? { timeZone: m.hass.config.time_zone } : {}) }).format(new Date(ts * 1000));
-    const wait = state === "busy" || state === "wait", say = ui.error ? O.error[ui.error] || L.error[ui.error] || L.error.failed : state ? L.state[state] : "";
-    const button = (v) => `<button type="button" class="btn pri" data-hw-once="${v || ""}" data-entry="${E(m.hwEntry || "")}"${m.hwEntry && m.hass?.connected !== false ? "" : " disabled"}>${E(fill(O.start, { what: what(v) }))}</button>`;
+    const wait = state === "busy" || state === "wait", locked = busy(d, ui, local(m, m.weekPlan)), say = ui.error ? O.error[ui.error] || L.error[ui.error] || L.error.failed : state ? L.state[state] : "";
+    const button = (v) => `<button type="button" class="btn pri" data-hw-once="${v || ""}" data-entry="${E(m.hwEntry || "")}"${canEdit(m) ? "" : " disabled"}>${E(fill(O.start, { what: what(v) }))}</button>`;
     return `<section class="hw-extra" aria-label="${E(m.T.waterComfort.extraBoost.title)}" aria-busy="${wait}"><div><h4>${E(m.T.waterComfort.extraBoost.title)}</h4><p>${E(O.text)}</p>`
       + (say ? `<div role="status" class="hw-extra-status">${E(say)}</div>` : "")
       + (row && state !== "refused" ? `<p>${E(now < row.end_ts ? fill(O.plan, { what: what(row.level), time: when(row.start_ts) }) : O.back)}</p>` : "")
       + (d.reason ? `<p class="note">${E(L.why[d.reason] || L.why.no_schedule)}</p>` : d.eco && d.eco_c !== null && d.eco_c < 45 && !row ? `<p class="muted">${E(fill(L.ecoAt, { t: Math.round(d.eco_c) + " °C" }) + " " + L.ecoLow)}</p>` : "")
-      + `</div>` + (d.reason || row || wait ? "" : `<div class="hw-extra-action">${(d.eco ? ["eco", "comfort"] : [null]).map(button).join("")}</div>`) + `</section>`;
+      + `</div>` + (d.reason || row || locked ? "" : `<div class="hw-extra-action">${(d.eco ? ["eco", "comfort"] : [null]).map(button).join("")}</div>`) + `</section>`;
   }
 
   function startOnce(card, el) {
-    const d = card._m && facts(card._m), level = el.getAttribute("data-hw-once");
-    if (el.disabled || !d || d.reason || d.once || card._ui.extraRun?.busy) return;
-    const keep = (next) => { card._ui.extraRun = next; card._draw(true); };
-    keep({ busy: true });
-    Promise.resolve().then(() => card._hass.callWS({ type: "daikin_cycle_ml/hot_water_once", entry_id: el.getAttribute("data-entry"), entity: d.entity, seen: d.seen, ...(level ? { level } : {}) }))
-      .then((r) => keep({ sent: r?.at || 0 }), (e) => keep({ error: WORDS.en.once.error[e?.code] || WORDS.en.error[e?.code] ? e.code : "failed" }));
+    const m = card._m, d = m && facts(m), level = el.getAttribute("data-hw-once");
+    if (el.disabled || !d || !canEdit(m) || d.reason || busy(d, local(m, card._ui.weekPlan), local(m, card._ui.extraRun))
+        || (d.eco ? !["eco", "comfort"].includes(level) : level !== "")) return;
+    const key = scope(m), entry = m.hwEntry, seen = d.seen, user = m.hass.user;
+    if (el.getAttribute("data-entry") !== entry) return;
+    const request = { type: "daikin_cycle_ml/hot_water_once", entry_id: entry, entity: d.entity, seen, ...(level ? { level } : {}) };
+    const keep = (next) => { const value = { ...next, scope: key }; card._ui.extraRun = value; card._draw(true); return value; };
+    const pending = keep({ busy: true });
+    const matching = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
+      && card._hass?.connected !== false && !!card._hass?.user
+      && card._hass.user.id === user.id && card._hass.user.is_admin === user.is_admin && card._ui.extraRun === pending;
+    Promise.resolve().then(async () => {
+      if (!matching()) return;
+      const latest = facts(card._m);
+      if (latest.seen !== seen || latest.reason || busy(latest, local(card._m, card._ui.weekPlan))
+          || (latest.eco ? !["eco", "comfort"].includes(level) : level !== "")) {
+        keep({ error: "changed" }); return;
+      }
+      try {
+        const r = await card._hass.callWS(request);
+        if (matching()) keep({ sent: r?.at || 0 });
+      } catch (e) {
+        if (matching()) keep({ error: WORDS.en.once.error[e?.code] || WORDS.en.error[e?.code] ? e.code : "failed" });
+      }
+    }).finally(() => {
+      if (card._ui.extraRun === pending) { card._ui.extraRun = null; card._draw(true); }
+    });
   }
 
   /* Can the change being made also be done on this day? */
@@ -154,9 +182,10 @@
   }
 
   function render(m) {
-    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = m.weekPlan || {};
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.weekPlan) || {};
     if (!d || !Array.isArray(d.days) || !d.days.some((r) => r.runs.length || r.advice)) return "";
-    const now = d.request?.change === "once" && !ui.busy && !ui.sent ? null : status(d, ui), locked = Boolean(d.once) || Boolean(d.reason) || now === "busy" || now === "wait", edit = locked ? null : ui.edit || null;
+    const now = d.request?.change === "once" && !ui.busy && !ui.sent ? null : status(d, ui);
+    const locked = !canEdit(m) || Boolean(d.reason) || busy(d, ui, local(m, m.extraRun)), edit = locked ? null : ui.edit || null;
     const button = (act, label, data = {}, cls = "", title = "") => `<button type="button" class="btn${cls}" data-hw-week="${act}" data-entry="${E(m.hwEntry || "")}"`
       + Object.entries(data).map(([k, v]) => ` data-${k}="${E(v)}"`).join("") + (title ? ` aria-label="${E(title)}" title="${E(title)}"` : "") + `>${E(label)}</button>`;
     const what = (tip) => fill(L.advice[tip.kind] || "", { time: clock(tip.time_s), n: tip.times, of: tip.of, t: d.target_c === null ? "—" : Math.round(d.target_c) + " °C" });
@@ -206,15 +235,16 @@
   }
 
   function click(card, el) {
-    if (el.hasAttribute("data-hw-once")) { startOnce(card, el); return true; }
+    if (el.getAttribute("data-hw-once") !== null) { startOnce(card, el); return true; }
     const act = el.getAttribute("data-hw-week");
     if (!act) return false;
-    const d = card._m && facts(card._m), ui = card._ui.weekPlan || {}, edit = ui.edit;
+    const m = card._m, d = m && facts(m), ui = m && local(m, card._ui.weekPlan) || {}, edit = ui.edit;
     if (el.disabled || !d || ui.busy) return true;
-    const keep = (next) => { card._ui.weekPlan = next; card._draw(true); };
+    const key = scope(m);
+    const keep = (next) => { const value = { ...next, scope: key }; card._ui.weekPlan = value; card._draw(true); return value; };
     const index = Number(el.getAttribute("data-day")), at = Number(el.getAttribute("data-time")), open = ui.open;
     if (act === "open") { keep({ ...ui, error: undefined, edit: null, open: open === index ? null : index }); return true; }
-    if (d.reason) return true;
+    if (!canEdit(m) || d.reason || busy(d, ui, local(m, card._ui.extraRun))) return true;
     const start = (change, from, time) => {
       const level = from !== null && d.days[open].eco?.includes(from) ? "eco" : "comfort";
       keep({ open, edit: { change, from, time, level, was: level, days: [open] } });
@@ -230,11 +260,30 @@
     else if (act === "send") {
       const days = chosen(d, edit);
       if (!days.length || days.length !== edit.days.length) { keep({ open, edit, error: "overlap" }); return true; }
-      keep({ open, busy: true });
-      /* What the user saw goes along: DCM refuses when Daikin has another schedule by now. */
-      Promise.resolve().then(() => card._hass.callWS({ type: COMMAND, entry_id: el.getAttribute("data-entry"), entity: d.entity, seen: d.seen,
-        change: edit.change, weekdays: days.map((i) => d.days[i].weekday), time: clock(edit.change === "add" ? edit.time : edit.from), ...(edit.change === "move" ? { to: clock(edit.time) } : {}), ...(d.eco && edit.change !== "remove" ? { level: edit.level } : {}) }))
-        .then((r) => keep({ sent: r?.at || 0 }), (e) => keep({ open, error: WORDS.en.error[e?.code] ? e.code : "failed" }));
+      const entry = m.hwEntry, seen = d.seen, user = m.hass.user;
+      if (el.getAttribute("data-entry") !== entry) return true;
+      const request = { type: COMMAND, entry_id: entry, entity: d.entity, seen,
+        change: edit.change, weekdays: days.map((i) => d.days[i].weekday), time: clock(edit.change === "add" ? edit.time : edit.from), ...(edit.change === "move" ? { to: clock(edit.time) } : {}), ...(d.eco && edit.change !== "remove" ? { level: edit.level } : {}) };
+      const pending = keep({ open, busy: true });
+      const matching = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
+        && card._hass?.connected !== false && !!card._hass?.user
+        && card._hass.user.id === user.id && card._hass.user.is_admin === user.is_admin && card._ui.weekPlan === pending;
+      /* Revalidate after the draw and before sending. A late reply belongs only to its original draft. */
+      Promise.resolve().then(async () => {
+        if (!matching()) return;
+        const latest = facts(card._m);
+        if (latest.seen !== seen || latest.reason || busy(latest, local(card._m, card._ui.extraRun))) {
+          keep({ open, edit, error: "changed" }); return;
+        }
+        try {
+          const r = await card._hass.callWS(request);
+          if (matching()) keep({ sent: r?.at || 0 });
+        } catch (e) {
+          if (matching()) keep({ open, error: WORDS.en.error[e?.code] ? e.code : "failed" });
+        }
+      }).finally(() => {
+        if (card._ui.weekPlan === pending) { card._ui.weekPlan = null; card._draw(true); }
+      });
     }
     return true;
   }

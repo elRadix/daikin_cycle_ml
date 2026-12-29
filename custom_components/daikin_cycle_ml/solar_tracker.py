@@ -218,32 +218,55 @@ async def _currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str]
     return dict.fromkeys(proven, currency) if same and (hass.config.currency, hass.config.time_zone) == (currency, zone) else {}
 
 
+def _valuation_signature(hass: HomeAssistant, coordinator: Any) -> tuple[Any, ...]:
+    """The exact source and denomination that an asynchronous valuation belongs to."""
+    sources = (control_ledger.price_source(coordinator), _export_source(coordinator))
+    registry = er.async_get(hass)
+    entries = tuple(registry.async_get(src["entity"]) if src and src["kind"] == "entity" else None
+                    for src in sources)
+    confirmations = tuple(price_cost_tracker._fixed_evidence(coordinator, direction)
+                          for direction in ("import", "export"))
+    return sources, entries, confirmations, hass.config.currency, hass.config.time_zone
+
+
 async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str], tz: dt.tzinfo,
                      *, end: float | None = None) -> dict[str, dict[str, Any] | None]:
     """Compute each day from complete Recorder hours only; a gap is unknown."""
     m = meters(hass, coordinator)
     if not days or reason(m):
         return {d: None for d in days}
+    mode = mode_of(coordinator)
+    signature = _valuation_signature(hass, coordinator)
     first = (dt.date.fromisoformat(days[0]) - dt.timedelta(days=WARMUP_DAYS)).isoformat()
     lo = _start(first, tz)
     hi = end - end % HOUR_S if end is not None else _start(_next(days[-1]), tz)
     stats = await _stats(hass, m, lo, hi)
     series = _merge_series(m, stats)
-    coverage = set.intersection(*(set(stats.get(i, {})) for ids in m.values() for i in ids))
+    coverage = set.intersection(*({h for h, v in stats.get(i, {}).items() if math.isfinite(v) and v >= 0}
+                                  for ids in m.values() for i in ids))
     seen = {dt.datetime.fromtimestamp(h, tz).date().isoformat()
             for h in {ts for values in series.values() for ts in values} if lo <= h < hi}
     # Warm up the battery using complete measured intervals, not a row with
     # zero fabricated for an unavailable configured meter.
     hours = sorted(h for h in coverage if lo <= h < hi)
-    mode = mode_of(coordinator)
     rows, _ = ss.allocate(hours, series, mode=mode)
+    # A missing preceding battery interval makes later discharged stock
+    # unqualified, even when the reported day itself has all meter rows.
+    uncertain_days = set()
+    gap = False
+    previous = None
+    for h in hours:
+        gap = gap or (previous is not None and h != previous + HOUR_S)
+        if gap and series["b_out"].get(h, 0.0) > 0:
+            uncertain_days.add(dt.datetime.fromtimestamp(h, tz).date().isoformat())
+        previous = h
     imp, exp = await _prices(hass, coordinator, days, tz)
     out: dict[str, dict[str, Any] | None] = {}
     for d in days:
         a, b = _start(d, tz), min(_start(_next(d), tz), hi)
         if b <= a or d not in seen:
             out[d] = None
-        elif a % HOUR_S or b % HOUR_S or not coverage.issuperset(range(int(a), int(b), HOUR_S)):
+        elif d in uncertain_days or a % HOUR_S or b % HOUR_S or not coverage.issuperset(range(int(a), int(b), HOUR_S)):
             # An hourly UTC bucket cannot establish a full fractional local day.
             out[d] = ss.unknown()
         else:
@@ -252,21 +275,25 @@ async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
     valued = [d for d in days if (out[d] or {}).get("value") is not None]
     for d, currency in (await _currencies(hass, coordinator, valued, tz) if valued else {}).items():
         out[d] = {**(out[d] or {}), **ss.priced_in(currency)}
+    if (m != meters(hass, coordinator) or mode != mode_of(coordinator)
+            or signature != _valuation_signature(hass, coordinator)):
+        return dict.fromkeys(days)
     return out
 
 
 async def _ledger_currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str]) -> dict[str, str]:
     """Days whose import price the cost ledger proved. The export price must come from the same
     provider entry, which has one currency (#1877)."""
-    sources = (control_ledger.price_source(coordinator), _export_source(coordinator))
-    registry = er.async_get(hass)
-    entries = [registry.async_get(s["entity"]) if s and s["kind"] == "entity" else None for s in sources]
+    signature = _valuation_signature(hass, coordinator)
+    _, entries, _, currency, _ = signature
     providers = {e.config_entry_id if e is not None else None for e in entries}
-    if not days or None in providers or len(providers) != 1:
+    if (not days or None in providers or len(providers) != 1
+            or any(e is not None and e.disabled for e in entries)):
         return {}
     stored = await coordinator.db.async_get_model_state(price_cost_tracker.STATE_KEY)
+    if signature != _valuation_signature(hass, coordinator):
+        return {}
     ledger = (stored.get("days") or {}) if isinstance(stored, dict) else {}
-    currency = hass.config.currency
     return {d: currency for d in days if currency and (ledger.get(d) or {}).get("currency") == currency}
 
 
@@ -276,9 +303,12 @@ async def _prove_values(hass: HomeAssistant, coordinator: Any, old: Mapping[str,
     todo = [d for d in sorted(old)[-RECENT_DAYS:] if old[d].get("value") and not old[d].get("currency")]
     if not todo:
         return {}
+    signature = _valuation_signature(hass, coordinator)
     proven = await _currencies(hass, coordinator, todo, tz)
     imp, exp = await _prices(hass, coordinator, todo, tz) if proven else ({}, {})
     ledger = await _ledger_currencies(hass, coordinator, [d for d in todo if d not in proven])
+    if signature != _valuation_signature(hass, coordinator):
+        return {}
     same = {d: currency for d, currency in proven.items()
             if (value := ss.value_of(old[d]["green_kwh"], old[d]["direct_kwh"], imp[d], exp[d])) is not None
             and math.isclose(value, old[d]["value"], abs_tol=0.011)}

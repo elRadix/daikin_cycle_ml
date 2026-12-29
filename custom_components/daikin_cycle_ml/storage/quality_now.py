@@ -12,6 +12,7 @@ known from the stored ``dT_max``, is given back, which can differ by a point.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -70,7 +71,7 @@ async def annotate(db: Any, rows: Sequence[dict[str, Any]], options: Mapping[str
         "SELECT id, start_ts, end_ts, duration_s, mode, dT_max, buh_used, buh_s, defrost_used, "
         "defrost_s, dhw_tank_temp, COALESCE(is_transient, 0) AS is_transient, is_reconstructed, "
         "quality_score, quality_version FROM cycles WHERE end_ts IS NOT NULL AND end_ts > ? "
-        "ORDER BY start_ts", (since - 2 * DAY_S,),
+        "AND end_ts <= ? AND start_ts <= end_ts ORDER BY start_ts", (since - 2 * DAY_S, time.time()),
     ) as cur:
         runs = [dict(r) for r in await cur.fetchall()]
     by_id = scores_now(runs, options, tz)

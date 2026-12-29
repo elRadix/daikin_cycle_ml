@@ -133,9 +133,10 @@ async def fetch(conn: Any, since: float, *, until: float | None = None) -> list[
         return [(float(r[0]), float(r[1]), int(r[2])) for r in await cur.fetchall()]
 
 
-async def last_at_or_above(conn: Any, temp: float) -> float | None:
-    """#642: when the tank last read ``temp`` °C or more (legionella)."""
-    async with conn.execute("SELECT MAX(ts) FROM dhw_tank_samples WHERE temp >= ?", (temp,)) as cur:
+async def last_at_or_above(conn: Any, temp: float, *, until: float | None = None) -> float | None:
+    """Last genuine tank report at the threshold; a held/hourly value is not proof."""
+    async with conn.execute("SELECT MAX(ts) FROM dhw_tank_samples WHERE temp >= ? AND flags & 20 = 4 "
+                            "AND (? IS NULL OR ts <= ?)", (temp, until, until)) as cur:
         row = await cur.fetchone()
     return float(row[0]) if row and row[0] is not None else None
 

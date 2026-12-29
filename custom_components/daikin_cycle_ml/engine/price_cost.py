@@ -18,6 +18,7 @@ For each finalised day (``day_item``):
 """
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -54,7 +55,7 @@ def day_item(day: str, hours: Mapping[float, tuple[int, float | None, float | No
              heat_kwh: Any, usual: Mapping[int, float] | None, fixed: bool,
              expected_hours: int | None = None) -> dict[str, Any]:
     """``hours``: hour start -> (local hour, heat pump kWh, price)."""
-    rows = [(lh, kwh, p) for lh, kwh, p in hours.values() if kwh is not None and p is not None]
+    rows = [(lh, kwh, p) for lh, kwh, p in hours.values() if kwh is not None and p is not None and math.isfinite(kwh) and math.isfinite(p) and kwh >= 0]
     expected = len(hours) if expected_hours is None else expected_hours
     base: dict[str, Any] = {"v": COST_VERSION, "day": day, "priced_hours": len(rows), "expected_hours": expected}
     if len(rows) < MIN_HOURS:

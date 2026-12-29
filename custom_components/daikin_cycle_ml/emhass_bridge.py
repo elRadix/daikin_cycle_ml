@@ -7,6 +7,7 @@ import ipaddress
 import json
 import re
 import time
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -336,8 +337,8 @@ class Bridge:
                 # A correction from the mapped interval producer invalidates
                 # both exact pairing and its historical reference value.
                 self.conflicts.add(start)
-                self.history.rows.pop(int(start), None)
-                self.history.dirty = True
+                if self.history.rows.pop(int(start), None) is not None:
+                    self.history.dirty = True
             # An explicit correction from the same bound study/run retracts
             # old confirmation. Unavailable or unrelated reports do not.
             if (
@@ -472,7 +473,8 @@ class Bridge:
 
     def report(self, now: float) -> dict[str, Any]:
         """Count each slot once, preserving its original capture and generation."""
-        if now < self.last_clock:
+        rolled_back = now < self.last_clock
+        if rolled_back:
             self.baselines.clear()
             self.frozen.clear()
             self.conflicts.clear()
@@ -488,12 +490,12 @@ class Bridge:
         # Keep conflicts for all admissible measurement intervals, including
         # history collected before a prospective plan was available.
         self.conflicts = {k for k in self.conflicts if k >= now - 86400}
-        if now >= self.last_clock:
-            self.last_clock = now
+        self.last_clock = now
+        if not rolled_back:
             self.observe(now)
         for key in self.conflicts:
-            self.history.rows.pop(int(key),None)
-            self.history.dirty = True
+            if self.history.rows.pop(int(key),None) is not None:
+                self.history.dirty = True
         planned = paired = studies = 0
         comparable = self.comparison_scope != "unverified"
         series: list[dict[str, Any]] = []
@@ -547,8 +549,10 @@ class Bridge:
     def restore_history(self, now: float) -> None:
         """Recover pre-issued UTC rows, never commands, authority, or savings evidence."""
         self.restored=True
+        counts = Counter(row[0] for row in self.history.plans)
         for start,watts,generated,captured in self.history.plans:
-            if not (now-86400<=start<=now and generated<=captured<=start and 0<=watts<=1_000_000):
+            if not (float(start).is_integer() and counts[start] == 1
+                    and now-86400<=start<=now and generated<=captured<=start and 0<=watts<=1_000_000):
                 continue
             slot=Slot(start,start+self.step,watts)
             plan=Plan(self.scope,generated,captured,True,(slot,))

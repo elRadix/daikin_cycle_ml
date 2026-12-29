@@ -44,10 +44,14 @@ def _start(day: str, tz: dt.tzinfo) -> float:
 
 def _local_hours(hp: Mapping[float, float], day: str, tz: dt.tzinfo) -> dict[int, float]:
     lo, hi = _start(day, tz), _start((dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat(), tz)
+    if lo % H or hi % H:
+        return {}
     out: dict[int, float] = {}
     covered = 0
     for h, v in hp.items():
         if lo <= h and h + H <= hi:
+            if not math.isfinite(v) or v < 0:
+                return {}
             lh = dt.datetime.fromtimestamp(h, tz).hour
             out[lh] = out.get(lh, 0.0) + v
             covered += 1
@@ -239,7 +243,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             rows = {h: (dt.datetime.fromtimestamp(h, tz).hour, hp.get(h), prices.get(h)) for h in hours if lo <= h and h + H <= hi}
             heat = (((by_day.get(d) or {}).get(pr.ALL) or {}).get("data") or {}).get("th_kwh")
             item = pc.day_item(d, rows, heat_kwh=heat, usual=usual, fixed=src["kind"] == "fixed",
-                               expected_hours=round((hi - lo) / H))
+                               expected_hours=math.ceil((hi - lo) / H))
             known = (_confirmed_fixed_currency(evidence, currency, lo) if src["kind"] == "fixed"
                      else verified.get(d))
             if (known == currency and cl.price_source(coordinator) == src

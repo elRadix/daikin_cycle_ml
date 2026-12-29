@@ -20,6 +20,7 @@ No Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
+import math
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -316,11 +317,14 @@ def legionella(last_hot_ts: float | None, first_ts: float | None, now: float,
     covers more than ``LEGIONELLA_DAYS``."""
     sched = {name: (fields or {}).get(code, {}).get("value") for code, name in LEGIONELLA_FIELDS.items()
              if isinstance((fields or {}).get(code), Mapping)}
-    days = round((now - last_hot_ts) / 86400.0, 1) if last_hot_ts is not None else None
-    covered = first_ts is not None and (now - first_ts) / 86400.0 > LEGIONELLA_DAYS
+    if last_hot_ts is not None and (not math.isfinite(last_hot_ts) or not 0 < last_hot_ts <= now):
+        last_hot_ts = None
+    age = (now - last_hot_ts) / 86400.0 if last_hot_ts is not None else None
+    days = round(age, 1) if age is not None else None
+    covered = first_ts is not None and math.isfinite(first_ts) and (now - first_ts) / 86400.0 > LEGIONELLA_DAYS
     if sched.get("enabled") in (0, False, "0", "off"):
         status = "off"
-    elif days is not None and days <= LEGIONELLA_DAYS:
+    elif age is not None and age <= LEGIONELLA_DAYS:
         status = "ok"
     elif covered:
         status = "overdue"
