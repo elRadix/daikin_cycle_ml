@@ -1,6 +1,7 @@
 """A user-selected local schedule for the existing verified quiet selector."""
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -26,6 +27,8 @@ def inside(window: tuple[int, int], stamp: float) -> bool:
 def quiet_hold(prefs: dict[str, Any], frame: Frame, now: float) -> bool:
     window = hours(prefs["quiet_hours"])
     return bool(window and inside(window, now) and frame.running
+                and all(isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)
+                        for value in (frame.room_c, frame.outdoor_c))
                 and frame.room_c > prefs["target_temp"] and frame.outdoor_c > prefs["turnover_fallback"])
 
 

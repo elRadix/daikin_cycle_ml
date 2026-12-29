@@ -1526,8 +1526,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         last = data.get("last_sent", {}) if isinstance(data, dict) else {}
         self._last_alert_sent = {
             str(k): float(v)
-            for k, v in last.items()
-            if isinstance(v, (int, float))
+            for k, v in (last.items() if isinstance(last, dict) else ())
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
         }
 
     async def _async_persist_last_alert_sent(self) -> None:
@@ -5805,9 +5805,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     if acc[m]["el"] > self._energy_hwm[m]["el"]:
                         self._energy_hwm[m]["el"] = acc[m]["el"]
                 return
-            if boiler_on:
+            if boiler_on or _boiler_demand_unverified(attrs, m, hybrid=self._is_hybrid_install()):
                 # The shared water loop/COP may include gas heat. No supported
-                # thermal source independently meters HP output during co-fire.
+                # thermal source independently meters HP output during co-fire or
+                # when gas contribution is not known.
                 self._unattributed_heat_modes().add(m)
                 if power_w is not None and math.isfinite(power_w) and power_w > 0.0:
                     electrical = "meter" if meter_observed else "unverified"
@@ -5925,6 +5926,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
 
         if boiler_on:
+            return
+        mode = self._resolve_cop_sample_mode(snap) if snap is not None else classify_mode(attrs)
+        if _boiler_demand_unverified(attrs, mode, hybrid=(
+            _boiler_signals_trusted(snap) or self._is_hybrid_install()
+        )):
             return
         if snap is None:
             cop = self._read_cop()
@@ -7198,12 +7204,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(cop_today, dict) or not cop_today:
             return
         cop = cop_today.get('cop')
-        if not isinstance(cop, (int, float)):
+        if not isinstance(cop, (int, float)) or isinstance(cop, bool) or not math.isfinite(cop):
             return
         if float(cop) >= COP_LOW_THRESHOLD:
             return
         samples = cop_today.get('samples_today') or 0
-        if samples < COP_LOW_MIN_SAMPLES:
+        if (not isinstance(samples, (int, float)) or isinstance(samples, bool)
+                or not math.isfinite(samples) or samples < COP_LOW_MIN_SAMPLES):
             return
         if not passes_filters('cop_low', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
@@ -7248,13 +7255,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         state = cache.get('state')
         if state not in ('lower_lwt', 'raise_lwt'):
             return
+        if any(isinstance(cache.get(key), bool) for key in ('betrouwbaarheid', 'besparing_cop_pct', 'comfort_impact')):
+            return
         try:
             betrouw = float(cache.get('betrouwbaarheid') or 0.0)
             besparing = float(cache.get('besparing_cop_pct') or 0.0)
-            float(cache.get('comfort_impact') or 0.0)
-        except (TypeError, ValueError):
+            impact = float(cache.get('comfort_impact') or 0.0)
+        except (TypeError, ValueError, OverflowError):
             return
-        if (betrouw < STOOKLIJN_MIN_CONFIDENCE
+        if (not all(math.isfinite(value) for value in (betrouw, besparing, impact))
+                or betrouw < STOOKLIJN_MIN_CONFIDENCE
                 or besparing < STOOKLIJN_MIN_SAVINGS_PCT):
             return
         if not passes_filters('stooklijn_advies', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
@@ -7617,6 +7627,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not sample.power_stable:
             return
         _mode = self._resolve_cop_sample_mode(snap) if snap is not None else self._resolve_cop_sample_mode()
+        if not _ba and _boiler_demand_unverified(source_attrs, _mode, hybrid=(
+            _boiler_signals_trusted(data_obj) or DaikinCycleMLCoordinator._is_hybrid_install(self)
+        )):
+            # An unknown gas contribution is not a pure HP COP sample.
+            # Never bridge reliable DHW endpoints over an unknown interval.
+            self._cop_power_prev = None
+            if _mode == "dhw":
+                _observe_dhw_meter_gap(self, now)
+                result = await self.db.async_store_cop_sample({"ts": now, "dhw_meter_gap": True})
+                if result in ("stored", "queued"):
+                    self._last_cop_sample_ts = now
+            return
         sample_power = snap.power_w if snap is not None else _read_power_safe(self)
         buh_active = _buh_running(source_attrs)
         if snap is None and not _cop_scope_verified(self, now, None):
@@ -9732,6 +9754,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if alert.alert_type in skip:
                     continue
                 await self._record_detected_alert(alert, now)
+                # History persistence can cross a quiet-hours or mute boundary.
+                if not passes_filters(alert.alert_type, alert.severity, self.options, time.time(),
+                                      zone=ha_timezone(getattr(self, "hass", None))):
+                    continue
                 key = self._one_shot_alert_key(alert.alert_type)
                 delivery = await self._emit_alert(alert)
                 if delivery.succeeded:
@@ -9801,7 +9827,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             skip.add(kind)
             if now - pending.occurred_at > _ALERT_RETRY_LIFETIME_S or not passes_filters(
-                kind, pending.alert.severity, self.options, now, zone=ha_timezone(getattr(self, "hass", None)),
+                kind, pending.alert.severity, self.options, time.time(), zone=ha_timezone(getattr(self, "hass", None)),
             ):
                 self._finish_alert_retry(retries, kind, pending, now)
                 continue
@@ -10073,6 +10099,19 @@ def _cop_backup_w(coord: DaikinCycleMLCoordinator, now: float, backup: str) -> f
     if not isinstance(reported, datetime.datetime) or not 0 <= now - reported.timestamp() <= ENERGY_DT_CAP_S:
         return None
     return coord._power_from_buh_meter()
+
+
+def _boiler_demand_unverified(attrs: Mapping[str, Any], mode: str, *, hybrid: bool) -> bool:
+    """Shared-loop heat cannot be assigned to HP without mode-specific gas-off evidence."""
+    if mode not in ("heating", "dhw"):
+        return False
+    compatible = build_compat_view(attrs)
+    if not (hybrid or _bivalent_present_from_attrs(compatible)):
+        return False
+    demand = compatible.get(ATTR_BOILER_OPERATION_DEMAND if mode == "heating" else ATTR_BOILER_DHW_DEMAND)
+    return not (demand is False
+                or type(demand) in (int, float) and demand == 0
+                or isinstance(demand, str) and demand.strip().lower() in ("off", "false", "0", "no"))
 
 
 def _sample_heat_fields(

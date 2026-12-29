@@ -138,7 +138,9 @@
     const full = t["tab_" + k], compact = k === "eff" ? "COP" : t["tab_" + k + "_short"];
     const short = compact && compact !== full ? compact : "";
     const status = lv === "bad" || lv === "watch" ? t["lvl_" + lv] : "";
-    const accessible = short ? ` aria-label="${esc(full + (status ? " · " + status : ""))}"` : "";
+    // WCAG Label in Name: the mobile-only abbreviation must also be in the spoken name.
+    const name = short && !full.toLocaleLowerCase().includes(short.toLocaleLowerCase()) ? short + " · " + full : full;
+    const accessible = short ? ` aria-label="${esc(name + (status ? " · " + status : ""))}"` : "";
     return `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === selected ? " on" : ""}" aria-selected="${k === selected}" title="${esc(full)}"${accessible} aria-controls="eff-panel" tabindex="${k === selected ? 0 : -1}" data-act="tab" data-tab="${k}">`
       + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${short ? `<span class="eff-long-name">${esc(full)}</span><span class="eff-short-name">${esc(short)}</span>` : esc(full)}`
       + (status ? `<i class="tdot ${lv}" role="img" aria-label="${esc(status)}"></i>` : "") + `</span></button>`;

@@ -39,9 +39,40 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner: keep keyboard-focused native profile fields visible above sticky Save/status controls on narrow screens.
+- Onecta offset observation: retain a previously verified ESPAltherma association after quiet-mode telemetry becomes optional, but do not accept missing or differently registered legacy identities (#1439).
 - Onecta offset observation: no step counted when ESPAltherma did not send *Low noise control*. Quiet mode is no longer a
   condition, a report that still shows the old setpoint no longer spoils the step, defrost may be sent as 0 or 1, and the page
   says what blocks a reading (#1439).
+- Cards: align accessible names with visible compact tab and back-button labels; expose interactive Building diagrams to assistive technology and enlarge their heat-flow targets.
+- Alerts: ignore malformed numeric evidence and recover from invalid persisted notification-deduplication records without suppressing valid alerts.
+- Quiet Hours: restore the exact prior owned selector safely when room or weather telemetry becomes unavailable; authorization and recovery protections remain active.
+- Notifications: recheck the delivery policy at the actual handoff so ordinary messages do not arrive after quiet hours begin; critical exceptions still honor explicit muting.
+- Cycle history: retain independent compressor runs when current stored segment evidence proves a real stop, rather than inflating historical quality by joining them.
+- Planner Settings: preserve incomplete schedule edits, cursor position and unsaved-change warnings when profiles are refreshed.
+- Planner: use readable warning, health and guide colors in light and dark themes.
+- Setup and reconfiguration: use the selected P1/P2 bridge's optional telemetry and meters, without borrowing unrelated bridge data.
+- Reconfiguration: discard incompatible previous indoor model data so the new installation does not inherit the old tank volume.
+- Setup: let automatic detection inspect the user's selected monolithic telemetry sensor before falling back to individual sensors.
+- Planner settings: invalid or incomplete time entries stay visible and prevent accidental partial schedule saves; valid shorthand still works (#1912).
+- Hybrid systems: when the boiler's heating or hot-water state is unknown, keep electricity measurements but do not attribute shared
+  heat or COP to the heat pump without proof. Confirmed boiler-off readings remain usable (#1910).
+- Datasheet references: capacity-only data no longer alter COP or defrost corrections; invalid extreme sensor temperatures leave the
+  reference unavailable instead of crashing. ERGA08EVH7 uses its own bundled ratings; user overrides retain precedence (#1910).
+- EMHASS: do not qualify a plan that exceeds a shared compressor's combined heating and hot-water power. Read-only monitoring and
+  valid time-shared or separately powered loads still work (#1910).
+- EMHASS inputs: preserve independently configured import and export sources, integrate each known PV quarter correctly, never
+  invent spare solar power from invalid negative household load, and withdraw conflicting same-generation price/PV inputs until a
+  new qualified plan arrives (#1912).
+- DCM day plan: rule out short new heating runs at the end of the horizon and cold-weather rests that violate the keep-heating rule;
+  discard the plan if its tariff or PV source changes before or after publication (#1912).
+- Comfort Trim: retain its own fixed room target; only share several daily targets from an authorized Room start/stop route, with
+  independent current-installation validation (#1912).
+- Room target comparison: use converged, feasible thermal estimates; withhold monetary estimates for unqualified prices, unknown
+  export value or invalid inputs. Zero energy change is shown neutrally even when forecast costs differ (#1912).
+- Cards: use 24-hour time consistently in event and defrost details, including midnight and daylight-saving transitions (#1912).
+- Planner Control: retire the expired DCM room-plan label at its deadline, even without a new Home Assistant state (#1912).
+
 - Native control: wait for an independent report after a command or return before marking it confirmed. Recovery retains an
   outstanding obligation when the actuator has been replaced, the state is retained or a journal write fails. The nine safety
   gates remain in place; a qualified original route can still restore normally (#1911).

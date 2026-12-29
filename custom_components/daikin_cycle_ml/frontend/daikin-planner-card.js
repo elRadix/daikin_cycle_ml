@@ -410,6 +410,10 @@
           const current = this._m.tl?.price?.find(r => r.ts <= displayNow && r.ts + 3600 > displayNow);
           if (current) displayDeadlines.push(current.ts + 3600);
         }
+        if (this._m.tab === "control") {
+          const roomStop = P.control.nativeStatus(this._m)?.roomStop;
+          if (roomStop?.own_plan === true) displayDeadlines.push(M.num(roomStop.until));
+        }
         // Redraw even when HA sends no new events. Wait beyond inclusive
         // boundaries and never schedule a loop for already expired data.
         const upcoming = displayDeadlines.filter((at) => Number.isFinite(at) && at >= displayNow);

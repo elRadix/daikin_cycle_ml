@@ -92,7 +92,7 @@ async def test_setup_retry_releases_only_this_entries_database(
             monkeypatch.setattr(db, "async_close", close_then_fail)
 
     def build(*_):
-        coordinator = MagicMock(db=None)
+        coordinator = MagicMock(db=None, room_rules=None, room_targets=None)
         attempt = len(coordinators)
 
         async def first_refresh():
