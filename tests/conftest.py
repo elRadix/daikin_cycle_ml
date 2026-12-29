@@ -64,9 +64,12 @@ def patched_compat(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _tank_retry_waits_on_a_frozen_clock(request, monkeypatch):
-    """#1572: ``freezer`` also stops the event loop's clock, so the pause before
-    a retried tank sample never ended and the test hung. Wait for real there."""
+def _db_retry_waits_on_a_frozen_clock(request, monkeypatch):
+    """#1572/#1917: frozen event-loop clocks cannot advance a DB retry timer.
+
+    Let only the database retry pauses elapse in real time; keep all other
+    frozen-clock behavior and actual SQLite contention unchanged.
+    """
     if "freezer" not in request.fixturenames:
         return
     import asyncio
@@ -81,6 +84,10 @@ def _tank_retry_waits_on_a_frozen_clock(request, monkeypatch):
         await asyncio.to_thread(time.sleep, delay)
 
     monkeypatch.setattr(dhw_samples, "sleep", pause, raising=False)
+    from custom_components.daikin_cycle_ml import coordinator, services_reports
+    for module in (coordinator, services_reports):
+        if hasattr(module, "_report_retry_sleep"):
+            monkeypatch.setattr(module, "_report_retry_sleep", pause)
 
 
 @pytest.fixture(autouse=True)

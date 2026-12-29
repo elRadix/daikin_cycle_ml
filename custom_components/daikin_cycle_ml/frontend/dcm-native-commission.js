@@ -331,32 +331,32 @@
   `;
   // #1559: what Save and Refresh did, always next to the button that was pressed.
   const barText = {
-    en: {live:"This function stays on. New values apply as soon as you save.", locked:"Grey settings: tap “{stop}” first.",
+    en: {peakLocked:"Stop this function and wait for its original setting to be independently confirmed before saving a peak limit. Then save in Advice mode.", peakUnsupported:"Per-function peak limits are not supported in Ask or Automatic. Advice stores the limit; it does not enforce it. Clear the limit before Ask or Automatic. For a planning constraint use Planner Settings → Grid peak; it is not a physical power limiter.", peakStop:"Stop to change peak limit", live:"This function stays on. New values apply as soon as you save.", locked:"Grey settings: tap “{stop}” first.",
       water:"An extra hot-water run is under way. Save again when it is finished.", back:"Back to Control", leave:"Leave without saving your changes?", dirty:"Not saved yet", saving:"Saving…", busy:"Checking…",
       fresh:"Refreshed at {t}", kept:"Refreshed at {t}. Your changes are not saved yet.", failed:"Not saved. Your changes are still here.",
       unread:"Could not refresh. Try again.", refused:"Not changed.", conflict:"These settings changed elsewhere. Tap Refresh; your changes stay.",
       offline:"Connection lost. Your changes stay here.", online:"Connected again", device:"Device and connection", more:"More info", now:"Now", chosen:"Chosen"},
-    pl: {live:"Funkcja nadal działa. Nowe wartości obowiązują po zapisaniu.", locked:"Szare ustawienia: najpierw wybierz „{stop}”.",
+    pl: {peakLocked:"Zatrzymaj tę funkcję i poczekaj na niezależne potwierdzenie przywrócenia pierwotnego ustawienia. Następnie zapisz limit w trybie zaleceń.", peakUnsupported:"Limity szczytowe dla funkcji nie są obsługiwane w trybie Pytaj ani Automatycznie. Tryb zaleceń zapisuje limit, ale go nie egzekwuje. Wyczyść limit przed włączeniem sterowania. Ograniczenia planowania: Ustawienia planera → Szczyt sieciowy; to nie fizyczny ogranicznik mocy.", peakStop:"Zatrzymaj, aby zmienić limit szczytowy", live:"Funkcja nadal działa. Nowe wartości obowiązują po zapisaniu.", locked:"Szare ustawienia: najpierw wybierz „{stop}”.",
       water:"Trwa dodatkowe podgrzewanie wody. Zapisz ponownie po jego zakończeniu.", back:"Wróć do sterowania", leave:"Wyjść bez zapisywania zmian?", dirty:"Jeszcze nie zapisano", saving:"Zapisywanie…", busy:"Sprawdzanie…",
       fresh:"Odświeżono o {t}", kept:"Odświeżono o {t}. Twoje zmiany nie są jeszcze zapisane.", failed:"Nie zapisano. Twoje zmiany są nadal tutaj.",
       unread:"Nie udało się odświeżyć. Spróbuj ponownie.", refused:"Bez zmian.", conflict:"Te ustawienia zmieniono w innym miejscu. Wybierz Odśwież; Twoje zmiany pozostaną.",
       offline:"Utracono połączenie. Twoje zmiany pozostają tutaj.", online:"Ponownie połączono", device:"Urządzenie i połączenie", more:"Więcej informacji", now:"Teraz", chosen:"Wybrane"},
-    nl: {live:"De regeling blijft aan. Nieuwe waarden gelden zodra je opslaat.", locked:"Grijze instellingen: tik eerst op ‘{stop}’.",
+    nl: {peakLocked:"Stop deze regeling en wacht tot de oorspronkelijke toestelinstelling onafhankelijk bevestigd is hersteld. Sla daarna de pieklimiet op in Advies.", peakUnsupported:"Pieklimieten per regeling worden niet ondersteund in Vragen of Automatisch. Advies slaat de limiet op, maar handhaaft die niet. Wis de limiet voor Vragen of Automatisch. Gebruik Planner Instellingen → Netpiek voor een planningslimiet; dit is geen fysieke vermogensbegrenzer.", peakStop:"Stop om de pieklimiet te wijzigen", live:"De regeling blijft aan. Nieuwe waarden gelden zodra je opslaat.", locked:"Grijze instellingen: tik eerst op ‘{stop}’.",
       water:"Er loopt een extra warmwaterbeurt. Sla opnieuw op als die klaar is.", back:"Terug naar Regeling", leave:"Teruggaan zonder je wijzigingen op te slaan?", dirty:"Nog niet opgeslagen", saving:"Opslaan…", busy:"Controleren…",
       fresh:"Vernieuwd om {t}", kept:"Vernieuwd om {t}. Je wijzigingen zijn nog niet opgeslagen.", failed:"Niet opgeslagen. Je wijzigingen staan er nog.",
       unread:"Vernieuwen is niet gelukt. Probeer opnieuw.", refused:"Niet gewijzigd.", conflict:"Deze instellingen zijn elders gewijzigd. Tik op Vernieuwen; je wijzigingen blijven staan.",
       offline:"Verbinding kwijt. Je wijzigingen blijven staan.", online:"Weer verbonden", device:"Toestel en verbinding", more:"Meer info", now:"Nu", chosen:"Gekozen"},
-    fr: {live:"La fonction reste active. Les nouvelles valeurs s’appliquent dès l’enregistrement.", locked:"Réglages grisés : touchez d’abord « {stop} ».",
+    fr: {peakLocked:"Arrêtez cette fonction et attendez la confirmation indépendante du rétablissement du réglage initial. Enregistrez ensuite la limite en mode Conseil.", peakUnsupported:"Les limites de pointe par fonction ne sont pas prises en charge en mode Demander ou Automatique. Le mode Conseil enregistre la limite sans l’appliquer. Effacez la limite avant de commander. Pour une contrainte de planification, utilisez les paramètres du planificateur → Pointe réseau ; ce n’est pas un limiteur de puissance physique.", peakStop:"Arrêter pour modifier la limite de pointe", live:"La fonction reste active. Les nouvelles valeurs s’appliquent dès l’enregistrement.", locked:"Réglages grisés : touchez d’abord « {stop} ».",
       water:"Une chauffe d’eau supplémentaire est en cours. Enregistrez à nouveau quand elle est terminée.", back:"Retour au pilotage", leave:"Quitter sans enregistrer vos modifications ?", dirty:"Pas encore enregistré", saving:"Enregistrement…", busy:"Vérification…",
       fresh:"Actualisé à {t}", kept:"Actualisé à {t}. Vos modifications ne sont pas encore enregistrées.", failed:"Non enregistré. Vos modifications sont conservées.",
       unread:"Actualisation impossible. Réessayez.", refused:"Non modifié.", conflict:"Ces réglages ont changé ailleurs. Touchez Actualiser ; vos modifications restent.",
       offline:"Connexion perdue. Vos modifications restent ici.", online:"Connexion rétablie", device:"Appareil et liaison", more:"Plus d’infos", now:"Actuel", chosen:"Choisi"},
-    it: {live:"La funzione resta attiva. I nuovi valori valgono appena salvi.", locked:"Impostazioni in grigio: tocca prima «{stop}».",
+    it: {peakLocked:"Ferma la funzione e attendi una conferma indipendente del ripristino dell’impostazione originale. Salva quindi il limite in modalità Consiglio.", peakUnsupported:"I limiti di picco per funzione non sono supportati in Chiedi o Automatico. La modalità Consiglio salva il limite senza applicarlo. Cancella il limite prima di abilitare il controllo. Per un vincolo di pianificazione usa Impostazioni del planner → Picco di rete; non è un limitatore fisico della potenza.", peakStop:"Ferma per modificare il limite di picco", live:"La funzione resta attiva. I nuovi valori valgono appena salvi.", locked:"Impostazioni in grigio: tocca prima «{stop}».",
       water:"È in corso un riscaldamento extra dell’acqua. Salva di nuovo quando è finito.", back:"Torna a Controllo", leave:"Uscire senza salvare le modifiche?", dirty:"Non ancora salvato", saving:"Salvataggio…", busy:"Verifica…",
       fresh:"Aggiornato alle {t}", kept:"Aggiornato alle {t}. Le modifiche non sono ancora salvate.", failed:"Non salvato. Le modifiche sono ancora qui.",
       unread:"Aggiornamento non riuscito. Riprova.", refused:"Non modificato.", conflict:"Impostazioni cambiate altrove. Tocca Aggiorna; le tue modifiche restano.",
       offline:"Connessione persa. Le modifiche restano qui.", online:"Di nuovo connesso", device:"Dispositivo e collegamento", more:"Altre informazioni", now:"Ora", chosen:"Scelto"},
-    de: {live:"Die Funktion läuft weiter. Neue Werte gelten, sobald du speicherst.", locked:"Graue Einstellungen: Tippe zuerst auf „{stop}“.",
+    de: {peakLocked:"Stoppe die Funktion und warte auf die unabhängige Bestätigung der ursprünglichen Einstellung. Speichere das Spitzenlimit danach im Beratungsmodus.", peakUnsupported:"Funktionsbezogene Spitzenlimits werden in Fragen oder Automatisch nicht unterstützt. Beratung speichert das Limit, setzt es aber nicht durch. Lösche das Limit vor der Steuerung. Für eine Planungsgrenze nutze Planner-Einstellungen → Netzspitze; das ist kein physischer Leistungsbegrenzer.", peakStop:"Stoppen, um das Spitzenlimit zu ändern", live:"Die Funktion läuft weiter. Neue Werte gelten, sobald du speicherst.", locked:"Graue Einstellungen: Tippe zuerst auf „{stop}“.",
       water:"Eine zusätzliche Warmwasserladung läuft. Speichere erneut, wenn sie fertig ist.", back:"Zurück zu Steuerung", leave:"Ohne Speichern zurückgehen?", dirty:"Noch nicht gespeichert", saving:"Wird gespeichert…", busy:"Wird geprüft…",
       fresh:"Aktualisiert um {t}", kept:"Aktualisiert um {t}. Deine Änderungen sind noch nicht gespeichert.", failed:"Nicht gespeichert. Deine Änderungen sind noch da.",
       unread:"Aktualisieren fehlgeschlagen. Versuche es erneut.", refused:"Nicht geändert.", conflict:"Diese Einstellungen wurden anderswo geändert. Tippe auf Aktualisieren; deine Änderungen bleiben.",
@@ -645,6 +645,8 @@
         held.forEach(el => { el.disabled = false; });
         this.focusField(focus, selection);
         const next = code === "hot_water_pending" ? t.water
+          : code === "peak_limit_stop_first" ? t.peakLocked
+          : code === "peak_limit_advice_only" ? t.peakUnsupported
           : window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
         this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? t.conflict
           : [reading ? t.unread : action === "save_profile" ? t.failed : t.refused, next].filter(Boolean).join(" "), code);
@@ -1292,6 +1294,26 @@
           }
         }
         const payload = {feature, revision, scope:row.scope};
+        if (wrappers.peak_limit_kw && row.source === "native") {
+          const note = document.createElement("section");
+          note.className = "pf-panel";
+          note.dataset.peakLimitGuidance = row.stopping ? "returning" : row.enrolled ? "locked" : "advice";
+          add(note, "small", this.say.peakUnsupported);
+          if (row.enrolled || row.stopping) {
+            add(note, "small", this.say.peakLocked);
+            if (row.enrolled && !row.stopping && !row.reason) {
+              // This is the existing explicit Stop action, not an implicit
+              // side effect of Save. The old settings remain during return.
+              const stopPeak = field("button", this.say.peakStop, note);
+              stopPeak.type = "button";
+              stopPeak.dataset.act = "stop-peak";
+              stopPeak.onclick = () => {
+                if (!this.dirty || window.confirm(this.say.leave)) this.load("stop_function", payload);
+              };
+            }
+          }
+          wrappers.peak_limit_kw.after(note);
+        }
         if (!isTrim && (row.mode === "act" || row.mode === "ask") && row.source === "native") {
           const actions = {
             en: ["Authorize automatic control", "Stop automatic control", "Stopping · waiting for verified return", "Advice days", "Refresh to check readiness", "Target", "Feedback"],

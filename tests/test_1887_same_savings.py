@@ -37,6 +37,7 @@ async def test_the_report_has_the_part_of_the_functions(tmp_path) -> None:
     try:
         await sr._add_functions(conn, empty := _report(), coord, "EUR")
         assert "functions" not in empty["data"]["savings"]                 # no function ran
+        await store.migrate_v37(conn)
         await _proof(db, ["2026-12-05", "2026-12-06", "2026-12-07"])
         await store.upsert(conn, [_row("2026-11-30", "room", 50.0), _row("2026-12-05", "room", 18.0),
                                   _row("2026-12-06", "water", -0.5), _row("2026-12-07", "water", None)])

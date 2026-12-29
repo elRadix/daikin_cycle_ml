@@ -19,6 +19,20 @@ _EXTRA = {spec.name: spec.default for spec in (ORDER, FOLLOW, *room_night.FIELDS
 
 # DCM cannot run with these on (native_actions.supported): an open change could then not be put back.
 _UNSUPPORTED = {"house_settings", "forecast_hold", "peak_limit_kw"}
+_PEAK = {"peak_limit_kw": 0, "peak_sensor": "", "month_peak_sensor": ""}
+
+
+def peak_configured(values: dict[str, Any]) -> bool:
+    """Native code cannot enforce these per-function peak measurements."""
+    return any(values.get(key) for key in _PEAK)
+
+
+def peak_changed(record: dict[str, Any], setting: Any) -> bool:
+    """Identify a peak-setting edit without touching the old mandate."""
+    if not isinstance(setting, dict) or not isinstance(setting.get("values"), dict):
+        return False
+    before, after = record["current"]["values"], setting["values"]
+    return any(before.get(key, default) != after.get(key, default) for key, default in _PEAK.items())
 
 
 def live_fields(name: str) -> frozenset[str]:
@@ -47,7 +61,7 @@ def possible(name: str, record: dict[str, Any], setting: Any) -> bool:
     permit, old = record["permit"], record["current"]
     if permit["stopping"] or not setting or setting["mode"] != old["mode"] or not isinstance(setting["values"], dict):
         return False
-    before, after = ({**_EXTRA, **row["values"]} for row in (old, setting))
+    before, after = ({**_EXTRA, **_PEAK, **row["values"]} for row in (old, setting))
     return {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)} <= live_fields(name)
 
 
@@ -55,6 +69,9 @@ def admit(db: sqlite3.Connection, entry: str, name: str, record: dict[str, Any],
     """Allow new values under the same permission, inside the caller's transaction."""
     from .dhw_one_off import PENDING
 
+    # Never adopt an unsupported mapping while the original adjustment may
+    # still be owned. The explicit Stop path retains its proof and journal.
+    require(not peak_changed(record, setting), "peak_limit_stop_first")
     require(possible(name, record, setting), "stop_unattended_first")
     row = db.execute("SELECT value_json FROM model_state WHERE key=?", (ONE_OFF,)).fetchone()
     # A requested extra hot-water run is bound to this revision of the settings.
