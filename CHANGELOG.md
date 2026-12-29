@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on
 - EMHASS: an address with `http://` works inside your home network, and DCM suggests the address of the EMHASS app. EMHASS has
   no HTTPS of its own, so many people could not connect. The wizard says that such a connection is not encrypted (#1896).
 - EMHASS guide: rewritten in plain English as seven steps, with new pictures of the wizard and the EMHASS tab (#1893).
+- Planner, Hot water: the button **Extra hot water** starts one extra run now, Eco or Comfort, with every strategy. DCM adds it to
+  your Onecta schedule and puts the day back afterwards, also after a restart (#1903).
 
 ### Removed
 
@@ -24,6 +26,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner, Hot water: the preview of the best time showed when the water is needed as the time the run is ready (#1903).
 - Native control: recheck the loaded installation and actual setting after saving a return request, dispose of late MQTT subscriptions, and reject future-dated feedback. Disabled or separately owned feedback can no longer hide a valid sensor for this heat pump (#1900).
 - Native hot water: require current forecast and reserve evidence before undoing a moved run, invalidate a schedule proof when an edit starts, and read the queued request and its receipt together. Foreign mode sensors and corrupt saved migration records no longer misrepresent control or recovery (#1900).
 - Planner: avoid overlapping hot-water runs and negative reheat demand, do not treat incomplete or DST-misaligned prices as a full day, and stop using disabled or switched price and battery inputs. Keep heating savings distinct from warm water and reject malformed forecasts (#1900).

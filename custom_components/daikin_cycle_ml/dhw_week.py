@@ -10,7 +10,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -18,13 +18,14 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, websocket_command
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import native_schedule as cloud_schedule
 from .const import DOMAIN
 from .dhw_history_prefill import _statistics
+from .dhw_once import ExtraRun
 from .dhw_probe_display import companion_entity, documented_layout
 from .engine import dhw_move, dhw_stock, dhw_week, dhw_week_edit
 from .engine import dhw_tank as dt_
@@ -54,6 +55,7 @@ class HotWaterWeek:
         self.learned: dict[str, Any] | None = None
         self.request: dict[str, Any] | None = None
         self.eco_c: float | None = None
+        self.once = ExtraRun(self)
 
     async def async_learn(self, samples: Sequence[ds.Sample], draws: Sequence[dict[str, Any]], now: float) -> None:
         """What happened between the runs of the last weeks."""
@@ -100,7 +102,8 @@ class HotWaterWeek:
         return {"days": rows, "entity": entity, "reason": why, "target_c": usage.setpoint()[0],
                 "eco": dhw_week_edit.has_levels(schedules, mode, sched_id), "eco_c": self.eco_c,
                 "seen": _mark(entity, schedules, mode, sched_id) if entity else None,
-                "request": {k: asked[k] for k in ("at", "change", "state")} if asked else None}
+                "request": {k: asked[k] for k in ("at", "change", "state")} if asked else None,
+                "once": self.once.public()}
 
     async def check(self) -> bool:
         """Ask Daikin for the schedule. True when it really came from there."""
@@ -147,9 +150,9 @@ def _mark(entity: str | None, schedules: Mapping[str, Any], mode: str | None, sc
     return digest(json.dumps([entity, mode, sched_id, days], sort_keys=True))
 
 
-async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:
-    """Make the change; the reason when nothing was sent or that is not certain."""
-    usage, hass = week.usage, week.usage.hass
+async def fresh(week: HotWaterWeek, msg: dict[str, Any]) -> str | None:
+    """Why the schedule the user saw cannot be changed now; None right after Daikin showed that very one."""
+    hass = week.usage.hass
     entity, schedules, mode, sched_id, why = week._place()
     if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
         return why or "changed"
@@ -164,40 +167,44 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
     entity, schedules, mode, sched_id, why = week._place()      # the user may have used the Onecta app
     if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
         return why or "changed"
+    return None
+
+
+async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:
+    """Make the change; the reason when nothing was sent or that is not certain."""
+    if why := await fresh(week, msg):
+        return why
+    _, schedules, mode, sched_id, _ = week._place()
     at, to = time_s(msg["time"]), time_s(msg.get("to"))
     payload, refused = dhw_week_edit.change(schedules, mode=str(mode), sched_id=str(sched_id), kind=msg["change"],
                                             weekdays=msg["weekdays"], at_s=-1 if at is None else at, to_s=to,
                                             level=msg.get("level"))
     if payload is None:
         return refused
+    await send(week, msg, payload, connection.context(msg))
+    return None
+
+
+async def send(week: HotWaterWeek, msg: dict[str, Any], payload: dict[str, Any], context: Context) -> None:
+    """Send it and look, in the background, whether Daikin took it."""
+    usage, hass = week.usage, week.usage.hass
+    entity, _, mode, sched_id, _ = week._place()
     asked = {"at": time.time(), "change": msg["change"], "state": "wait"}
     week.request, before = asked, None
     try:
         await hass.services.async_call(cloud_schedule.ONECTA, "set_schedule_data", {"entity_id": entity, "schedules": payload},
-                                       blocking=True, context=connection.context(msg))
+                                       blocking=True, context=context)
     except (HomeAssistantError, ValueError, OSError) as err:
         # It can have left before it failed: Daikin's own schedule tells.
         _LOGGER.warning("Hot-water week: Onecta reported an error (%s)", type(err).__name__)
         before = msg["seen"]
     hass.async_create_background_task(week.confirm(asked, _mark(entity, payload, mode, sched_id), before), "daikin_cycle_ml hot-water week")
     usage.refresh(time.time())
-    return None
 
 
-@websocket_command({
-    vol.Required("type"): COMMAND,
-    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
-    vol.Required("entity"): vol.All(str, vol.Length(min=1, max=255)),
-    vol.Required("seen"): vol.All(str, vol.Length(min=1, max=128)),
-    vol.Required("change"): vol.In(("add", "remove", "move")),
-    vol.Required("weekdays"): vol.All([vol.In(WEEKDAYS)], vol.Length(min=1, max=7), vol.Unique()),
-    vol.Required("time"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
-    vol.Optional("level"): vol.In(("comfort", "eco")),
-    vol.Optional("to"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
-})
-@async_response
-async def hot_water_week(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """Add, remove or move a run on the chosen weekdays, in the schedule the user saw."""
+async def answer(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any],
+                 change: Callable[[HotWaterWeek, dict[str, Any], ActiveConnection], Awaitable[str | None]]) -> None:
+    """One change at a time, by someone who may use this tank."""
     from .dhw_usage import DB_ERRORS  # pylint: disable=import-outside-toplevel,cyclic-import
 
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
@@ -214,7 +221,7 @@ async def hot_water_week(hass: HomeAssistant, connection: ActiveConnection, msg:
         return
     async with week.lock:
         try:
-            why = await _change(week, msg, connection)
+            why = await change(week, msg, connection)
         except (Blocked, *DB_ERRORS) as err:
             _LOGGER.warning("Hot-water week: not changed (%s)", type(err).__name__)
             why = "offline"
@@ -223,3 +230,20 @@ async def hot_water_week(hass: HomeAssistant, connection: ActiveConnection, msg:
         return
     assert week.request is not None
     connection.send_result(msg["id"], {"at": week.request["at"]})
+
+
+@websocket_command({
+    vol.Required("type"): COMMAND,
+    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("entity"): vol.All(str, vol.Length(min=1, max=255)),
+    vol.Required("seen"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("change"): vol.In(("add", "remove", "move")),
+    vol.Required("weekdays"): vol.All([vol.In(WEEKDAYS)], vol.Length(min=1, max=7), vol.Unique()),
+    vol.Required("time"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
+    vol.Optional("level"): vol.In(("comfort", "eco")),
+    vol.Optional("to"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
+})
+@async_response
+async def hot_water_week(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Add, remove or move a run on the chosen weekdays, in the schedule the user saw."""
+    await answer(hass, connection, msg, _change)

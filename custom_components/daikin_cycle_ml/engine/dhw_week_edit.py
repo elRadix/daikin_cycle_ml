@@ -19,6 +19,7 @@ LATEST_END_S = 86400 - 600
 STEP_S = 600
 REST_S = 1800              # between two runs
 DAY_ACTIONS = 4            # what Daikin takes on one day of a hot-water schedule, when it gives no number
+BACK_S = 3 * 3600          # time to put a run back that made room for an extra one
 OFF_WORDS = ("turn_off", "off")
 
 
@@ -82,6 +83,11 @@ def _open(schedules: Mapping[str, Any], mode: str, sched_id: str, read: bool = F
         return None, {}, "read_only"
     out = copy.deepcopy(dict(body))
     return out, out[sched_id]["actions"], None
+
+
+def day_of(schedules: Mapping[str, Any], mode: str, sched_id: str, weekday: str) -> dict[str, Any]:
+    """The actions of one weekday as Daikin wrote them."""
+    return dict(_open(schedules, mode, sched_id, read=True)[1].get(weekday) or {})
 
 
 def _common(found: list[Any]) -> Any:
@@ -202,3 +208,54 @@ def change(schedules: Mapping[str, Any], *, mode: str, sched_id: str, kind: str,
     if not runs({mode: out}, mode, sched_id):
         return None, "last"
     return {mode: out}, None
+
+
+def once(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: str, at_s: int,
+         level: str | None = None) -> tuple[dict[str, Any] | None, int, str | None]:
+    """One extra run at ``at_s``; the caller puts the day back afterwards (``put_back``).
+
+    Daikin takes four actions a day. On a full day the actions that are over make room first, then
+    the last run that starts long enough after this one to be put back in time. (mode, end, why not)."""
+    out, days, why = _open(schedules, mode, sched_id)
+    if out is None:
+        return None, 0, why
+    today = _day(days[weekday]) if isinstance(days.get(weekday), Mapping) else []
+    before = [r for r in today if r[0] <= at_s]
+    if before and before[-1][3]:
+        return None, 0, "running"
+    if any(r[3] and at_s < r[0] < at_s + MIN_S + REST_S for r in today):
+        return None, 0, "soon"
+    if why := _add(days, weekday, at_s, level):
+        return None, 0, why
+    end = next(r[0] for r in _day(days[weekday]) if r[0] > at_s)
+    most = _limit(out[sched_id]) or DAY_ACTIONS
+    _fit(days, weekday, at_s, most)
+    while len(days[weekday]) > most:
+        rows = _day(days[weekday])
+        later = [r[0] for r in rows if r[3] and r[0] >= end + BACK_S]
+        if rows[0][0] < at_s:
+            days[weekday] = {k: v for k, v in days[weekday].items() if k != rows[0][1]}
+        elif not later or _remove(days, weekday, later[-1]):
+            return None, 0, "full"
+    return {mode: out}, end, None
+
+
+def put_back(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: str,
+             before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The day as it was before ``once``, with what the user changed since; None when it is already so."""
+    out, days, _ = _open(schedules, mode, sched_id)
+    if out is None or not isinstance(days.get(weekday), Mapping):
+        return None
+    was, made, now = ({time_s(k): (k, a) for k, a in acts.items()} for acts in (before, after, days[weekday]))
+
+    def same(one: Any, two: Any) -> bool:
+        return one is not None and two is not None and _plain(one[1]) == _plain(two[1])
+
+    new = {at: row for at, row in now.items() if not same(row, made.get(at)) or at in was}
+    for at, row in was.items():
+        if at not in made and at not in new or same(new.get(at), made.get(at)):
+            new[at] = row
+    if new.keys() == now.keys() and all(same(new[at], now[at]) for at in new):
+        return None
+    days[weekday] = {key: copy.deepcopy(action) for _, (key, action) in sorted(new.items(), key=lambda kv: kv[0] or 0)}
+    return {mode: out}

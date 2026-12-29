@@ -94,5 +94,7 @@ async def test_native_learned_ceiling(hass, tmp_path):
     assert not evaluate().reserve_clear
     schedule["legionella"]["status"] = "overdue"
     assert not evaluate().reserve_clear
+    usage["week_plan"] = {"once": {"start_ts": now}}                 # #1903: the user's extra run is in the schedule
+    assert evaluate().veto == "dhw_competing_plan" and not evaluate().reserve_clear
     usage["pause_reason"] = "holiday"
     assert evaluate().veto == "dhw_absent"

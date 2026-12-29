@@ -489,8 +489,23 @@ in **Settings** or **Configure → Energy**.
 
 ## Request or preview extra hot water
 
-Open **Planner → Hot water → Extra hot water**. Tap **Find the best time**
-for a read-only preview, or **Request extra hot water** to ask Smart Hot
+Open **Planner → Hot water → Extra hot water**.
+
+**Start one extra run.** With a hot-water schedule from Daikin Onecta, press **Start Eco** or
+**Start Comfort**. The button shows the temperature.
+
+1. DCM adds one run to today in Onecta. Daikin starts it 15 to 30 minutes after you press.
+2. The card says when Daikin has confirmed it, and when the run starts.
+3. After the run, DCM puts your normal schedule back. It also does this after a restart of Home Assistant.
+
+Daikin takes four switching times a day, which is two runs. On a full day a later run makes room until the
+extra run is over. Smart hot water does not move runs in that time. This works with every strategy.
+
+[<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra hot water with the buttons Start Eco 40 °C and Start Comfort 58 °C, and below it Find the best time">](screenshot-extra-hot-water-preview.png)
+
+**Find the best time.** This gives a read-only preview and starts nothing.
+
+With the strategy **Extra reheat besides the schedule** you see **Request extra hot water** instead. It asks Smart Hot
 Water to schedule one extra reheat when it is ready to act. There is no
 time picker. The Planner checks whether extra heat is useful
 before the next expected need and compares trustworthy spare solar with
@@ -502,12 +517,8 @@ or the data cannot support a suggestion, it explains why instead.
 When the tank is already full, the preview shows the first reheat that helps: after the
 hot-water use DCM expects. If a reheat adds nothing, the card says so.
 
-[<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra hot water after tapping Find the best time: planned start, ready-by time and target, with no reheat queued">](screenshot-extra-hot-water-preview.png)
-
-*Example times. A preview never starts a run.*
-
 Only a Home Assistant administrator can preview, request, or cancel. The
-request button appears only when the supported Smart Hot Water setup is
+button **Request extra hot water** appears only when the supported Smart Hot Water setup is
 ready to act. If it is not, the card can still show a preview when enough
 data is available. The card does not switch the equipment itself.
 

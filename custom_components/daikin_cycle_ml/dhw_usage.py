@@ -339,6 +339,7 @@ class DhwUsage:
             await db.async_set_model_state(
                 dhw_cop_repair.MARKER, {"completed": True, **await dhw_cop_repair.repair(conn)})
         await self.one_off.async_load()
+        await self.week.once.async_load()
         now = time.time()
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
@@ -1123,6 +1124,7 @@ class DhwUsage:
             # Keep request bookkeeping alive, but do not grant any new
             # start permission or refresh the plan after a storage failure.
             await self.one_off.async_tick(now, allow_start=not sample_failed)
+            await self.week.once.async_tick(now)
             if sample_failed:
                 return
             if now - self._runs_ts >= RUNS_EVERY_S:

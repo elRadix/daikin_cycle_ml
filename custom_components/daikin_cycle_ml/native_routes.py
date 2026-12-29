@@ -780,6 +780,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         usage = getattr(coordinator, "dhw_usage", None) or {}
         if usage.get("pause_reason"):
             return replace(c, veto="dhw_absent", reserve_clear=False, restore_schedule=True)
+        if (usage.get("week_plan") or {}).get("once"):      # an extra run the user asked for: leave the schedule alone
+            return replace(c, veto="dhw_competing_plan", reserve_clear=False)
         if not peak and c.role != "schedule":
             return replace(c, veto="peak_limit", reserve_clear=False)
         sample: Any = water.get("tank_sample_ts")
