@@ -80,9 +80,12 @@ def smoke(role: str) -> dict:
         import pytest_homeassistant_custom_component.plugins  # noqa:F401
         with tempfile.TemporaryDirectory(prefix='dcm-fixture-') as tmp:
             root=Path(tmp); test=root/'test_ha_runtime.py'
-            test.write_text('import pytest\n@pytest.mark.asyncio\nasync def test_runtime_hass(hass):\n    assert hass is not None\n')
-            log=run([sys.executable,'-m','pytest','-q','-p','no:cacheprovider','--basetemp',str(root/'test-tmp'),str(test)],timeout=90)
-            need('1 passed' in log,'HA fixture pytest smoke failed')
+            test.write_text('def test_runtime_hass(hass, tmp_path):\n    hass.config.config_dir = str(tmp_path)\n    assert hass is not None\n')
+            proc=subprocess.run([sys.executable,'-m','pytest','-q','-p','no:cacheprovider','--basetemp',str(root/'test-tmp'),str(test)],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90,check=False)
+            if proc.returncode != 0:
+                print(proc.stdout[-12000:], file=sys.stderr)
+                raise RuntimeError(f'HA fixture pytest smoke failed with exit {proc.returncode}')
+            need('1 passed' in proc.stdout,'HA fixture pytest smoke did not report a passing test')
         # Real headless browser, synthetic HTML, no network, axe executable actually used.
         code="""const {chromium}=require('playwright'),axe=require('axe-core');(async()=>{const b=await chromium.launch();try {const page=await b.newPage();await page.route('**/*',r=>r.abort());await page.setContent('<html lang="en"><head><title>Lab</title></head><body><main><h1>Lab</h1><button>Test</button></main></body></html>');await page.addScriptTag({content:axe.source});const a=await page.evaluate(()=>axe.run());if(a.violations.length)throw Error('axe smoke failed');if(await page.getByRole('button',{name:'Test'}).count()!==1)throw Error('browser fixture failed');console.log(JSON.stringify({browser:b.version(),axeViolations:a.violations.length}));}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1);});"""
         return {'interfaces':interfaces,'browser_axe':json.loads(run(['node','-e',code],timeout=45)),'pytest':pytest.__version__,'ha_fixture':'passed','ha_version':md.version('homeassistant')}
