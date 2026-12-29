@@ -470,8 +470,8 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
             require(not src.reason and (not src.copy or src.copy.enabled)
                     and src.scope == request.get("scope"), "binding_changed")
             record = records.setdefault(key, initial(key, src))
-            require(not record.get("permit"), "stop_unattended_first")
             if action == "reset_profile":
+                require(not record.get("permit"), "stop_unattended_first")
                 require(src.scope != record["scope"], "unchanged_binding")
                 records[key] = initial(key, src)
                 records[key]["current"]["mode"] = "off"
@@ -482,6 +482,9 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 require(setting is not None, "no_previous_settings")
                 require(key != MILD or not isinstance(setting["values"], dict)
                         or setting["values"].get(QUIET.name, "off") == "off", "invalid_preferences")
+                if record.get("permit"):
+                    from .native_live_settings import admit
+                    admit(db, journal.entry, key, record, setting)
                 materialize(key, src, setting)
                 record["previous"], record["current"] = record["current"], setting
                 record["sensor"] = src.sensor
@@ -492,6 +495,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
 
 
 def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+    from .native_live_settings import live_fields, possible
     rows: dict[str, Any] = {}
     enabled = []
     for name, source in found.items():
@@ -507,7 +511,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
         rows[name] = {"enrolled": bool(saved and saved.get("permit")),
                       "stopping": bool(saved and (saved.get("permit") or {}).get("stopping")),
                       "eligibility": reason or ("verified_settings" if saved else "available"),
-                      **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
+                      **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"] and (
+                          not saved.get("permit") or possible(name, saved, saved["previous"]))),
+                      "live": sorted(live_fields(name)) if saved and saved.get("permit") else [],
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}

@@ -677,7 +677,7 @@ Review the schedule and qualify it again. The new profile inherits no permission
 Compare the original and requested values. A pending confirmation means
 the device has yet to confirm the adjustment. Check the return target and
 any expected return time in the selected profile.
-Wait for confirmation of the original value before changing the profile.
+Wait for confirmation of the original value before changing the connection.
 Missing feedback can keep a return pending. After a restart the journal
 retains outstanding commands. If a timeout or external change triggers
 recovery, check the device locally and keep competing controllers off.
@@ -768,7 +768,8 @@ by hand to close it.
    current value, then authorize automatic control while you can observe the
    first adjustment and return.
 5. Check the [nine safety checks](#what-are-the-nine-safety-checks) before
-   leaving the system unattended. **Stop automatic control** before editing.
+   leaving the system unattended. You can
+   [change ordinary values while it runs](#change-settings-while-a-function-runs).
    After an interruption with a trusted gateway, check the device locally. DCM
    retains any open change and blocks replay. If asked, restore the original value
    locally, wait for fresh reports and confirm recovery in Control.
@@ -895,6 +896,21 @@ Use **Stop automatic control** to stop new adjustments and request a return.
 Check the original value and owner again.
 
 ![The page of a function in Automatic with the button Stop automatic control](images/control/stop.png)
+
+### Change settings while a function runs
+
+You do not have to stop a function to change a temperature, a time, a margin, **Several targets a day**, **Follow DCM's day
+plan** or another ordinary value. Open the function
+under **Control**, change the value and press **Save settings**.
+
+- The function, your permission and the P1/P2 reserve stay on. DCM keeps everything it learned.
+- The new value counts as soon as you save. A command that is under way is confirmed first.
+- The minimum run and rest times still apply.
+- Grey settings need **Stop automatic control** first. These are the connection, the method, the strategy, the mode
+  and options that automatic control does not support, such as a peak limit.
+- The heating curve sync always needs a stop first, because its values are the change itself. Comfort trim has its own
+  permission: stop it first too.
+- While an extra hot-water run that you asked for is under way, DCM does not save. Save again when the run is finished.
 
 ## If the connection drops or the reading is wrong
 

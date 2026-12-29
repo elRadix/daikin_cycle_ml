@@ -331,27 +331,33 @@
   `;
   // #1559: what Save and Refresh did, always next to the button that was pressed.
   const barText = {
-    en: {back:"Back to Control", leave:"Leave without saving your changes?", dirty:"Not saved yet", saving:"Saving…", busy:"Checking…",
+    en: {live:"This function stays on. New values apply as soon as you save.", locked:"Grey settings: tap “{stop}” first.",
+      water:"An extra hot-water run is under way. Save again when it is finished.", back:"Back to Control", leave:"Leave without saving your changes?", dirty:"Not saved yet", saving:"Saving…", busy:"Checking…",
       fresh:"Refreshed at {t}", kept:"Refreshed at {t}. Your changes are not saved yet.", failed:"Not saved. Your changes are still here.",
       unread:"Could not refresh. Try again.", refused:"Not changed.", conflict:"These settings changed elsewhere. Tap Refresh; your changes stay.",
       offline:"Connection lost. Your changes stay here.", online:"Connected again", device:"Device and connection", more:"More info", now:"Now", chosen:"Chosen"},
-    pl: {back:"Wróć do sterowania", leave:"Wyjść bez zapisywania zmian?", dirty:"Jeszcze nie zapisano", saving:"Zapisywanie…", busy:"Sprawdzanie…",
+    pl: {live:"Funkcja nadal działa. Nowe wartości obowiązują po zapisaniu.", locked:"Szare ustawienia: najpierw wybierz „{stop}”.",
+      water:"Trwa dodatkowe podgrzewanie wody. Zapisz ponownie po jego zakończeniu.", back:"Wróć do sterowania", leave:"Wyjść bez zapisywania zmian?", dirty:"Jeszcze nie zapisano", saving:"Zapisywanie…", busy:"Sprawdzanie…",
       fresh:"Odświeżono o {t}", kept:"Odświeżono o {t}. Twoje zmiany nie są jeszcze zapisane.", failed:"Nie zapisano. Twoje zmiany są nadal tutaj.",
       unread:"Nie udało się odświeżyć. Spróbuj ponownie.", refused:"Bez zmian.", conflict:"Te ustawienia zmieniono w innym miejscu. Wybierz Odśwież; Twoje zmiany pozostaną.",
       offline:"Utracono połączenie. Twoje zmiany pozostają tutaj.", online:"Ponownie połączono", device:"Urządzenie i połączenie", more:"Więcej informacji", now:"Teraz", chosen:"Wybrane"},
-    nl: {back:"Terug naar Regeling", leave:"Teruggaan zonder je wijzigingen op te slaan?", dirty:"Nog niet opgeslagen", saving:"Opslaan…", busy:"Controleren…",
+    nl: {live:"De regeling blijft aan. Nieuwe waarden gelden zodra je opslaat.", locked:"Grijze instellingen: tik eerst op ‘{stop}’.",
+      water:"Er loopt een extra warmwaterbeurt. Sla opnieuw op als die klaar is.", back:"Terug naar Regeling", leave:"Teruggaan zonder je wijzigingen op te slaan?", dirty:"Nog niet opgeslagen", saving:"Opslaan…", busy:"Controleren…",
       fresh:"Vernieuwd om {t}", kept:"Vernieuwd om {t}. Je wijzigingen zijn nog niet opgeslagen.", failed:"Niet opgeslagen. Je wijzigingen staan er nog.",
       unread:"Vernieuwen is niet gelukt. Probeer opnieuw.", refused:"Niet gewijzigd.", conflict:"Deze instellingen zijn elders gewijzigd. Tik op Vernieuwen; je wijzigingen blijven staan.",
       offline:"Verbinding kwijt. Je wijzigingen blijven staan.", online:"Weer verbonden", device:"Toestel en verbinding", more:"Meer info", now:"Nu", chosen:"Gekozen"},
-    fr: {back:"Retour au pilotage", leave:"Quitter sans enregistrer vos modifications ?", dirty:"Pas encore enregistré", saving:"Enregistrement…", busy:"Vérification…",
+    fr: {live:"La fonction reste active. Les nouvelles valeurs s’appliquent dès l’enregistrement.", locked:"Réglages grisés : touchez d’abord « {stop} ».",
+      water:"Une chauffe d’eau supplémentaire est en cours. Enregistrez à nouveau quand elle est terminée.", back:"Retour au pilotage", leave:"Quitter sans enregistrer vos modifications ?", dirty:"Pas encore enregistré", saving:"Enregistrement…", busy:"Vérification…",
       fresh:"Actualisé à {t}", kept:"Actualisé à {t}. Vos modifications ne sont pas encore enregistrées.", failed:"Non enregistré. Vos modifications sont conservées.",
       unread:"Actualisation impossible. Réessayez.", refused:"Non modifié.", conflict:"Ces réglages ont changé ailleurs. Touchez Actualiser ; vos modifications restent.",
       offline:"Connexion perdue. Vos modifications restent ici.", online:"Connexion rétablie", device:"Appareil et liaison", more:"Plus d’infos", now:"Actuel", chosen:"Choisi"},
-    it: {back:"Torna a Controllo", leave:"Uscire senza salvare le modifiche?", dirty:"Non ancora salvato", saving:"Salvataggio…", busy:"Verifica…",
+    it: {live:"La funzione resta attiva. I nuovi valori valgono appena salvi.", locked:"Impostazioni in grigio: tocca prima «{stop}».",
+      water:"È in corso un riscaldamento extra dell’acqua. Salva di nuovo quando è finito.", back:"Torna a Controllo", leave:"Uscire senza salvare le modifiche?", dirty:"Non ancora salvato", saving:"Salvataggio…", busy:"Verifica…",
       fresh:"Aggiornato alle {t}", kept:"Aggiornato alle {t}. Le modifiche non sono ancora salvate.", failed:"Non salvato. Le modifiche sono ancora qui.",
       unread:"Aggiornamento non riuscito. Riprova.", refused:"Non modificato.", conflict:"Impostazioni cambiate altrove. Tocca Aggiorna; le tue modifiche restano.",
       offline:"Connessione persa. Le modifiche restano qui.", online:"Di nuovo connesso", device:"Dispositivo e collegamento", more:"Altre informazioni", now:"Ora", chosen:"Scelto"},
-    de: {back:"Zurück zu Steuerung", leave:"Ohne Speichern zurückgehen?", dirty:"Noch nicht gespeichert", saving:"Wird gespeichert…", busy:"Wird geprüft…",
+    de: {live:"Die Funktion läuft weiter. Neue Werte gelten, sobald du speicherst.", locked:"Graue Einstellungen: Tippe zuerst auf „{stop}“.",
+      water:"Eine zusätzliche Warmwasserladung läuft. Speichere erneut, wenn sie fertig ist.", back:"Zurück zu Steuerung", leave:"Ohne Speichern zurückgehen?", dirty:"Noch nicht gespeichert", saving:"Wird gespeichert…", busy:"Wird geprüft…",
       fresh:"Aktualisiert um {t}", kept:"Aktualisiert um {t}. Deine Änderungen sind noch nicht gespeichert.", failed:"Nicht gespeichert. Deine Änderungen sind noch da.",
       unread:"Aktualisieren fehlgeschlagen. Versuche es erneut.", refused:"Nicht geändert.", conflict:"Diese Einstellungen wurden anderswo geändert. Tippe auf Aktualisieren; deine Änderungen bleiben.",
       offline:"Verbindung verloren. Deine Änderungen bleiben hier.", online:"Wieder verbunden", device:"Gerät und Verbindung", more:"Mehr Infos", now:"Aktuell", chosen:"Gewählt"},
@@ -611,7 +617,8 @@
         if (first) this.render(focus || this.focusKey);
         held.forEach(el => { el.disabled = false; });
         if (focus) this.querySelector(focus)?.focus({preventScroll:true});
-        const next = window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
+        const next = code === "hot_water_pending" ? t.water
+          : window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
         this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? t.conflict
           : [reading ? t.unread : action === "save_profile" ? t.failed : t.refused, next].filter(Boolean).join(" "), code);
       } finally {
@@ -1321,7 +1328,17 @@
               : this.load("authorize_function",{...payload,ticket:info.ticket});
           }
           if (row.enrolled && info.reserve) this.reserve(review, info.reserve, payload, language);
-          if (row.enrolled) {
+          const live = row.enrolled && !row.stopping ? row.live || [] : [];
+          if (row.enrolled && !row.stopping) {
+            // #1915: ordinary values change while the function runs. What chooses the connection does not.
+            const note = document.createElement("small");
+            note.dataset.liveSettings = String(live.length > 0);
+            note.textContent = [live.length ? this.say.live : "", this.say.locked.replace("{stop}", a[1])].join(" ").trim();
+            form.prepend(note);
+            for (const box of [modem, ...Object.keys(inputs).filter(k => !live.includes(k)).map(k => wrappers[k])])
+              for (const el of box.querySelectorAll("input,select,button")) el.disabled = true;
+          }
+          if (row.enrolled && !live.length) {
             for (const control of form.querySelectorAll("input,select,button"))
               if (!review.contains(control)) control.disabled = true;
             this.tidy(form, {origin, checked, links, review: null});
@@ -1371,7 +1388,7 @@
           undo.dataset.act = "undo";
           undo.onclick = () => this.load("undo_profile", payload);
         }
-        this.tidy(form, {origin, checked, links, review: row.function?.ticket ? null : review2});
+        this.tidy(form, {origin, checked, links, review: row.enrolled || row.function?.ticket ? null : review2});
         const button = this.bar(form, field);
         const save = button("save", this.fixedFeature ? text[19] : w[3]);
         save.style.background = "var(--primary-color,#05689d)";

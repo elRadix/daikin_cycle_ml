@@ -19,8 +19,9 @@ from .native_ask_intent import WAITS, starts
 from .native_coordination import coupled
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, announcer, holding
-from .native_journal import CONSENT_S, digest, encode
+from .native_journal import CONSENT_S
 from .native_live import Adapter, Editor
+from .native_live_settings import route_scope
 from .native_observation import gate as verdict
 from .native_observation import at_rest, key_for, observe, settings, source, warm
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
@@ -72,7 +73,7 @@ class NativeAdapter(Adapter):
         self.approval: Any = None
         self.local: set[str] = set()
         self.permit = saved.get("permit")
-        self.route_scope = digest(encode([self.scope, self.item.digest, self.item.inputs]))
+        self.route_scope = route_scope(runtime.entry.entry_id, name, saved)
         self.admitted = False
         self.profile_revision: int | None = None
         # Set while the journal still owns a change: only the return path stays open.

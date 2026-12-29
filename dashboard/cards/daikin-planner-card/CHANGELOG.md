@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.68.0] - Unreleased
+
+### Changed
+
+- Settings of a function on Automatic or Ask: temperatures, times, margins and other ordinary values can be changed and saved
+  while it runs. The permission and the P1/P2 reserve stay. The page says what still needs a stop first (#1915).
+
 ## [2.67.0] - Unreleased
 
 ### Added

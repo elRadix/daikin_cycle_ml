@@ -8,6 +8,7 @@ from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.daikin_cycle_ml.native_fleet import holding
 from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 from custom_components.daikin_cycle_ml.native_observation import observe, source
 from tests.test_1086_live_provider import P12, V2, BUDGET, blueprint, call, pilot, real_reload  # noqa:F401
@@ -397,6 +398,25 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         view = await command("read_profiles")
         assert view["profiles"][name]["enrolled"]
         await command("save_profile", **edit(view,name), error="stop_unattended_first")
+        row = view["profiles"][name]
+        if name in (GUARD, CURVE):
+            assert not row["live"]
+        else:                                               # #1915: all ordinary numbers, while DCM holds its change
+            held = await hass.async_add_executor_job(holding, runtime.journal)
+            changed = {}
+            for key in row["live"]:
+                if grid := row["fields"][key]["grid"]:
+                    up = row["values"][key] + grid[2]
+                    changed[key] = up if up <= grid[1] else row["values"][key] - grid[2]
+            assert len(changed) >= 2
+            await command("save_profile", feature=name, mode=mode, revision=view["revision"], scope=row["scope"],
+                          values={**row["values"], **changed})
+            await scan()
+            view = await command("read_profiles")
+            after = view["profiles"][name]
+            assert after["enrolled"] and after["mode"] == mode and changed.items() <= after["values"].items()
+            assert runtime.status["functions"][name] not in ("binding_changed", "unsupported_mapping")
+            assert await hass.async_add_executor_job(holding, runtime.journal) == held
         await command("stop_function", feature=name, revision=view["revision"])
         # Changing tariff already restored and confirmed the fixed-rate step above.
         if name != GUARD and not (name == MILD and mode == "act") and not fixed:
