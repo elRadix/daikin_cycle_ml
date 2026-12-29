@@ -33,7 +33,8 @@ previous selection as a new revision.
 
 New native profiles start **Off**. Changing an advisory profile leaves
 the original automation, the Configure preview and any commissioned Act
-permission unchanged. To stop equipment control use **Stop automatic
+permission unchanged. A function that runs on Automatic or Ask takes new
+ordinary values without a stop (#1915). To stop equipment control use **Stop automatic
 control** for the enrolled function in Planner & Control. Check for a
 [verified return](../CONTROL.md#checking-a-new-installation) before handing
 control back. See the [Comfort Trim recovery guide](NC_UNATTENDED.md)

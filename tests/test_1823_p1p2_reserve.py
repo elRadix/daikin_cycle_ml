@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from contextlib import closing
 
 import pytest
@@ -238,3 +239,52 @@ async def test_the_card_says_why_it_cannot_be_allowed(hass, spare):
 def test_only_heating_off_moves():
     with pytest.raises(reserve.Blocked):
         reserve._step({"role": "switch", "target": "switch.x"}, {"after": 45})
+
+
+async def test_stop_change_and_authorize_keep_everything_learned(spare):
+    """Stop, other values, save and permission again: no measurement, model or observation day is lost."""
+    s, moment = spare, int(time.time())
+    with closing(sqlite3.connect(s.runtime.journal.path)) as db:
+        tables = [t for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+        for table in tables:                    # one learned row in every table of the real database
+            if table == "model_state":
+                continue
+            columns = db.execute(f"PRAGMA table_info({table})").fetchall()
+            # A recent moment: the normal clean-up removes tank samples by age.
+            values = [moment if name == "ts" else 1 if any(k in (kind or "").upper() for k in ("INT", "REAL")) else f"kept-{name}"
+                      for _, name, kind, *_ in columns]
+            db.execute("PRAGMA ignore_check_constraints=ON")
+            db.execute(f"INSERT OR REPLACE INTO {table} VALUES ({','.join('?' * len(columns))})", values)
+        # The last two say that the one training after an old migration is done: it does not run in between.
+        for key in ("baseline_state", "kmeans_state", "adaptive_thresholds", "post_v1124_retrain_v1125", "post_v1124_baseline_v1125"):
+            db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)", (key, json.dumps({"n": 30, "last_ok_ts": moment}), 1))
+        db.commit()
+
+    def content():
+        with closing(sqlite3.connect(s.runtime.journal.path)) as db:
+            found = {t: set(db.execute(f"SELECT * FROM {t}").fetchall()) for t in tables if t != "model_state"}
+            found["model_state"] = set(db.execute("SELECT key FROM model_state").fetchall())
+            found["models"] = set(db.execute("SELECT key,value_json FROM model_state WHERE updated_ts=1").fetchall())
+        return found
+
+    learned, days = content(), s.runtime.status["function_progress"][s.name]
+    assert len(tables) > 10 and all(learned.values()) and days["advise_days"] == 14
+    await s.ask("stop_function")
+    for _ in range(4):
+        await s.both("heat", "on", tick=30)
+    assert permit(s) is None
+    await s.scan(tick=0)
+    view = await s.command("read_profiles")
+    row = view["profiles"][s.name]
+    assert row["mode"] == "advise"                                  # choose Automatic again when saving
+    await s.command("save_profile", feature=s.name, scope=row["scope"], revision=view["revision"], mode="act",
+                    values={**row["values"], "hysteresis": 0.7})
+    for _ in range(4):
+        await s.both("heat", "on", tick=30)
+    await s.scan(tick=0)
+    await s.ask("authorize_function", ticket=(await s.command("read_profiles"))["profiles"][s.name]["function"]["ticket"])
+    await s.both("heat", "on", tick=30)
+    assert permit(s) and rows(s, KEY)["profiles"][s.name]["current"]["values"]["hysteresis"] == 0.7
+    after, now = content(), s.runtime.status["function_progress"][s.name]
+    assert not {k: v - after[k] for k, v in learned.items() if v - after[k]}
+    assert now["advise_days"] >= days["advise_days"] and now["progress"]["since"] == days["progress"]["since"]

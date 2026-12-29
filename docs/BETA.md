@@ -152,6 +152,7 @@ Missing or stale published slots remain unknown.
 | [EE. Extra hot water now](#ee-extra-hot-water-now) | Planner → Hot water | Yes, when you press the button |
 | [FF. The night target in cold weather](#ff-the-night-target-in-cold-weather) | Planner → Control → Room | Only when you allow it |
 | [GG. Onecta offset observation](#gg-onecta-offset-observation) | Configure → Onecta offset observation | No |
+| [HH. Change settings while a function runs](#hh-change-settings-while-a-function-runs) | Planner → Control → a function | No |
 
 ### CC. Several targets and a day plan
 
@@ -219,6 +220,19 @@ now says what blocks a reading, for example "Defrosting now". It still only look
 4. Wait five minutes and open the page again. Set your old offset back in the same way.
 
 **Tell us:** both counters, the status, and whether quiet mode was on.
+
+### HH. Change settings while a function runs
+
+**What is new:** you can change a temperature, a time or another ordinary value while a function is on Automatic or Ask. The
+permission and the P1/P2 reserve stay on.
+
+**How to test:**
+
+1. Open **Planner → Control** and choose a function that is on Automatic.
+2. Change one temperature and press **Save settings**.
+3. Check that the function still says **Automatic**, and that the reserve is still on.
+
+**Tell us:** the function, the value you changed, and what the page said after saving.
 
 ## Check in beta.18
 

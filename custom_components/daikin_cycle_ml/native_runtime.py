@@ -377,6 +377,8 @@ class NativeRuntime:
         profiles.trim_device(profile, self.anchor)
         for key, info in self.function_reviews.items():
             current = view["profiles"][key]
+            if current["enrolled"] and request.get("action") in ("save_profile", "undo_profile"):
+                info["revision"] = view["revision"]     # the same permission goes on with the new values (#1915)
             if info["revision"] == view["revision"]:
                 current["function"] = dict(info, state=self.status.get("functions", {}).get(key))
                 current["effective"] = native_enrollment.mode(current, current["function"]["state"])

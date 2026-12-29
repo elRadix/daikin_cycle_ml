@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - Cards: every time shows 24 hours, also in English and in the time fields of the settings (#1912).
+- Control functions on Automatic or Ask: change ordinary values, such as a temperature or a time, while the function runs. The
+  permission and the P1/P2 reserve stay. The connection, method, strategy and mode still need a stop first (#1915).
 - Room start/stop: below the turnover limit the lower target at night no longer counts. Heating runs on in such a night, so
   DCM keeps the day target, Comfort trim may warm the water, and *Night target active* turns off for the rooms of another
   system. It counts again when it gets milder (#1906).
