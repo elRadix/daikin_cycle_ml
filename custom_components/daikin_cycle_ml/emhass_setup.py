@@ -33,7 +33,7 @@ from .engine.emhass_plan_packet import _utc_epoch, plan_slots, supported
 LINK = "emhass_link"
 PLANNERS = ("dcm", "emhass", "custom")
 OWN = {"field": "planner", "value": "custom"}
-CHOICES = ("mode", "legacy_index", "profile", "dhw", "nco", "follow_room", "fewer_starts", "closed_loop", "proactive", "execute_dhw", "power")
+CHOICES = ("mode", "legacy_index", "profile", "dhw", "nco", "follow_room", "fewer_starts", "use_inputs", "closed_loop", "proactive", "execute_dhw", "power")
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
 
 
@@ -250,6 +250,7 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
             conditional_field("nco", default=False, visible=[OWN, {"field": "mode", "operator": "not_eq", "value": "monitor"}]): bool,
             conditional_field("follow_room", default=False, visible=[OWN, {"field": "nco", "value": True}]): bool,
             conditional_field("fewer_starts", default=False, visible=[OWN, {"field": "mode", "operator": "in", "value": ["enrich", "append"]}]): bool,
+            conditional_field("use_inputs", default=False, visible=OWN): bool,
             conditional_field("closed_loop", default=False, visible=[OWN, {"field": "nco", "value": True}]): bool,
             conditional_field("proactive", default=False, visible=[OWN, {"field": "closed_loop", "value": True}]): bool,
             conditional_field("execute_dhw", default=False, visible=[OWN, {"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]): bool,
@@ -275,7 +276,7 @@ async def model(entry: ConfigEntry) -> dict[str, Any]:
 
 async def choose(hass: HomeAssistant, entry: ConfigEntry, saved: dict[str, Any], meter: str) -> dict[str, Any]:
     """EMHASS makes the plan: every option that fits the saved EMHASS configuration (#1893)."""
-    chosen: dict[str, Any] = dict(mode="append", nco=True, follow_room=True, fewer_starts=True)
+    chosen: dict[str, Any] = dict(mode="append", nco=True, follow_room=True, fewer_starts=True, use_inputs=True)
     if saved.get("heat_topology"):
         chosen["mode"] = "enrich"
         try:
@@ -317,6 +318,7 @@ async def review(
     proactive = raw.pop("proactive", False)
     execute_dhw = raw.pop("execute_dhw", False)
     follow_room, fewer_starts = raw.pop("follow_room", False), raw.pop("fewer_starts", False)
+    use_inputs = raw.pop("use_inputs", False)
     if (follow_room and not nco) or (fewer_starts and mode not in ("enrich", "append")):
         raise ValueError("review room and start options")
     if (proactive and not feedback) or (execute_dhw and not (dhw and nco and mode == "enrich")):
@@ -363,7 +365,8 @@ async def review(
             diff["source.carnot_efficiency"] = [None, learned["heat_pump"]["carnot_efficiency"]]
     else:
         mapping = shared.discover(saved, dhw)
-    for key, value in (("proactive", proactive), ("follow_room", follow_room), ("fewer_starts", fewer_starts)):
+    for key, value in (("proactive", proactive), ("follow_room", follow_room), ("fewer_starts", fewer_starts),
+                       ("use_inputs", use_inputs)):
         if value:
             mapping[key] = True
     if execute_dhw:

@@ -548,6 +548,9 @@ normal tank setting, and disinfection are not changed.
   the room within the band in Settings (default 0.5 °C below
   and 1 °C above your setpoint; `plan_preheat_k` / `plan_coast_k`), against
   holding it flat. Shown when it saves at least 2 %.
+- **Room start/stop** can follow DCM's own day plan and up to four targets a day. Turn them on in the settings of the
+  function; the row in Control says what is planned now and until when. See
+  [Control](../../../docs/CONTROL.md#follow-dcms-day-plan).
 - **Cost of the last finished day**: the heat pump meter's hourly
   statistics x each hour's price (with your price formula). *Usual hours*
   = the hourly shape of the 28 days before; the saving is shown only when

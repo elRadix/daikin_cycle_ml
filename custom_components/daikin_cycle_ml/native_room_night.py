@@ -8,7 +8,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .engine import room_night
+from .engine import room_day, room_night
 from .native_profiles import ROOM
 from .native_provider import Blocked
 from .native_quiet import local_minute
@@ -58,6 +58,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     values = row["values"]
     found: dict[str, Any] | None = None
     latch = ""
+    tracker.coordinator.room_day_target = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
+    if row["effective"] == "off":
+        tracker.coordinator.room_rules = None
     if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
         passed = room_night.since(values, local_minute(now))
         phase = room_night.DAY
@@ -75,7 +78,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         found = {"phase": phase, "night_c": float(values[room_night.SETPOINT.name]), "from": start, "until": end,
                  "acts": modes.get(ROOM) in ("act", "ask")}
         ua, cop = measured(tracker.coordinator)
-        target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
+        target = tracker.coordinator.room_day_target or room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
         found["advice"] = None if phase == room_night.COLD else room_night.advice(
             values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
     if tracker.state.get(COLD_KEY, "") != latch:
@@ -92,5 +95,7 @@ def lowers(coordinator: Any) -> float | None:
 
 def lowered_auto(auto: dict[str, Any], coordinator: Any) -> dict[str, Any]:
     """Messages about a change name the target that DCM used."""
-    night, target = lowers(coordinator), auto.get("room_setpoint_c")
+    night, target, by_day = lowers(coordinator), auto.get("room_setpoint_c"), getattr(coordinator, "room_day_target", None)
+    if by_day is not None:
+        auto, target = {**auto, "room_setpoint_c": by_day}, by_day
     return auto if night is None else {**auto, "room_setpoint_c": night if target is None else min(night, target)}

@@ -428,7 +428,7 @@
       <div class="em-grid">${metric(t.load,fmt(map.load_index,""))}${others.length ? metric(t.extra,others.join(", ")) : ""}
       ${cfg && b.shared_mode === "enrich" ? metric(t.tank,toggle(cfg.tank)) + metric(t.profile,toggle(cfg.profile)) : ""}
       ${cfg && ["enrich","legacy","append"].includes(b.shared_mode) ? metric(t.guard,toggle(cfg.restricted)) : ""}
-      ${b.control ? metric(t.preheatBand,toggle(b.control.proactive)) + metric(t.tankSlots,toggle(b.control.execute_dhw)) + metric(t.roomSlots,toggle(b.control.follow_room)) + metric(t.fewerStarts,toggle(b.control.fewer_starts)) : ""}
+      ${b.control ? metric(t.preheatBand,toggle(b.control.proactive)) + metric(t.tankSlots,toggle(b.control.execute_dhw)) + metric(t.roomSlots,toggle(b.control.follow_room)) + metric(t.fewerStarts,toggle(b.control.fewer_starts)) + metric(t.useInputs,toggle(b.control.use_inputs)) : ""}
       ${typeof signal?.power === "string" ? metric(t.feedback,P.model.esc(signal.power)) : ""}
       </div><small>${t.meter} · ${P.model.esc(map.meter)}</small></details>` : "";
     const history = b.reference_slots > 0 ? `<h3>${t.history}</h3>

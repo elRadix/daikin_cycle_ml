@@ -255,7 +255,12 @@ class Provider:
         self.wanted = wanted
 
     def room_target(self) -> float | None:
-        """Own target or main room target (#1662). An older automation keeps its own meaning."""
+        """Own target or main room target (#1662). An older automation keeps its own meaning.
+
+        One house, one target: the targets of the day of Room start/stop go first (#1912)."""
+        by_day = getattr(self.runtime.tracker.coordinator, "room_day_target", None) if self.native else None
+        if by_day is not None:
+            return float(by_day)
         prefs = {p.spec.name: p.value for p in self.plan.preferences}
         return room_target(prefs, self.cycle().attributes["automation"] if self.native else {})
 

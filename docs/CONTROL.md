@@ -469,6 +469,29 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
 
+#### Several targets a day
+
+Turn on **Several targets a day** to use up to four targets, for example 19 °C from 06:00, 22 °C from 17:00
+and 18 °C from 22:00. Each target counts from its time until the next one. They replace the main room target,
+also for Comfort trim. When the night target is lower, the night target counts. It is off by default.
+
+#### Follow DCM's day plan
+
+Turn on **Follow DCM's day plan** to let DCM choose better moments for rest and heating. You do not need EMHASS.
+It is off by default.
+
+Every 15 minutes DCM plans up to 24 hours ahead. It uses the heat loss and heat storage of your home, your
+efficiency, the price, the weather forecast and spare solar power. Each start has a small cost, so DCM prefers
+longer runs. Without a price DCM still plans fewer starts.
+
+- In a planned rest, heating may stop as soon as the room is above the target. Without a plan, the margin comes on top.
+- In planned heating, a stop may end as soon as the room is below the target.
+- Your frost limit, a cold room, the shortest run and the shortest rest always go first.
+- When Room start/stop follows a plan of [EMHASS](EMHASS_BRIDGE.md), that plan goes first.
+
+DCM needs a published heat loss and heat storage (see *Building*) and a weather forecast. Until then the normal
+rules count. The Planner shows under *Room start/stop* what is planned now and until when.
+
 ### Tank temperature through ESPAltherma v2
 
 Many heat pumps work out the tank temperature from the outdoor temperature.

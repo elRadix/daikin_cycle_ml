@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import (
     defrost_learning_view,
+    emhass_energy,
     onecta_heating,
     plan_input_watch,
     plan_tariff_evidence,
@@ -528,6 +529,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     import_quote = plan_tariff_evidence.snapshot(hass, (original_source or {}).get("entity"))
     export_quote = plan_tariff_evidence.snapshot(hass, (original_prices.get("export_price") or {}).get("entity"))
     pr, kind = await prices(hass, coordinator, hours[0])
+    shared = emhass_energy.read(coordinator, now)          # #1912: only where DCM has no source of its own
+    if shared is not None and original_source is None:
+        pr, kind = shared.prices, "dynamic"
     room, target = _room(hass, coordinator)
     room_evidence = steady_room_evidence.read(hass, coordinator, now)
     fit = getattr(coordinator, "_heat_loss", None) or {}
@@ -557,10 +561,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     outlook_start, outlook_end = dp.day_bounds(tomorrow, tz)
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
     pv = await _learned_solar(coordinator, pv, hours, tz)
+    if shared is not None and _solar_sources(coordinator)[1]:
+        shared = shared._replace(spare={})
+    elif shared is not None:
+        pv = pv_forecast_cache.Snapshot(shared.solar_wh(hours), None, shared.solar_wh(outlook_hours))
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     from .coordinator import _open_cycle_from_detector  # pylint: disable=import-outside-toplevel
     listed = published_prices(hass, coordinator) if kind == "entity" else []
-    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator, now=now),
+    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator, now=now) if original_source or not shared else shared.export,
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], civil_end, now,
@@ -628,6 +636,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if model_start is not None and basis is not None
         and basis is getattr(coordinator, "_heat_arrival_basis", None) else None
     )
+    from . import native_room_plan  # pylint: disable=import-outside-toplevel
+
+    await native_room_plan.async_update(
+        hass, coordinator, now=now, civil_end=civil_end, house=house, prices=pr, kind=kind, listed=listed,
+        export_price=inp["export_price"], forecast=complete_forecast,
+        spare={float(r["ts"]): float(r["spare"]) for r in (solar_plan or {}).get("rows") or []} or (shared.spare if shared else {}))
     if model_start is not None and schedule is None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
             now=now, hours=[*hours, *(ts for ts, _, _ in look_ahead(hours[-1] + dp.H))], prices=pr, forecast_window=complete_forecast,
@@ -778,7 +792,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     from .control import tracker_of  # pylint: disable=import-outside-toplevel
     tracker = tracker_of(coordinator)
     if tracker is not None:          # #884: fixed quotes cannot become dynamic price evidence
-        dynamic_rows = res["price"] if kind == "dynamic" else []
+        dynamic_rows = res["price"] if kind == "dynamic" and original_source is not None else []
         if kept := ps.keep_prices(tracker.state.get("dynamic_price_hours") or [], dynamic_rows, now):
             tracker.state["dynamic_price_hours"] = kept
         else:

@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
 from .engine.native_trim_preferences import InputSpec
-from .engine import room_night
+from .engine import room_day, room_night, room_plan
 from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
@@ -50,6 +50,7 @@ ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
 # Room start/stop may follow the room setpoint that is configured in DCM (#1535).
 # The default is for a profile saved before this field existed: it keeps its own target.
 FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
+ROOM_EXTRA = (room_day.TARGETS, room_plan.FOLLOW)     # #1912: only stored in a profile that uses them
 
 
 def priority(values: dict[str, Any]) -> list[str]:
@@ -261,13 +262,16 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     order = ORDER.default
     follow = False
     night: tuple[tuple[str, Any], ...] = ()
+    extra: tuple[tuple[str, Any], ...] = ()
     if not source.copy and name in ORDERED and isinstance(values, dict):
         priority(values)
         values = values.copy()
         order = values.pop(ORDER.name, ORDER.default)
         if name == ROOM:
             follow = values.pop(FOLLOW.name, FOLLOW.default)
-            require(type(follow) is bool and room_night.valid(values), "invalid_preferences")
+            require(type(follow) is bool and room_night.valid(values) and room_day.valid(values), "invalid_preferences")
+            require(type(values.get(room_plan.FOLLOW.name, False)) is bool, "invalid_preferences")
+            extra = tuple((spec.name, chosen) for spec in ROOM_EXTRA if (chosen := values.pop(spec.name, spec.default)) != spec.default)
             night = tuple((spec.name, values.pop(spec.name, spec.default)) for spec in room_night.FIELDS)
     schedule = "off"
     strategy = values.get("strategy") if name == HOT and not source.copy and type(values) is dict else None
@@ -305,6 +309,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         associated = replace(associated, inputs=(*associated.inputs, (FOLLOW.name, True)))
     if dict(night).get(room_night.HOURS.name, "off") != "off":
         associated = replace(associated, inputs=(*associated.inputs, *night))
+    if extra:
+        associated = replace(associated, inputs=(*associated.inputs, *extra))
     if learned:
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
@@ -509,7 +515,7 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
             rows[name]["fields"][ORDER.name] = asdict(ORDER)
             rows[name]["values"] = {ORDER.name: ORDER.default, **current["values"]}
             if name == ROOM:
-                for extra in (FOLLOW, *room_night.FIELDS):
+                for extra in (FOLLOW, *room_night.FIELDS, *ROOM_EXTRA):
                     rows[name]["fields"][extra.name] = asdict(extra)
                     rows[name]["values"].setdefault(extra.name, extra.default)
         if name == HOT and not source.copy:

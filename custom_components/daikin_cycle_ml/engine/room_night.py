@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from math import isfinite
 from typing import Any
 
+from . import room_day
 from .native_trim_preferences import InputSpec
 from .room_pause import Learned, Span
 
@@ -53,7 +54,9 @@ def cold(room: Mapping[str, Any], outdoor: float | None, *, was: bool = False) -
 
 
 def lowered(room: Mapping[str, Any], target: float, minute: int | None, outdoor: float | None = None, *, was: bool = False) -> float:
-    """The target of this minute. The night never raises it."""
+    """The target of this minute: the one of this part of the day (#1912). The night never raises it."""
+    by_day = room_day.at(room, minute)
+    target = target if by_day is None else by_day
     return target if since(room, minute) is None or cold(room, outdoor, was=was) else min(target, float(room[SETPOINT.name]))
 
 

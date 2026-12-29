@@ -99,6 +99,7 @@ With **EMHASS**, DCM chooses this for you:
 | Option | When it is on |
 |---|---|
 | Learned values of your house, room heating and fewer starts | Always |
+| Prices and solar from EMHASS | Always. DCM uses them only where it has no source of its own |
 | Hot water | EMHASS has exactly one hot-water tank |
 | Learned hot-water use | DCM has learned it and EMHASS has no hot-water use yet |
 | Power feedback | The device of your energy meter has exactly one power sensor in W or kW |
@@ -115,7 +116,7 @@ Press **Next**. DCM tests the connection and shows what it found. It does not st
 | `load_index: 0` | Load 0 in EMHASS (`P_deferrable0`) heats the rooms. |
 | `other_hp_loads: [1]` | Load 1 belongs to the same heat pump. Here it is the tank. |
 | `step_seconds: 1800` | The plan has steps of 30 minutes. |
-| `follow_room`, `fewer_starts`, `execute_dhw` | The options that are on: room heating, fewer starts and hot water. |
+| `follow_room`, `fewer_starts`, `use_inputs`, `execute_dhw` | The options that are on: room heating, fewer starts, prices and solar from EMHASS, and hot water. |
 | `house.thermal_mass: [5.5, 6.0]` | First the value in EMHASS now, then the value DCM learned. |
 
 Do the loads and the meter match your EMHASS settings? Press **Submit**. If not, close the window and correct them first.
@@ -238,6 +239,7 @@ Choose **My own choice** to set every option yourself.
 | **Restrict native control** | DCM uses the plan as a limit for its own control. | Any mode except Monitor |
 | **Follow the plan for room heating** | [Room start / stop follows the plan](#room-heating-follows-the-plan). | Restrict native control |
 | **Fewer starts** | [EMHASS plans longer runs](#fewer-starts). | Enrich or Append |
+| **Use prices and solar from EMHASS** | [DCM plans with the values of EMHASS](#prices-and-solar-from-emhass) where it has no source of its own. | Every mode |
 | **Follow EMHASS with NCO feedback** | [Comfort trim follows the planned power](#optional-closed-loop-heating). NCO is the built-in control of DCM. | Restrict native control and **Dedicated heat pump power** |
 | **Preheat inside the comfort band** | [Heats a little earlier](#preheat-before-the-room-gets-cold). | NCO feedback |
 | **Follow EMHASS hot water slots** | [Heats the tank at the planned hour](#heat-the-tank-during-an-emhass-interval). | Enrich, Include hot water and Restrict native control |
@@ -259,6 +261,13 @@ Then Room start / stop and the moved hot-water run use DCM's own rules again. Ex
 
 The frost limit, a cold room, the shortest run and the shortest rest always go first.
 DCM only starts heating that it stopped itself. It cannot set the power of the compressor.
+
+### Prices and solar from EMHASS
+
+Did you set up your prices and solar forecast only in EMHASS? With **Use prices and solar from EMHASS**, DCM plans
+with the values of the last EMHASS plan. This works in every mode. A price or solar source in DCM always goes first.
+DCM uses the feed-in price only when it is the same for the whole plan. DCM does not use these values for costs and
+savings in reports.
 
 ### Fewer starts
 

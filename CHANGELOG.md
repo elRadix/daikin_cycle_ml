@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format is based on
 - EMHASS guide: rewritten in plain English as seven steps, with new pictures of the wizard and the EMHASS tab (#1893).
 - Planner, Hot water: the button **Extra hot water** starts one extra run now, Eco or Comfort, with every strategy. DCM adds it to
   your Onecta schedule and puts the day back afterwards, also after a restart (#1903).
+- Room start/stop: **Follow DCM's day plan**, off by default. A home without EMHASS also gets planned rests and longer runs,
+  from price, spare solar power, forecast and the learned heat loss. Your limits, and a plan of EMHASS, go first (#1912).
+- Room start/stop: **Several targets a day**, up to four, also for Comfort trim. Off by default (#1912).
+- EMHASS: **Use prices and solar from EMHASS**, for a home that set them up only there. A source in DCM goes first (#1912).
 
 ### Changed
 
@@ -99,6 +103,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- tests/test_1912_room_plan.py, tests/test_1912_room_plan_card.py: the own day plan, several targets a day, and the values of
+  EMHASS. The EMHASS container test waits when a half-hour boundary is near (#1912).
 - Enterprise lab findings (#1910): consolidated regression fixes for 25 independently reproduced software defects, with
   deterministic boundary fuzz replay, native recovery and source-identity tests, savings comparison, and real Chromium
   settings, accessibility and responsive tests. Physical HIL and the separate 24-hour endurance qualification remain open (#1911).

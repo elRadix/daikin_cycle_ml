@@ -56,7 +56,8 @@ from .native_notification_center import NotificationCenter
 from .native_planning import horizon, opportunities
 from .native_provider import Blocked, Provider, require
 from .native_quiet import local_minute
-from .native_routes import room_learned, room_planned, room_setpoint
+from .native_room_plan import room_planned, shown as room_plan_shown
+from .native_routes import room_learned, room_setpoint
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
 
@@ -660,7 +661,9 @@ class NativeRuntime:
             self.rest_proposals = {} if seen is frame else {k: v for k, v in native_decisions.review(
                 seen, now, items, blocked, _advice(seen, items, now, blocked, signals, forecast), auto, day, water,
                 hybrid, curve, reason)["decisions"].items() if k != profiles.HOT}
-            coordinated["room_stop"] = native_decisions.room_stop(frame, items, auto)
+            coordinated["room_stop"] = stop = native_decisions.room_stop(frame, items, auto)
+            if stop and room and stop.get("planned"):
+                stop.update(room_plan_shown(coordinator, now, room["min_on_minutes"] * 60, room["min_off_minutes"] * 60))
             if profiles.ROOM in coordinated["decisions"] and not blocked:
                 known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto     # as in frame_for
                 demand = native_decisions.idle_room(frame, now, items, known, snap, bool(self.tracker.state.get("held")))

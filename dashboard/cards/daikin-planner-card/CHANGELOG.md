@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.67.0] - Unreleased
+
+### Added
+
+- Settings, Room start/stop: **Several targets a day**, up to four times with their own target (#1912).
+- Settings, Room start/stop: **Follow DCM's day plan**. The row in Control says what is planned now and until when (#1912).
+- EMHASS tab, connection: shows whether DCM uses the prices and solar of EMHASS (#1912).
+
 ## [2.66.0] - Unreleased
 
 ### Added
