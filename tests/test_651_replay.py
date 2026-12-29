@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import native_actions, native_routes
 from custom_components.daikin_cycle_ml.const import ATTR_DEFROST_OPERATION, ATTR_DHW_TANK_TEMP
+from custom_components.daikin_cycle_ml.engine.dhw_tank import HEATER, HEATING, OBSERVED
 from custom_components.daikin_cycle_ml.storage import dhw_samples
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
@@ -27,10 +28,11 @@ async def test_real_learning_path(hass, tmp_path, old):
     tank = c.dhw_tank
     start = MON + 28 * 86400
     now = start + 5 * H
-    samples = [(ts, temp + 8, flags) for ts, temp, flags in _weeks(4)]
+    samples = [(ts, temp + 8, flags | OBSERVED) for ts, temp, flags in _weeks(4)]
     conn = tank._conn()
     await dhw_samples.insert(conn, samples)
-    await dhw_samples.insert(conn, [(now - 2 * 86400, 60, 3)])
+    # Synthetic independent live 60°C reading during auxiliary heat, not a held/legacy row.
+    await dhw_samples.insert(conn, [(now - 2 * 86400, 60, HEATING | HEATER | OBSERVED)])
     # #1530: 3.6 kWh a reheat is what this tank gains (draws 2.4 + loss 1.1); draws are sized by it.
     for i in range(25):
         t = start - (i + 1) * 86400 + H

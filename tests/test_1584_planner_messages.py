@@ -13,7 +13,6 @@ from tests import test_652_planner_card as card
 from tests.test_672_planner_settings_tab import _base
 from tests.test_native_cards_responsive import _playwright
 
-T = 1797761400  # 20 Dec 2026 10:10 UTC
 BROWSER = r"""
 const assert = require('node:assert/strict'), fs = require('fs'), { chromium } = require('playwright');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -71,6 +70,38 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 """
 
 
+def _message_history(base: dict[str, Any]) -> tuple[float, dict[str, str]]:
+    clock = card._clock(base)
+    assert clock is not None
+    t = int(clock - 3060)  # 11:10 local on the simulated plan day.
+    ids = {row["translation_key"]: eid for eid, row in base["entities"].items()}
+    row = {"mode": "act", "feature": "room_temp_climate_start_stop", "command": "confirmed", "via": "onecta", "by": "espaltherma"}
+    base["states"][ids["control"]]["attributes"]["notification_log"] = [
+        {**row, "ts": t, "status": "confirmed", "action": "heating_off", "seconds": 60, "reason": "room_warm",
+         "facts": {"room_c": 21.9, "room_target_c": 21.5, "outdoor_c": 9.4, "ran_min": 128}, "channels": {"notify": "sent"}},
+        {**row, "ts": t - 60, "status": "return_confirmed", "action": "heating_on", "seconds": 45, "reason": "room_cold",
+         "facts": {"room_c": 20.7, "room_target_c": 21.5, "outdoor_c": 9.9, "off_min": 46.1, "private": 1, "usual": 3}},
+        {"ts": t - 90, "mode": "act", "feature": "smart_hot_water", "status": "blocked", "reason": "readiness_required", "command": "not_sent"},
+        *({**row, "ts": t - 100 - i, "status": "sent", "command": "sent", "action": "future-private-action"} for i in range(5)),
+        # Valid future record cannot be shown alongside confirmed historical actions.
+        {**row, "ts": clock + 3600, "status": "confirmed", "action": "heating_on"}]
+    return clock, ids
+
+
+async def test_notification_history_uses_the_rendered_clock(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    base, _ = await _base(hass, monkeypatch)
+    clock, ids = _message_history(base)
+    # The Node harness passes entities but not the devices registry used by HA.
+    for role in ("control", "plan"):
+        entity = base["entities"][ids[role]]
+        entity["config_entry_id"] = base["devices"][entity["device_id"]]["config_entry_id"]
+    output = card._node({"en": {**base, "lang": "en", "clock": clock}})
+    log = output["cases"]["en"]["html"]["advice"]
+    assert log.count('class="summary-log-row notice-row"') == 8
+    assert "Space heating switched off" in log and "Confirmed by ESPAltherma after 60 s" in log
+    assert "future-private" not in log
+
+
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     base, setup = await _base(hass, monkeypatch)
@@ -78,16 +109,7 @@ async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monke
         for f in setup[lang]["fields"]:
             if f["key"] == "native_notify_target":
                 f["value"] = "notify.phone_bot"
-    ids = {row["translation_key"]: eid for eid, row in base["entities"].items()}
-    row = {"mode": "act", "feature": "room_temp_climate_start_stop", "command": "confirmed", "via": "onecta", "by": "espaltherma"}
-    base["states"][ids["control"]]["attributes"]["notification_log"] = [
-        {**row, "ts": T, "status": "confirmed", "action": "heating_off", "seconds": 60, "reason": "room_warm",
-         "facts": {"room_c": 21.9, "room_target_c": 21.5, "outdoor_c": 9.4, "ran_min": 128}, "channels": {"notify": "sent"}},
-        {**row, "ts": T - 60, "status": "return_confirmed", "action": "heating_on", "seconds": 45, "reason": "room_cold",
-         "facts": {"room_c": 20.7, "room_target_c": 21.5, "outdoor_c": 9.9, "off_min": 46.1, "private": 1, "usual": 3}},
-        {"ts": T - 90, "mode": "act", "feature": "smart_hot_water", "status": "blocked", "reason": "readiness_required", "command": "not_sent"},
-        *({**row, "ts": T - 100 - i, "status": "sent", "command": "sent", "action": "future-private-action"} for i in range(5))]
-    clock = card._clock(base)
+    clock, ids = _message_history(base)
     water = base["states"][ids["dhw_usage"]]
     water["state"] = "2.5"
     water["attributes"].update(kwh_drawn=1.92, draws_today=2, litres_40_today=29, draws_provisional=1, draws=[

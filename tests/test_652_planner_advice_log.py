@@ -250,7 +250,9 @@ def notification_example(example: dict[str, Any]) -> dict[str, Any]:
     plan = next(eid for eid, e in example["entities"].items() if e["translation_key"] == "plan")
     example["entities"][control]["config_entry_id"] = example["entities"][plan]["config_entry_id"] = "notification-test-entry"
     example["config"]["time_zone"] = "Europe/Brussels"
-    t = 1797761400  # 20 Dec 2026 10:10 UTC.
+    clock = card._clock(example)
+    assert clock is not None
+    t = int(clock - 3060)  # 11:10 local, fifty minutes before the noon plan.
     example["states"][control]["attributes"]["notification_log"] = [
         {"ts": t - 10, "mode": "ask", "feature": "damped_lwt_comfort_trim", "status": "not_executed",
          "reason": "hot_water_priority", "command": "not_sent", "channels": {"telegram": "sent", "mobile": "failed"}},
@@ -261,6 +263,9 @@ def notification_example(example: dict[str, Any]) -> dict[str, Any]:
          "source": "daikin", "start": t + 3600, "end": t + 7200, "prior_start": t + 1800},
         {"ts": t + 20, "mode": "future-private-mode", "status": "future-private-status",
          "reason": "<script>secret()</script>", "channels": {"future-private-channel": "sent"}},
+        # A structurally valid but future-dated notification must not appear as history.
+        {"ts": clock + 3600, "mode": "act", "feature": "smart_hot_water", "status": "confirmed",
+         "command": "confirmed"},
         {"ts": None, "mode": "ask", "status": "confirmed"},
     ]
     return example
@@ -311,6 +316,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   try {
     for (const [width, lang] of [[360, "nl"], [940, "de"]]) {
       const p = await b.newPage({ viewport: { width, height: 900 } });
+      await p.clock.setFixedTime(new Date(D.clock * 1000));
       await p.setContent("<html><body></body></html>");
       const errors = [];
       p.on("pageerror", e => errors.push(e.message));
@@ -356,6 +362,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
 def test_native_notification_history_mounted(notification_example: dict[str, Any]) -> None:
     proc = subprocess.run(
         ["node", "-e", NOTIFICATION_BROWSER], capture_output=True, text=True, timeout=60, check=False,
-        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": notification_example}),
+        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": notification_example, "clock": card._clock(notification_example)}),
     )
     assert proc.returncode == 0, proc.stderr
