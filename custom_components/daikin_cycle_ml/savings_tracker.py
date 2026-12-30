@@ -22,7 +22,7 @@ from typing import Any
 
 import aiosqlite
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import (backtest_runner, control_ledger, cooldown_learner, energy_statistics, heat_arrival_tracker, hybrid_cost_tracker,
@@ -259,12 +259,13 @@ async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable
     if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
         return None
     done = priced = busy = False   # last refresh succeeded / had a price; one is running
+    ran = dt_util.now()            # start of the last refresh
 
     async def _tick(_now: Any = None) -> None:
-        nonlocal done, priced, busy
+        nonlocal done, priced, busy, ran
         if busy:
             return
-        busy = True
+        busy, ran = True, dt_util.now()
         ready, done = _price_ready(hass, coordinator), False
         try:
             await async_refresh(hass, coordinator)
@@ -277,13 +278,14 @@ async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable
     async def _retry(_now: Any = None) -> None:
         # #1557: after a restart the price sensor can start later than DCM, or
         # the database was busy. Do not wait for the next refresh in 6 h.
-        if not done or (not priced and _price_ready(hass, coordinator)):
+        # #1970: nor for yesterday, once the reports of 03:00 are built.
+        now = dt_util.now()
+        if ran < now.replace(hour=3, minute=10, second=0, microsecond=0) <= now or not done or (not priced and _price_ready(hass, coordinator)):
             await _tick()
 
     await _tick()
     stops = [async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True),
-             async_track_time_interval(hass, _retry, PRICE_CHECK, cancel_on_shutdown=True),
-             async_track_time_change(hass, _tick, hour=3, minute=10, second=0)]   # #1970: after the nightly reports
+             async_track_time_interval(hass, _retry, PRICE_CHECK, cancel_on_shutdown=True)]
 
     def _stop() -> None:
         for stop in stops:

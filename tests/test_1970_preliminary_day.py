@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 from custom_components.daikin_cycle_ml import savings_tracker as st
 from custom_components.daikin_cycle_ml.engine import period_reports as pr
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from tests import test_652_planner_card as card
 from tests.test_639_savings import _now, _with_history
 from tests.test_1889_savings_chart import SCRIPT
@@ -40,12 +42,25 @@ async def test_a_complete_day_is_preliminary_until_it_is_final(hass: HomeAssista
     assert (await refresh(finalised=0, checks="cop_out_of_range"))["provisional"] == {}    # a day that cannot be judged
 
 
-async def test_the_savings_follow_the_nightly_reports(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    c, at = await _with_history(hass), []
-    monkeypatch.setattr(st, "async_track_time_change", lambda _h, _fn, **kw: at.append(kw) or (lambda: None))
-    stop = await st.async_setup_savings(hass, c)
-    assert stop is not None and at == [{"hour": 3, "minute": 10, "second": 0}]
-    stop()
+async def test_the_savings_follow_the_nightly_reports(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+                                                      freezer: Any) -> None:
+    c = await _with_history(hass)
+    ticks: list[Any] = []
+    runs: list[Any] = []
+
+    async def refresh(*_: Any) -> None:
+        runs.append(dt_util.now().strftime("%d %H:%M"))
+
+    monkeypatch.setattr(st, "async_track_time_interval", lambda _h, fn, *_a, **_kw: ticks.append(fn) or (lambda: None))
+    monkeypatch.setattr(st, "async_refresh", refresh)
+    monkeypatch.setattr(st, "_price_ready", lambda *_: True)
+    midnight = dt_util.start_of_local_day()
+    freezer.move_to(midnight + timedelta(hours=22))
+    assert await st.async_setup_savings(hass, c) is not None
+    for hours in (25, 27, 27.2, 27.3, 40, 51.3):
+        freezer.move_to(midnight + timedelta(hours=hours))
+        await ticks[1]()
+    assert [r[3:] for r in runs] == ["22:00", "03:12", "03:18"]        # once a night, after the reports of 03:00
 
 
 CARD = r"""
