@@ -342,6 +342,7 @@ how certain it is.
 | `baseline` | `source` (`blueprint`, `own_history`, `reset`), `freeze_day`, `first_day` / `last_day`, `days`, `ready`, `heat_scale`, `controlled_before` |
 | `periods` | `week`, `month`, `season`, `since_freeze`: days judged, saved kWh and %, expected and used kWh, COP against the baseline COP, heat against the frozen house, room effect, starts and BUH minutes avoided, days per control state, and `green` (#641: the heat pump's own solar in the same days: `green_kwh`, `hp_kwh`, `green_pct`, `value`, `days`; empty without solar data) (not recorded) |
 | `by_control` | The same over blueprint, mixed and manual days apart (not recorded) |
+| `provisional` | Per finished day that is not final yet: the saved kWh per function ([#1970](https://github.com/elRadix/daikin_cycle_ml/issues/1970)); in no total (not recorded) |
 | `days` | The last 62 judged days: saved kWh and %, COP, baseline COP, control state, reason (not recorded) |
 | `controllers` | Per blueprint ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652)): `blueprint`, `role`, first and last day, and per `week` / `month` / `season` / `total`: days, kWh and cost saved (negative = lost), actions, advice followed, `methods` (`modelled`, `measured`, `shared`), confidence (not recorded) |
 | `ledger` | The import price used (`fixed` tariff or price `entity`, from the energy auto-detect) and the rows written in the last refresh |

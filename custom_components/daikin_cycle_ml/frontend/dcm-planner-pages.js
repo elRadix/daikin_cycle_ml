@@ -87,11 +87,15 @@
       slots = Array.from({ length: key.includes("W") ? 7 : new Date(Date.UTC(y, n, 0)).getUTCDate() }, (_, i) => iso(first + i * 864e5));
     }
     const rank = (r) => (order.indexOf(r.name) + 1 || 99), field = year ? "monthly" : "daily";
-    const rows = m.savings.filter((r) => slots.some((d) => fin(r[field][d]))).sort((a, b) => rank(a) - rank(b));
+    // #1970: a finished day that is not final yet has a lighter bar and stays out of every total
+    const early = year ? {} : m.hass.states[m.ids.savings].attributes.provisional || {}, soon = Object.keys(early).sort(), of = (r, d) => r[field][d] ?? early[d]?.[r.name];
+    const extra = [...new Set(soon.flatMap((d) => Object.keys(early[d])))].filter((name) => !m.savings.some((r) => r.name === name)).map((name) => ({ name, daily: {} }));
+    const rows = [...m.savings, ...extra].filter((r) => slots.some((d) => fin(of(r, d)))).sort((a, b) => rank(a) - rank(b));
     if (!rows.length) return null;
+    const today = dayOf(m, m.waterClock ?? Date.now() / 1000);
     const names = rows.map((r) => P.views.controllerLabel(m, r.name)), color = rows.map((r) => STACK[r.name] || P.look.C.grid), num = (v, d = 1) => P.model.fmt(v, d, m.lang);
     const date = (d, opt) => new Intl.DateTimeFormat(m.lang, { ...opt, timeZone: "UTC" }).format(new Date(d.length === 7 ? d + "-15" : d)).replace(".", "");
-    const days = slots.map((d) => rows.map((r, i) => ({ i, v: r[field][d] })).filter((x) => fin(x.v))), side = (sign) => days.map((l) => l.reduce((t, x) => t + (x.v * sign > 0 ? x.v : 0), 0));
+    const days = slots.map((d) => rows.map((r, i) => ({ i, v: of(r, d) })).filter((x) => fin(x.v))), side = (sign) => days.map((l) => l.reduce((t, x) => t + (x.v * sign > 0 ? x.v : 0), 0));
     const up = Math.max(...side(1), 0), down = Math.min(...side(-1), 0), step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => (up - down) / s <= 4) || 1000;
     const top = Math.max(step, Math.ceil(up / step - 1e-9) * step), low = Math.floor(down / step + 1e-9) * step, py = (v) => 14 + 120 * (top - v) / (top - low), w = 316 / slots.length, bw = Math.min(30, w * 0.72);
     let svg = "";
@@ -103,14 +107,16 @@
       days[i].forEach(({ i: r, v }) => {   // a loss stands below the zero line, never hidden
         const from = v > 0 ? plus : minus, to = from + v, h = Math.abs(py(to) - py(from));
         if (v > 0) plus = to; else minus = to;
-        if (h >= 0.4) g += `<rect x="${(x + (w - bw) / 2).toFixed(1)}" y="${(Math.min(py(from), py(to)) + (h > 3 ? 0.75 : 0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(h > 3 ? h - 1.5 : h).toFixed(1)}" rx="1.5" fill="${color[r]}"/>`;
+        if (h >= 0.4) g += `<rect x="${(x + (w - bw) / 2).toFixed(1)}" y="${(Math.min(py(from), py(to)) + (h > 3 ? 0.75 : 0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(h > 3 ? h - 1.5 : h).toFixed(1)}" rx="1.5" fill="${color[r]}"${early[d] ? ` fill-opacity=".35" stroke="${color[r]}" stroke-dasharray="3 2"` : ""}/>`;
       });
-      if (days[i].length) svg += `<g><title>${E(date(d, year ? { month: "long" } : { day: "numeric", month: "short" }) + ": " + num(sum(days[i])) + " kWh. " + parts(days[i]))}</title><rect x="${x.toFixed(1)}" y="14" width="${w.toFixed(1)}" height="120" fill="transparent"/>${g}</g>`;
+      if (days[i].length) svg += `<g><title>${E(date(d, year ? { month: "long" } : { day: "numeric", month: "short" }) + ": " + num(sum(days[i])) + " kWh. " + parts(days[i]) + (early[d] ? ". " + L.saved_early : ""))}</title><rect x="${x.toFixed(1)}" y="14" width="${w.toFixed(1)}" height="120" fill="transparent"/>${g}</g>`;
+      if (slots.length === 7 && d === today) svg += `<text class="ax" data-running style="font-size:9px" x="${(x + w / 2).toFixed(1)}" y="${(py(0) - 5).toFixed(1)}" text-anchor="middle">${E(L.saved_running)}</text>`;
       if (tick) svg += `<text class="ax" x="${(x + w / 2).toFixed(1)}" y="150" text-anchor="middle">${E(date(d, year ? { month: "narrow" } : slots.length === 7 ? { weekday: "short" } : { day: "numeric" }))}</text>`;
     });
     const title = year ? L.saved_months : L.saved_days;
-    const list = slots.map((d, i) => [d, days[i]]).filter(([, l]) => l.length).reverse().map(([d, l]) => [date(d, year ? { month: "short" } : { weekday: "short", day: "numeric", month: "short" }), num(sum(l)) + " kWh" + (l.length > 1 ? " (" + parts(l) + ")" : "")]);
-    return { title, svg: `<div data-savings-stack><h3 class="dp-h" style="text-transform:none">${E(title)} (kWh)</h3><svg class="dp-strip" viewBox="0 0 348 156" role="img" aria-label="${E(title + ", kWh")}">${svg}</svg>${P.look.legend(names.map((x, i) => [color[i], x]))}</div>`, list };
+    const list = slots.map((d, i) => [d, days[i]]).filter(([, l]) => l.length).reverse().map(([d, l]) => [date(d, year ? { month: "short" } : { weekday: "short", day: "numeric", month: "short" }), num(sum(l)) + " kWh" + (l.length > 1 ? " (" + parts(l) + ")" : "") + (early[d] ? " · " + L.saved_early : "")]);
+    const wait = soon.map((d) => date(d, { weekday: "short", day: "numeric", month: "short" }) + " " + num(Object.values(early[d]).reduce((t, v) => t + v, 0)) + " kWh").join(" · ");
+    return { title, svg: `<div data-savings-stack><h3 class="dp-h" style="text-transform:none">${E(title)} (kWh)</h3><svg class="dp-strip" viewBox="0 0 348 156" role="img" aria-label="${E(title + ", kWh")}">${svg}</svg>${P.look.legend(names.map((x, i) => [color[i], x]))}${wait ? `<p class="dp-note" data-savings-early>${E(F(L.saved_early_note, { d: wait }))}</p>` : ""}</div>`, list };
   }
 
   function savings(m) {
