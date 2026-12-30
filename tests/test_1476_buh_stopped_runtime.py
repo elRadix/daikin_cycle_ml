@@ -101,6 +101,15 @@ async def test_inline_stopped_runtime_requires_exact_current_ha_evidence(hass, c
     elif case == "positive_flow_no_lift":
         report["Flow sensor (l/min)"] = 12.9
         report["Water pump operation"] = "ON"
+    skip_receipts = []
+    original_skip = coord._skip_inline_buh_runtime
+
+    def observe_skip(*args, **kwargs):
+        result = original_skip(*args, **kwargs)
+        skip_receipts.append(result)
+        return result
+
+    coord._skip_inline_buh_runtime = observe_skip
     with freeze_time("2026-12-22 12:00:00", real_asyncio=True) as clock:
         hass.states.async_set(source["entity_id"], "Online", report if case == "no_recent_flow" else baseline)
         await coord._async_update_data()
@@ -115,7 +124,9 @@ async def test_inline_stopped_runtime_requires_exact_current_ha_evidence(hass, c
         snap = await coord._async_update_data()
     assert snap.last_sample_ts == snap.last_success_ts
     assert _is_buh_active(snap, coord) is True  # public raw-bit sensor stays unchanged
-    assert (coord._buh_total_s == 0) is expect_skipped
+    assert skip_receipts[-1] is expect_skipped
+    # Loss of interval continuity is independent of the stopped-loop veto.
+    assert coord._buh_total_s == (0 if expect_skipped or case in {"stale_transition", "outage"} else 30)
     if case == "equipment_runtime":
         totals = _attrs_runtime_buh_today_s(snap, coord)
         assert _value_runtime_buh_today_s(snap, coord) == totals["total_s"] == 90

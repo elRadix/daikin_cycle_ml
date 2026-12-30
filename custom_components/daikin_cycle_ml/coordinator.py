@@ -1220,6 +1220,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _last_defrost_ts: float = 0.0
     _last_runtime_tick_ts: float = 0.0
     _runtime_interval_missing: bool = False
+    _defrost_interval_missing: bool = False
+    _monolithic_state_known: bool = False
     _previous_buh_steps: tuple[bool, bool] | None = None
     _buh_meter_report_prev: float | None = None
     # #508: whole-day outdoor temperature (time-weighted) + data coverage
@@ -3187,7 +3189,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # until a new qualified interval starts (#1965).
         if not snap.retained_individual:
             self._energy_interval_missing = True
-        sample_present = sample_present and not snap.hydraulics_source_unavailable and bool(snap.attrs)
+        sample_present = sample_present and bool(snap.attrs)
         if self._stopped_buh_loop is not None:
             self._stopped_buh_loop.reset()
         # An open cycle can persist while an unrelated critical role is absent.
@@ -3220,7 +3222,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if sample_present:
             self._tick_buh_and_defrost(snap.attrs, snap.last_sample_ts)
         elif not snap.retained_individual:
-            if self._individual_reports is not None:
+            if getattr(self, "_individual_reports", None) is not None:
                 self._break_individual_interval(snap.last_sample_ts)
             self._last_runtime_tick_ts = self._last_energy_tick_ts = snap.last_sample_ts
             self._runtime_interval_missing = True
@@ -3339,6 +3341,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         timing_scope = (self.source_type, self.source_entity)
         if getattr(self, "_hydraulic_timing_scope", None) != timing_scope:
             self._hydraulic_timing_scope = timing_scope
+            self._monolithic_state_known = False
             self._hydraulic_input_watermarks: hydraulic_evidence.InputWatermarks | None = None
             window = None
         snap = DataSnapshot(
@@ -3489,9 +3492,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "attributes": len(attrs), "custom_map": bool(custom_map),
                     "missing_required": len(snap.missing_attrs),
                 }
-            if snap.hydraulics_source_unavailable:
-                # An unavailable entity may retain its previous attributes;
-                # those are not a fresh heat-pump observation.
+            source_status = getattr(state, "state", None)
+            # Some legacy (e.g. HT) composite sensors always have an unknown
+            # scalar state but still publish complete attributes. Only an
+            # explicit unavailable state, or loss of a previously known state,
+            # establishes that this selected composite has lost its source.
+            if source_status not in (None, STATE_UNKNOWN, STATE_UNAVAILABLE):
+                self._monolithic_state_known = True
+            if source_status == STATE_UNAVAILABLE or (
+                    source_status == STATE_UNKNOWN and self._monolithic_state_known):
                 snap.last_success_ts = getattr(previous, "last_success_ts", 0.0)
                 return await self._frozen_with_history(snap, sample_present=False, composite=composite)
             if individual:
@@ -5442,6 +5451,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._runtime_interval_missing = False
             if interrupted:
                 dt_s = 0.0
+                self._defrost_interval_missing = True
             previous_steps = self._previous_buh_steps
             step1_on = tolerant_on(attrs.get(ATTR_BUH_STEP1))
             step2_on = tolerant_on(attrs.get(ATTR_BUH_STEP2))
@@ -5504,6 +5514,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # v1.20.0 #280 + v1.22.5 #308: partial attrs or sensor dropout.
                 # Preserve last known state; do not falsely close an in-flight defrost.
                 return
+            defrost_interrupted = self._defrost_interval_missing
+            self._defrost_interval_missing = False
             defrost_on = tolerant_on(defrost_raw)
             if defrost_on:
                 self._mark_event_hour(now)
@@ -5512,7 +5524,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # on; the gap is not defrost time
             seen = getattr(self, "_defrost_on_ts", None) or self._defrost_start_ts
             if (self._prev_defrost and isinstance(seen, (int, float))
-                    and (interrupted or now - float(seen) > DEFROST_GAP_S)):
+                    and (defrost_interrupted or now - float(seen) > DEFROST_GAP_S)):
                 if self._defrost_start_ts is not None:
                     dur = max(0.0, float(seen) - float(self._defrost_start_ts))
                     base = self._defrost_prior_s if self._defrost_prior_s is not None else self._defrost_duration_s
@@ -5522,7 +5534,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self._last_defrost_end_ts = float(seen)
                 # A confirmed interruption does not establish a new event
                 # when the first recovered frame is still ON.
-                self._prev_defrost = interrupted and defrost_on
+                self._prev_defrost = defrost_interrupted and defrost_on
             if defrost_on:
                 self._defrost_on_ts = now
             prior = self._defrost_prior_s

@@ -102,11 +102,14 @@ def test_long_gap_buh_only_books_previously_observed_steps(prior, current, expec
 
 
 @pytest.mark.parametrize("still_on", [True, False])
-def test_interrupted_defrost_never_adds_unobserved_duration(still_on):
+@pytest.mark.parametrize("missing_first", [False, True])
+def test_interrupted_defrost_never_adds_unobserved_duration(still_on, missing_first):
     c = _bare_runtime()
     c._tick_buh_and_defrost({const.ATTR_DEFROST_OPERATION: True}, SEED_TS + 30)
     c._tick_buh_and_defrost({const.ATTR_DEFROST_OPERATION: True}, SEED_TS + 60)
     c._runtime_interval_missing = True
+    if missing_first:
+        c._tick_buh_and_defrost({const.ATTR_BUH_STEP1: False}, SEED_TS + 75)
     c._tick_buh_and_defrost({const.ATTR_DEFROST_OPERATION: still_on}, SEED_TS + 90)
     assert c._defrost_count_today == 1
     assert c._defrost_duration_s == pytest.approx(30)
@@ -150,6 +153,54 @@ async def test_failure_after_acquisition_does_not_discard_the_next_interval(hass
             assert not c._runtime_interval_missing
         await sample()
         assert _electrical(c) - initial == pytest.approx(60 / 3600)
+    finally:
+        if entry.state is ConfigEntryState.LOADED:
+            assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("still_on", [True, False])
+async def test_real_defrost_recovery_can_lack_the_defrost_bit(hass, freezer, still_on):
+    freezer.move_to(AT)
+    _set_mono_state(hass)
+    running = {**hass.states.get(ENTITY).attributes, const.ATTR_INV_FREQUENCY_RPS: "30"}
+    active = {**running, const.ATTR_DEFROST_OPERATION: "ON"}
+    _set_mono_state(hass, running)
+    _meter(hass)
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={"model": "epra12eav3", const.CONF_SOURCE_TYPE: "monolithic", "source_sensor": ENTITY},
+        options={"power_sensor_entity": METER},
+        version=1,
+    )
+    entry.add_to_hass(hass)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        c = entry.runtime_data
+
+        async def sample(frame):
+            freezer.tick(timedelta(seconds=30))
+            _meter(hass)
+            if frame is None:
+                hass.states.async_remove(ENTITY)
+            else:
+                _set_mono_state(hass, frame)
+            await c.async_refresh()
+
+        await sample(active)
+        await sample(active)
+        count = c._defrost_count_today
+        duration = c._defrost_duration_s
+        assert count == 1 and duration == pytest.approx(30)
+        await sample(None)
+        partial = dict(active)
+        partial.pop(const.ATTR_DEFROST_OPERATION)
+        await sample(partial)
+        recovered = active if still_on else running
+        await sample(recovered)
+        assert c._defrost_count_today == count
+        assert c._defrost_duration_s == pytest.approx(duration)
+        await sample(recovered)
+        assert c._defrost_duration_s == pytest.approx(duration + (30 if still_on else 0))
     finally:
         if entry.state is ConfigEntryState.LOADED:
             assert await hass.config_entries.async_unload(entry.entry_id)
