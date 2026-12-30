@@ -204,3 +204,19 @@ async def test_real_defrost_recovery_can_lack_the_defrost_bit(hass, freezer, sti
     finally:
         if entry.state is ConfigEntryState.LOADED:
             assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("buh_on", [False, True])
+def test_missing_detector_does_not_infer_compressor_heat(buh_on):
+    """Without a detector, only independently observed BUH power may accrue."""
+    from tests.test_v161_energy_guard import _bare
+
+    c = _bare()
+    del c.detector
+    c._tick_energy(
+        {const.ATTR_BUH_STEP1: buh_on}, SEED_TS + 30,
+        "heating", 1000.0, 4.0,
+    )
+    assert _acc(c)["heating"]["th"] == 0.0
+    assert _acc(c)["heating"]["el"] == pytest.approx(30 / 3600 if buh_on else 0)
+    assert c._last_energy_tick_ts == SEED_TS + 30
