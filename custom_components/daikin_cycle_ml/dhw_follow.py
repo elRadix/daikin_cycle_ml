@@ -95,9 +95,16 @@ class Follow:
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
         native = getattr(getattr(coordinator, "control", None), "native", None)
-        modes = (getattr(native, "status", None) or {}).get("requested_modes") or {}
+        status = getattr(native, "status", None) or {}
+        requested = status.get("requested_modes") or {}
+        effective = status.get("function_modes") or {}
         reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
-        if modes.get("solar_boost") != "act" or reach is None or not litres:
+        # Tank follow authorizes its learned target, not extra solar heating when
+        # Solar Boost has no effective Act permission or is paused/stopping.
+        if (requested.get("solar_boost") != "act" or effective.get("solar_boost") != "act"
+                or "solar_boost" in (status.get("paused_functions") or {})
+                or "solar_boost" in (status.get("stopping_functions") or [])
+                or reach is None or not litres):
             return goal
         extra = spare_kwh(coordinator, now, start, start + SUN_S) * SUN_COP / kwh_per_k(litres)
         low, step = found["min"], found["step"]
@@ -190,6 +197,9 @@ class Follow:
         if on:
             await self._next_run(found, held, now)
         elif mine is not None and found["by"] == "curve" and now - self._tried >= CHANGED_S:
+            plan = (getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+            if plan.get("heating") is not False or self._hygiene(now, now) == "wait":
+                return
             self._tried = now
             await self._send(found, float(mine))
 

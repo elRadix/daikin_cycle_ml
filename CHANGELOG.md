@@ -57,6 +57,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: defer automatic reassertion of a manually chosen tank target while DHW is heating, its live state is unknown, or disinfection is near; preserve the choice until safe (#1960).
+- Hot water: apply extra solar temperature only when Solar Boost is requested and effectively Automatic, not paused or stopping; keep the normal learned target otherwise (#1961).
+
 - Startup: batch hourly COP rollups and index hot-water draw exclusion intervals without changing the historical calculations or source/authority checks (#1954).
 
 - Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).
