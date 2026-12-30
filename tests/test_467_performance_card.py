@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.browser_probe import playwright_available as _playwright
+
 from custom_components.daikin_cycle_ml.engine import model_profile as mp
 from tests.test_efficiency_native_card import _case, _set, _text
 
@@ -481,9 +483,6 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
-
-def _playwright() -> bool:
-    return subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
 PROFILE_RACE = r"""

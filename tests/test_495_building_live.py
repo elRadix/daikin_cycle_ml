@@ -17,6 +17,8 @@ import subprocess
 
 import pytest
 
+from tests.browser_probe import playwright_available as _playwright
+
 from tests.test_495_building_card import FILES, FRONT, _card_case
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
@@ -247,10 +249,6 @@ def test_overview_figures_on_the_live_tab(out):
     assert "Installer's calculation" in c["pops"]["walls"] or "installer" in c["pops"]["walls"].lower()
     assert "Well insulated" in c["pops"]["walls"]
 
-
-def _playwright() -> bool:
-    return bool(shutil.which("node")) and subprocess.run(
-        ["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
 BROWSER = r"""

@@ -48,6 +48,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Beta CI uses a matched supported HA/Python runtime, six measured balanced pytest shards, parallel isolated upgrade replays and a lightweight exact-revision coverage combiner. Required coverage, native simulation and migration checks are unchanged.
 - Cards: every time shows 24 hours, also in English and in the time fields of the settings (#1912).
 - Control functions on Automatic or Ask: change ordinary values, such as a temperature or a time, while the function runs. The
   permission and the P1/P2 reserve stay. The connection, method, strategy and mode still need a stop first (#1915).
