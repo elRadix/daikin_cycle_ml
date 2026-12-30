@@ -12,6 +12,7 @@ import logging
 import math
 import time
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -27,6 +28,7 @@ from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
 from .dhw_target_set import NEAR_K, _number
 from .engine import dhw_comfort as comfort
+from .engine import dhw_fixed
 from .engine.dhw_advice import MIN_TANK_C, kwh_per_k
 from .engine.dhw_tank import HEATER
 
@@ -35,6 +37,7 @@ COMMAND = f"{DOMAIN}/tank_follow"
 KEY = "dhw_follow"
 LEAD_S = 3600.0           # not earlier: a higher target can start a run at once
 LATEST_S = 60.0           # a run that starts now keeps what it has
+LOG_S = 400 * 86400.0     # #1964: as long as the savings look back
 KEEP_S = 12 * 3600.0      # a run that moved to the sun keeps the temperature learned for that day
 SUN_S = 2 * 3600.0        # the extra heat goes into the tank within about two hours
 SUN_COP = 2.0             # on the low side: the last degrees are the least efficient, and the sun has to cover them
@@ -64,6 +67,35 @@ class Follow:
     async def _save(self, **changes: Any) -> None:
         self.state = {**self.state, **changes}
         await self.usage.coordinator.db.async_set_model_state(KEY, self.state)
+
+    def _log(self, ts: float, c: float | None, base: float | None = None, sun_k: float = 0.0) -> list[dict[str, Any]]:
+        """#1964: what DCM chose from this run on, next to the fixed temperature of the user."""
+        litres = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("litres")) or 0.0
+        row = {"ts": ts, "c": c, "base": base, "sun_kwh": round(sun_k * kwh_per_k(litres) / SUN_COP, 2)}
+        return [r for r in self.state.get("log") or () if ts - LOG_S < r["ts"] < ts] + [row]
+
+    def spans(self, now: float) -> list[tuple[float, float]]:
+        return dhw_fixed.spans(self.state.get("log") or [], now)
+
+    async def _close_days(self, now: float) -> None:
+        """#1964: once per finished day, the heat that the tank lost less than at the fixed temperature."""
+        log, days = self.state.get("log") or [], dict(self.state.get("days") or {})
+        usage = self.usage.coordinator.dhw_usage or {}
+        litres, loss, tank_c = (_number(usage.get(k)) for k in ("litres", "standing_loss_k_per_h", "standing_loss_tank_c"))
+        if not log or not litres or loss is None or tank_c is None:
+            return
+        day = dt_util.as_local(dt_util.utc_from_timestamp(max(log[0]["ts"], now - LOG_S))).date()
+        today = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        kept = {d: v for d, v in days.items() if d >= day.isoformat()}
+        while day < today:
+            after = day + timedelta(days=1)
+            if day.isoformat() not in kept:
+                kept[day.isoformat()] = dhw_fixed.less_loss_kwh(
+                    log, dt_util.start_of_local_day(day).timestamp(), dt_util.start_of_local_day(after).timestamp(),
+                    kwh_k=kwh_per_k(litres), loss_kph=loss, tank_c=tank_c)
+            day = after
+        if kept != days:
+            await self._save(days=kept)
 
     def learn(self, week: list[dict[str, Any]], now: float) -> None:
         """Keep the last known temperatures: a schedule that DCM moved can leave its own day without one."""
@@ -138,6 +170,8 @@ class Follow:
         after = self._next(now)
         out: dict[str, Any] = {"on": self.state.get("on") is True, "blocked": self.blocked(found),
                                "ended": self.state.get("ended"), "runs": self.runs(), "next": None}
+        sun = [r["sun_kwh"] for r in self.state.get("log") or () if now - 30 * 86400 < r["ts"] <= now and r["sun_kwh"] > 0]
+        out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
         if found and out["blocked"] is None and after:
             learned = after[1] if self._hygiene(now, after[0]) != "due" else None
             base = self.state["base"] if out["on"] else found["target_c"]
@@ -150,6 +184,8 @@ class Follow:
     async def choose(self, mine: float | None) -> None:
         """The user decides: this temperature, or None for the unit's own curve."""
         self._odd_since, self._tried = None, time.time()
+        if self.state.get("on") is True:
+            await self._save(log=self._log(self._tried, None))
         await self._save(on=False, ended=None, mine=mine)
 
     async def turn(self, on: bool, found: Mapping[str, Any] | None) -> bool:
@@ -160,7 +196,11 @@ class Follow:
         if found is None or held is None:
             return False
         self._odd_since = None
-        await self._save(on=True, ended=None, mine=None, base=found["target_c"] or held, last=held, asked=None, run=None)
+        if self.state.get("on") is True:
+            return True
+        base = found["target_c"] or held
+        await self._save(on=True, ended=None, mine=None, base=base, last=held, asked=None, run=None,
+                         log=self._log(time.time(), base, base))
         return True
 
     async def _set_elsewhere(self, found: Mapping[str, Any], held: float, known: list[float | None], now: float) -> bool:
@@ -188,6 +228,7 @@ class Follow:
 
     async def async_tick(self, now: float) -> None:
         """Every minute, after the tank sample."""
+        await self._close_days(now)
         on, mine = self.state.get("on") is True, self.state.get("mine")
         if not on and mine is None or self.usage.target_change.lock.locked():
             return
@@ -220,10 +261,11 @@ class Follow:
         need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
         safe = self._sun(found, need, after[0], now, 0.0)
         goal = self._sun(found, need, after[0], now, self._probe_k(now))
+        await self._save(run=after[0], safe=safe if goal > safe else None,
+                         log=self._log(after[0], goal, self.state["base"], goal - need))
         if found["by"] == "set" and abs(held - goal) <= NEAR_K:
-            await self._save(run=after[0], safe=safe if goal > safe else None)
             return
-        await self._save(run=after[0], asked=goal, safe=safe if goal > safe else None)
+        await self._save(asked=goal)
         await self._send(found, goal)
 
 

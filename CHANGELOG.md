@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
   heat pump reaches by itself (#1957).
 - With **Automatic** and spare sun, DCM finds the real limit of the heat pump: at most 1 °C higher per run, and back when
   the electric heater comes on (#1959).
+- Savings: a tank temperature that DCM chooses counts for Smart hot water, against the fixed temperature that you had. Spare
+  sun in the tank is shown apart (#1964).
 - The electric heater inside the tank (`BSH`) no longer counts as heat from the heat pump (#1959).
 - Planner, Hot water: DCM keeps a tank temperature that you choose. When the unit goes back to its own curve, DCM sets your
   temperature again (#1957).

@@ -575,6 +575,12 @@ Choose **Automatic** to let DCM set that temperature. It is off by default.
 | What about disinfection? | When a disinfection is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |
 | How do I stop it? | Choose **I choose**, or set another temperature. The tank keeps that temperature: when the unit goes back to its own curve, DCM sets yours again. **Back to the unit's own curve** ends that |
 
+**What does it save?** The Savings tab counts it for Smart hot water, against the
+temperature that you had when you chose **Automatic**. Cooler water needs less
+electricity, and a cooler tank loses less heat. A hotter tank loses more, and
+that counts too. The solar power that made the tank warmer is shown apart, in
+kWh.
+
 DCM needs a hot-water schedule from Onecta, the size of your tank and a
 controller that may set the temperature. With ESPAltherma v2, turn on **Keep the
 targets in the unit's working memory only** first. A busier day than usual can
