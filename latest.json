@@ -3,18 +3,18 @@
   "1d": {
    "base": 45,
    "delta": 0,
-   "from": "2026-12-28",
+   "from": "2026-12-29",
    "pct": 0.0,
-   "to": "2026-12-29"
+   "to": "2026-12-30"
   },
   "30d": null,
   "365d": null,
   "7d": {
    "base": 42,
    "delta": 3,
-   "from": "2026-12-22",
+   "from": "2026-12-23",
    "pct": 7.1,
-   "to": "2026-12-29"
+   "to": "2026-12-30"
   },
   "90d": null,
   "all": {
@@ -22,7 +22,7 @@
    "delta": 5,
    "from": "2026-12-15",
    "pct": 12.5,
-   "to": "2026-12-29"
+   "to": "2026-12-30"
   }
  },
  "ecosystem": {
@@ -44,7 +44,7 @@
    "ha_daikin_altherma4_modbus": 87,
    "local_daikin": 68
   },
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "discovered": {},
   "missing": [
    "daikinskyport"
@@ -62,25 +62,25 @@
  },
  "github": {
   "downloads": {
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "total": 0
   },
   "downloads_delta": {
    "deleted": [],
    "delta": 0,
-   "from": "2026-12-28",
+   "from": "2026-12-29",
    "resets": [],
-   "to": "2026-12-29"
+   "to": "2026-12-30"
   },
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 721,
+   "closed_issues": 724,
    "contributors": 5,
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "downloads": 0,
    "forks": 7,
-   "open_issues": 69,
+   "open_issues": 88,
    "releases": 151,
    "stars": 33
   },
@@ -88,13 +88,13 @@
   "stars_7d": {
    "base": 31,
    "delta": 2,
-   "from": "2026-12-22",
+   "from": "2026-12-23",
    "pct": 6.5,
-   "to": "2026-12-29"
+   "to": "2026-12-30"
   }
  },
  "kpi": {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "prerelease": 3,
   "prerelease_pct": 6.7,
   "stable": 42,
@@ -113,7 +113,7 @@
  },
  "monthly": [
   {
-   "date": "2026-12-29",
+   "date": "2026-12-30",
    "month": "2026-12",
    "total": 45
   }
@@ -1932,12 +1932,12 @@
    "version": "2.0.0-beta.18"
   }
  ],
- "rolling_mean_7d": 43.9,
+ "rolling_mean_7d": 44.3,
  "status": {
   "consecutive_failures": 0,
-  "ha_etag": "W/\"8552b7eb8ddf9c627d3c0416c3c50fd0-ssl\"",
-  "last_attempt_utc": "2026-12-29T22:45:46Z",
-  "last_success_utc": "2026-12-29T22:45:46Z",
+  "ha_etag": "\"8552b7eb8ddf9c627d3c0416c3c50fd0-ssl\"",
+  "last_attempt_utc": "2026-12-30T08:03:29Z",
+  "last_success_utc": "2026-12-30T08:03:29Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
