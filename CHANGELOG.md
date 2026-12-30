@@ -57,6 +57,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Energy and backup-heater runtime: do not fill missing source intervals or an uncertain operating-mode transition after a delayed tick with the next reading. Report the actual applied interval in gap warnings (#1965).
+
 - Startup: batch hourly COP rollups and index hot-water draw exclusion intervals without changing the historical calculations or source/authority checks (#1954).
 
 - Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).

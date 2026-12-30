@@ -1219,6 +1219,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _defrost_prior_s: float | None = None  # v1.20.0 #280
     _last_defrost_ts: float = 0.0
     _last_runtime_tick_ts: float = 0.0
+    _runtime_interval_missing: bool = False
+    _previous_buh_steps: tuple[bool, bool] | None = None
     _buh_meter_report_prev: float | None = None
     # #508: whole-day outdoor temperature (time-weighted) + data coverage
     _outdoor_sum: float = 0.0
@@ -1257,6 +1259,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _energy_day_key: str = ""
     _energy_unread_day: str | None = None
     _last_energy_tick_ts: float = 0.0
+    _energy_interval_missing: bool = False
+    _previous_energy_mode: tuple[str, str, bool] | None = None
     _last_quality_live_ts: float = 0.0
     # #435: last live score + run length, carried into every snapshot
     _quality_live_cache: tuple[int | None, float | None] = (None, None)
@@ -3178,6 +3182,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """Keep the live cycle and evaluate source health without a detector tick."""
         self._energy_evidence_previous = None
         self._break_unpaired()
+        # A retained split report is not a lost observation. A missing or
+        # partial source, however, cannot support paired energy integration
+        # until a new qualified interval starts (#1965).
+        if not snap.retained_individual:
+            self._energy_interval_missing = True
+        sample_present = sample_present and not snap.hydraulics_source_unavailable and bool(snap.attrs)
         if self._stopped_buh_loop is not None:
             self._stopped_buh_loop.reset()
         # An open cycle can persist while an unrelated critical role is absent.
@@ -3212,7 +3222,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         elif not snap.retained_individual:
             if self._individual_reports is not None:
                 self._break_individual_interval(snap.last_sample_ts)
-            self._last_runtime_tick_ts = snap.last_sample_ts
+            self._last_runtime_tick_ts = self._last_energy_tick_ts = snap.last_sample_ts
+            self._runtime_interval_missing = True
+            self._previous_buh_steps = None
             self._buh_meter_report_prev = None
         await self._async_dispatch_alerts(snap, source_only=True)
         return snap
@@ -3477,6 +3489,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "attributes": len(attrs), "custom_map": bool(custom_map),
                     "missing_required": len(snap.missing_attrs),
                 }
+            if snap.hydraulics_source_unavailable:
+                # An unavailable entity may retain its previous attributes;
+                # those are not a fresh heat-pump observation.
+                snap.last_success_ts = getattr(previous, "last_success_ts", 0.0)
+                return await self._frozen_with_history(snap, sample_present=False, composite=composite)
             if individual:
                 if not self._accept_individual_sample(snap, individual):
                     # A split stream can refresh one instrument at a time.
@@ -3693,6 +3710,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self._hydraulic_window = window
         except Exception as err:
             self._break_unpaired()
+            # A failure before acquisition breaks continuity; a later
+            # display/reporting failure must not discard a completed tick.
+            if self._last_runtime_tick_ts != now:
+                self._runtime_interval_missing = True
+                self._previous_buh_steps = None
+                self._buh_meter_report_prev = None
+            if self._last_energy_tick_ts != now:
+                self._energy_interval_missing = True
             snap.errors = 1
             self._errors_total += 1
             snap.errors_total = self._errors_total
@@ -5413,6 +5438,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw_dt = now - last
             dt_s = max(0.0, min(raw_dt, ENERGY_DT_CAP_S))
             self._last_runtime_tick_ts = now
+            interrupted = self._runtime_interval_missing
+            self._runtime_interval_missing = False
+            if interrupted:
+                dt_s = 0.0
+            previous_steps = self._previous_buh_steps
+            step1_on = tolerant_on(attrs.get(ATTR_BUH_STEP1))
+            step2_on = tolerant_on(attrs.get(ATTR_BUH_STEP2))
+            self._previous_buh_steps = (step1_on, step2_on)
             self._backup_off = _buh_known_off(attrs)
             # A fresh reading can update the live diagnostic immediately.
             # Only book energy if the previous observed meter report is
@@ -5426,12 +5459,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     self._buh_meter_kwh += report[0] * dt_s / 3_600_000.0
             if raw_dt > ENERGY_DT_WARN_S:
                 _LOGGER.warning(
-                    "buh tick gap %.1fs exceeds %.0fs threshold; capped at %.0fs",
-                    raw_dt, ENERGY_DT_WARN_S, ENERGY_DT_CAP_S,
+                    "buh tick gap %.1fs exceeds %.0fs threshold; applied %.1fs (limit %.0fs)",
+                    raw_dt, ENERGY_DT_WARN_S, dt_s, ENERGY_DT_CAP_S,
                 )
             if dt_s > 0.0:
                 self._tick_report_acc(attrs, dt_s, now, sample=sample)  # #508
-            elif raw_dt != 0.0 or not self._prev_defrost or self._defrost_start_ts is not None:
+            elif not interrupted and (raw_dt != 0.0 or not self._prev_defrost or self._defrost_start_ts is not None):
                 return
             # After a restart, the first definite ON or OFF must update a
             # restored edge even though no runtime interval has elapsed.
@@ -5440,21 +5473,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     return False
                 return not (isinstance(val, str) and val.strip().lower() in ("unknown", "unavailable"))
 
-            s1 = attrs.get(ATTR_BUH_STEP1)
-            s2 = attrs.get(ATTR_BUH_STEP2)
-            step1_on = _is_valid_state(s1) and tolerant_on(s1)
-            step2_on = _is_valid_state(s2) and tolerant_on(s2)
+            # A newly ON step after an abnormally long tick cannot establish
+            # that it was ON throughout the gap. Stable ON retains the cap.
+            booked_step1, booked_step2 = step1_on, step2_on
+            if raw_dt > ENERGY_DT_WARN_S and previous_steps is not None:
+                booked_step1 = step1_on and previous_steps[0]
+                booked_step2 = step2_on and previous_steps[1]
             # Keep raw-event exclusion for COP degradation/learning even
             # when strongly contrary telemetry rules out runtime booking.
             if step1_on or step2_on:
                 self._mark_event_hour(now)
-            if step1_on and not skip_buh_runtime:
+            if booked_step1 and not skip_buh_runtime:
                 self._buh_step1_s += dt_s
-            if step2_on and not skip_buh_runtime:
+            if booked_step2 and not skip_buh_runtime:
                 self._buh_step2_s += dt_s
             # v1.22.7: wall-time counter — one dt_s per tick regardless of
             # step1+step2 both ON. Fixes 2x inflation (60s per 30s wall-time).
-            if (step1_on or step2_on) and not skip_buh_runtime:
+            if (booked_step1 or booked_step2) and not skip_buh_runtime:
                 self._buh_total_s += dt_s
                 # the unit runs the backup heater to protect the water during
                 # a defrost and to win back the heat it took: part of the
@@ -5477,7 +5512,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # on; the gap is not defrost time
             seen = getattr(self, "_defrost_on_ts", None) or self._defrost_start_ts
             if (self._prev_defrost and isinstance(seen, (int, float))
-                    and now - float(seen) > DEFROST_GAP_S):
+                    and (interrupted or now - float(seen) > DEFROST_GAP_S)):
                 if self._defrost_start_ts is not None:
                     dur = max(0.0, float(seen) - float(self._defrost_start_ts))
                     base = self._defrost_prior_s if self._defrost_prior_s is not None else self._defrost_duration_s
@@ -5485,7 +5520,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self._defrost_start_ts = None
                 self._defrost_prior_s = None
                 self._last_defrost_end_ts = float(seen)
-                self._prev_defrost = False
+                # A confirmed interruption does not establish a new event
+                # when the first recovered frame is still ON.
+                self._prev_defrost = interrupted and defrost_on
             if defrost_on:
                 self._defrost_on_ts = now
             prior = self._defrost_prior_s
@@ -5621,6 +5658,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ledger.observe(point, True)
             if ledger.payload is not before:
                 self._last_energy_tick_ts = now
+                # Independent exact meter endpoints establish the next
+                # interval boundary; do not discard the normal recovery tick.
+                self._energy_interval_missing = False
                 # No per-frame writes faster than the existing checkpoint
                 # cadence. A failed write is retried at normal cadence or
                 # normal shutdown; committed-only views stay monotonic.
@@ -5783,10 +5823,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw_dt = now - last
             dt_s = max(0.0, min(raw_dt, ENERGY_DT_CAP_S))
             self._last_energy_tick_ts = now
+            signature = (mode, getattr(getattr(self, "detector", None), "state", "unknown"), _buh_running(attrs))
+            previous_mode = self._previous_energy_mode
+            self._previous_energy_mode = signature
+            interrupted = self._energy_interval_missing
+            self._energy_interval_missing = False
+            if interrupted or (
+                    raw_dt > ENERGY_DT_WARN_S and previous_mode is not None and previous_mode != signature):
+                dt_s = 0.0
+                # Preserve independent, exact electricity endpoints when
+                # hydraulic-only holds were qualified by the unpaired ledger.
+                rejected = True
+                active_heating = mode == "heating"
             if raw_dt > ENERGY_DT_WARN_S:
                 _LOGGER.warning(
-                    "energy tick gap %.1fs exceeds %.0fs threshold; capped at %.0fs",
-                    raw_dt, ENERGY_DT_WARN_S, ENERGY_DT_CAP_S,
+                    "energy tick gap %.1fs exceeds %.0fs threshold; applied %.1fs (limit %.0fs)",
+                    raw_dt, ENERGY_DT_WARN_S, dt_s, ENERGY_DT_CAP_S,
                 )
             if dt_s <= 0.0:
                 return
