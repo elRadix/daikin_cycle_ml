@@ -69,12 +69,14 @@ def test_only_a_warm_up_that_dcm_saw_and_steered(home):
     assert night.WARM_KEY not in home.tracker.state
     home.morning("26", "07:30", outdoor=2)                                          # cold: heating runs on at night
     assert night.WARM_KEY not in home.tracker.state
-    home.at("27T05:55", 20.5)
-    home.at("27T06:00", 20.5)
+    home.at("27T06:55", 21.4)
+    assert home.at("27T06:56", 21.45)["phase"] == "day" and night.WARM_KEY not in home.tracker.state   # as good as warm
+    home.at("28T05:55", 20.5)
+    home.at("28T06:00", 20.5)
     assert home.tracker.state[night.WARM_KEY]["goal"] == 21.5
-    home.at("27T06:05", None)
+    home.at("28T06:05", None)
     assert home.tracker.state[night.WARM_KEY]["goal"] == 21.5                       # one missing value is no problem
-    home.at("27T06:40", 21.5)
+    home.at("28T06:40", 21.5)
     assert home.tracker.state[night.WARM_KEY] == {"shift": 0}                       # 40 minutes unseen
 
 
