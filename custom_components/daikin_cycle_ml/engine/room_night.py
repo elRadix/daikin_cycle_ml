@@ -131,6 +131,7 @@ def valid(values: Mapping[str, Any]) -> bool:
 
 MIN_SPANS, MIN_CHANGE = 3, 3        # pauses or runs, and tenths of a degree in each
 LONG_MIN = 360                      # a longer warm-up is no useful answer
+LATE_MIN, EARLY_MIN, SHIFT_MIN = 5, 20, 90   # what a morning may miss, and how far mornings can move the start
 
 
 def _speed(rows: Sequence[Span], *, whole: bool) -> float | None:
@@ -139,21 +140,34 @@ def _speed(rows: Sequence[Span], *, whole: bool) -> float | None:
     return statistics.median(found) if len(found) >= MIN_SPANS else None
 
 
+def goal(room: Mapping[str, Any], target: float | None) -> float | None:
+    """The target at the end of the night."""
+    window = hours(room.get(HOURS.name))
+    by_day = None if window is None else room_day.at(room, window[1])
+    return target if by_day is None else by_day
+
+
+def shifted(shift: int, late: int) -> int:
+    """What this morning changes for the next night: warm too late counts at once, too early slowly."""
+    step = min(late, 30) if late > LATE_MIN else -10 if late < -EARLY_MIN else 0
+    return max(-SHIFT_MIN, min(SHIFT_MIN, shift + step))
+
+
 def lead(room: Mapping[str, Any], target: float | None, room_c: Any, minute: int | None, learned: Learned, *,
-         active: bool | None = None, duration_min: int | None = None) -> int | None:
+         active: bool | None = None, duration_min: int | None = None, shift: int = 0) -> int | None:
     """How many minutes before the end of the night heating must start, None while the home has not shown it (#1923).
 
-    At night from the temperature of now, by day from the night target."""
-    window, warming = hours(room.get(HOURS.name)), _speed(learned.runs, whole=False)
-    by_day = None if window is None else room_day.at(room, window[1])
-    wanted = target if by_day is None else by_day
+    At night from the temperature of now, by day from the night target. ``shift`` comes from earlier mornings: it
+    makes a warm-up at most twice as long, or half as long."""
+    window, warming, wanted = hours(room.get(HOURS.name)), _speed(learned.runs, whole=False), goal(room, target)
     if window is None or wanted is None or not warming:
         return None
     at_night = since(room, minute) is not None if active is None else active
     known = at_night and type(room_c) in (int, float) and isfinite(room_c)
     at = room_c if known else min(wanted, float(room[SETPOINT.name]))
     duration = (window[1] - window[0]) % 1440 if duration_min is None else duration_min
-    return max(0, min(round((wanted - at) / warming * 60), LONG_MIN, duration - 1))
+    needed = max(0, round((wanted - at) / warming * 60))
+    return max(0, min(needed + max(-(needed // 2), min(shift, needed)), LONG_MIN, duration - 1))
 
 
 def advice(room: Mapping[str, Any], target: float | None, learned: Learned, *, ua_kw_k: float | None, cop: float | None,
