@@ -384,7 +384,12 @@ when you turn it on. You can change it while the function keeps running.
   then the day target returns at the time you chose. The usual margin around the target stays.
   A thermostat that you follow may have a night target of its own: DCM then counts with the target
   that it saw by day. DCM does not raise that thermostat itself. Let it follow the sensor **Night target
-  active**, which goes off when the warm-up starts.
+  active**, which goes off when the warm-up starts. DCM remembers the daytime target only for
+  the same followed source. A changed thermostat starts with its own target until a daytime
+  reading is available. Warm-up takes real elapsed minutes: a repeated clock time uses its
+  first occurrence, and a skipped time moves to the first valid minute. Once the night signal
+  has gone off for the warm-up, a clock correction or repeated hour cannot activate it again in
+  that same night.
 - Without that option, under **More info** the Planner says how long the
   warm-up takes in your home, so that you can choose the time. It also estimates how much
   electricity the lower target saves in a night in which heating can stay off. DCM needs

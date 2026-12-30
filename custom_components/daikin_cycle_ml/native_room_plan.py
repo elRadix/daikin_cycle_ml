@@ -6,10 +6,11 @@ from copy import deepcopy
 from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from . import emhass_energy, emhass_loop, plan_tariff_evidence
-from .engine import room_compare, room_day, room_night, room_plan
 from .control_ledger import price_source
+from .engine import room_compare, room_day, room_night, room_plan
 from .engine.day_plan import H, step_mean
 from .engine.emhass_plan_compare import _finite
 from .engine.heat_dp import carnot_cop
@@ -155,8 +156,16 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, now: float, civ
     def target_for(rules: Mapping[str, Any], at: float, outdoor: float) -> float | None:
         minute = local_minute(at)
         wanted = base_for(rules) if room_day.at(rules, minute) is None else 0.0
+        from .native_room_night import active_at  # pylint: disable=import-outside-toplevel
+        lead = getattr(coordinator, "room_night_lead", 0)
+        tracker = getattr(coordinator, "control", None)
+        if tracker is not None:
+            active = active_at(tracker, dict(rules), at, lead)
+        else:
+            window = room_night.civil_night(rules, at, dt_util.get_default_time_zone())
+            active = window is not None and (rules.get(room_night.READY.name) is not True or at < window.release(lead))
         return None if wanted is None else room_night.lowered(
-            rules, float(wanted), minute, outdoor, lead=getattr(coordinator, "room_night_lead", 0))
+            rules, float(wanted), minute, outdoor, lead=lead, active=active)
 
     def cop(outdoor: float) -> float:
         found = measured(outdoor) if measured else 0.0

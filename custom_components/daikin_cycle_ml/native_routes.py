@@ -962,10 +962,12 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
     if item.feature == HOT:
         return water_frame(frame, auto, held)
     if item.feature == ROOM:
-        from .native_room_night import cold_latched, frame_lead
+        from .native_room_night import active_at, cold_latched, frame_lead
 
-        frame = replace(frame, night_cold=cold_latched(tracker, dict(item.inputs), frame.outdoor_c, now),
-                        night_lead=frame_lead(tracker, dict(item.inputs), frame, now))
+        values = dict(item.inputs)
+        lead = frame_lead(tracker, values, frame, now)
+        frame = replace(frame, night_cold=cold_latched(tracker, values, frame.outdoor_c, now),
+                        night_lead=lead, night_active=active_at(tracker, values, now, lead))
         # Many units name no mode during their own pause. The last run says that it was heating.
         known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto
         frame = replace(frame, paused=idle_room(frame, now, (item,), known, snap, held) is not None)
