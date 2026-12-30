@@ -257,9 +257,11 @@ def in_range(cop_m: Mapping[str, Any], t_out: float) -> bool:
     return bool(edges) and min(edges) - BAND_K <= t_out < max(edges) + 2 * BAND_K
 
 
-def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float, heat_share: float = 0.0) -> dict[str, Any]:
+def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float, heat_share: float = 0.0,
+          less_loss: float = 0.0) -> dict[str, Any]:
     """The ``savings`` block of one qualifying day. ``heat_share``: the part of
-    the day a function that controls the heating was active."""
+    the day a function that controls the heating was active. ``less_loss``: heat that the tank
+    did not lose because DCM chose its temperature (#1964)."""
     out: dict[str, Any] = {"v": SAVINGS_VERSION, "freeze_day": base.get("freeze_day"),
                            "control_share": share, "control": control_tag(share)}
     fit, cop_m = base.get("fit") or {}, base.get("cop") or {}
@@ -275,6 +277,8 @@ def judge(v: Mapping[str, Any], base: Mapping[str, Any], share: float, heat_shar
     if cop_x <= 0 or (heat_el > 0 and heat_th <= 0):   # no heat measured: nothing to judge
         return {**out, "reason": "no_model"}
     dhw_x = dhw_expected(base.get("dhw") or {}, v)
+    if cop_w := _num((base.get("dhw") or {}).get("cop")):
+        dhw_x += less_loss / cop_w
     actual = heat_el + float(v["dhw_el"])
     day_s, sun, scale = float(v.get("day_s") or 86400.0), _num(v.get("sun_h")), _num(base.get("heat_scale"))
     need = de.need_kwh(fit, _num(v.get("t_in")), t_out, sun, day_s)

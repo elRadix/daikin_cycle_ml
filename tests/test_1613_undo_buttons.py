@@ -204,3 +204,21 @@ async def test_old_undo_cannot_consume_new_occurrence(hass, monkeypatch):
     assert "geldt niet meer" in await center.answer(replace(answer, key="change:" + HOT, audit=other.audit))
     assert HOT not in center.pauses.until
     runtime.schedule.assert_called_once()
+
+
+async def test_the_continue_button_survives_an_interrupted_scan(hass, monkeypatch):
+    """The scan that saw the original setting come back was interrupted: the next one only says "paused"."""
+    center, _ = _runtime(hass, monkeypatch)
+    now = time.time()
+
+    def seen(state):
+        return {"functions": {HOT: state}, "function_modes": {HOT: "act"}, "requested_modes": {HOT: "act"}}
+
+    center.pauses.start(HOT, now)
+    await center.refresh(seen("returning"), {})
+    center.running[HOT] = replace(center.running[HOT], action="schedule_restored")
+    await center.refresh(seen(np.PAUSED), {})
+    assert center.pauses.buttons[HOT].resume and center.view()[0]["status"] == "return_confirmed"
+    lines = len(center.view())
+    await center.refresh(seen(np.PAUSED), {})
+    assert len(center.view()) == lines

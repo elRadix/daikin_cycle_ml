@@ -83,7 +83,7 @@ const replay = (kwh_saved, extra = {}) => ({ kwh_saved, days: 30, reason: null, 
 const page = ({ lang = "en", modes = {}, unsuitable = {}, control = {}, log = { missed: { runs: 30, kwh: -0.4, solar_kwh: 9.2 }, gained: { runs: 0, solar_kwh: 0 } }, native = true } = {}) => {
   P.control.nativeStatus = () => native ? { functions: modes, unsuitable } : null;
   const states = { c: { attributes: { backtest: { blueprints: { [ROOM]: replay(11.2), [TRIM]: replay(0.7), [MILD]: replay(5, { reason: "no_room" }) } }, ...control } },
-    w: { attributes: { schedule: { move_log: log } } }, z: { attributes: { missed_30d: { days: 12, solar_kwh: 20 } } }, s: { attributes: { periods: {} } },
+    w: { attributes: { schedule: { move_log: log }, tank_target: { follow: { sun: { runs: 2, solar_kwh: 3.2 } } } } }, z: { attributes: { missed_30d: { days: 12, solar_kwh: 20 } } }, s: { attributes: { periods: {} } },
     h: { state: "1", attributes: { tariff: { currency: "EUR", currency_status: "confirmed", periods: { month: { price_paid: 0.25 } } } } } };
   const hass = { config: { currency: "EUR" }, states };
   const m = { lang, T: P.i18n[lang], hass, tabs: ["savings", "control"], ids: { control: "c", dhw_usage: "w", solar: "z", savings: "s", heat_cost_total: "h" }, cash: (v) => "€" + v.toFixed(2), planned: [], today: {}, savings: [] };
@@ -95,6 +95,7 @@ assert.deepEqual(text(), ["Room Temperature Start/Stop: 11 kWh · €2.80", "Wat
 const html = page().html;
 assert.match(html, /data-savings-missed/); assert.match(html, /You could have saved/); assert.match(html, /Not part of the savings above/); assert.match(html, /data-tab="control"/);
 assert.ok(!/More own solar for hot water/.test(html));
+assert.match(html, /Own solar that made the tank warmer, last 30 days. Runs: 2/);
 assert.equal(text({ modes: { [ROOM]: "act", smart_hot_water: "ask", solar_boost: "advise" }, unsuitable: { [TRIM]: ["x"] } }).length, 1);   // what is on, or does not suit, is left out
 assert.equal(text({ control: { active: ["automation.a"], controllers: { "automation.a": { blueprint: ROOM }, "automation.old": { blueprint: TRIM } } } }).length, 3);
 const all = Object.fromEntries([ROOM, TRIM, "smart_hot_water", "solar_boost"].map((id) => [id, "act"]));

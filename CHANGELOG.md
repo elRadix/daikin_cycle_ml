@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on
   run, in the hour before it starts. Off by default (#1957).
 - With **Automatic** and Solar boost on Automatic, a run with solar power to spare heats the tank further, up to what the
   heat pump reaches by itself (#1957).
+- With **Automatic** and spare sun, DCM finds the real limit of the heat pump: at most 1 °C higher per run, and back when
+  the electric heater comes on (#1959).
+- Savings: a tank temperature that DCM chooses counts for Smart hot water, against the fixed temperature that you had. Spare
+  sun in the tank is shown apart (#1964).
+- The electric heater inside the tank (`BSH`) no longer counts as heat from the heat pump (#1959).
 - Planner, Hot water: DCM keeps a tank temperature that you choose. When the unit goes back to its own curve, DCM sets your
   temperature again (#1957).
 - Room start/stop, **Room warm at that time**: DCM learns from how the morning went. Warm too late: the next night starts
@@ -57,6 +62,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The **Continue** button under a message stays available when a check was interrupted just as the original setting came
+  back (#1963).
 - Startup: batch hourly COP rollups and index hot-water draw exclusion intervals without changing the historical calculations or source/authority checks (#1954).
 
 - Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).
