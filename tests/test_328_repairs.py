@@ -10,16 +10,16 @@ Behavior matrix:
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 from homeassistant.helpers import issue_registry as ir
 
 
-def _mk_coord(hass, dhw_present, db_count):
-    entry = MagicMock()
-    entry.options = {}
-    entry.data = {}
+def _mk_coord(hass, dhw_present, db_count, entry_id):
+    entry = MockConfigEntry(domain=DOMAIN, entry_id=entry_id)
+    entry.add_to_hass(hass)
     coord = DaikinCycleMLCoordinator(hass, entry)
     coord.dhw_present = dhw_present
     coord.db = MagicMock()
@@ -37,7 +37,7 @@ def _has_issue(hass, entry_id):
 async def test_issue_raised_no_dhw_but_historical(hass):
     """#176 Frans: valve disabled + historical DHW -> issue raised."""
     from custom_components.daikin_cycle_ml.repairs import _check_dhw_missing_suspect
-    coord = _mk_coord(hass, dhw_present=False, db_count=5)
+    coord = _mk_coord(hass, dhw_present=False, db_count=5, entry_id="entry_test_1")
     await _check_dhw_missing_suspect(hass, "entry_test_1", coord)
     assert _has_issue(hass, "entry_test_1")
 
@@ -46,7 +46,7 @@ async def test_issue_raised_no_dhw_but_historical(hass):
 async def test_issue_not_raised_when_dhw_present(hass):
     """Normal users: dhw_present=True -> no issue regardless of DB."""
     from custom_components.daikin_cycle_ml.repairs import _check_dhw_missing_suspect
-    coord = _mk_coord(hass, dhw_present=True, db_count=5)
+    coord = _mk_coord(hass, dhw_present=True, db_count=5, entry_id="entry_test_2")
     await _check_dhw_missing_suspect(hass, "entry_test_2", coord)
     assert not _has_issue(hass, "entry_test_2")
 
@@ -55,7 +55,7 @@ async def test_issue_not_raised_when_dhw_present(hass):
 async def test_issue_cleared_when_dhw_true(hass):
     """Once dhw_present becomes True (user sets 'always'), issue cleared."""
     from custom_components.daikin_cycle_ml.repairs import _check_dhw_missing_suspect
-    coord = _mk_coord(hass, dhw_present=False, db_count=5)
+    coord = _mk_coord(hass, dhw_present=False, db_count=5, entry_id="entry_test_3")
     await _check_dhw_missing_suspect(hass, "entry_test_3", coord)
     assert _has_issue(hass, "entry_test_3")
     coord.dhw_present = True
@@ -67,7 +67,7 @@ async def test_issue_cleared_when_dhw_true(hass):
 async def test_no_historical_dhw_no_issue(hass):
     """Genuine no-DHW installs (never had tank) -> no issue."""
     from custom_components.daikin_cycle_ml.repairs import _check_dhw_missing_suspect
-    coord = _mk_coord(hass, dhw_present=False, db_count=0)
+    coord = _mk_coord(hass, dhw_present=False, db_count=0, entry_id="entry_test_4")
     await _check_dhw_missing_suspect(hass, "entry_test_4", coord)
     assert not _has_issue(hass, "entry_test_4")
 
@@ -76,7 +76,7 @@ async def test_no_historical_dhw_no_issue(hass):
 async def test_short_circuits_db_when_dhw_present(hass):
     """Perf: dhw_present=True -> DB not queried."""
     from custom_components.daikin_cycle_ml.repairs import _check_dhw_missing_suspect
-    coord = _mk_coord(hass, dhw_present=True, db_count=5)
+    coord = _mk_coord(hass, dhw_present=True, db_count=5, entry_id="entry_test_5")
     await _check_dhw_missing_suspect(hass, "entry_test_5", coord)
     coord.db.async_get_dhw_cycle_count.assert_not_awaited()
 

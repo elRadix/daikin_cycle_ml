@@ -377,6 +377,8 @@
     },
     "abort": {
       "already_configured": "Bereits konfiguriert",
+      "reconfigure_control_pending": "Beende die aktive Regelung und schließe ausstehende Rückstellungen ab, bevor du neu konfigurierst.",
+      "reconfigure_reload_failed": "Home Assistant konnte die neue Konfiguration nicht anwenden. Die vorherigen Einstellungen wurden beibehalten. Lade die Integration neu und versuche es erneut.",
       "reconfigure_successful": "Neue Konfiguration gespeichert",
       "reconfigure_hybrid_change": "Neue Konfiguration gespeichert. Du hast zwischen einem Hybridmodell (EVLQ) und einem Modell ohne Hybridfunktion gewechselt. Der bisherige Taktverlauf bleibt erhalten. Für neue Takte gilt die aktualisierte Erkennung des Kesselbetriebs."
     }

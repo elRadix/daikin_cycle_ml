@@ -398,7 +398,7 @@
     const lists = doms.map((dm) => `<datalist id="dsl-${esc(dm)}">` + Object.keys((hass && hass.states) || {}).filter((e) => e.startsWith(dm + "."))
       .sort().map((e) => `<option value="${esc(e)}"></option>`).join("") + `</datalist>`).join("");
     const f = st.form || {};
-    const form = `<div class="dsf">${d.fields.map((x) => fieldHtml(x, T, admin)).join("")}</div>${lists}`
+    const form = `<div class="dsf">${d.fields.map((x) => fieldHtml(x, T, admin && !f.busy)).join("")}</div>${lists}`
       + `<div class="dsa">` + (admin ? `<button type="button" class="dsbtn" data-ds="save"${f.busy ? " disabled" : ""}>${esc(f.busy ? T.saving : T.save)}</button>` : "")
       + (f.msg ? `<span class="${f.err ? "err" : "ok"}" role="status">${esc(f.msg)}</span>` : "")
       + `<span class="dsm">${esc(admin ? T.where : T.admin)}</span></div>`;
@@ -506,7 +506,24 @@
   }
 
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
+  const ownerKey = hass => JSON.stringify([hass?.user?.id ?? null, hass?.user?.is_admin === true]);
   const permissionKey = hass => JSON.stringify([hass?.user?.id ?? null, hass?.user?.is_admin === true, hass?.connected === false]);
+  const invalidRestoredDraft = {
+    en: "Connection restored. Some incomplete or unavailable edits could not be restored. Review your settings before saving.",
+    nl: "Verbinding hersteld. Sommige onvolledige of niet-beschikbare wijzigingen konden niet worden hersteld. Controleer je instellingen voor het opslaan.",
+    fr: "Connexion rétablie. Certaines modifications incomplètes ou indisponibles n’ont pas pu être restaurées. Vérifiez vos paramètres avant d’enregistrer.",
+    it: "Connessione ripristinata. Alcune modifiche incomplete o non disponibili non sono state ripristinate. Verifica le impostazioni prima di salvare.",
+    de: "Verbindung wiederhergestellt. Einige unvollständige oder nicht verfügbare Änderungen konnten nicht wiederhergestellt werden. Prüfe die Einstellungen vor dem Speichern.",
+    pl: "Połączenie przywrócone. Nie udało się przywrócić niektórych niepełnych lub niedostępnych zmian. Sprawdź ustawienia przed zapisaniem.",
+  };
+  const restoredDraft = {
+    en: "Connection restored. Your changes are not saved yet.",
+    nl: "Verbinding hersteld. Je wijzigingen zijn nog niet opgeslagen.",
+    fr: "Connexion rétablie. Vos modifications ne sont pas encore enregistrées.",
+    it: "Connessione ripristinata. Le modifiche non sono ancora salvate.",
+    de: "Verbindung wiederhergestellt. Deine Änderungen sind noch nicht gespeichert.",
+    pl: "Połączenie przywrócone. Zmiany nie zostały jeszcze zapisane.",
+  };
 
   /* card: the element (card._hass); opts: { card, version, root, host, info() -> { lang, ids }, entry(hass, ids), diagBox }
      host: the ha-card; root: the card's own content, hidden while the panel is open; diagBox moves under the panel */
@@ -524,14 +541,34 @@
     const pending = new Set(); // Save belongs to the entry, not to the visible form.
     let entryVersion = 0, requestVersion = 0, actor = null;
     const actorKey = () => permissionKey(el._hass);
+    const draftOwner = () => ownerKey(el._hass);
+    const captureDraft = () => {
+      if (!st.data || pending.has(st.entry)) return null;
+      const fields = new Map((st.data.fields || []).map(f => [f.key, f]));
+      const draft = {};
+      for (const inp of panel.querySelectorAll("[data-sf]")) {
+        const f = fields.get(inp.dataset.sf);
+        if (!f) continue;
+        const saved = f.kind === "number" && !f.set ? "" : String(f.value ?? "");
+        if (inp.validity?.badInput) {
+          // A number input cannot expose its incomplete raw text. Do not silently
+          // interpret it as an intentional clear when restoring the form.
+          draft[f.key] = {kind: f.kind, invalid: true};
+        } else if (inp.value !== saved) draft[f.key] = {kind: f.kind, value: inp.value};
+      }
+      return Object.keys(draft).length ? draft : null;
+    };
     const ids = () => (opts.info() || {}).ids;
     const currentEntry = () => el._hass ? opts.entry(el._hass, ids()) || null : null;
     const syncEntry = () => {
-      const entry = currentEntry(), key = actorKey();
+      const entry = currentEntry(), key = actorKey(), owner = draftOwner();
       if (entry === st.entry && key === actor) return false;
+      const sameOwner = entry && entry === st.entry && owner === st.owner
+        && el._hass?.user?.id != null && el._hass.user.is_admin === true;
+      const reconnectDraft = sameOwner ? st.reconnectDraft || captureDraft() : null;
       actor = key;
       entryVersion += 1;
-      Object.assign(st, { entry, actor: key, data: null, error: null, form: null, at: 0, scan: false, lang: null, requestLang: null, loading: false });
+      Object.assign(st, { entry, actor: key, owner, reconnectDraft, data: null, error: null, form: null, at: 0, scan: false, lang: null, requestLang: null, loading: false });
       panel.replaceChildren(); // Even identical field defaults must not keep the old device's draft.
       return true;
     };
@@ -551,8 +588,29 @@
       if (opts.diagBox) opts.diagBox.hidden = !visible;
       if (visible) {
         const back = headerMode && !inline ? `<div class="ds-back"><button type="button" class="dsbtn" data-ds="close">← ${esc(tr(langKey).back)}</button></div>` : "";
-        const shown = pending.has(st.entry) ? { ...st, form: { busy: true } } : st;
+        const restored = st.reconnectDraft && st.data && !st.error && !pending.has(st.entry) && el._hass?.connected !== false;
+        let restorable;
+        if (restored) {
+          const currentFields = new Map((st.data.fields || []).map(f => [f.key, f]));
+          restorable = (key, saved) => {
+            const f = currentFields.get(key);
+            return f && f.kind === saved.kind && !saved.invalid
+              && (f.kind !== "select" || (f.options || []).map(String).includes(saved.value));
+          };
+          const message = Object.entries(st.reconnectDraft).some(([k, v]) => !restorable(k, v)) ? invalidRestoredDraft : restoredDraft;
+          st.form = { msg: message[langKey] || message.en };
+        }
+        const shown = pending.has(st.entry) ? { ...st, form: { ...st.form, busy: true } } : st;
         window.dcmPatchSetup(panel, back + render(opts.card, opts.version, langKey, shown, el._hass, inline));
+        if (restored) {
+          for (const inp of panel.querySelectorAll("[data-sf]")) {
+            const saved = st.reconnectDraft[inp.dataset.sf];
+            if (saved && restorable(inp.dataset.sf, saved)) inp.value = saved.value;
+            // Keep the new server value for unrepresentable incomplete numeric input.
+            // The restored-draft status explicitly tells the user to review before saving.
+          }
+          st.reconnectDraft = null;
+        }
       }
     };
     const load = async (rescan) => {
@@ -603,7 +661,11 @@
           service_data: { card: opts.card, settings, entry_id: entry }, return_response: true });
         if (!isCurrent()) return;
         st.form = { msg: T.saved };
-        setTimeout(() => { if (isCurrent() && !pending.has(entry)) load(); }, 4000);
+        draw();
+        // Keep the whole form locked through confirmation, so a newer edit cannot
+        // be accepted and then overwritten by the earlier save's readback.
+        await new Promise(resolve => setTimeout(resolve, 4000));
+        if (isCurrent()) await load();
       } catch (err) {
         if (!isCurrent()) return;
         st.form = { msg: fill(T.failed, { msg: errText(err) }), err: true };
@@ -659,7 +721,7 @@
     panel.addEventListener("click", click);
     draw();
     return { draw: refresh, state: st, load, open, close, toggle, isOpen: () => st.open || opts.inlineSettings?.() === true,
-      refreshPermissions: () => { if (actor !== actorKey()) refresh(); } };
+      refreshPermissions: () => { if (actor !== actorKey() || currentEntry() !== st.entry) refresh(); } };
   }
 
   /* the same node-by-node update as the cards' DCM-PATCH block (#488) */
@@ -751,7 +813,7 @@
   const editorLabel = (language, key) => (language === "pl" ? editorPL : language === "de" ? editorDE : {})[key];
   const editorOption = (language, key) => (language === "pl" ? editorOptionsPL : language === "de" ? editorOptionsDE : {})[key] || key;
 
-  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, permissionKey, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
+  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, permissionKey, ownerKey, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

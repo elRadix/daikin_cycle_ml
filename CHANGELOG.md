@@ -49,6 +49,16 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native control: retain the recovery record until a verified reading is newer than the saved command, even after a restart and clock correction (#1940).
+- Configure: prevent duplicate heat-pump source bindings and apply a successfully saved source/model change to the live integration without losing its history (#1931, #1941).
+- Hot water: preserve confirmed earlier move savings after replanning or clock rollback, account for the actual signed export opportunity cost, and keep genuine tank observations when a later held value targets the same minute (#1925, #1926, #1932).
+- EMHASS: validate explicit shared-actuator overlap and power limits, reject negative physical forecast magnitudes, and publish topology, plan evidence and energy rows from consistent generations (#1927, #1928, #1933, #1935).
+- Planner: discard obsolete solar forecasts when their selected source changes during refresh; recheck current tariff and function policy before dispatching ordinary queued notices (#1934, #1942).
+- Cards: preserve unsaved settings for the same installation and account through language changes and reconnection, protect inputs while a save is confirmed, prevent stale setup from another entry, and keep Save available on the first click (#1929, #1930, #1936, #1937, #1938, #1939).
+- Repairs and storage: do not recreate a removed installation's repair from a delayed check, and finish removing only that entry's own SQLite files after a partial removal (#1943, #1945).
+- Diagnostics: consistently mask URL credentials without changing public diagnostic values; accept equivalent explicit Home Assistant power units for COP and duration evidence while preserving freshness and source agreement (#1944, #1946).
+- Integration Quality Scale: audit the complete 54-rule inventory, document automation-platform exemptions, and verify shared Home Assistant HTTP session usage. The custom integration's Platinum declaration is self-assessed, not Home Assistant Core certification.
+
 - Room start/stop: DCM now also stops heating in a pause of the heat pump itself when your home warms up fast, or when the room is
   already cooling. It used to wait, and the heat pump then made a series of short runs (#1923).
 - Savings, hot water: the electricity is compared with what the same heat cost under your earlier schedule. A day with more

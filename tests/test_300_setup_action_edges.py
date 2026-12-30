@@ -13,7 +13,7 @@ NODE = r"""
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const dir=JSON.parse(fs.readFileSync(0,"utf8"));
 global.window={};
-let nodes=[],input={value:"",validity:{badInput:true},getAttribute:k=>k==="data-sf"?"comfort_max_c":null};
+let nodes=[],input={value:"",dataset:{sf:"comfort_max_c"},validity:{badInput:true},getAttribute:k=>k==="data-sf"?"comfort_max_c":null};
 global.document={createElement:()=>{const n={replaceChildren(){},querySelectorAll:()=>[input],addEventListener:(k,fn)=>n[k]=fn};nodes.push(n);return n}};
 require(path.join(dir,"dcm-setup.js"));const S=window.DcmSetup;
 window.dcmPatchSetup=()=>{};

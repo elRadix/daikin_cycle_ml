@@ -17,6 +17,7 @@ import voluptuous as vol
 
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
@@ -445,15 +446,44 @@ def _title_update(entry: ConfigEntry, new_data: Mapping[str, Any]) -> str | None
     return entry_title({**old, **new_data})
 
 
+def _source_identity(data: Mapping[str, Any]) -> str | None:
+    """Identify a telemetry installation, not its selected model or display name."""
+    kind = data.get(CONF_SOURCE_TYPE, SOURCE_TYPE_MONOLITHIC)
+    if kind == SOURCE_TYPE_INDIVIDUAL:
+        value = data.get(CONF_INDIVIDUAL_PREFIX) or DEFAULT_INDIVIDUAL_PREFIX
+        namespace = "individual"
+    elif kind == SOURCE_TYPE_P1P2:
+        value = data.get(CONF_P1P2_PREFIX)
+        if value is None:
+            mapping = data.get(CONF_P1P2_MAP, {})
+            if isinstance(mapping, Mapping) and mapping:
+                # A manually mapped bridge may have no discoverable prefix.
+                entities = sorted(str(entity) for entity in mapping.values() if entity)
+                if entities:
+                    return "p1p2-map:" + ",".join(entities)
+        if isinstance(value, str):
+            # Empty is a valid unprefixed bridge; normalize the domain as detect().
+            return "p1p2:" + value.split(".", 1)[-1].lower()
+        namespace = "p1p2"
+    else:
+        value = data.get("source_sensor")
+        namespace = "telemetry"
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return f"{namespace}:{value.strip().lower()}"
+
+
 class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     """8-step config wizard. Supports fresh setup + full reconfigure."""
 
     VERSION = 1
 
-    def _update_and_abort(self, entry: ConfigEntry, *, title: str | None,
+    async def _update_and_abort(self, entry: ConfigEntry, *, title: str | None,
                           data_updates: dict[str, Any], **kwargs: Any) -> ConfigFlowResult:
-        """async_update_and_abort with a title only when the entry is renamed:
-        HA 2026.12 deprecates passing its UNDEFINED sentinel."""
+        """Apply changes through HA's lifecycle; never abandon an owned return.
+
+        Pass title only when renamed (HA 2026.12 deprecates UNDEFINED).
+        """
         old_model = entry.data.get("model")
         new_model = data_updates.get("model", old_model)
         code = data_updates.get("model_code", entry.data.get("model_code"))
@@ -463,9 +493,67 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 # An indoor model code can supply the tank volume and other
                 # evidence. Do not retain it after choosing an incompatible unit.
                 data_updates = {**data_updates, "model_code": None}
-        if title is None:
-            return self.async_update_and_abort(entry, data_updates=data_updates, **kwargs)
-        return self.async_update_and_abort(entry, title=title, data_updates=data_updates, **kwargs)
+        identity = _source_identity({**entry.data, **data_updates})
+        if self._source_in_use(identity, excluding=entry.entry_id):
+            return self.async_abort(reason="already_configured")
+        from .control import tracker_of
+        from .native_fleet import holding
+        tracker = tracker_of(getattr(entry, "runtime_data", None))
+        native = getattr(tracker, "native", None)
+
+        async def apply() -> ConfigFlowResult:
+            # Reserve the installation identity again after any awaited check.
+            if self._source_in_use(identity, excluding=entry.entry_id):
+                return self.async_abort(reason="already_configured")
+            if identity is not None:
+                await self.async_set_unique_id(identity)
+                kwargs["unique_id"] = identity
+            previous_data, previous_options = dict(entry.data), dict(entry.options)
+            previous_title, previous_id = entry.title, entry.unique_id
+            if title is not None:
+                kwargs["title"] = title
+            if entry.state is not ConfigEntryState.LOADED:
+                # Entry is not running: use HA's normal setup/retry lifecycle.
+                return self.async_update_reload_and_abort(entry, data_updates=data_updates, **kwargs)
+            if NEEDS_MANUAL_RELOAD:
+                # Compatibility fallback already registered an update listener.
+                return self.async_update_and_abort(entry, data_updates=data_updates, **kwargs)
+            result = self.async_update_and_abort(entry, data_updates=data_updates, **kwargs)
+            reloaded = False
+            try:
+                reloaded = await self.hass.config_entries.async_reload(entry.entry_id)
+            except Exception:
+                _LOGGER.exception("Reconfiguration reload failed")
+            finally:
+                if not reloaded:
+                    # Do not advertise a new binding when HA could not apply it.
+                    self.hass.config_entries.async_update_entry(
+                        entry, data=previous_data, options=previous_options,
+                        title=previous_title, unique_id=previous_id,
+                    )
+            if not reloaded:
+                return self.async_abort(reason="reconfigure_reload_failed")
+            return result
+
+        if native is None or tracker is None:
+            return await apply()
+        async with native.lock:
+            try:
+                row = await native.journal.read()
+                fleet = await self.hass.async_add_executor_job(holding, native.journal)
+            except (OSError, sqlite3.Error, ValueError):
+                return self.async_abort(reason="reconfigure_control_pending")
+            if (any(fleet.values()) or tracker.state.get("held") or native.reserved or native.enrolled
+                    or native.live.held or native.status.get("recovery_pending")
+                    or (row and (row.command or row.autonomy or row.phase not in ("shadow", "restored")))):
+                return self.async_abort(reason="reconfigure_control_pending")
+            return await apply()
+
+    def _source_in_use(self, identity: str | None, *, excluding: str | None = None) -> bool:
+        return identity is not None and any(
+            entry.entry_id != excluding and _source_identity(entry.data) == identity
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+        )
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -1303,13 +1391,19 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_finalize(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             if self._reconfigure_entry is not None:
-                return self._update_and_abort(
+                return await self._update_and_abort(
                     self._reconfigure_entry,
                     data_updates=self._data,
                     title=_title_update(self._reconfigure_entry, self._data),
                     options=self._options,
                     reason="reconfigure_successful",
                 )
+            identity = _source_identity(self._data)
+            if self._source_in_use(identity):
+                return self.async_abort(reason="already_configured")
+            if identity is not None:
+                await self.async_set_unique_id(identity)
+                self._abort_if_unique_id_configured()
             return self.async_create_entry(
                 title=entry_title(self._data),
                 data=self._data,
@@ -1370,7 +1464,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 merged.setdefault(
                     CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX
                 )
-            return self._update_and_abort(
+            return await self._update_and_abort(
                 entry,
                 data_updates=merged,
                 title=_title_update(entry, merged),
@@ -1413,7 +1507,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                         _reason = "reconfigure_hybrid_change"
                     else:
                         _reason = "reconfigure_successful"
-                    return self._update_and_abort(
+                    return await self._update_and_abort(
                         entry,
                         data_updates=dict(user_input),
                         title=_title_update(entry, {**_entry_data, **user_input}),

@@ -47,6 +47,7 @@ from .const import (
     tolerant_on,
 )
 from .control_ledger import _points, fixed_number, price_source, tariff
+from .engine import be_electricity_prices, zonneplan
 from .engine import day_expect as de
 from .engine import day_plan as dp
 from .engine import dhw_comfort as dc
@@ -55,7 +56,6 @@ from .engine import energy_detect as ed
 from .engine import heat_model as hm
 from .engine import price_shift as ps
 from .engine import weather_forecast as wf
-from .engine import be_electricity_prices, zonneplan
 from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .storage import dhw_samples as ds
 
@@ -510,7 +510,8 @@ async def _learned_solar(coordinator: Any, pv: pv_forecast_cache.Snapshot, hours
     return replace(pv, watt_hours=fix(pv.watt_hours), outlook=fix(pv.outlook))
 
 
-async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
+async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
+                        _pv_unavailable: bool = False) -> dict[str, Any]:
     now = time.time() if now is None else now
     tz = dt_util.get_default_time_zone()
     day = dt.datetime.fromtimestamp(now, tz).date()
@@ -561,13 +562,22 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     tomorrow = day + timedelta(days=1)
     outlook_hours = dp.day_hours(tomorrow, tz)
     outlook_start, outlook_end = dp.day_bounds(tomorrow, tz)
-    pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
-    pv = await _learned_solar(coordinator, pv, hours, tz)
-    if shared is not None and _solar_sources(coordinator)[1]:
-        shared = shared._replace(spare={})
-    elif shared is not None:
-        pv = pv_forecast_cache.Snapshot(shared.solar_wh(hours), None, shared.solar_wh(outlook_hours))
-    solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
+    pv_receipt = pv_forecast_cache.source_receipt(hass, coordinator)
+    if _pv_unavailable:
+        # A late source switch invalidated the entire prior calculation.
+        # Rebuild once without PV or stale solar-dependent recommendations.
+        pv = pv_forecast_cache.Snapshot({}, {"status": "unavailable"})
+        if shared is not None:
+            shared = shared._replace(spare={})
+        solar_plan = None
+    else:
+        pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
+        pv = await _learned_solar(coordinator, pv, hours, tz)
+        if shared is not None and _solar_sources(coordinator)[1]:
+            shared = shared._replace(spare={})
+        elif shared is not None:
+            pv = pv_forecast_cache.Snapshot(shared.solar_wh(hours), None, shared.solar_wh(outlook_hours))
+        solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     from .coordinator import _open_cycle_from_detector  # pylint: disable=import-outside-toplevel
     listed = published_prices(hass, coordinator) if kind == "entity" else []
     original_export = original_prices.get("export_price") or {}
@@ -581,6 +591,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": solar_plan}   # #641 PR 3
+    if _pv_unavailable:
+        inp["dhw"]["best_time"] = {}  # old best-time move may have depended on the prior PV source
     snapshot = await onecta_heating.async_read(hass, coordinator, now)
     coordinator._heating_schedule = snapshot
     schedule = onecta_heating.live(coordinator, now)
@@ -683,6 +695,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         }
     res["defrost_outlook"] = [indexed[h] for h in hours if h in indexed]
     future_water = dhw_inputs(coordinator, outlook_start)
+    if _pv_unavailable:
+        future_water["best_time"] = {}
     rolling_input = dict(inp, forecast_t=lambda t: complete_forecast(t-dp.H/2, t+dp.H/2))
     rolling = await hass.async_add_executor_job(
         rolling_heat.build, day, tz, now, rolling_input, future_water, pv.outlook,
@@ -694,6 +708,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     # The reversal projection runs an executor; complete it before validating
     # the input snapshot so tariff evidence cannot change in the final await.
     await defrost_learning_view.async_apply(hass, coordinator, res, rolling, weather, now)
+    if not _pv_unavailable and pv_receipt != pv_forecast_cache.source_receipt(hass, coordinator):
+        return await async_refresh(hass, coordinator, now=now, _pv_unavailable=True)
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
     current = lines.get("import_price") or {}
     feed = lines.get("export_price") or {}
@@ -783,7 +799,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             *inp["dhw"].get("native_reheats", []), *future_water.get("native_reheats", [])])
     if charge is not None:
         res["battery_advice"] = charge
-    native_room_plan.commit(coordinator, native_candidate, room_receipt, hass, now, rolling)
+    native_room_plan.commit(coordinator, None if _pv_unavailable else native_candidate, room_receipt, hass, now, rolling)
     coordinator.day_plan = res
     if charge is not None:
         await battery_advice_inputs.async_journal(hass, coordinator, charge, now, tz)

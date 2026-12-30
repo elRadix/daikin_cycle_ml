@@ -126,12 +126,25 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const lockedAfterReopen = save()?.disabled === true;
       save()?.click();
       const writesWhilePending = writes.length;
+      const beforeReadback = calls.length;
       finishSave({ response: {} });
       await wait();
-      const unlockedAfterSave = save()?.disabled === false;
+      // #1936: the service acknowledgement is not yet a fresh readback.
+      // Keep every field and the action locked until B's own readback completes.
+      const lockedUntilReadback = save()?.disabled === true && field()?.disabled === true;
+      save()?.click();
+      const writesBeforeReadback = writes.length;
+      const deadline = Date.now() + 6000;
+      while (calls.length === beforeReadback && Date.now() < deadline) await new Promise(r=>setTimeout(r,25));
+      const readback = calls.at(-1), response = setup("entry-b", "second device");
+      response.response.fields[0].value = "nl18";
+      const readbackForB = calls.length > beforeReadback && readback.entry === "entry-b";
+      if (readbackForB) readback.resolve(response);
+      await wait();
+      const unlockedAfterReadback = save()?.disabled === false && field()?.disabled === false && field()?.value === "nl18";
       toggle();
       return { infos, draftKept, loading, mismatchedHidden, beforeSave, showedB, writes, falselyHasBadge: !!badge(),
-        lockedAfterReopen, writesWhilePending, unlockedAfterSave };
+        lockedAfterReopen, writesWhilePending, lockedUntilReadback, writesBeforeReadback, readbackForB, unlockedAfterReadback };
     });
     console.log(JSON.stringify({ result, errors }));
   } finally { await b.close(); }
@@ -154,5 +167,6 @@ def test_mounted_setup_discards_old_entry_draft_and_response():
     assert r["loading"] == {"field": False, "save": False, "last": "entry-b"}
     assert r["mismatchedHidden"] and r["showedB"] and r["beforeSave"] == "auto"
     assert r["writes"] == [{"card": "reports", "settings": {"degree_day_scheme": "nl18"}, "entry_id": "entry-b"}]
-    assert r["lockedAfterReopen"] and r["writesWhilePending"] == 1 and r["unlockedAfterSave"]
+    assert r["lockedAfterReopen"] and r["writesWhilePending"] == 1 and r["lockedUntilReadback"]
+    assert r["writesBeforeReadback"] == 1 and r["readbackForB"] and r["unlockedAfterReadback"]
     assert not r["falselyHasBadge"]

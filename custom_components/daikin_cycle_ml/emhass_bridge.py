@@ -132,6 +132,10 @@ async def request(
         return result
 
 
+class MappingChanged(ValueError):
+    """The reviewed shared configuration no longer matches the server."""
+
+
 class Bridge:
     """One enabled HA entity owns this bounded, volatile observation window."""
 
@@ -149,6 +153,9 @@ class Bridge:
         self.heating: dict[float,float] = {}
         self.directives: dict[float, dict[str, float]] = {}
         self.energy: dict[float, tuple[float, ...]] = {}
+        # An immutable receipt identity: rows from an in-flight capture are
+        # not attested by the coordinator's previously published report.
+        self.energy_report: dict[str, Any] | None = None
         self.frozen: dict[float, tuple[Plan, Slot]] = {}
         self.readings: dict[float, tuple[float, float]] = {}
         self.baselines: dict[float, tuple[float, float, str]] = {}
@@ -196,6 +203,7 @@ class Bridge:
         return result
 
     async def capture(self, topology: Any, config: Any=None) -> None:
+        self.energy_report = None
         cfg = self.cfg
         before = await self._request_live(RUN)
         started = time.time()
@@ -249,12 +257,20 @@ class Bridge:
 
         if "shared" in cfg:
             self.validation="unverified"
-            if cfg["shared"]["mode"]=="monitor":
+            passive = cfg["shared"]["mode"] == "monitor"
+            # RUN/PLAN/RUN proves the run identity, not its mapping. The
+            # server config must still be the reviewed one after retrieval.
+            current = await self._request_live(shared.CONFIG)
+            if shared.fingerprint(current) != cfg["shared"]["digest"]:
+                raise MappingChanged("changed mapping")
+            if passive:
                 if not check.monitor(config,cfg["shared"]["mapping"],packet["plan"]):
                     raise ValueError("unverified thermal columns")
                 self.validation="monitored"
             else:
-                proof=await check.store(self.hass,self.scope.entry).async_load() or {}
+                # Read the authorization proof after the additional network
+                # await; keep its original immediate state/revision check.
+                proof = await check.store(self.hass, self.scope.entry).async_load() or {}
                 self._require_open()
                 state=self.hass.data.get(check.STATE,{}).get(self.scope.entry,"pending")
                 self.validation=state
@@ -568,6 +584,7 @@ class Bridge:
 
     async def update(self, topology: Any) -> dict[str, Any]:
         async with self.lock:
+            self.energy_report = None
             self.api_connected = False
             status = "captured"
             shared_status = "inactive"
@@ -580,18 +597,21 @@ class Bridge:
                         shared_status = "unavailable"
                         config = await self._request_live(shared.CONFIG)
                         if shared.fingerprint(config) != self.cfg["shared"]["digest"]:
-                            shared_status = "changed"
-                            self.frozen.clear()
-                            self.baselines.clear()
-                            self.counter = self.latest = None
-                            self.comparison_scope = self._meter_scope(None)
-                            self.history.reset_sample()
-                            raise ValueError("changed mapping")
+                            raise MappingChanged("changed mapping")
                         shared_status = "ready"
                         if not self.restored:
                             self.comparison_scope = self._meter_scope(config)
                             self.restore_history(time.time())
                     await self.capture(topology, config)
+            except MappingChanged:
+                status = "unavailable"
+                shared_status = "changed"
+                self.frozen.clear()
+                self.baselines.clear()
+                self.counter = self.latest = None
+                self.energy = {}
+                self.comparison_scope = self._meter_scope(None)
+                self.history.reset_sample()
             except (
                 IndexError,
                 aiohttp.ClientError,
@@ -653,4 +673,6 @@ class Bridge:
                 report["control"] = {key: bool(mapping.get(key)) for key in CONTROLS}
             if info.get("power"):
                 self.feedback.observe(self.hass, self.cfg, report, time.time())
+            if status == "captured" and self.latest is not None and not self.closed:
+                self.energy_report = report
             return report

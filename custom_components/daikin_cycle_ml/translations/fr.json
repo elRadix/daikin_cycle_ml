@@ -377,6 +377,8 @@
         },
         "abort": {
             "already_configured": "Déjà configuré",
+            "reconfigure_control_pending": "Arrêtez la régulation active et terminez toute restauration en attente avant de reconfigurer.",
+            "reconfigure_reload_failed": "Home Assistant n’a pas pu appliquer la nouvelle configuration. Les paramètres précédents ont été conservés. Rechargez l’intégration avant de réessayer.",
             "reconfigure_successful": "Reconfiguration réussie",
             "reconfigure_hybrid_change": "Reconfiguration réussie. Le modèle est passé entre hybride (EVLQ) et non hybride : l'historique des cycles est conservé tel quel, les nouveaux cycles utiliseront la nouvelle détection chaudière."
         }

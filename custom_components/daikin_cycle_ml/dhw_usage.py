@@ -439,6 +439,8 @@ class DhwUsage:
                 self.cache = [s for s in self.cache if now - WEEK_S <= s[0] < restored[0][0]] + restored
             else:
                 self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+                if len(self.cache) > 1 and self.cache[-2][0] > row[0]:
+                    self.cache.sort(key=lambda s: s[0])
 
         async with self._sample_lock:
             try:
@@ -446,7 +448,9 @@ class DhwUsage:
             except ds.SampleBusy:
                 # Replay only the frozen measurement. Never replay a tick,
                 # a control approval, validation event or failed commit.
-                self._pending_samples[row[0]] = row
+                prior = self._pending_samples.get(row[0])
+                if prior is None or not dt_.observed(prior[2]) or dt_.observed(row[2]):
+                    self._pending_samples[row[0]] = row
                 if len(self._pending_samples) > MAX_PENDING_MINUTES:
                     del self._pending_samples[min(self._pending_samples)]
                     _LOGGER.warning("Tank sample queue full, oldest minute discarded")

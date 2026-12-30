@@ -494,38 +494,61 @@
   }
 
   /* State identity is the generation: even A → B → A invalidates old work. */
+  const ownerKey = card => window.DcmSetup?.ownerKey?.(card._hass)
+    ?? JSON.stringify([card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true]);
   const permissionKey = card => window.DcmSetup?.permissionKey?.(card._hass)
     ?? JSON.stringify([card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true, card._hass?.connected === false]);
   function syncEntry(card, entry) {
     entry = entry || null;
-    const previous = card._stg, actor = permissionKey(card);
+    const previous = card._stg, actor = permissionKey(card), owner = ownerKey(card);
     if (previous && previous.entry === entry && previous.actor === actor) return previous;
     if (previous && previous.wait) clearTimeout(previous.wait);
-    return (card._stg = { entry, actor, draft: {} });
+    const sameOwner = entry && previous?.entry === entry && previous.owner === owner
+      && card._hass?.user?.id != null && card._hass.user.is_admin === true;
+    return (card._stg = { entry, actor, owner,
+      draft: sameOwner && !previous.busy ? {...previous.draft} : {},
+      unconfirmedSettings: sameOwner ? previous.unconfirmedSettings : null });
+  }
+
+  function languageGeneration(st, lang) {
+    if (st.requestedLang !== lang) {
+      st.requestedLang = lang;
+      st.languageGeneration = (st.languageGeneration || 0) + 1;
+    }
+    return st.languageGeneration;
   }
 
   /* the card's side: load once per language, save the draft, keep it on errors */
   async function load(card, entry) {
     const st = syncEntry(card, entry), hass = card._hass, lang = (card._m && card._m.lang) || "en", T = tr(lang);
+    const generation = languageGeneration(st, lang);
     if (!hass || hass.connected === false || !hass.callWS || st.loading) return;
+    if (st.lang !== lang) st.error = null;
     st.lang = lang;
     if (!entry) { st.error = T.noentry; card._draw(true); return; }
     st.loading = true;
+    const isCurrent = () => card._stg === st && st.languageGeneration === generation
+      && ((card._m && card._m.lang) || "en") === lang;
     try {
       const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
         service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
-      if (card._stg !== st) return;
+      if (!isCurrent()) return;
       st.data = res && res.response && res.response.entry_id === entry ? res.response : null; st.error = st.data ? null : fill(T.err, { msg: "-" });
       share(card, st.data);
       if (st.data && st.unconfirmedSettings && applied(st.data.fields || [], st.unconfirmedSettings)) {
         st.unconfirmedSettings = null; st.msg = T.saved; st.err = false;
       }
     } catch (err) {
-      if (card._stg !== st) return;
+      if (!isCurrent()) return;
       st.error = fill(T.err, { msg: errText(err) });
+    } finally {
+      if (card._stg === st) {
+        // Even EN → NL → EN cannot revive an earlier request.
+        if (!isCurrent()) { st.lang = null; st.error = null; }
+        st.loading = false;
+        card._draw(true);
+      }
     }
-    st.loading = false;
-    card._draw(true);
   }
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -659,17 +682,22 @@
       card._stg.draft[key] = el.type === "number" && el.validity?.badInput ? "NaN" : el.value;
     }
     card._stg.note = null;
-    if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
+    if (redraw && card._settingsSaveGesture) {
+      // Blur during a real Save click/tap updates the draft, not the DOM under
+      // the pointer. The eventual click still runs normal validation and save.
+      card._settingsSaveGesture.deferred = true;
+    } else if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }
 
   /* called on every redraw while the tab is open */
   function ensure(card, entry) {
     const st = syncEntry(card, entry), lang = (card._m && card._m.lang) || "en";
+    languageGeneration(st, lang);
     if (card._hass?.connected === false || st.loading || st.busy) return;
     // Reopening an unconfirmed save must actually re-read, never repeat a write.
     if (st.refreshUnconfirmed) { st.refreshUnconfirmed = false; load(card, entry); return; }
     if (st.data && st.lang === lang) return;
-    if (!st.error || st.data) {
+    if (st.lang !== lang || !st.error || st.data) {
       const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */
       if (su && su.entry === st.entry && su.actor === st.actor && su.data && su.data.entry_id === st.entry && su.data.fields && su.lang === lang && st.lang !== lang) {
         st.data = su.data; st.lang = lang; st.error = null;
@@ -683,7 +711,7 @@
         return;
       }
     }
-    if ((!st.data && !st.error) || (st.data && st.lang !== lang)) load(card, entry);
+    if ((!st.data && !st.error) || st.lang !== lang) load(card, entry);
   }
 
   P.settings = { render, model, changes, errors, invalid, applied, RELOAD_MS, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, syncEntry, PROFILES, I18N };

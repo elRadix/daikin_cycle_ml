@@ -153,7 +153,9 @@ Planner settings, migrate blueprints or make equipment changes.
 Choose the intended installation. Open **Control** to review the
 functions, or **Settings** to find **Native advice** and diagnostics. Select a function and compare saved and effective
 modes. Save the changes, refresh and check the new revision. Control
-permission stays separate. Open **Control** for current readiness,
+permission stays separate. Same-account drafts survive a brief connection loss
+or language change; switching user or installation clears unsaved edits.
+Settings Save is available after validation. Open **Control** for current readiness,
 the actuator and the feedback sensor. An administrator can decline a
 proposal or approve the displayed values for the selected installation.
 A declined return leaves the adjustment in place. Monitor the device

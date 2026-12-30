@@ -145,13 +145,18 @@ async def test_reconfigure_keeps_a_title_the_user_gave(hass):
     titles = {}
     with patch("custom_components.daikin_cycle_ml._async_setup_database", new=AsyncMock()):
         for name, title in (("own", "Heat pump"), ("auto", None)):
-            data = {"source_sensor": SOURCE_SENSOR_ENTITY, "model": MODEL_EPRA12EAV3}
+            # Different installations must not claim the same telemetry source.
+            source = "sensor.own_source" if name == "own" else SOURCE_SENSOR_ENTITY
+            target = "sensor.own_alt_source" if name == "own" else "sensor.alt_source"
+            hass.states.async_set(source, "ok", attrs)
+            hass.states.async_set(target, "ok", attrs)
+            data = {"source_sensor": source, "model": MODEL_EPRA12EAV3}
             from custom_components.daikin_cycle_ml.config_flow import entry_title
             entry = MockConfigEntry(domain=DOMAIN, data=data, title=title or entry_title(data))
             entry.add_to_hass(hass)
             r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id})
             r = await hass.config_entries.flow.async_configure(r["flow_id"], {"next_step_id": "reconfigure_basic"})
-            r = await hass.config_entries.flow.async_configure(r["flow_id"], {"source_sensor": "sensor.alt_source", "model": MODEL_EPRA12EAV3})
+            r = await hass.config_entries.flow.async_configure(r["flow_id"], {"source_sensor": target, "model": MODEL_EPRA12EAV3})
             await hass.async_block_till_done()
             assert r["reason"] == "reconfigure_successful"
             titles[name] = hass.config_entries.async_get_entry(entry.entry_id).title

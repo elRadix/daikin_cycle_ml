@@ -6,6 +6,8 @@ rules:
     status: done
   brands:
     status: done # Brand assets included in custom_components/*/brand/
+  common-modules:
+    status: done
   config-flow-test-coverage:
     status: done
   config-flow:
@@ -14,12 +16,18 @@ rules:
     status: done
   docs-actions:
     status: done
+  docs-conditions:
+    status: exempt
+    comment: No integration-specific automation conditions.
   docs-high-level-description:
     status: done
   docs-installation-instructions:
     status: done
   docs-removal-instructions:
     status: done
+  docs-triggers:
+    status: exempt
+    comment: No integration-specific automation triggers.
   entity-event-setup:
     status: done
   entity-unique-id:
@@ -110,7 +118,6 @@ rules:
   async-dependency:
     status: done # aiosqlite, declared in manifest requirements
   inject-websession:
-    status: exempt
-    comment: No HTTP client; the integration reads Home Assistant entities only.
+    status: done # EMHASS uses the shared Home Assistant session via async_get_clientsession.
   strict-typing:
     status: done

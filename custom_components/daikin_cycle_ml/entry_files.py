@@ -30,6 +30,6 @@ async def async_remove_stores(hass: HomeAssistant, entry_id: str, *, control: bo
 
 def remove_database(path: Path) -> None:
     """The database, with what SQLite can leave next to it."""
-    path.unlink()
+    path.unlink(missing_ok=True)
     for suffix in ("-wal", "-shm"):
         path.with_name(path.name + suffix).unlink(missing_ok=True)

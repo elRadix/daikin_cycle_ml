@@ -37,10 +37,12 @@ def rows(plan: Sequence[Json], mapping: Json, starts: Sequence[float]) -> dict[f
 
 def read(coordinator: Any, now: float) -> Energy | None:
     """The values of the plan that DCM last read and checked."""
-    bridge, report = getattr(coordinator, "emhass_active_bridge", None), getattr(coordinator, "emhass_report", None) or {}
+    bridge, report = getattr(coordinator, "emhass_active_bridge", None), getattr(coordinator, "emhass_report", None)
     found = getattr(bridge, "energy", None)
-    if (bridge is None or not found or bridge.closed or report.get("status") != "captured" or report.get("validation") not in ("matched", "monitored")
-            or not _finite(report.get("as_of")) or not 0 <= now - report["as_of"] <= MAX_AGE_S):
+    if (bridge is None or not found or bridge.closed or not isinstance(report, dict)
+            or report.get("status") != "captured" or report.get("validation") not in ("matched", "monitored")
+            or not _finite(report.get("as_of")) or not 0 <= now - report["as_of"] <= MAX_AGE_S
+            or getattr(bridge, "energy_report", None) is not report):
         return None
     ends = {max(found) + bridge.step: None}
     prices: Steps = sorted(({start: row[0] for start, row in found.items()} | ends).items())

@@ -18,6 +18,7 @@ def energy_rows(now, *, step=900, count=192, pv=2000., load=500., chosen=True):
 def bind(c,now,rows=None,*,step=900,as_of=None):
     c.emhass_active_bridge=NS(energy=rows if rows is not None else energy_rows(now),step=step,closed=False)
     c.emhass_report={"status":"captured","validation":"matched","as_of": now if as_of is None else as_of}
+    c.emhass_active_bridge.energy_report=c.emhass_report
 
 
 @pytest.mark.parametrize("negative",[-1.,-2000.])

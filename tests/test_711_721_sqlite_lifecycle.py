@@ -175,7 +175,14 @@ async def test_orphan_sweep_never_selects_configured_entry_still_opening(
     live.touch()
     live.with_name(live.name + "-wal").write_bytes(b"synthetic WAL data")
     picked = []
-    monkeypatch.setattr(Path, "unlink", lambda path: picked.append(path.name))
+    real_unlink = Path.unlink
+
+    def record_unlink(path: Path, missing_ok: bool = False) -> None:
+        if path.exists():
+            picked.append(path.name)
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", record_unlink)
 
     # First pragma in CycleDB.async_open(), before enabling WAL.
     async with aiosqlite.connect(opening) as db:
@@ -189,7 +196,9 @@ async def test_orphan_sweep_never_selects_configured_entry_still_opening(
         else:
             await component._async_cleanup_orphan_dbs(hass)
         assert picked == [orphan.name]
+        assert not orphan.exists()
         assert opening.exists() and unloaded.exists()
+        assert live.exists() and live.with_name(live.name + "-wal").exists()
 
 
 async def test_cancelling_sweep_does_not_race_the_next_database_open(

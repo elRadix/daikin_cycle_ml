@@ -32,7 +32,7 @@ async def test_real_solver_handoff(hass, monkeypatch, grouped):
     dry = run | dict(dry_run=True, errors=[], plan=rows)
     proof = check.preview(dry, run["action"], cfg) | dict(previous=iso(t-120))
     monkeypatch.setattr(check, "store", lambda *_: SimpleNamespace(async_load=AsyncMock(return_value=proof)))
-    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[run, packet, run]))
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[run, packet, run, config]))
     monkeypatch.setattr(api, "time", SimpleNamespace(time=lambda:t-20))
     obj = api.Bridge(hass, "sample", cfg)
     if grouped:

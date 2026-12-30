@@ -92,7 +92,8 @@ def run(start: float, *, heat: float, cop: float, hours: float, solar: Mapping[f
             continue
         cost += need * tariff
         if export_rate is not None:
-            cost -= min(need, export.get(bucket, 0.0) * share / SOLAR_MARGIN) * max(0.0, tariff - export_rate)
+            # Import avoided and export forgone are both signed rates.
+            cost += min(need, export.get(bucket, 0.0) * share / SOLAR_MARGIN) * (export_rate - tariff)
     free = own
     if any(start - HOUR < h < start + DAY_S for h in export):
         # The battery still fills from what would be sold later; the rest it would have kept.

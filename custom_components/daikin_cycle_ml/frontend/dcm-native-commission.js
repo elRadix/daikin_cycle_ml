@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.9.0";
+  const CARD_VERSION = "1.9.1";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -418,15 +418,31 @@
       this.ha = ha;
       const id = ha.user?.is_admin && (ha.states[this.entity]?.attributes.configured_entry_id ||
         ha.entities?.[this.entity]?.config_entry_id);
-      const key = [id, ha.user?.id, ha.language].join("/");
+      const user = ha.user?.id ?? null, language = ha.language;
+      // Do not preserve an unidentifiable actor's draft across context changes.
+      const key = JSON.stringify([id, user, ha.user?.is_admin === true, user === null ? language : null]);
       if (key !== this.key) {
         this.reset();
         this.key = key;
         this.entry = id;
-        this.words = labels[ha.language] || labels.en;
+        this.language = language;
+        this.words = labels[language] || labels.en;
         this.render();
         if (id) this.load();
+      } else if (language !== this.language) {
+        this.language = language;
+        this.words = labels[language] || labels.en;
+        // A locale change does not establish a new user, entry or revision.
+        // Leave an in-flight edit disabled; its eventual response renders afresh.
+        if (this.request) this.pendingLanguage = true;
+        else this.relocalize();
       } else this.refreshComfortTarget?.();
+    }
+    relocalize() {
+      const focus = this.focusKey, draft = this.edited?.(), at = this.getRootNode()?.activeElement;
+      const selection = focus && typeof at?.selectionStart === "number" ? [at.selectionStart, at.selectionEnd, at.selectionDirection] : null;
+      this.render(focus, draft, selection);
+      if (this.dirty) this.tell("dirty", this.say.dirty);
     }
     keepFocusedFieldVisible(field = this.getRootNode()?.activeElement) {
       // The sticky profile toolbar can cover a focused field even though it is
@@ -449,6 +465,7 @@
     reset() {
       clearTimeout(this.proposalTimer);
       this.key = this.view = this.entry = this.request = null;
+      this.pendingLanguage = false;
       this.refreshComfortTarget = this.edited = null;
       this.shut = [];
       this.selected = this.initialFeature;
@@ -635,23 +652,23 @@
         this.view = response;
         const changed = draft && Object.keys(draft).length > 0;
         this.render(focus || this.focusKey, draft, selection);
-        const time = this.clock(Date.now()/1000, this.ha.language);
+        const time = this.clock(Date.now()/1000, this.ha.language), current = this.say;
         if (["save_profile","undo_profile","reset_profile"].includes(action)) this.tell("ok", this.words[7]);
-        else if (!first) this.tell(changed ? "dirty" : "ok", (changed ? t.kept : t.fresh).replace("{t}", time));
+        else if (!first) this.tell(changed ? "dirty" : "ok", (changed ? current.kept : current.fresh).replace("{t}", time));
       } catch (e) {
         if (this.request !== token) return;
-        const code = String(e?.message || "");
-        if (first) this.render(focus || this.focusKey);
+        const code = String(e?.message || ""), current = this.say;
+        if (first || this.pendingLanguage) this.render(focus || this.focusKey, this.edited?.(), selection);
         held.forEach(el => { el.disabled = false; });
         this.focusField(focus, selection);
-        const next = code === "hot_water_pending" ? t.water
-          : code === "peak_limit_stop_first" ? t.peakLocked
-          : code === "peak_limit_advice_only" ? t.peakUnsupported
+        const next = code === "hot_water_pending" ? current.water
+          : code === "peak_limit_stop_first" ? current.peakLocked
+          : code === "peak_limit_advice_only" ? current.peakUnsupported
           : window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
-        this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? t.conflict
-          : [reading ? t.unread : action === "save_profile" ? t.failed : t.refused, next].filter(Boolean).join(" "), code);
+        this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? current.conflict
+          : [reading ? current.unread : action === "save_profile" ? current.failed : current.refused, next].filter(Boolean).join(" "), code);
       } finally {
-        if (this.request === token) this.request = null;
+        if (this.request === token) { this.request = null; this.pendingLanguage = false; }
       }
     }
     render(focus = this.focusKey, draft = null, selection = null) {

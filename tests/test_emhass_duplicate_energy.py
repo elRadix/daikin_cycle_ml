@@ -35,8 +35,8 @@ async def test_same_generation_mutated_energy_rows_must_not_stay_authoritative(h
     next_packet["generated_at"]=iso(T+10)
     next_run=run|{"timestamp":iso(T+10)}
     next_packet["plan"][0].update(unit_load_cost=.60,P_PV=2000.)
-    wire=AsyncMock(side_effect=[config,run,packet,run,config,run,deepcopy(packet),run,config,run,changed,run,
-                                config,next_run,next_packet,next_run])
+    wire=AsyncMock(side_effect=[config,run,packet,run,config,config,run,deepcopy(packet),run,config,config,run,changed,run,config,
+                                config,next_run,next_packet,next_run,config])
     monkeypatch.setattr(api,"request",wire)
     clock(freezer,T-20)
     obj=api.Bridge(hass,"sample",cfg)
@@ -63,7 +63,7 @@ async def test_same_generation_mutated_energy_rows_must_not_stay_authoritative(h
 async def test_new_generation_without_usable_energy_can_still_monitor_thermal(hass,freezer,monkeypatch,absent):
     config,cfg,run,packet=monitor_fixture()
     packet["plan"][0]["P_PV"]=absent
-    wire=AsyncMock(side_effect=[config,run,packet,run,config,run,deepcopy(packet),run])
+    wire=AsyncMock(side_effect=[config,run,packet,run,config,config,run,deepcopy(packet),run,config])
     monkeypatch.setattr(api,"request",wire)
     clock(freezer,T-20)
     obj=api.Bridge(hass,"sample",cfg)

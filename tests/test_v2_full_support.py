@@ -125,7 +125,10 @@ def _hass_both() -> MagicMock:
 def _flow(hass: MagicMock) -> DaikinCycleMLConfigFlow:
     flow = DaikinCycleMLConfigFlow()
     flow.hass = hass
-    flow.context = {}
+    flow.context = {"source": "user"}
+    flow.handler = "daikin_cycle_ml"
+    flow.flow_id = "fixture-flow"
+    flow.hass.config_entries.async_entry_for_domain_unique_id.return_value = None
     flow._data = {}
     flow._options = {}
     flow._selected_family = None

@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.71.1] - Unreleased
+
+### Fixed
+
+- Older language requests cannot hide current Planner Settings; unsaved native profile edits and focus are preserved when the same user changes language (#1929, #1930).
+- A brief Home Assistant disconnect no longer discards the same user's unsaved settings; a different account or installation still clears the draft (#1937).
+- Save responds to the first mouse click or touch tap after editing a field, while validation and duplicate-write protection remain active (#1939).
+
 ## [2.71.0] - Unreleased
 
 ### Added

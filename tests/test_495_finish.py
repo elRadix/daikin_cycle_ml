@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import voluptuous as vol
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import coordinator as coord_mod
 from custom_components.daikin_cycle_ml import services_building as sb
@@ -291,6 +292,7 @@ def test_register_building_services():
 
 async def test_no_flow_repair(hass):
     from custom_components.daikin_cycle_ml.repairs import ISSUE_NO_FLOW_HEAT_LOSS, _check_no_flow_heat_loss
+    MockConfigEntry(domain=DOMAIN, entry_id="e1").add_to_hass(hass)
     reg = ir.async_get(hass)
     coord = SimpleNamespace(_heat_loss={"reason": "no_flow_measurement"})
     _check_no_flow_heat_loss(hass, "e1", coord)

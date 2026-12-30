@@ -1,5 +1,13 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.11] - Unreleased
+
+### Fixed
+
+- Settings fields are locked until the previous save and readback settle, so an accepted edit cannot be silently overwritten (#1936).
+- A brief Home Assistant disconnect preserves unsaved settings for the same administrator and installation; a different account or installation clears the draft (#1937).
+- Setup follows a registry-only installation rebind immediately, even when sensor timestamps do not change (#1938).
+
 ## [1.9.10] - Unreleased
 
 ### Changed

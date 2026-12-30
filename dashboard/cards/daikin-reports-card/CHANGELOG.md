@@ -1,5 +1,12 @@
 # Changelog · Reports card (native)
 
+## [1.9.25] - Unreleased
+
+### Fixed
+
+- Settings fields are locked until the previous save and readback settle, so an accepted edit cannot be silently overwritten (#1936).
+- A brief Home Assistant disconnect preserves unsaved settings for the same administrator and installation; a different account or installation clears the draft (#1937).
+
 ## [1.9.24] - Unreleased
 
 ### Fixed

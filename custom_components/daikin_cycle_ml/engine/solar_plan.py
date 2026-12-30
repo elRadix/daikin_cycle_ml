@@ -199,7 +199,7 @@ def ramp_minutes(runs: Sequence[Sequence[tuple[float, float]]]) -> float | None:
 
 
 def _block_headroom(rows: Sequence[Mapping[str, Any]]) -> float:
-    return sum(min(r["spare"], r["room"]) for r in rows)
+    return float(sum(min(r["spare"], r["room"]) for r in rows))
 
 
 def _best_block(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:

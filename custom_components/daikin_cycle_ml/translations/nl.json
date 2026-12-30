@@ -377,6 +377,8 @@
     },
     "abort": {
       "already_configured": "Al geconfigureerd",
+      "reconfigure_control_pending": "Stop de actieve regeling en voltooi het terugzetten voordat je opnieuw configureert.",
+      "reconfigure_reload_failed": "Home Assistant kon de nieuwe configuratie niet toepassen. De vorige instellingen zijn behouden. Herlaad de integratie voordat je het opnieuw probeert.",
       "reconfigure_successful": "Herconfiguratie geslaagd",
       "reconfigure_hybrid_change": "Herconfiguratie geslaagd. Let op: dit wijzigde het model tussen hybride (EVLQ) en niet-hybride. Bestaande cyclusgeschiedenis blijft ongewijzigd bewaard. Nieuwe cycli gebruiken de bijgewerkte boiler-cyclusdetectie."
     }

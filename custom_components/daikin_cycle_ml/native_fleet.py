@@ -366,7 +366,12 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
         # Stop after a manual takeover: ownership ends once every target reads its
         # original value again, for example after a local restore at the unit.
         values = dict(zip(c.targets, c.readings, strict=True))
+        # A new runtime can accept a new report sequence after a clock
+        # correction. Its measurement must still postdate the last durable
+        # effect (and its confirmation), not just be fresh in the new clock.
         require(live.drained and not live.cleanup and live.mode in ("act", "ask")
+                and 0 < state.sent < c.frame.observed and state.held_since < c.frame.observed
+                and 0 < state.generation < live.generation
                 and all(values.get(s["entity"]) == s["before"] for s in state.changes), "recovery_required")
         state.phase, state.changes, state.count, state.pending = "standalone", [], 0, 0
         state.returning, state.until, state.held_since = False, 0, 0
