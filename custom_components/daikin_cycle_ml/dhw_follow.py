@@ -133,14 +133,27 @@ class Follow:
         seen = any(str(attrs.get(key)).strip().lower() in ("on", "off", "1", "0", "true", "false") for key in (ATTR_BUH_STEP1, "BSH"))
         return PROBE_K if seen and now - (self.state.get("heater") or 0.0) >= PROBE_REST_S else 0.0
 
+    def _solar_authority(self) -> str:
+        """One resolved gate shared by the action and the card's status."""
+        coordinator = self.usage.coordinator
+        native = getattr(getattr(coordinator, "control", None), "native", None)
+        status = getattr(native, "status", None) or {}
+        requested = status.get("requested_modes") or {}
+        effective = status.get("function_modes") or {}
+        if requested.get("solar_boost") != "act":
+            return "not_automatic"
+        if ("solar_boost" in (status.get("paused_functions") or {})
+                or "solar_boost" in (status.get("stopping_functions") or [])):
+            return "paused"
+        return "ready" if effective.get("solar_boost") == "act" else "not_automatic"
+
     def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float, probe_k: float) -> float:
         """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
-        native = getattr(getattr(coordinator, "control", None), "native", None)
-        modes = (getattr(native, "status", None) or {}).get("requested_modes") or {}
         reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
-        if modes.get("solar_boost") != "act" or reach is None or not litres:
+        # Tank follow authorizes its learned target, not extra solar heating.
+        if self._solar_authority() != "ready" or reach is None or not litres:
             return goal
         extra = spare_kwh(coordinator, now, start, start + SUN_S) * SUN_COP / kwh_per_k(litres)
         low, step = found["min"], found["step"]
@@ -174,6 +187,8 @@ class Follow:
                                "ended": self.state.get("ended"), "runs": self.runs(), "next": None}
         sun = [r["sun_kwh"] for r in self.state.get("log") or () if now - 30 * 86400 < r["ts"] <= now and r["sun_kwh"] > 0]
         out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
+        out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
+                               else self._solar_authority())
         if found and out["blocked"] is None and after:
             learned = after[1] if self._hygiene(now, after[0]) != "due" else None
             base = self.state["base"] if out["on"] else found["target_c"]
@@ -247,6 +262,9 @@ class Follow:
                 return
             await self._next_run(found, held, now)
         elif mine is not None and found["by"] == "curve" and now - self._tried >= CHANGED_S:
+            plan = (getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+            if plan.get("heating") is not False or self._hygiene(now, now) == "wait":
+                return
             self._tried = now
             await self._send(found, float(mine))
 

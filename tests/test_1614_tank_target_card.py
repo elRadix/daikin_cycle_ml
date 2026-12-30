@@ -102,7 +102,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     if (D.shots) await goal.screenshot({ path: `${D.shots}/released-${lang}.png` });
   }
   const runs = [50, 45, 56, 45, 46, 52, 45].map((c, i) => ({ ts: D.clock + 86400 * (i + 1), c }));          // #1957: one temperature per run
-  const follow = (on, more = {}) => ({ on, blocked: null, ended: null, runs, next: { ts: runs[0].ts, c: 50, learned: true }, ...more });
+  const follow = (on, more = {}) => ({ on, solar_status: on ? "ready" : "manual", blocked: null, ended: null, runs, next: { ts: runs[0].ts, c: 50, learned: true }, ...more });
   out.auto = {};
   for (const lang of D.langs) {
     await p.evaluate(([l, f]) => { window.mount(l); window.refuse = ""; window.push({ request: null, reason: null, by: "set", entity: "number.x", target_c: 51, follow: f }); }, [lang, follow(true)]);
@@ -111,6 +111,28 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.equal(await goal.locator(".hw-goal-days .is-next b").innerText(), "50°");
     assert.equal(await goal.locator(".hw-goal-pick").count(), 0);
     assert.ok(await goal.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
+    const solar = goal.locator(".hw-goal-solar");
+    assert.equal(await solar.getAttribute("data-solar-status"), "ready");
+    for (const reason of ["not_automatic", "paused", "blocked", "manual"]) {
+      const current = follow(reason !== "manual", { solar_status: reason, blocked: reason === "blocked" ? "smart" : null, next: { ts: runs[0].ts, c: 55, learned: true, sun_k: 5 } });
+      await p.evaluate((f) => window.push({ follow: f }), current);
+      assert.equal(await solar.getAttribute("data-solar-status"), reason);
+      assert.equal(await solar.locator(".is-ready").count(), 0);
+      assert.ok(!(await solar.getAttribute("class")).includes("is-ready"));
+      assert.ok(!(await solar.innerText()).includes("5 °C"), "blocked status must not render stale uplift");
+      assert.notEqual(await goal.locator(".hw-goal-days .is-next b").innerText(), "55°");
+      assert.ok(await solar.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
+      assert.ok((await solar.innerText()).length > 20);
+    }
+    await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 55, learned: true, sun_k: 5 } }));
+    assert.equal(await solar.getAttribute("data-solar-status"), "ready");
+    if (lang === "nl" && D.shots) {
+      await p.setViewportSize({ width: 390, height: 900 });
+      await goal.screenshot({ path: `${D.shots}/solar-status-nl-ready.png` });
+      await p.evaluate((f) => window.push({ follow: f }), follow(true, { solar_status: "not_automatic" }));
+      await goal.screenshot({ path: `${D.shots}/solar-status-nl-blocked.png` });
+      await p.setViewportSize({ width: 420, height: 900 });
+    }
   }
   await p.evaluate((f) => { window.mount("en"); window.push({ follow: f }); }, follow(false));
   await p.evaluate((f) => window.push({ request: null, reason: null, entity: "number.x", by: "set", target_c: 51, follow: f }), follow(false));
@@ -220,3 +242,35 @@ const button=act=>({disabled:false,getAttribute:key=>key==='data-hw-target'?act:
     run = subprocess.run(["node", "-e", script, str(FRONT / "dcm-planner-target.js")],
                          capture_output=True, text=True, timeout=30, check=False)
     assert run.returncode == 0, run.stderr
+
+
+def test_solar_status_markup_all_languages() -> None:
+    script = r"""
+const assert = require("node:assert/strict"), fs = require("fs"), vm = require("vm");
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+global.window = global;
+for (const f of input.files) vm.runInThisContext(fs.readFileSync(f, "utf8"));
+const P = DaikinPlannerCardParts;
+for (const lang of input.langs) {
+  function render(status, on=true, blocked=null) {
+    const d = { target_c:51, route:"espaltherma", by:"set", entity:"number.x", min:45, max:60, step:1,
+      follow:{ on, blocked, solar_status:status, runs:[{ts:1798500000,c:45}], next:{ts:1798500000,c:55,learned:true,sun_k:5} } };
+    return P.target.render({ hw:{attributes:{tank_target:d}}, lang, hass:{}, hhmm:()=>"12:00" });
+  }
+  for (const [status,on,blocked,expected] of [
+    ["ready",true,null,"ready"], ["not_automatic",true,null,"not_automatic"], ["paused",true,null,"paused"],
+    ["ready",false,null,"manual"], ["ready",true,"smart","blocked"], [null,true,null,"not_automatic"]
+  ]) {
+    const html = render(status,on,blocked);
+    assert.ok(html.includes('data-solar-status="'+expected+'"'),lang);
+    const card = html.match(/<div class="hw-goal-solar[\s\S]*?<\/div><\/div>/)?.[0];
+    assert.ok(card && card.includes("<small>") && card.includes("<strong>"),lang);
+    assert.equal(card.includes("5 °C"),expected==="ready",lang);
+    assert.equal(html.includes(">55°</b>"),expected==="ready",lang);
+  }
+}
+"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=False,
+                            input=json.dumps({"files": [str(FRONT / f) for f in (
+                                "dcm-planner-model.js", "dcm-planner-look.js", "dcm-planner-target.js")], "langs": LANGS}))
+    assert result.returncode == 0, result.stderr
