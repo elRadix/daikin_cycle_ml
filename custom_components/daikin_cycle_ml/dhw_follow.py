@@ -80,9 +80,11 @@ class Follow:
     async def _close_days(self, now: float) -> None:
         """#1964: once per finished day, the heat that the tank lost less than at the fixed temperature."""
         log, days = self.state.get("log") or [], dict(self.state.get("days") or {})
+        if not log:
+            return
         usage = self.usage.coordinator.dhw_usage or {}
         litres, loss, tank_c = (_number(usage.get(k)) for k in ("litres", "standing_loss_k_per_h", "standing_loss_tank_c"))
-        if not log or not litres or loss is None or tank_c is None:
+        if not litres or loss is None or tank_c is None:
             return
         day = dt_util.as_local(dt_util.utc_from_timestamp(max(log[0]["ts"], now - LOG_S))).date()
         today = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
