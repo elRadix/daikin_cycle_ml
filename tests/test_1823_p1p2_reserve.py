@@ -282,7 +282,9 @@ async def test_stop_change_and_authorize_keep_everything_learned(spare):
     for _ in range(4):
         await s.both("heat", "on", tick=30)
     await s.scan(tick=0)
-    await s.ask("authorize_function", ticket=(await s.command("read_profiles"))["profiles"][s.name]["function"]["ticket"])
+    view = await s.command("read_profiles")         # one reading: a scan after it may renew the ticket
+    row = view["profiles"][s.name]
+    await s.command("authorize_function", feature=s.name, scope=row["scope"], revision=view["revision"], ticket=row["function"]["ticket"])
     await s.both("heat", "on", tick=30)
     assert permit(s) and rows(s, KEY)["profiles"][s.name]["current"]["values"]["hysteresis"] == 0.7
     after, now = content(), s.runtime.status["function_progress"][s.name]
