@@ -730,6 +730,8 @@
     const table = fk ? ledger.flatMap((row, i) => { const less = coolerHouse(m, listed[i][fk].less); return less ? [row, [less, ""]] : [row]; }) : ledger;
     const sun = attrs(m.hass, m.ids?.dhw_usage).schedule?.move_log?.gained;
     if (sun?.solar_kwh >= 1) table.push([M.fill(L.sun_gained, { n: sun.runs }), M.fmt(sun.solar_kwh, 0, m.lang) + " kWh"]);
+    const hot = attrs(m.hass, m.ids?.dhw_usage).tank_target?.follow?.sun;
+    if (hot?.solar_kwh >= 1) table.push([M.fill(L.sun_tank, { n: hot.runs }), M.fmt(hot.solar_kwh, 0, m.lang) + " kWh"]);
     const other = m.savings.length ? `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
       + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>` : "";
     return { how, ledger, functions: P.look.table(table) + (table.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };

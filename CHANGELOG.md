@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on
   run, in the hour before it starts. Off by default (#1957).
 - With **Automatic** and Solar boost on Automatic, a run with solar power to spare heats the tank further, up to what the
   heat pump reaches by itself (#1957).
+- With **Automatic** and spare sun, DCM finds the real limit of the heat pump: at most 1 °C higher per run, and back when
+  the electric heater comes on (#1959).
+- Savings: a tank temperature that DCM chooses counts for Smart hot water, against the fixed temperature that you had. Spare
+  sun in the tank is shown apart (#1964).
+- The electric heater inside the tank (`BSH`) no longer counts as heat from the heat pump (#1959).
 - Planner, Hot water: DCM keeps a tank temperature that you choose. When the unit goes back to its own curve, DCM sets your
   temperature again (#1957).
 - Room start/stop, **Room warm at that time**: DCM learns from how the morning went. Warm too late: the next night starts
@@ -56,6 +61,11 @@ All notable changes to this project are documented here. The format is based on
   automations you linked yourself stay (#1893).
 
 ### Fixed
+
+- Energy and backup-heater runtime: do not fill missing source intervals or an uncertain operating-mode transition after a delayed tick with the next reading. Report the actual applied interval in gap warnings (#1965).
+
+- The **Continue** button under a message stays available when a check was interrupted just as the original setting came
+  back (#1963).
 
 - Hot water: defer automatic reassertion of a manually chosen tank target while DHW is heating, its live state is unknown, or disinfection is near; preserve the choice until safe (#1960).
 - Hot water: apply extra solar temperature only when Solar Boost is requested and effectively Automatic, not paused or stopping; keep the normal learned target otherwise (#1961). The Tank target card explains the current permission and forecast uplift.

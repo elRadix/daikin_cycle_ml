@@ -140,6 +140,10 @@ async def test_local_day_progress_survives_host_midnight_and_restart(monkeypatch
         assert c.heat_forecast["actual_so_far_kwh"] is None
         assert c.heat_forecast["actual_since_midnight"] is False
 
+        # The DHW transition is witnessed before the long interval. Without
+        # this endpoint, #1965 correctly refuses to assign 300s to a new mode.
+        c._tick_energy({}, now, "dhw", power_w=1800, cop=3.0)
+        assert c._energy_acc["dhw"]["el"] == 0.0
         now = midnight + 100
         assert c.heat_forecast["actual_so_far_kwh"] is None
         c._tick_report_acc({"Outdoor air temp.(R1T)": 3}, 300, now)

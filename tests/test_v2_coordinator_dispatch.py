@@ -209,7 +209,7 @@ async def test_individual_partial_missing_does_not_freeze(monkeypatch) -> None:
 async def test_individual_full_outage_freezes(monkeypatch) -> None:
     """Individual with 0/12 attrs (total outage) -> freeze (#109 preserved).
 
-    Tick still runs per #280, but detector is frozen.
+    Partial frames may still tick per #280; total outage only re-anchors clocks.
     """
     c = _bare(source_type=SOURCE_TYPE_INDIVIDUAL)
     monkeypatch.setattr(
@@ -218,10 +218,14 @@ async def test_individual_full_outage_freezes(monkeypatch) -> None:
             {}, missing=list(REQUIRED_ATTRIBUTES), discovered=0
         ),
     )
-    c._tick_buh_and_defrost = MagicMock(side_effect=_Reached())
+    c._async_dispatch_alerts = AsyncMock(side_effect=_Reached())
     with pytest.raises(_Reached):
         await c._async_update_data()
     c.detector.update.assert_not_called()  # frozen
+    c._tick_buh_and_defrost.assert_not_called()
+    c._tick_energy.assert_not_called()
+    assert c._last_runtime_tick_ts == c._last_energy_tick_ts > 0
+    assert c._runtime_interval_missing and c._energy_interval_missing
 
 
 # ---------- auto mode ----------

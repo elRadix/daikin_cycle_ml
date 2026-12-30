@@ -207,6 +207,55 @@ async def test_spare_sun_heats_the_tank_further(tank: Tank) -> None:
     assert [x.data["value"] for x in calls] == [55.0]
 
 
+async def test_the_real_limit_is_found_step_by_step(tank: Tank) -> None:
+    """#1959: one degree above the measured limit on spare sun, until the electric heater comes on."""
+    calls, f, c, cache = async_mock_service(tank.hass, "number", "set_value"), tank.follow, tank.coordinator, []
+    tank.cache = cache
+    c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"}, "function_modes": {"solar_boost": "act"}}))
+
+    async def run(start: float, reach: float, heater: bool, attrs: dict[str, Any]) -> float:
+        tank.next(start)
+        c.dhw_usage |= {"litres": 230, "hp_max_tank_c": reach}
+        c.data = NS(attrs=attrs)
+        c.solar_plan = {"ts": start - 700, "plan": {"base_src": "learned", "rows": [{"ts": start, "spare": 5.0}]}}
+        cache[:] = [(start - 660, 45.0, 0)]
+        await f.async_tick(start - 600)
+        tank.hold(calls[-1].data["value"])
+        cache[:] = [(start + 3600, 50.0, 3 if heater else 1)]
+        await f.async_tick(start + 3600)
+        return calls[-1].data["value"]
+
+    assert tank.found is not None
+    tank.found["target_c"], f.days = 45.0, {}                           # no learned temperatures: only the sun counts
+    tank.hold(45)
+    await f.turn(True, tank.found)
+    for attrs in ({}, {"BUH Step1": "unavailable"}):
+        await f._save(run=None)
+        assert await run(RUN, 48.0, False, attrs) == 48.0               # the heater cannot be seen: no try
+    assert await run(RUN + DAY, 48.0, False, {"BUH Step1": "OFF"}) == 49.0
+    assert await run(RUN + 2 * DAY, 49.0, True, {"BSH": 0}) == 49.0     # tried 50, the heater came on: back at once
+    assert [x.data["value"] for x in calls[-2:]] == [50.0, 49.0] and f.state["safe"] is None
+    tank.follow = f = df.Follow(tank)                                   # a restart does not forget it
+    await f.async_load()
+    tank.hold(48)
+    await f._save(last=48.0)
+    assert await run(RUN + 9 * DAY, 49.0, False, {"BSH": 0}) == 49.0
+    tank.hold(48)
+    await f._save(last=48.0)
+    assert await run(RUN + 17 * DAY, 49.0, False, {"BSH": 0}) == 50.0
+
+
+def test_the_heater_inside_the_tank_is_no_heat_pump() -> None:
+    from custom_components.daikin_cycle_ml.dhw_usage import sample_of
+    from custom_components.daikin_cycle_ml.engine import dhw_tank as dt_
+    snap = NS(state="running", mode="dhw", attrs={"DHW tank temp. (R5T)": 55.0, "BSH": "ON"})
+    got = sample_of(snap)
+    assert got is not None and got[1] & dt_.HEATER
+    snap.attrs["BSH"] = "OFF"
+    got = sample_of(snap)
+    assert got is not None and not got[1] & dt_.HEATER
+
+
 async def test_disinfection(tank: Tank) -> None:
     calls = async_mock_service(tank.hass, "number", "set_value")
     await tank.follow.turn(True, tank.found)
@@ -336,7 +385,8 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
     calls = async_mock_service(tank.hass, "number", "set_value")
     now = RUN - 600
     c = tank.coordinator
-    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 55.4}
+    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 49.0}
+    c.data = NS(attrs={"BSH": 0})  # A visible heater can qualify the probe, not grant solar authority.
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"},
                                      "function_modes": {} if effective is None else {"solar_boost": effective}}))
     if block == "paused":
@@ -346,11 +396,14 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
     c.solar_plan = {"ts": now - 60, "plan": {"base_src": "learned", "rows": [
         {"ts": RUN, "spare": 0.4}, {"ts": RUN + 3600, "spare": 0.7}]}}
     await tank.follow.turn(True, tank.found)
+    assert tank.follow._probe_k(now) == df.PROBE_K
     view = tank.follow.public(tank.found, now)
     assert view["solar_status"] == ("paused" if block else "not_automatic")
     uplift = view["next"]["sun_k"]
     await tank.follow.async_tick(now)
     assert (uplift, [x.data["value"] for x in calls]) == (0.0, [45.0])
+    assert tank.follow.state["safe"] is None
+    assert tank.follow.public(tank.found, now)["sun"] == {"runs": 0, "solar_kwh": 0.0}
 
 
 async def test_solar_status_reports_blocked_tank_control(tank: Tank) -> None:

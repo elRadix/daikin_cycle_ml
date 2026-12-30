@@ -386,10 +386,19 @@ def _attrs_thermal_power_live(
     meter = getattr(s, "split_power_display", None)
     meter_wire = {"split_power": meter.payload()} if meter is not None else {}
     if getattr(s, "report_hold", None) in ("reports_out_of_window", "mixed_reports", "missing_reports", "missing_source"):
+        raw_inputs = {}
+        if s.report_hold == "missing_source" and s.hydraulics_source_unavailable and s.attrs:
+            # Preserve the last raw readings for diagnostics only. A held
+            # composite cannot produce a qualified heat-arrival observation.
+            signed_dt = _dt_signed_from_attrs(s.attrs)
+            raw_inputs = {"input_flow_lmin": _flow_from_attrs(s.attrs),
+                          "input_dt_signed_k": signed_dt,
+                          "input_dt_k": abs(signed_dt) if signed_dt is not None else None,
+                          "input_rps": _rps_from_attrs(s.attrs)}
         return {"calculation_source": s.display_balance.get("source", "none"),
                 "report_hold": s.report_hold, "heat_arrival_sample": None,
                 "display_readings": s.display_readings,
-                "hydraulics_source_unavailable": True, **meter_wire}
+                "hydraulics_source_unavailable": True, **raw_inputs, **meter_wire}
     power_w = s.power_w
     cop = s.cop
     flow_lmin = _flow_from_attrs(s.attrs)

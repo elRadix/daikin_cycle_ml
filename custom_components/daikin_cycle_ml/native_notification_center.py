@@ -595,6 +595,8 @@ class NotificationCenter:
         self.phase = phase
         results = status.get("functions") or {}
         for feature, raw in results.items():
+            if raw == native_pause.PAUSED and feature in self.returning:
+                raw = "confirmed"           # an interrupted scan missed the answer: it only waits once all is back
             if raw == "returning":
                 self.returning.add(feature)
             elif raw == "sending":

@@ -40,8 +40,10 @@ def test_real_tick_buh_and_defrost_unknown_sequence():
     assert coord._defrost_count_today == 1, "Recovery to 'on' should NOT double-count"
 
     # 4. Defrost ends (off) - tijd is nu 1310.0 (dt=100s)
-    # BUH step 1 wordt nu 'on', dus er moet 100s geaccumuleerd worden.
+    # The newly ON step after a long tick cannot establish 100s of prior runtime.
     coord._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: "off", ATTR_BUH_STEP1: "on"}, 1310.0)
     assert coord._defrost_count_today == 1, "Final 'off' should close the defrost"
     assert coord._prev_defrost is False, "State should be OFF"
-    assert coord._buh_step1_s == 100.0, "BUH should accumulate 100s"
+    assert coord._buh_step1_s == 0.0, "Unknown prior BUH interval must not be booked"
+    coord._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: "off", ATTR_BUH_STEP1: "on"}, 1340.0)
+    assert coord._buh_step1_s == 30.0, "The next observed ON interval is counted"

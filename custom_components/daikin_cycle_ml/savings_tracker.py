@@ -147,6 +147,10 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
                                             "ORDER BY updated_ts", (native_profiles.KEY + ".revision.*",))
     automatic = await hass.async_add_executor_job(
         native_profiles.automatic_spans, revisions, coordinator.entry.entry_id)   # #1822: the built-in functions too
+    follow = getattr(getattr(coordinator, "dhw_tank", None), "follow", None)
+    tank = getattr(follow, "state", {})
+    if follow is not None and (chosen := follow.spans(now)):       # #1964: also when Smart hot water does not move the runs
+        automatic["smart_hot_water"] = [*automatic.get("smart_hot_water", []), *chosen]
     spans = sv.spans_of(ctrls, now) + [s for times in automatic.values() for s in times]
     ctrls |= cs.built_in(automatic)                                              # #1883: each with its own saving
     heat = [s for c in ctrls.values() if c.get("role") in cs.HEAT_ROLES for s in cs.spans(c, now)]
@@ -157,7 +161,8 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
         want: dict[str, Any] | None = None
         if base is not None and day >= str(base["freeze_day"]):
             v, why = sv.day_values(day, by_day[day], scheme)
-            want = (sv.judge(v, base, sv.control_share(day, spans, tz), sv.control_share(day, heat, tz)) if v is not None
+            want = (sv.judge(v, base, sv.control_share(day, spans, tz), sv.control_share(day, heat, tz),
+                             (tank.get("days") or {}).get(day, 0.0)) if v is not None
                     else {"v": sv.SAVINGS_VERSION, "freeze_day": base["freeze_day"], "reason": why})
             blocks[day] = want
         data = by_day[day][pr.ALL]["data"]

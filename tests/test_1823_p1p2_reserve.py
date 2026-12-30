@@ -36,9 +36,11 @@ def state(s):
 
 
 @pytest.fixture
-async def spare(hass, unit, hass_admin_user):  # noqa: F811
+async def spare(hass, unit, hass_admin_user, monkeypatch):  # noqa: F811
     """Heating was just switched off through Onecta. A connected P1/P2 bridge controls the same heat pump."""
     s, devices, registry = unit, dr.async_get(hass), er.async_get(hass)
+    # A refresh in the background may not write the real reading over the one of this fixture.
+    monkeypatch.setattr(s.coordinator, "async_update_listeners", lambda: None)
     mqtt = hass.config_entries.async_get_entry(registry.async_get(s.bit).config_entry_id)
 
     def role(group, domain, uid, name, value):
@@ -282,7 +284,9 @@ async def test_stop_change_and_authorize_keep_everything_learned(spare):
     for _ in range(4):
         await s.both("heat", "on", tick=30)
     await s.scan(tick=0)
-    await s.ask("authorize_function", ticket=(await s.command("read_profiles"))["profiles"][s.name]["function"]["ticket"])
+    view = await s.command("read_profiles")         # one reading: a scan after it may renew the ticket
+    row = view["profiles"][s.name]
+    await s.command("authorize_function", feature=s.name, scope=row["scope"], revision=view["revision"], ticket=row["function"]["ticket"])
     await s.both("heat", "on", tick=30)
     assert permit(s) and rows(s, KEY)["profiles"][s.name]["current"]["values"]["hysteresis"] == 0.7
     after, now = content(), s.runtime.status["function_progress"][s.name]

@@ -571,9 +571,15 @@ Choose **Automatic** to let DCM set that temperature. It is off by default.
 | When does DCM change it? | Once per run, in the hour before the run starts |
 | How low, how high? | Never below 45 °C, never above what the heat pump reaches by itself or what the controller allows |
 | What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic** |
-| What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM never goes above what the heat pump reached by itself |
+| What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM goes at most 1 °C above what the heat pump reached by itself in the last week, so it finds the real limit step by step. When the electric heater comes on, DCM goes back and waits two weeks. Without a reading of the electric heater, DCM does not try |
 | What about disinfection? | When a disinfection is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |
 | How do I stop it? | Choose **I choose**, or set another temperature. The tank keeps that temperature: when the unit goes back to its own curve, DCM sets yours again. **Back to the unit's own curve** ends that |
+
+**What does it save?** The Savings tab counts it for Smart hot water, against the
+temperature that you had when you chose **Automatic**. Cooler water needs less
+electricity, and a cooler tank loses less heat. A hotter tank loses more, and
+that counts too. The solar power that made the tank warmer is shown apart, in
+kWh.
 
 DCM needs a hot-water schedule from Onecta, the size of your tank and a
 controller that may set the temperature. With ESPAltherma v2, turn on **Keep the

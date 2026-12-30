@@ -1,10 +1,16 @@
 # Changelog · Planner card (native)
 
-## [2.73.1] - Unreleased
+## [2.74.1] - Unreleased
 
 ### Fixed
 
 - Hot water: the tank target displays a compact solar status, including manual mode, missing effective Automatic permission, pause/stop, or available solar surplus. The displayed uplift follows the same backend gate as the action (#1961).
+
+## [2.74.0] - Unreleased
+
+### Added
+
+- Savings shows the own solar power that made the tank warmer (#1964).
 
 ## [2.73.0] - Unreleased
 
