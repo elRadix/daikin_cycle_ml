@@ -1,0 +1,16 @@
+{
+  "artifact_id": 18253940320,
+  "pr": 1962,
+  "pytest_items": 21160,
+  "repository": "elRadix/daikin_cycle_ml",
+  "run_id": 52777403255,
+  "scope": "Bootstrap timing estimates from the last verified prior runtime. Refresh from the first successful complete supported-runtime run; not a coverage or runtime qualification receipt.",
+  "source": "GitHub Actions verified combined file durations",
+  "source_runtime": {
+    "homeassistant": "2026.2.3",
+    "phcc": "0.13.316",
+    "python": "3.13"
+  },
+  "test_files": 1398,
+  "tested_merge_sha": "1173950689640d3449cbd5f28995f0e7208c2c76"
+}

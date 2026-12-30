@@ -131,16 +131,13 @@ def _patch_platforms(hass):
 
 
 async def _teardown(hass, entry):
-    """Graceful teardown to prevent cross-test contamination."""
+    """Finalize direct integration setup exactly as HA finalizes its unload."""
     _patch_platforms(hass)
-    try:
-        await async_unload_entry(hass, entry)
-    except Exception:
-        pass
-    try:
-        await async_remove_entry(hass, entry)
-    except Exception:
-        pass
+    assert await async_unload_entry(hass, entry)
+    # ConfigEntry.async_unload invokes this after the integration returns True.
+    # Direct calls used by this fixture cannot rely on that wrapper to run it.
+    await entry._async_process_on_unload(hass)
+    await async_remove_entry(hass, entry)
 
 
 # ============================================================
@@ -258,6 +255,8 @@ async def test_unload_after_ticks_closes_cleanly(hass) -> None:
     _patch_platforms(hass)
     result = await async_unload_entry(hass, entry)
     assert result is True
+    await entry._async_process_on_unload(hass)
+    assert coord._shutdown_requested is True
     # DB should be closed
     assert getattr(coord.db, "_conn", None) is None or not coord.db.is_open
 
@@ -281,7 +280,9 @@ async def test_resetup_restores_state(hass) -> None:
         await coord1._async_update_data()
 
     _patch_platforms(hass)
-    await async_unload_entry(hass, entry)
+    assert await async_unload_entry(hass, entry)
+    await entry._async_process_on_unload(hass)
+    assert coord1._shutdown_requested is True
     entry.runtime_data = None
 
     # Second setup
@@ -377,7 +378,8 @@ async def test_setup_db_migration_idempotent(hass) -> None:
 
         # Unload + setup again
         _patch_platforms(hass)
-        await async_unload_entry(hass, entry)
+        assert await async_unload_entry(hass, entry)
+        await entry._async_process_on_unload(hass)
         entry.runtime_data = None
         object.__setattr__(entry, "state", ConfigEntryState.SETUP_IN_PROGRESS)
         _patch_platforms(hass)
@@ -413,7 +415,8 @@ async def test_remove_entry_cleans_db(hass) -> None:
     assert db_path.exists()
 
     _patch_platforms(hass)
-    await async_unload_entry(hass, entry)
+    assert await async_unload_entry(hass, entry)
+    await entry._async_process_on_unload(hass)
     await async_remove_entry(hass, entry)
 
     # DB file should be removed (or at least be 0 bytes + cleanup later)

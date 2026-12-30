@@ -49,11 +49,13 @@ def _entry(hass, entry_id: str, model: str, data: dict | None = None):
 
 
 async def _teardown(hass, entry):
-    for fn in (async_unload_entry, async_remove_entry):
-        try:
-            await fn(hass, entry)
-        except Exception:
-            pass
+    # These cases call the integration's low-level setup directly, bypassing
+    # ConfigEntry.async_setup/async_unload. Mirror HA's successful unload
+    # finalization, including coordinator debouncer shutdown and STOP listener
+    # removal. The real PHCC cleanup checks remain active.
+    assert await async_unload_entry(hass, entry)
+    await entry._async_process_on_unload(hass)
+    await async_remove_entry(hass, entry)
 
 
 @pytest.mark.asyncio

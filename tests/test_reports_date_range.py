@@ -15,6 +15,8 @@ import shutil
 import subprocess
 
 import pytest
+
+from tests.browser_probe import playwright_available as _playwright
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.daikin_cycle_ml import services_reports as sr
@@ -230,9 +232,6 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
-
-def _playwright() -> bool:
-    return _node_ok() and subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
