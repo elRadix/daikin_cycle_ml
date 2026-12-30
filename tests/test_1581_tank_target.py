@@ -99,7 +99,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     async def scan(tick=2, poll=True):
         freezer.tick(tick)
         coordinator.day_plan = {"now": time.time()}
-        coordinator.dhw_schedule = {"legionella": {"status": s.hygiene}}
+        coordinator.dhw_schedule = {"legionella": {"status": s.hygiene, "scheduled": {"enabled": 1, "start_hour": (dt_util.as_local(dt_util.utc_from_timestamp(time.time())).hour + 12) % 24, "duration_min": 30}}}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=s.tank, tank_sample_ts=time.time())}
         if s.manual_queue:
             wall = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))

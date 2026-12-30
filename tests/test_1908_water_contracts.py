@@ -25,7 +25,7 @@ def _case(name: str, *args: Any) -> Any:
 
 # Actual local-hygiene windows, independent recent heat evidence, or explicit abstention.
 HYGIENE = [
-    _case("ok-no-recurring", {"status": "ok"}, 0, H, True),
+    _case("ok-no-recurring", {"status": "ok"}, 0, H, False),
     _case("no-history", {"status": "no_data"}, 0, H, False),
     _case("overdue", {"status": "overdue"}, 0, H, False),
     _case("unknown", {}, 0, H, False),
