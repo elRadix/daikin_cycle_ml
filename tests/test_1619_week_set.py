@@ -68,7 +68,7 @@ def onecta(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
         parsed = dw.dhw_move.entity_schedules(usage.schedule_raw)
         assert parsed
         from custom_components.daikin_cycle_ml.engine import dhw_schedule as ds
-        coordinator.dhw_schedule = {"source": "schedule", "reheats": ds.reheats(ds.parse_onecta(usage.schedule_raw)), "legionella": {"status": "ok"},
+        coordinator.dhw_schedule = {"source": "schedule", "reheats": ds.reheats(ds.parse_onecta(usage.schedule_raw)), "legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}},
                                     "current": {"mode": "heating", "id": s.program, "enabled": True}}
 
     monkeypatch.setattr(usage, "_onecta_entity", lambda: s.tank)

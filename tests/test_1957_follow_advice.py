@@ -28,7 +28,7 @@ class Tank:
                                                  target_c=51.0, min=45.0, max=60.0, step=1.0)
         self.coordinator = NS(db=NS(async_get_model_state=AsyncMock(side_effect=self.store.get),
                                     async_set_model_state=AsyncMock(side_effect=self.store.__setitem__)),
-                              dhw_schedule={"legionella": {"status": "ok"}}, dhw_usage={})
+                              dhw_schedule={"legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}, dhw_usage={})
         self.target_change = TargetChange(hass)
         self.publish_target = MagicMock()
         self.next(RUN)
@@ -360,7 +360,7 @@ async def test_manual_choice_reassertion_waits_for_safe_tank(tank: Tank, monkeyp
     assert tank.follow.state["mine"] == 54.0
     assert not calls, f"background reassertion issued {calls[0].data} during {blocked}"
     tank.next(RUN, heating=False)
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok"}}
+    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
     await tank.follow.async_tick(now + 60)
     assert [c.data for c in calls] == [{"value": 54.0, "entity_id": NUMBER}]
 

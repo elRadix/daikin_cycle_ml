@@ -587,7 +587,7 @@ async def test_no_tank_or_a_damaged_journal_changes_nothing(hass, monkeypatch):
 def test_a_later_block_of_the_learned_plan_also_counts(hass):
     hass.data[ns.KEY] = {"water_heater.x": ns.Cloud(None)}
     now = time.time()
-    coordinator = NS(dhw_schedule={"legionella": {"status": "ok", "scheduled": None}},
+    coordinator = NS(dhw_schedule={"legionella": {"status": "off", "last_hot_ts": now - 60, "scheduled": {"enabled": 0}}},
                      dhw_usage={"comfort_plan": {"learned_window": {"later_block": {"reheat_ts": now + 900}}}})
     assert ns.hygiene(hass, "water_heater.x", coordinator, now)
     assert not ns.hygiene(hass, "water_heater.x", NS(), now)

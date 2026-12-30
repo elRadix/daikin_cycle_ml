@@ -158,3 +158,47 @@ def test_the_upper_probe_counts_only_when_its_place_is_known(monkeypatch: pytest
     monkeypatch.setattr(du, "companion", lambda *_: reading)
     usage = du.DhwUsage(None, NS())             # type: ignore[arg-type]
     assert usage._upper_probe(1000.0, TANK) == expected and usage._upper_probe(1000.0, None) is None
+
+
+
+def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    hass = heat_pump.hass
+    registry = er.async_get(hass)
+    owner = registry.async_get(TANK).config_entry_id
+    mqtt = hass.config_entries.async_get_entry(owner)
+    assert mqtt is not None
+    paired = []
+    monkeypatch.setattr(dhw_target, "paired_targets", lambda *_: paired)
+
+    def bridge(name: str, day: int) -> tuple[str, str]:
+        lwt = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name + "_LWT")}, model="P1P2MQTT_bridge")
+        ff = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name + "_FieldSettings")}, model="P1P2MQTT_bridge")
+        target = registry.async_get_or_create(
+            "climate", "mqtt", f"P1P2MQTT_{name}_LWT_Heating",
+            device_id=lwt.id, config_entry=mqtt).entity_id
+        for code, value in zip(dhw_target.DISINFECTION_FIELDS, (day, 1, 11, 60, 40), strict=True):
+            suffix = dhw_target.DISINFECTION_FIELDS[code]
+            field = registry.async_get_or_create(
+                "sensor", "mqtt", f"P1P2MQTT_{name}_FF_{code.replace('-', '_')}_{suffix}_F",
+                device_id=ff.id, config_entry=mqtt).entity_id
+            hass.states.async_set(field, str(value))
+            if code == "2-04":
+                duration = field
+        return target, duration
+
+    mine, duration = bridge("bridge0", 7)
+    other, _ = bridge("bridge1", 3)
+    def read() -> dict[str, dict[str, Any]]:
+        return dhw_target.hygiene_fields(hass, heat_pump.coordinator, TANK)
+    assert read() == {}
+    paired.append(mine)
+    fields = read()
+    assert {k: v["value"] for k, v in fields.items()} == {"2-00": 7, "2-01": 1, "2-02": 11, "2-03": 60, "2-04": 40}
+    hass.states.async_set(duration, "unavailable")
+    assert "2-04" not in read()
+    paired.append(other)
+    assert read() == {}
+    paired.clear()
+    assert read() == {}

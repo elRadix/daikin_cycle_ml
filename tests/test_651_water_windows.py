@@ -23,7 +23,7 @@ def inputs():
                        "standing_loss_k_per_h": 0.05, "hp_max_tank_c": 56},
                 schedule={"ts": MON, "source": "schedule", "current": {"enabled": True, "id": "a"},
                           "reheats": [dict(weekday="daily", time_s=h*H, schedule="a") for h in (5, 15)],
-                          "legionella": {"status": "ok"}, "learned_kw": 4,
+                          "legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}, "learned_kw": 4,
                           "learned_cop": dict(a=2, b=0.1, t_min=0, t_max=15)},
                 prices=[{"ts": MON + h * H, "v": 0.3} for h in range(10)], spare={}, previous={}, export_rate=0.05)
 

@@ -1433,7 +1433,7 @@ class DhwUsage:
                "error": self.schedule_error, "ts": now, "boost_plan": boost, "move_plan": move, "move_log": moves,
                "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C, until=now),
                                              (await ds.stats(self._conn()))["first_ts"], now,
-                                             getattr(self.coordinator, "_p1p2_fields", None))}
+                                             dhw_target.hygiene_fields(self.hass, self.coordinator, self.tank_entity()))}
         # No await between publishing the response, its age and the matching plan.
         self.schedule_raw, self.schedule_ts, self._selection = raw, now, selection
         changed = _times(getattr(self.coordinator, "dhw_schedule", None)) != _times(out)

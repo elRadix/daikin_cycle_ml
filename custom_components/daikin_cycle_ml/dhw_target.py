@@ -7,6 +7,7 @@ which can give the curve back.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -42,6 +43,56 @@ def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> tuple[set[str
     bridges = {m[1] for device in devices for row in er.async_entries_for_device(registry, device, include_disabled_entities=True)
                if row.platform == "mqtt" and (m := BRIDGE.match(row.unique_id))}
     return devices, bridges
+
+
+DISINFECTION_FIELDS = {
+    "2-00": "A442_DHW_Disinfection_Operation_Day",
+    "2-01": "A441_DHW_Disinfection",
+    "2-02": "A443_DHW_Disinfection_Start_Time",
+    "2-03": "A444_DHW_Disinfection_Setpoint",
+    "2-04": "A445_DHW_Disinfection_Duration",
+}
+
+
+def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> dict[str, dict[str, Any]]:
+    """Read installer fields from the pump's proven bridge, independently of telemetry."""
+    entry = getattr(coordinator, "entry", None)
+    if entry is None:
+        return {}
+    devices, bridges = _devices(hass, entry, tank)
+    if len(bridges) != 1:
+        return {}
+    bridge = next(iter(bridges))
+    registry = er.async_get(hass)
+    owners = {
+        scope[1]
+        for device in devices
+        for row in er.async_entries_for_device(registry, device)
+        if row.platform == "mqtt" and (match := BRIDGE.match(row.unique_id)) and match[1] == bridge
+        and (scope := installation_entity_identity(hass, row.entity_id, "mqtt"))
+    }
+    if len(owners) != 1:
+        return {}
+    owner = next(iter(owners))
+    fields: dict[str, dict[str, Any]] = {}
+    for code, name in DISINFECTION_FIELDS.items():
+        uid = f"P1P2MQTT_{bridge}_FF_{code.replace('-', '_')}_{name}_F"
+        entity = registry.async_get_entity_id("sensor", "mqtt", uid)
+        if entity is None:
+            continue
+        scope = installation_entity_identity(hass, entity, "mqtt")
+        if not scope or scope[1] != owner or not native_p1p2._device_matches(hass, scope[0], bridge + "_FieldSettings"):
+            continue
+        state = hass.states.get(entity)
+        if state is None:
+            continue
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            fields[code] = {"value": value}
+    return fields
 
 
 def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tuple[list[tuple[str, str, State]], bool]:
