@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.0] - Unreleased
+
+### Added
+
+- Savings shows the own solar power that made the tank warmer (#1964).
+
 ## [2.73.0] - Unreleased
 
 ### Added
