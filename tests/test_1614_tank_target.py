@@ -192,12 +192,48 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     other, _ = bridge("bridge1", 3)
     def read() -> dict[str, dict[str, Any]]:
         return dhw_target.hygiene_fields(hass, heat_pump.coordinator, TANK)
+    assert dhw_target.hygiene_fields(hass, NS(), TANK) == {}
     assert read() == {}
     paired.append(mine)
     fields = read()
-    assert {k: v["value"] for k, v in fields.items()} == {"2-00": 7, "2-01": 1, "2-02": 11, "2-03": 60, "2-04": 40}
-    hass.states.async_set(duration, "unavailable")
-    assert "2-04" not in read()
+    expected = {"2-00": 7, "2-01": 1, "2-02": 11, "2-03": 60, "2-04": 40}
+    assert {k: v["value"] for k, v in fields.items()} == expected
+
+    # A bridge target with no verified MQTT owner cannot identify its fields.
+    registry.async_update_entity(mine, disabled_by=er.RegistryEntryDisabler.USER)
+    assert read() == {}
+    registry.async_update_entity(mine, disabled_by=None)
+    assert read() == fields
+
+    # A sibling field may be missing, disabled, stale, on the wrong device,
+    # owned by another MQTT account, or non-finite. Never use its value.
+    field_device = registry.async_get(duration).device_id
+    assert field_device is not None
+    without_duration = {k: v for k, v in fields.items() if k != "2-04"}
+    for raw in ("unavailable", "NaN", "inf"):
+        hass.states.async_set(duration, raw)
+        assert read() == without_duration
+    hass.states.async_remove(duration)
+    assert read() == without_duration
+    hass.states.async_set(duration, "40")
+    registry.async_update_entity(duration, disabled_by=er.RegistryEntryDisabler.USER)
+    assert read() == without_duration
+    registry.async_update_entity(duration, disabled_by=None)
+    registry.async_update_entity(duration, device_id=heat_pump.another("wrong_field_device"))
+    assert read() == without_duration
+    registry.async_update_entity(duration, device_id=field_device)
+    foreign = MockConfigEntry(domain="mqtt")
+    foreign.add_to_hass(hass)
+    foreign_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=foreign.entry_id, identifiers={("mqtt", "foreign_FieldSettings")},
+        model="P1P2MQTT_bridge")
+    registry.async_update_entity(duration, device_id=foreign_device.id, config_entry_id=foreign.entry_id)
+    assert read() == without_duration
+    registry.async_update_entity(duration, device_id=field_device, config_entry_id=owner)
+    hass.states.async_set(duration, "40")
+    assert read() == fields
+    registry.async_remove(duration)
+    assert read() == without_duration
     paired.append(other)
     assert read() == {}
     paired.clear()

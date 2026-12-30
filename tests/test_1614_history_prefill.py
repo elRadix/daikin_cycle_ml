@@ -217,3 +217,49 @@ def test_reconstructed_minutes_cannot_corroborate_a_sensor():
     hours = [hp.hourly.Row(T0 + h * 3600, 40, 35, 45) for h in range(24)]
     rebuilt = [(r.start + m * 60, 40, tank.HOURLY) for r in hours for m in range(60)]
     assert not hp._same(hours, rebuilt)
+
+
+
+async def test_history_never_borrows_from_registered_foreign_device(hass, monkeypatch):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    devices, registry = dr.async_get(hass), er.async_get(hass)
+    own, foreign = (
+        devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", name)})
+        for name in ("own", "foreign")
+    )
+    source = registry.async_get_or_create("sensor", "mqtt", "own_combined", suggested_object_id="own_combined",
+                                          config_entry=mqtt, device_id=own.id).entity_id
+    mine = registry.async_get_or_create("sensor", "mqtt", "own_r5t", suggested_object_id="own_r5t",
+                                        config_entry=mqtt, device_id=own.id).entity_id
+    theirs = registry.async_get_or_create("sensor", "mqtt", "foreign_r5t", suggested_object_id="foreign_r5t",
+                                          config_entry=mqtt, device_id=foreign.id).entity_id
+    for entity in (mine, theirs):
+        hass.states.async_set(entity, "40")
+    hours = [hp.hourly.Row(T0 + h * 3600, 40, 39, 41) for h in range(hp.PROOF_H)]
+    observed = [(row.start + m * 60, 40, tank.OBSERVED) for row in hours for m in range(60)]
+    statistics = AsyncMock(return_value=hours)
+    monkeypatch.setattr(hp, "_statistics", statistics)
+    coordinator = NS(source_entity=source)
+    assert await hp._matching_statistics(hass, coordinator, T0, NOW, observed) == hours
+    statistics.assert_awaited_once_with(hass, mine, T0, NOW)
+
+    # Even identical historic temperatures on the other installation are no
+    # substitute when our own sensor is missing.
+    hass.states.async_remove(mine)
+    statistics.reset_mock()
+    assert await hp._matching_statistics(hass, coordinator, T0, NOW, observed) == []
+    statistics.assert_not_awaited()
+
+
+async def test_history_refuses_unbounded_sensor_candidates(hass, monkeypatch):
+    for index in range(hp.MAX_CANDIDATES + 1):
+        hass.states.async_set(f"sensor.ambiguous_{index}_r5t", "40")
+    statistics = AsyncMock()
+    monkeypatch.setattr(hp, "_statistics", statistics)
+    assert await hp._matching_statistics(hass, NS(), T0, NOW, []) == []
+    statistics.assert_not_awaited()
