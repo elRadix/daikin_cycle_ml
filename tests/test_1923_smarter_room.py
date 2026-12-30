@@ -115,6 +115,35 @@ def test_a_warm_up_that_began_keeps_its_time(monkeypatch):
     assert at("26T04:00", 21.0)[1:3] == ("07:00", None)                     # nothing learned: the chosen time
 
 
+@pytest.mark.usefixtures("brussels")
+def test_a_thermostat_with_its_own_night_target_still_warms_up_in_time(monkeypatch):
+    rows = {ROOM: {"values": dict(SET), "effective": "act"}}
+    tracker = NS(state=control_tracker.new_state(), coordinator=NS(dhw_tank=NS(room=NS(learned=SLOW._replace(pauses=QUICK.pauses)))))
+    tracker.note = tracker.state.__setitem__
+    monkeypatch.setattr(night, "observe", lambda *_: (("off",), 0))
+    runtime = NS(tracker=tracker, hass=None, live=NS(routes={ROOM: object()}))
+
+    def at(text, room_c, target):
+        stamp = datetime.fromisoformat("2026-12-" + text).replace(tzinfo=ZONE).timestamp()
+        monkeypatch.setattr(night.time, "time", lambda: stamp)
+        found = night.update(runtime, rows, {ROOM: "act"}, {"room_setpoint_c": target, "room_setpoint_source": "entity",
+                                                            "outdoor_c": 10, "room_c": room_c})
+        assert night.frame_lead(tracker, rows[ROOM]["values"], NS(target_c=target, room_c=room_c), stamp) == found["lead_min"]
+        return found["phase"], found["until"]
+
+    assert at("24T23:00", 21.0, 20.5) == ("night", "07:00")                 # started at night: no day seen yet
+    assert at("25T21:00", 21.5, 21.5)[0] == "day" and tracker.state.get("room_day_c", 21.5) == 21.5
+    tracker.state = control_tracker.normalize(tracker.state)                # a restart
+    tracker.note = tracker.state.__setitem__
+    assert at("26T04:00", 20.5, 20.5) == ("night", "06:00")                 # the old code: 07:00, no warm-up needed
+    assert tracker.coordinator.room_night["advice"]["day_c"] == 21.5
+    assert at("26T06:00", 20.5, 20.5) == ("day", "06:00")                   # the rooms of the other system can follow now
+    assert at("26T12:00", 21.0, 21.0) and tracker.state[night.DAY_KEY] == 21.0   # really lower by day: that counts
+    rows[ROOM]["values"]["follow_room_setpoint"] = False
+    assert at("27T04:00", 20.5, 18) == ("night", "06:00")                   # an own target needs no memory
+    assert night.DAY_KEY not in control_tracker.normalize({**tracker.state, night.DAY_KEY: 90})
+
+
 def test_heating_comes_back_for_the_warm_up():
     prefs = {**SET, "min_off_minutes": 45, "frost_guard": 2}
     cool = replace(FRAME, target_c=21.5, room_c=20.6, outdoor_c=10, minute=365, running=False)

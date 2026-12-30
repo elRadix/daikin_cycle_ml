@@ -49,6 +49,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **Room warm at that time** started too late with a room thermostat that lowers its own target at night: DCM counted the
+  warm-up to that lower target. It now remembers the target of the day (#1923).
 - Native control: retain the recovery record until a verified reading is newer than the saved command, even after a restart and clock correction (#1940).
 - Configure: prevent duplicate heat-pump source bindings and apply a successfully saved source/model change to the live integration without losing its history (#1931, #1941).
 - Hot water: preserve confirmed earlier move savings after replanning or clock rollback, account for the actual signed export opportunity cost, and keep genuine tank observations when a later held value targets the same minute (#1925, #1926, #1932).

@@ -17,6 +17,7 @@ from .native_routes import observe, room_learned, room_setpoint
 KEY = "room_night"          # in the control state: the night in which heating has been off
 COLD_KEY = "room_night_cold"  # scoped cold latch, persisted across coordinator reloads
 READY_KEY = "room_night_ready"  # the night whose warm-up began, and how early (#1923)
+DAY_KEY = "room_day_c"  # the followed target of the last day: a thermostat with its own night lowers it (#1923)
 
 
 def cold_scope(values: dict[str, Any], now: float) -> str | None:
@@ -38,6 +39,15 @@ def ready_scope(values: dict[str, Any], passed: int, now: float) -> str:
     return f"{began} {values[room_night.HOURS.name]} {float(values[room_night.SETPOINT.name])}|"
 
 
+def day_target(tracker: Any, values: dict[str, Any], target: float | None, now: float) -> float | None:
+    """The target to be warm at. At night a followed thermostat may show its own night target."""
+    kept = tracker.state.get(DAY_KEY)
+    if (target is None or not kept or not values.get("follow_room_setpoint") or values.get(room_night.READY.name) is not True
+            or room_night.since(values, local_minute(now)) is None):
+        return target
+    return max(target, float(kept))
+
+
 def night_lead(tracker: Any, values: dict[str, Any], target: float | None, room_c: Any, now: float) -> int | None:
     """Minutes the night ends earlier. A warm-up that began keeps its time: the room gets warmer, so less would seem needed."""
     if values.get(room_night.READY.name) is not True:
@@ -46,7 +56,7 @@ def night_lead(tracker: Any, values: dict[str, Any], target: float | None, room_
     passed, saved = room_night.since(values, minute), tracker.state.get(READY_KEY) or ""
     if passed is not None and saved.startswith(ready_scope(values, passed, now)) and (kept := saved.rsplit("|", 1)[1]).isdecimal():
         return min(int(kept), room_night.LONG_MIN)
-    return room_night.lead(values, target, room_c, minute, room_learned(tracker.coordinator))
+    return room_night.lead(values, day_target(tracker, values, target, now), room_c, minute, room_learned(tracker.coordinator))
 
 
 def frame_lead(tracker: Any, values: dict[str, Any], frame: Any, now: float) -> int:
@@ -97,6 +107,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         if whole is not None and passed is None and not (tracker.state.get(READY_KEY) or "").startswith(
                 scope := ready_scope(values, whole, now)):
             tracker.note(READY_KEY, f"{scope}{earlier}")
+        if (whole is None and values.get(room_night.READY.name) is True and values["follow_room_setpoint"]
+                and target is not None and tracker.state.get(DAY_KEY) != target):
+            tracker.note(DAY_KEY, target)
         phase = room_night.DAY
         if passed is not None and cold_latched(tracker, values, auto.get("outdoor_c"), now):
             phase = room_night.COLD
@@ -116,7 +129,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         ua, cop = measured(tracker.coordinator)
         # With several targets a day the card compares the whole day (#1912), so one figure and not two.
         found["advice"] = None if phase == room_night.COLD or several else room_night.advice(
-            values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop, earlier=earlier)
+            values, day_target(tracker, values, target, now), room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop, earlier=earlier)
     if tracker.state.get(COLD_KEY, "") != latch:
         tracker.note(COLD_KEY, latch)
     tracker.coordinator.room_night = found
