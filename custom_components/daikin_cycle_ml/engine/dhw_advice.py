@@ -19,6 +19,7 @@ Pure (no Home Assistant imports).
 """
 from __future__ import annotations
 
+import datetime as dt
 import math
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -295,6 +296,31 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
                      "loss_kwh_week": round(saved_loss, 2),
                      "eur_month": round(kwh * price * 52 / 12, 2) if kwh is not None and price else None}
     return out
+
+
+def for_every_run(res: dict[str, Any] | None, runs: Sequence[Mapping[str, Any]], zone: dt.tzinfo, lang: str,
+                  following: bool = False) -> dict[str, Any] | None:
+    """#1957: one fixed temperature must also cover the hot water and the reserve of every single run."""
+    if res and following and runs:
+        return {**res, "advice": None, "reason": "setpoint_ok", "text": None}      # DCM already sets one per run
+    top = max((run for run in runs if run.get("c") is not None), key=lambda run: float(run["c"]), default=None)
+    need = _num((res or {}).get("needed_c"))
+    if res is None or top is None or need is None or top["c"] <= need or res.get("reason") == "insufficient_capacity":
+        return res
+    local = dt.datetime.fromtimestamp(top["ts"], zone)
+    out = {**res, "needed_c": top["c"], "worst": {"weekday": WEEKDAYS[local.weekday()], "time": local.strftime("%H:%M"), "needed_c": top["c"]}}
+    adv, now = res.get("advice") or {}, _num(res.get("setpoint_c"))
+    if now is not None:
+        out["diff_k"] = round(now - top["c"], 1)
+    if adv.get("kind") == "lower":
+        diff, before = adv["from_c"] - top["c"], adv["from_c"] - adv["setpoint_c"]
+        less = {k: None if adv.get(k) is None else round(adv[k] * diff / before, 2) for k in ("kwh_week", "loss_kwh_week", "eur_month")}
+        out.update(advice={**adv, **less, "setpoint_c": top["c"]} if diff >= MIN_STEP_K else None)
+        if diff < MIN_STEP_K:
+            out["reason"] = "setpoint_ok"
+    elif adv:
+        out["advice"] = {**adv, "setpoint_c": top["c"]}
+    return {**out, "text": text(out, lang)}
 
 
 def text(res: Mapping[str, Any], lang: str) -> str | None:

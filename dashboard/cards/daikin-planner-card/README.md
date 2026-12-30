@@ -7,7 +7,7 @@ wait behind a line that you can open.
 | Tab | What you see first | One press further |
 |---|---|---|
 | **Today** | What the heat pump does now, the day from 0 to 24 h with sun and runs, and the coming moments. **Tomorrow** switches the day. | **Details: weather, cost and use** with the weather, the cost, the reasons, the hour picker and the data in use. |
-| **Hot water** | How much hot water there is, when the next run starts, what the last run used and your week with the Onecta schedule. | **Details: use and tank target** with the use of today, the tank target, the best time and what DCM has learned. |
+| **Hot water** | How much hot water there is, when the next run starts, the tank target, what the last run used and your week with the Onecta schedule. | **Details: use and tank** with the use of today, the best time and what DCM has learned. |
 | **Savings** | The measured cost of this week, month or year, and what DCM saved: by its functions, outside them and for the whole heat pump. The chart stacks the saved kWh per function, per day or month. | The cost per function and how it was measured. |
 | **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
 | **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
@@ -175,11 +175,11 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 | Today on a phone | Today on a wide card | Details of Today | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run, the last run and the week">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run, the tank target, the last run and the week">](screenshot-hot-water.png) |
 
 | Hot-water week | Best time for hot water | Tank target | Control |
 |---|---|---|---|
-| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and the buttons to change it">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target set by hand, with the button back to the unit's own curve">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with what DCM controls and where it only advises">](screenshot-control.png) |
+| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and the buttons to change it">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target on Automatic, with the temperature that each run of the week needs">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with what DCM controls and where it only advises">](screenshot-control.png) |
 
 | A request on Today | Messages | Logbook |
 |---|---|---|
@@ -367,8 +367,10 @@ in **Settings** or **Configure → Energy**.
   tank; the card shows the Eco temperature when a P1/P2 bridge reads it. DCM proposes an extra run only when that weekday
   ran short at least twice and in most of the last weeks, and proposes to remove
   a run only when enough hot water was left every time.
-- **Tank target** in the details of Hot water shows the temperature that the unit heats
-  the tank to and who decides it. **Change it myself** sets another temperature
+- **Tank target** on the first screen of Hot water shows the temperature that the unit heats
+  the tank to and who decides it. With **Automatic** DCM sets the temperature that your use
+  needs, per run ([how it works](../../../docs/CONTROL.md#one-tank-temperature-per-run)).
+  With **I choose** you set a temperature yourself
   through ESPAltherma v2, P1/P2 or Onecta, whichever may set it. **Back to the
   unit's own curve** undoes that. Smart hot water moves the time and keeps this
   temperature, unless you choose an extra run in its settings.

@@ -1,0 +1,235 @@
+"""#1957: the tank target follows the learned advice, one temperature per hot-water run.
+
+Off until the user turns it on. DCM sets the temperature of the next run in the hour before it starts, at most
+once per run, through the same control and with the same confirmation as a change from the Planner. A run without
+a learned temperature gets the temperature that the tank had when the user turned this on. With Solar boost on
+Automatic, solar power to spare heats a run further, up to what the heat pump reaches by itself. Another temperature,
+set by the user, ends all this. DCM then keeps that one: when the unit goes back to its own curve, DCM sets it again.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import time
+from collections.abc import Mapping
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.auth.permissions.const import POLICY_CONTROL
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, websocket_command
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .dhw_best_inputs import spare_kwh
+from .dhw_target_set import NEAR_K, _number
+from .engine import dhw_comfort as comfort
+from .engine.dhw_advice import MIN_TANK_C, kwh_per_k
+
+_LOGGER = logging.getLogger(__name__)
+COMMAND = f"{DOMAIN}/tank_follow"
+KEY = "dhw_follow"
+LEAD_S = 3600.0           # not earlier: a higher target can start a run at once
+LATEST_S = 60.0           # a run that starts now keeps what it has
+KEEP_S = 12 * 3600.0      # a run that moved to the sun keeps the temperature learned for that day
+SUN_S = 2 * 3600.0        # the extra heat goes into the tank within about two hours
+SUN_COP = 2.0             # on the low side: the last degrees are the least efficient, and the sun has to cover them
+CHANGED_S = 600.0         # a control that restarts can report another value for a moment
+
+
+def _day(ts: float) -> str:
+    return dt_util.as_local(dt_util.utc_from_timestamp(ts)).date().isoformat()
+
+
+class Follow:
+    """The switch, what was learned per day and the last temperature DCM asked for. One per DhwUsage."""
+
+    def __init__(self, usage: Any) -> None:
+        self.usage = usage
+        self.state: dict[str, Any] = {}
+        self.days: dict[str, tuple[float, list[dict[str, Any]]]] = {}    # local day -> (learned at, its runs)
+        self._odd_since: float | None = None
+        self._tried = 0.0
+
+    async def async_load(self) -> None:
+        saved = await self.usage.coordinator.db.async_get_model_state(KEY)
+        self.state = dict(saved) if isinstance(saved, dict) else {}
+
+    async def _save(self, **changes: Any) -> None:
+        self.state = {**self.state, **changes}
+        await self.usage.coordinator.db.async_set_model_state(KEY, self.state)
+
+    def learn(self, week: list[dict[str, Any]], now: float) -> None:
+        """Keep the last known temperatures: a schedule that DCM moved can leave its own day without one."""
+        by_day: dict[str, list[dict[str, Any]]] = {}
+        for row in week:
+            by_day.setdefault(_day(row["reheat_ts"]), []).append({"ts": row["reheat_ts"], "c": row["target_c"]})
+        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None for r in rows)})
+        self.days = {day: kept for day, kept in self.days.items() if now - kept[0] <= KEEP_S and day >= _day(now)}
+
+    def runs(self) -> list[dict[str, Any]]:
+        return sorted((row for _, rows in self.days.values() for row in rows), key=lambda row: row["ts"])
+
+    def _next(self, now: float) -> tuple[float, float | None] | None:
+        """The next run in the schedule and its learned temperature."""
+        plan = (getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+        start = _number((plan.get("scheduled_reheat") or {}).get("start_ts"))
+        if start is None or start <= now:
+            return None
+        rows = self.days.get(_day(start), (0.0, []))[1]
+        found = [row for row in rows if row["ts"] == start] or (rows if len(rows) == 1 else [])
+        return start, found[0]["c"] if found else None
+
+    @staticmethod
+    def _goal(found: Mapping[str, Any], learned: float | None, base: float) -> float:
+        """On the steps of the control, never below what is learned."""
+        low, high, step = found["min"], found["max"], found["step"]
+        wanted = base if learned is None else max(MIN_TANK_C, learned)
+        return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
+
+    def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float) -> float:
+        """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
+        coordinator = self.usage.coordinator
+        usage = coordinator.dhw_usage
+        native = getattr(getattr(coordinator, "control", None), "native", None)
+        modes = (getattr(native, "status", None) or {}).get("requested_modes") or {}
+        reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
+        if modes.get("solar_boost") != "act" or reach is None or not litres:
+            return goal
+        extra = spare_kwh(coordinator, now, start, start + SUN_S) * SUN_COP / kwh_per_k(litres)
+        low, step = found["min"], found["step"]
+        top = min(found["max"], reach, goal + extra)
+        return float(max(goal, low + math.floor(round((top - low) / step, 6)) * step))
+
+    def _hygiene(self, now: float, start: float) -> str:
+        """clear; wait: a disinfection is near; due: not hot enough for too long, so DCM may not keep the tank cooler."""
+        schedule = getattr(self.usage.coordinator, "dhw_schedule", None) or {}
+        if comfort.hygiene_clear(schedule, now, start + 2 * 3600, dt_util.get_default_time_zone()):
+            return "clear"
+        return "wait" if (schedule.get("legionella") or {}).get("status") == "ok" else "due"
+
+    def _held(self, found: Mapping[str, Any]) -> float | None:
+        """What the control holds now."""
+        state = self.usage.hass.states.get(found["entity"])
+        if state is None:
+            return None
+        return _number(state.state if found["route"] == "espaltherma" else state.attributes.get("temperature"))
+
+    @staticmethod
+    def blocked(found: Mapping[str, Any] | None) -> str | None:
+        if not found or found["entity"] is None or found["reason"] is not None:
+            return (found or {}).get("reason") or "no_control"
+        # Without this ESPAltherma writes every change to the unit's permanent memory.
+        return "memory" if found["route"] == "espaltherma" and found.get("saved") is not False else None
+
+    def public(self, found: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
+        after = self._next(now)
+        out: dict[str, Any] = {"on": self.state.get("on") is True, "blocked": self.blocked(found),
+                               "ended": self.state.get("ended"), "runs": self.runs(), "next": None}
+        if found and out["blocked"] is None and after:
+            learned = after[1] if self._hygiene(now, after[0]) != "due" else None
+            base = self.state["base"] if out["on"] else found["target_c"]
+            if base is not None:
+                goal = self._goal(found, learned, base)
+                best = self._sun(found, goal, after[0], now) if out["on"] else goal
+                out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1)}
+        return out
+
+    async def choose(self, mine: float | None) -> None:
+        """The user decides: this temperature, or None for the unit's own curve."""
+        self._odd_since, self._tried = None, time.time()
+        await self._save(on=False, ended=None, mine=mine)
+
+    async def turn(self, on: bool, found: Mapping[str, Any] | None) -> bool:
+        held = self._held(found) if found and self.blocked(found) is None else None
+        if not on:
+            await self.choose(held if found and found["by"] == "set" else None)
+            return True
+        if found is None or held is None:
+            return False
+        self._odd_since = None
+        await self._save(on=True, ended=None, mine=None, base=found["target_c"] or held, last=held, asked=None, run=None)
+        return True
+
+    async def _set_elsewhere(self, found: Mapping[str, Any], held: float, known: list[float | None], now: float) -> bool:
+        """True while the control holds a temperature that was not asked for here. The newest choice of the user counts."""
+        if found["by"] == "curve" or any(value is not None and abs(held - value) <= NEAR_K for value in known):
+            self._odd_since = None
+            return False
+        self._odd_since = self._odd_since or now
+        if now - self._odd_since >= CHANGED_S:
+            ended = "changed" if self.state.get("on") is True else None
+            await self.choose(held)
+            await self._save(ended=ended)
+        return True
+
+    async def _send(self, found: Mapping[str, Any], goal: float) -> None:
+        usage, change = self.usage, self.usage.target_change
+        async with change.lock:
+            change.begin(found, goal, usage.tank_entity(), time.time())
+            try:
+                domain = found["entity"].split(".")[0]
+                service, data = ("set_value", {"value": goal}) if domain == "number" else ("set_temperature", {"temperature": goal})
+                await usage.hass.services.async_call(domain, service, {**data, "entity_id": found["entity"]}, blocking=True)
+            except (HomeAssistantError, ValueError, OSError) as err:
+                _LOGGER.warning("Tank target: the control reported an error (%s)", type(err).__name__)
+
+    async def async_tick(self, now: float) -> None:
+        """Every minute, after the tank sample."""
+        on, mine = self.state.get("on") is True, self.state.get("mine")
+        if not on and mine is None or self.usage.target_change.lock.locked():
+            return
+        found = self.usage.target()
+        held = self._held(found) if found and self.blocked(found) is None else None
+        known = [self.state.get("asked"), self.state.get("last")] if on else [mine]
+        if found is None or held is None or await self._set_elsewhere(found, held, known, now):
+            return
+        if on:
+            await self._next_run(found, held, now)
+        elif mine is not None and found["by"] == "curve" and now - self._tried >= CHANGED_S:
+            self._tried = now
+            await self._send(found, float(mine))
+
+    async def _next_run(self, found: Mapping[str, Any], held: float, now: float) -> None:
+        asked = self.state.get("asked")
+        if asked is not None and abs(held - asked) <= NEAR_K and self.state.get("last") != asked:
+            await self._save(last=asked)
+        after = self._next(now)
+        if after is None or not LATEST_S <= after[0] - now <= LEAD_S or self.state.get("run") == after[0]:
+            return
+        hygiene = self._hygiene(now, after[0])
+        if hygiene == "wait" or self.usage.coordinator.dhw_usage["comfort_plan"].get("heating") is not False:
+            return                      # a run or a disinfection first
+        goal = self._sun(found, self._goal(found, None if hygiene == "due" else after[1], self.state["base"]), after[0], now)
+        if found["by"] == "set" and abs(held - goal) <= NEAR_K:
+            await self._save(run=after[0])
+            return
+        await self._save(run=after[0], asked=goal)
+        await self._send(found, goal)
+
+
+@websocket_command({
+    vol.Required("type"): COMMAND,
+    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("on"): bool,
+})
+@async_response
+async def tank_follow(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Turn following on or off. Turning it off leaves the temperature as it is."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    usage = getattr(getattr(entry, "runtime_data", None), "dhw_tank", None) if entry and entry.domain == DOMAIN else None
+    found = usage.target() if usage else None
+    if usage is None or found is None:
+        connection.send_error(msg["id"], "changed", "Look again first")
+        return
+    if not connection.user.permissions.check_entity(found["entity"] or "", POLICY_CONTROL):
+        connection.send_error(msg["id"], "unauthorized", "Not allowed")
+        return
+    if not await usage.follow.turn(msg["on"], found):
+        connection.send_error(msg["id"], "changed", "Look again first")
+        return
+    usage.publish_target()
+    connection.send_result(msg["id"], {"on": msg["on"]})

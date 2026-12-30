@@ -29,12 +29,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   for (const f of [D.setup, ...D.files]) await p.addScriptTag({ content: fs.readFileSync(f, "utf8") });
   await p.clock.install({ time: new Date(D.clock * 1000) });
   await p.evaluate((D) => {
-    window.calls = []; window.at = 1000;
+    window.calls = []; window.follows = []; window.at = 1000;
     window.report = (state, patch = {}) => window.push({ request: { at: window.at, state }, ...patch });
     window.mount = (lang) => {
       document.querySelector("daikin-planner-card")?.remove();
       const card = document.createElement("daikin-planner-card");
-      card.setConfig({ language: lang, default_tab: "water" }); card._ui.page = "details";   // #1828: "Details" under the first screen
+      card.setConfig({ language: lang, default_tab: "water" });      // #1957: on the first screen
       document.body.append(card);
       window.states = structuredClone(D.base.states);
       window.push = (patch = {}) => {
@@ -43,7 +43,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           attributes: { ...old.attributes, tank_target: { ...old.attributes.tank_target, ...patch } } } };
         card.hass = { ...D.base, states: window.states, language: lang, locale: { language: lang }, connected: true, user: { is_admin: true },
           callService: async () => { throw new Error("DCM checks and sends"); },
-          callWS: async (a) => { if (a.type !== "daikin_cycle_ml/tank_target") return {}; window.calls.push(a); if (window.refuse) throw { code: window.refuse }; return { at: ++window.at }; } };
+          callWS: async (a) => { if (a.type === "daikin_cycle_ml/tank_follow") { window.follows.push(a); if (window.refuse) throw { code: window.refuse }; return { on: a.on }; }
+            if (a.type !== "daikin_cycle_ml/tank_target") return {}; window.calls.push(a); if (window.refuse) throw { code: window.refuse }; return { at: ++window.at }; } };
       };
       window.push();
     };
@@ -100,6 +101,39 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.ok(await goal.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
     if (D.shots) await goal.screenshot({ path: `${D.shots}/released-${lang}.png` });
   }
+  const runs = [50, 45, 56, 45, 46, 52, 45].map((c, i) => ({ ts: D.clock + 86400 * (i + 1), c }));          // #1957: one temperature per run
+  const follow = (on, more = {}) => ({ on, blocked: null, ended: null, runs, next: { ts: runs[0].ts, c: 50, learned: true }, ...more });
+  out.auto = {};
+  for (const lang of D.langs) {
+    await p.evaluate(([l, f]) => { window.mount(l); window.refuse = ""; window.push({ request: null, reason: null, by: "set", entity: "number.x", target_c: 51, follow: f }); }, [lang, follow(true)]);
+    out.auto[lang] = await goal.innerText();
+    assert.equal(await goal.locator(".hw-goal-days li").count(), 7);
+    assert.equal(await goal.locator(".hw-goal-days .is-next b").innerText(), "50°");
+    assert.equal(await goal.locator(".hw-goal-pick").count(), 0);
+    assert.ok(await goal.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
+  }
+  await p.evaluate((f) => { window.mount("en"); window.push({ follow: f }); }, follow(false));
+  await p.evaluate((f) => window.push({ request: null, reason: null, entity: "number.x", by: "set", target_c: 51, follow: f }), follow(false));
+  assert.equal(await goal.locator(".hw-goal-pick").count(), 1);
+  await act("mine").click();                                            // already chosen: nothing is sent
+  await act("auto").click();
+  await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 51, learned: false } }));
+  assert.match(await goal.innerText(), /no learned temperature for this run/);
+  await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 55, learned: true, sun_k: 5 } }));
+  assert.match(await goal.innerText(), /Sun to spare: DCM heats the next run 5 °C warmer/);
+  assert.equal(await goal.locator(".hw-goal-days .is-next b").innerText(), "55°");
+  await p.evaluate((f) => window.push({ reason: "smart", follow: f }), follow(true, { blocked: "smart", next: null }));
+  await act("mine").click();                                            // turning it off always works
+  await p.evaluate((f) => window.push({ reason: null, follow: f }), follow(false, { ended: "changed", blocked: "memory", next: null }));
+  assert.match(await goal.innerText(), /stopped following/);
+  assert.match(await goal.innerText(), /working memory only/);
+  assert.ok(await act("auto").isDisabled());
+  await p.evaluate((f) => window.push({ follow: f }), follow(true, { runs: [], next: null }));
+  assert.match(await goal.innerText(), /still learning/);
+  await p.evaluate(() => { window.refuse = "unauthorized"; });
+  await act("mine").click();
+  assert.match(await goal.innerText(), /may not change this/);
+  out.follows = (await p.evaluate(() => window.follows)).map((a) => a.on);
   await p.evaluate(() => window.push({ target_c: null, entity: null }));
   assert.equal(await goal.count(), 0);
   assert.deepEqual(errors, []);
@@ -140,6 +174,8 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
     assert out["calls"][:2] == [{**seen, "by": "curve", "value": 55}, {**seen, "by": "set", "restore": button}] and len(out["calls"]) == 5 and entry
     assert out["onecta"] == [{**seen, "route": "onecta", "entity": "water_heater.tank", "by": "set", "value": 53}]
     assert "Control tab" in out["not_linked"]
+    assert out["follows"] == [True, False, False] and len(set(out["auto"].values())) == len(LANGS)
+    assert not any("{" in t or "undefined" in t for t in out["auto"].values())
     assert len(set(out["released"].values())) == len(LANGS)
     for text in out["released"].values():
         assert "51" in text and "Release a held target after" in text and "{" not in text and "—" not in text

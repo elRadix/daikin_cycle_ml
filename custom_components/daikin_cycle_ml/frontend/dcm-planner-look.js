@@ -131,7 +131,7 @@
 
   /* The detailed views keep their own content; here they lose their boxes, so a fold holds one calm list. */
   function oldStyle() {
-    const boxes = ".summary-panel,.sect,.sg,.pc-setup-box,.pc-hero,.hw-plan7,.hw-goal,.hw-best,.hw-summary,.hw-boiler-activity,.hw-reason,.hw-standing-loss,.plan-estimates,.settings-hero,.input-freshness,.act,.tlx,.hw-blueprint,.note";
+    const boxes = ".summary-panel,.sect,.sg,.pc-setup-box,.pc-hero,.hw-plan7,.hw-best,.hw-summary,.hw-boiler-activity,.hw-reason,.hw-standing-loss,.plan-estimates,.settings-hero,.input-freshness,.act,.tlx,.hw-blueprint,.note";
     return `
     .dp-old{min-width:0;font-size:14px}.dp-old>*:first-child{margin-top:0}
     .dp-old :is(${boxes}),.dp-old:is(${boxes}){margin:0 0 14px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
@@ -142,8 +142,6 @@
     .dp-old :is(.kpi,.summary-tile){border:0;background:var(--dp-soft);border-radius:12px;box-shadow:none}
     .dp-old summary{min-height:44px;display:flex;align-items:center;color:var(--dp-link);font-weight:600;font-size:14px;cursor:pointer}
     .dp-old summary>*{color:var(--dp-ink)}
-    .dp-old .hw-goal:has(.hw-goal-pick)>.hw-goal-head{display:none}#root .hw-goal-pick{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 8px}#root .hw-goal-pick .btn{margin:0}
-    #root .hw-goal-pick .btn:is([data-hw-target=less],[data-hw-target=more]){width:44px;padding:0;font-size:20px}#root .hw-goal-pick output{min-width:0;font-size:24px;font-weight:700}
     #root .hw-plan7>h4:first-of-type,#root .hw-plan7-row>:is(small,.hw-plan7-badge){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     #root .hw-plan7{display:flex;flex-direction:column}.dp-old .hw-plan7>p{order:9}.dp-old .hw-plan7>.hw-plan7-axis{order:7}.dp-old .hw-plan7>.hw-plan7-key{order:8}
     #root .hw-plan7-day{margin:0}#root .hw-plan7-row{position:relative;grid-template-columns:28px minmax(0,1fr);column-gap:0;min-height:28px;padding:4px 0;border-radius:6px}

@@ -262,7 +262,8 @@ The button with the sliders at the top opens **Settings**.
 | *Planner health check* and the prices of today | **Today → Details → Data and sources** |
 | *Battery tonight* | **Today → Details → Hour by hour** |
 | The hot-water week | **Hot water**, below the button **Extra hot water** |
-| The best time and the tank target | **Hot water → Details** |
+| The tank target | **Hot water** |
+| The best time | **Hot water → Details** |
 | *Room start/stop* | **Control → Room** |
 | *Smart hot water* | **Control → Hot water** |
 | *Cheap-hours preheat* and *Efficient Heating Timing* | **Control → Heating at the right hour** |
@@ -733,10 +734,12 @@ an estimate.
 ### 3. See and change the tank target
 
 **What is new:** the card shows the tank target and who decides it: the unit's
-own weather curve, a temperature set by hand, or Smart hot water. You can set
-another temperature and give the unit its own curve back.
+own weather curve, a temperature set by hand, or DCM. You can set another
+temperature and give the unit its own curve back. With
+[Automatic](CONTROL.md#one-tank-temperature-per-run) DCM sets the temperature
+that your use needs, per run.
 
-[![Tank target of 51 °C set by hand, with the buttons to change it or go back to the unit's own curve](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
+[![Tank target on Automatic, with the temperature that each run of the week needs](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
 
 1. Compare the target with the display of the heat pump.
 2. Optional: set 1 °C less, wait for *Confirmed by the unit*, then go back to
@@ -747,7 +750,7 @@ another temperature and give the unit its own curve back.
 > ESPAltherma, **Settings → Experimental → Release a held target after**, and
 > set 240 minutes. Keep a limit there: the unit then gets its own curve back
 > when Home Assistant stops for a long time. With 5 minutes there, the unit goes back to
-> its own curve after 5 minutes. The card then says when that happened.
+> its own curve after 5 minutes. DCM then sets your temperature again.
 
 ### 4. Stop heating when the room is warm
 

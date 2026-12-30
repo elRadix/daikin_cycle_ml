@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner, Hot water: **Tank target** can be **Automatic**. DCM then sets the temperature that your use needs, per hot-water
+  run, in the hour before it starts. Off by default (#1957).
+- With **Automatic** and Solar boost on Automatic, a run with solar power to spare heats the tank further, up to what the
+  heat pump reaches by itself (#1957).
+- Planner, Hot water: DCM keeps a tank temperature that you choose. When the unit goes back to its own curve, DCM sets your
+  temperature again (#1957).
 - Room start/stop, **Room warm at that time**: DCM learns from how the morning went. Warm too late: the next night starts
   earlier. Much too early: a little later. The Planner shows when the room was warm the last time (#1952).
 - Room start/stop: **Room warm at that time**, an option of the lower target at night. DCM ends the night earlier, by the

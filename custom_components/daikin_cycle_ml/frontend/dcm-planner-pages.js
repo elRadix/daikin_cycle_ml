@@ -57,14 +57,14 @@
     const boost = w.boost ? `<details class="dp-boost" data-dp-fold="boost"${m.folds?.get("boost") ? " open" : ""}><summary class="dp-btn pri">${E(L.extra)}</summary>${K.old(w.boost)}</details>` : "";
     const week = w.week ? `<h3 class="dp-h">${E(L.f_week)}</h3><p class="dp-note">${E(L.f_week_s)}</p>${K.old(w.week)}` : "";
     return w.style + `<div class="dp-tk">${tank}<div><h2>${E(c.title)}</h2>${facts ? `<p>${E(facts)}</p>` : ""}${c.until ? `<p>${E(c.until.text)}</p>` : ""}</div></div>`
-      + `<h3 class="dp-h">${E(L.next_run)}</h3>${next}<h3 class="dp-h">${E(L.last_run)}</h3>${last}${boost}${week}<div class="dp-gap"></div>` + K.more('data-dp-page="details"', L.more_water);
+      + `<h3 class="dp-h">${E(L.next_run)}</h3>${next}${w.target}<h3 class="dp-h">${E(L.last_run)}</h3>${last}${boost}${week}<div class="dp-gap"></div>` + K.more('data-dp-page="details"', L.more_water);
   }
 
   function waterDetails(m, w, normal) {
-    const L = P.words(m.lang), K = P.look, data = m.water?.data || {}, goal = data.tank_target?.target_c, kwh = m.water?.drawEnergy;
+    const L = P.words(m.lang), K = P.look, data = m.water?.data || {}, kwh = m.water?.drawEnergy;
     const use = fin(data.draws_today) && fin(kwh) ? F(L.f_use_s, { n: data.draws_today, k: P.model.fmt(kwh, 1, m.lang) + " kWh" }) : "";
     return w.style + K.back('data-dp-page=""', L.water_details, L.water)
-      + K.fold(m, "use", L.f_use, use, K.old(w.use, " hw-design")) + K.fold(m, "target", L.f_target, fin(goal) ? P.model.fmt(goal, 0, m.lang) + "°" : "", K.old(w.target), true)
+      + K.fold(m, "use", L.f_use, use, K.old(w.use, " hw-design"))
       + K.fold(m, "best", normal ? F(L.f_best, { t: normal.time }) : L.f_best_any, L.f_best_s, K.old(w.best))
       + K.fold(m, "learned", L.f_learned, L.f_learned_s, K.old(w.learned)) + K.fold(m, "tank", L.f_tank, L.f_tank_s, K.old(w.tank + P.render.inputFreshness(m)));
   }
