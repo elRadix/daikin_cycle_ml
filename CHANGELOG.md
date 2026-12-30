@@ -62,6 +62,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The **Continue** button under a message stays available when a check was interrupted just as the original setting came
+  back (#1963).
 - Startup: batch hourly COP rollups and index hot-water draw exclusion intervals without changing the historical calculations or source/authority checks (#1954).
 
 - Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).

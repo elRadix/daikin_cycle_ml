@@ -36,9 +36,11 @@ def state(s):
 
 
 @pytest.fixture
-async def spare(hass, unit, hass_admin_user):  # noqa: F811
+async def spare(hass, unit, hass_admin_user, monkeypatch):  # noqa: F811
     """Heating was just switched off through Onecta. A connected P1/P2 bridge controls the same heat pump."""
     s, devices, registry = unit, dr.async_get(hass), er.async_get(hass)
+    # A refresh in the background may not write the real reading over the one of this fixture.
+    monkeypatch.setattr(s.coordinator, "async_update_listeners", lambda: None)
     mqtt = hass.config_entries.async_get_entry(registry.async_get(s.bit).config_entry_id)
 
     def role(group, domain, uid, name, value):
