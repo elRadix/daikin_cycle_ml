@@ -1,0 +1,11 @@
+# Matched upstream Home Assistant / pytest fixture pair; do not allow resolver downgrade.
+# The separate native and forward-compat lanes qualify newer HA versions independently.
+homeassistant==2026.10.4
+pytest-homeassistant-custom-component==0.13.375
+aiosqlite==0.22.1
+pytest-xdist==3.8.0
+coverage==7.16.2
+daikin-onecta==0.7.11
+pytest==9.0.3
+pytest-cov==7.1.0
+hypothesis==6.179.0

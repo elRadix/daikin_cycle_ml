@@ -16,6 +16,8 @@ import unicodedata
 from pathlib import Path
 
 import pytest
+
+from tests.browser_probe import playwright_available as _playwright
 from homeassistant.util import slugify
 
 from tests.test_427_cards_live_states import FIXTURE, _localized
@@ -467,10 +469,6 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
 """
 
-
-def _playwright() -> bool:
-    proc = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, check=False)
-    return proc.returncode == 0
 
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")

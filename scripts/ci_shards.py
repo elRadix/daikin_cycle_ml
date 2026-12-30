@@ -8,27 +8,90 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from importlib.metadata import PackageNotFoundError, version
 import json
 import os
 from pathlib import Path
 import shutil
+import sys
 from typing import Any
 
 import pytest
 
 
+DEFAULT_MS_PER_ITEM = 100
+
+
 def assign(files: dict[str, int], weights: dict[str, int], count: int) -> list[list[str]]:
-    """Longest estimated file first, with stable path and shard tie breaks."""
+    """Balance measured file costs, spreading uncertain new-file estimates."""
     if count < 1 or len(files) < count:
         raise ValueError("not enough collected files for requested shards")
-    bins: list[list[str]] = [[] for _ in range(count)]
-    loads = [0] * count
-    estimates = {p: weights.get(p, 100 * n) for p, n in files.items()}
-    for path in sorted(files, key=lambda p: (-estimates[p], p)):
-        index = min(range(count), key=lambda i: (loads[i], i))
-        bins[index].append(path)
-        loads[index] += estimates[path]
-    return bins
+    unknown = files.keys() - weights.keys()
+    estimates = {p: weights.get(p, DEFAULT_MS_PER_ITEM * n) for p, n in files.items()}
+
+    def pack(*, known_first: bool) -> tuple[list[list[str]], list[int], list[int]]:
+        bins: list[list[str]] = [[] for _ in range(count)]
+        loads = [0] * count
+        uncertain = [0] * count
+        unknown_files = [0] * count
+        order = sorted(files, key=lambda p: (known_first and p in unknown, -estimates[p], p))
+        for path in order:
+            index = min(range(count), key=lambda i: (
+                (loads[i], uncertain[i], unknown_files[i], i) if known_first else (loads[i], i)))
+            bins[index].append(path)
+            loads[index] += estimates[path]
+            if path in unknown:
+                uncertain[index] += estimates[path]
+                unknown_files[index] += 1
+        return bins, loads, uncertain
+
+    # LPT is the baseline. Unprofiled tests may cost much more than their
+    # fallback estimate; distribute that risk separately when it does not
+    # materially increase estimated makespan (at most one fallback item).
+    baseline, loads, uncertain = pack(known_first=False)
+    if unknown and len(unknown) < len(files):
+        alternate, alt_loads, alt_uncertain = pack(known_first=True)
+        if (max(alt_loads) <= max(loads) + DEFAULT_MS_PER_ITEM
+                and max(alt_uncertain) - min(alt_uncertain) < max(uncertain) - min(uncertain)):
+            return alternate
+    return baseline
+
+
+RUNTIME_PACKAGES = {
+    "ha": "homeassistant",
+    "phcc": "pytest-homeassistant-custom-component",
+    "coverage": "coverage",
+}
+RUNTIME_KEYS = ("python", *RUNTIME_PACKAGES)
+
+
+def runtime_identity() -> dict[str, str]:
+    """Record the environment that actually collected and ran the tests."""
+    result = {"python": f"{sys.version_info.major}.{sys.version_info.minor}"}
+    for key, distribution in RUNTIME_PACKAGES.items():
+        try:
+            result[key] = version(distribution)
+        except PackageNotFoundError:
+            result[key] = "not-installed"
+    return result
+
+
+def verify_runtime(manifests: list[dict[str, Any]]) -> None:
+    """Compare observed receipts without installing HA in the combining job."""
+    pins = {key: os.environ.get(f"DCM_CI_EXPECTED_{key.upper()}") for key in RUNTIME_KEYS}
+    specified = any(value is not None for value in pins.values())
+    if specified and not all(pins.values()):
+        raise ValueError("all CI runtime pins must be specified together")
+    if not specified and all("runtime" not in m for m in manifests):
+        return  # Pre-receipt artifacts are accepted only without explicit pins.
+    observed = manifests[0].get("runtime")
+    if (not isinstance(observed, dict) or set(observed) != set(RUNTIME_KEYS)
+            or any(not isinstance(value, str) or not value for value in observed.values())):
+        raise ValueError("missing or invalid observed CI runtime receipt")
+    if any(m.get("runtime") != observed for m in manifests):
+        raise ValueError("shard CI runtime identities differ")
+    if specified and observed != pins:
+        raise ValueError("observed CI runtime does not match expected pins")
 
 
 class Audit:
@@ -61,7 +124,7 @@ class Audit:
         if dropped:
             config.hook.pytest_deselected(items=dropped)
         items[:] = keep
-        result = {"all": entries, "selected": [item.nodeid for item in keep]}
+        result = {"all": entries, "selected": [item.nodeid for item in keep], "runtime": runtime_identity()}
         if hasattr(config, "workeroutput"):
             config.workeroutput["dcm_shard"] = result
         else:
@@ -83,6 +146,10 @@ class Audit:
         if not self.collections or any(d != self.collections[0] for d in self.collections):
             raise pytest.UsageError("pytest workers disagree on collection")
         plan = self.collections[0]
+        observed_runtime = runtime_identity()
+        if plan.get("runtime", observed_runtime) != observed_runtime:
+            raise pytest.UsageError("pytest controller and workers have different CI runtimes")
+        verify_runtime([{"runtime": observed_runtime}])
         if Counter(plan["selected"]) != self.observed:
             raise pytest.UsageError("not every assigned test was attempted exactly once")
         timings: Counter[str] = Counter()
@@ -90,7 +157,7 @@ class Audit:
             timings[plan["all"][node]] += ms
         out = Path(os.environ["DCM_SHARD_MANIFEST"])
         out.write_text(json.dumps({
-            **plan, "executed": dict(self.observed), "timings_ms": dict(timings),
+            **plan, "executed": dict(self.observed), "timings_ms": dict(timings), "runtime": observed_runtime,
             "index": self.index, "count": self.count,
             "revision": os.environ["DCM_SHARD_REVISION"],
         }, sort_keys=True), encoding="utf-8")
@@ -103,6 +170,7 @@ def pytest_configure(config: Any) -> None:
 def verify(manifests: list[dict[str, Any]], count: int, revision: str) -> dict[str, int]:
     if len(manifests) != count or sorted(m["index"] for m in manifests) != list(range(count)):
         raise ValueError("unexpected set of shard IDs")
+    verify_runtime(manifests)
     entries = manifests[0]["all"]
     if not entries:
         raise ValueError("empty full collection")
@@ -122,7 +190,9 @@ def verify(manifests: list[dict[str, Any]], count: int, revision: str) -> dict[s
         seen.update(selected)
         if set(manifest["timings_ms"]) != files:
             raise ValueError("timings do not match test files")
-        durations.update({p: max(1, int(ms)) for p, ms in manifest["timings_ms"].items()})
+        if any(type(ms) is not int or ms < 0 for ms in manifest["timings_ms"].values()):
+            raise ValueError("invalid measured file duration")
+        durations.update({p: max(1, ms) for p, ms in manifest["timings_ms"].items()})
     if seen != Counter({node: 1 for node in entries}):
         raise ValueError("shards do not cover the full suite exactly once")
     return durations

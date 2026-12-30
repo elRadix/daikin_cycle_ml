@@ -70,9 +70,16 @@ def test_coverage_gate_fails_closed_when_a_shard_is_missing_or_failed():
     gate = next(step for step in steps if step.get("name") == "Require the expected test path")
     for changes, docs, count, shards, expected in (
         ("success", "true", "4", "skipped", True),
+        ("success", "true", "6", "skipped", True),
+        ("success", "true", "8", "skipped", True),
         ("success", "false", "0", "skipped", True),
         ("success", "false", "2", "success", True),
         ("success", "false", "4", "success", True),
+        ("success", "false", "6", "success", True),
+        ("success", "false", "8", "success", True),
+        ("success", "false", "6", "failure", False),
+        ("success", "false", "8", "skipped", False),
+        ("success", "false", "7", "success", False),
         ("failure", "true", "4", "skipped", False),
         ("success", "", "4", "skipped", False),
         ("success", "false", "", "skipped", False),
@@ -95,6 +102,8 @@ def test_manual_benchmarks_do_not_change_main_or_the_schedule(tmp_path):
         ("workflow_dispatch", "refs/heads/beta", "1", 0),
         ("workflow_dispatch", "refs/heads/beta", "2", 2),
         ("workflow_dispatch", "refs/heads/feature/beta-ci-shards-1055", "4", 4),
+        ("workflow_dispatch", "refs/heads/beta", "6", 6),
+        ("workflow_dispatch", "refs/heads/beta", "8", 8),
         ("workflow_dispatch", "refs/heads/main", "4", 0),
         ("schedule", "refs/heads/main", "", 0),
     ):
@@ -123,3 +132,52 @@ def test_a_docs_only_pr_still_runs_the_markdown_tests():
     ).stdout.split()
     names = {Path(p).name for p in out}
     assert "test_575_ci_workflows.py" in names and len(names) >= 10
+
+
+def test_beta_uses_six_shards_and_a_matched_runtime_without_duplicate_install():
+    ci = _load("ci.yml")
+    change = ci["jobs"]["changes"]["steps"][0]["run"]
+    assert "ids='[0,1,2,3,4,5]'" in change and "count=6" in change
+    shard = ci["jobs"]["test-shards"]
+    cov = ci["jobs"]["coverage"]
+    pins = dict(DCM_CI_EXPECTED_PYTHON="3.14", DCM_CI_EXPECTED_HA="2026.10.4",
+                DCM_CI_EXPECTED_PHCC="0.13.375", DCM_CI_EXPECTED_COVERAGE="7.16.2")
+    for job in (shard, cov):
+        setup = next(step for step in job["steps"] if "actions/setup-python@" in step.get("uses", ""))
+        assert setup["with"]["python-version"] == "3.14"
+    install = next(step for step in shard["steps"] if step.get("name") == "Install test dependencies")
+    run = next(step for step in shard["steps"] if step.get("name") == "Run and audit shard")
+    combine = next(step for step in cov["steps"] if step.get("name", "").startswith("Verify the full test set"))
+    for step in (install, run, combine):
+        assert all(step["env"][key] == value for key, value in pins.items())
+    heavy = next(step for step in cov["steps"] if step.get("name", "").startswith("Install matched test runtime"))
+    light = next(step for step in cov["steps"] if step.get("name") == "Install coverage combiner only")
+    assert heavy["if"] == "needs.test-shards.result != 'success'"
+    assert light["if"] == "needs.test-shards.result == 'success'"
+    assert "homeassistant" not in light["run"] and "requirements_test" not in light["run"]
+    assert "coverage==7.16.2" in light["run"] and "python scripts/ci_runtime.py" in install["run"]
+    assert "homeassistant==2026.10.4" in (ROOT / "requirements_ci_beta.txt").read_text()
+
+
+def test_model_compat_retains_contract_checks_without_public_drift_issues():
+    workflow = _load("model-compat.yml")
+    assert "pull_request" in workflow["on"] and "workflow_dispatch" in workflow["on"]
+    assert "schedule" not in workflow["on"] and set(workflow["jobs"]) == {"pr-gate"}
+    assert "issues: write" not in (WF / "model-compat.yml").read_text()
+    names = {step.get("name") for step in workflow["jobs"]["pr-gate"]["steps"]}
+    assert {"Assert compatibility contract", "Assert model surface contract", "v2 catalog snapshot matches its pin"} <= names
+
+
+def test_runtime_assertion_rejects_resolver_downgrade(monkeypatch, capsys):
+    import pytest
+    from scripts import ci_runtime
+
+    pins = dict(PYTHON="3.14", HA="2026.10.4", PHCC="0.13.375", COVERAGE="7.16.2")
+    for key, value in pins.items():
+        monkeypatch.setenv(f"DCM_CI_EXPECTED_{key}", value)
+    monkeypatch.setattr(ci_runtime, "identity", lambda: pins)
+    ci_runtime.main()
+    assert "Verified CI runtime" in capsys.readouterr().out
+    monkeypatch.setattr(ci_runtime, "identity", lambda: pins | {"HA": "2026.2.3"})
+    with pytest.raises(SystemExit, match="CI runtime mismatch"):
+        ci_runtime.main()

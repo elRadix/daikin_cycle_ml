@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.browser_probe import playwright_available as _playwright
+
 from tests.test_daily_summary_native_card import _fixture as daily_fixture
 from tests.test_efficiency_native_card import ORDER as EFF_ORDER
 from tests.test_efficiency_native_card import _case as eff_case
@@ -78,10 +80,6 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
-
-def _playwright() -> bool:
-    return bool(shutil.which("node")) and subprocess.run(
-        ["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
