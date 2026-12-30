@@ -207,7 +207,7 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
         target: Any = trim_target(trim, auto)
         if finite(target) and ROOM in choices:
             target = lowered(dict(choices[ROOM].inputs), target, frame.minute, frame.outdoor_c, was=frame.night_cold,
-                             lead=frame.night_lead)  # one house, one target (#1642)
+                             lead=frame.night_lead, active=frame.night_active)  # one house, one target (#1642)
         if trim["house_settings"] or trim["follow_advice"] or not finite(target) or not 15 <= target <= 26:
             decisions[TRIM] = "settings_unresolved"
         else:

@@ -56,7 +56,9 @@ from .native_notification_center import NotificationCenter
 from .native_planning import horizon, opportunities
 from .native_provider import Blocked, Provider, require
 from .native_quiet import local_minute
-from .native_room_plan import comparison as room_comparison, room_planned, shown as room_plan_shown
+from .native_room_plan import comparison as room_comparison
+from .native_room_plan import room_planned
+from .native_room_plan import shown as room_plan_shown
 from .native_routes import room_learned, room_setpoint
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
@@ -637,8 +639,9 @@ class NativeRuntime:
                       room_learned(coordinator), local_minute(now), planned=room_planned(coordinator, items, now))
         room = next((dict(item.inputs) for item in items if item.feature == profiles.ROOM and item.enabled), None)
         if room is not None:
+            lead = native_room_night.frame_lead(self.tracker, room, frame, now)
             frame = replace(frame, night_cold=native_room_night.cold_latched(self.tracker, room, frame.outdoor_c, now),
-                            night_lead=native_room_night.frame_lead(self.tracker, room, frame, now))
+                            night_lead=lead, night_active=native_room_night.active_at(self.tracker, room, now, lead))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

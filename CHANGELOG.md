@@ -49,6 +49,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).
+- Room start/stop: use real elapsed minutes for night warm-up across daylight-saving changes, and keep the external night signal released if the clock moves backwards in the same night (#1950).
+
 - **Room warm at that time** started too late with a room thermostat that lowers its own target at night: DCM counted the
   warm-up to that lower target. It now remembers the target of the day (#1923).
 - Native control: retain the recovery record until a verified reading is newer than the saved command, even after a restart and clock correction (#1940).

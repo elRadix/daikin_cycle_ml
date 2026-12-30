@@ -9,8 +9,9 @@ from __future__ import annotations
 import re
 import statistics
 from collections.abc import Mapping, Sequence
+from datetime import date, datetime, time, timedelta, tzinfo
 from math import isfinite
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import room_day
 from .native_trim_preferences import InputSpec
@@ -31,6 +32,56 @@ def hours(value: Any) -> tuple[int, int] | None:
     sh, sm, eh, em = map(int, match.groups())
     start, end = sh * 60 + sm, eh * 60 + em
     return (start, end) if start != end else None
+
+
+class CivilNight(NamedTuple):
+    start: float
+    end: float
+
+    @property
+    def minutes(self) -> int:
+        return int((self.end - self.start) // 60)
+
+    def release(self, lead: int) -> float:
+        return max(self.start, self.end - lead * 60)
+
+
+def _civil_instant(day: date, minute: int, zone: tzinfo) -> float | None:
+    """First occurrence of a repeated minute; first valid minute after a gap."""
+    wall = datetime.combine(day, time()) + timedelta(minutes=minute)
+    # A missing entire civil day (e.g. a date-line change) does not
+    # create a night boundary on a different day.
+    for offset in range(1440):
+        wanted = wall + timedelta(minutes=offset)
+        stamp = wanted.replace(tzinfo=zone, fold=0).timestamp()
+        if datetime.fromtimestamp(stamp, zone).replace(tzinfo=None) == wanted:
+            return stamp
+    return None
+
+
+def civil_night(room: Mapping[str, Any], now: float, zone: tzinfo, *,
+                adjacent: str = "") -> CivilNight | None:
+    """Find this physical night; optionally the closest next/previous one."""
+    window = hours(room.get(HOURS.name))
+    if window is None:
+        return None
+    local_day = datetime.fromtimestamp(now, zone).date()
+    start, end = window
+    candidates = []
+    for offset in (-1, 0, 1):
+        day = local_day + timedelta(days=offset)
+        first = _civil_instant(day, start, zone)
+        last = _civil_instant(day + timedelta(days=int(end <= start)), end, zone)
+        if first is None or last is None or last <= first:
+            continue
+        slot = CivilNight(first, last)
+        if first <= now < last:
+            return slot
+        if (adjacent == "next" and first > now) or (adjacent == "previous" and last <= now):
+            candidates.append(slot)
+    if not candidates:
+        return None
+    return min(candidates) if adjacent == "next" else max(candidates)
 
 
 def since(room: Mapping[str, Any], minute: int | None, lead: int = 0) -> int | None:
@@ -61,11 +112,12 @@ def cold(room: Mapping[str, Any], outdoor: float | None, *, was: bool = False) -
 
 
 def lowered(room: Mapping[str, Any], target: float, minute: int | None, outdoor: float | None = None, *, was: bool = False,
-            lead: int = 0) -> float:
+            lead: int = 0, active: bool | None = None) -> float:
     """The target of this minute: the one of this part of the day (#1912). The night never raises it."""
     by_day = room_day.at(room, minute)
     target = target if by_day is None else by_day
-    return target if since(room, minute, lead) is None or cold(room, outdoor, was=was) else min(target, float(room[SETPOINT.name]))
+    at_night = since(room, minute, lead) is not None if active is None else active
+    return target if not at_night or cold(room, outdoor, was=was) else min(target, float(room[SETPOINT.name]))
 
 
 def valid(values: Mapping[str, Any]) -> bool:
@@ -87,7 +139,8 @@ def _speed(rows: Sequence[Span], *, whole: bool) -> float | None:
     return statistics.median(found) if len(found) >= MIN_SPANS else None
 
 
-def lead(room: Mapping[str, Any], target: float | None, room_c: Any, minute: int | None, learned: Learned) -> int | None:
+def lead(room: Mapping[str, Any], target: float | None, room_c: Any, minute: int | None, learned: Learned, *,
+         active: bool | None = None, duration_min: int | None = None) -> int | None:
     """How many minutes before the end of the night heating must start, None while the home has not shown it (#1923).
 
     At night from the temperature of now, by day from the night target."""
@@ -96,13 +149,15 @@ def lead(room: Mapping[str, Any], target: float | None, room_c: Any, minute: int
     wanted = target if by_day is None else by_day
     if window is None or wanted is None or not warming:
         return None
-    known = since(room, minute) is not None and type(room_c) in (int, float) and isfinite(room_c)
+    at_night = since(room, minute) is not None if active is None else active
+    known = at_night and type(room_c) in (int, float) and isfinite(room_c)
     at = room_c if known else min(wanted, float(room[SETPOINT.name]))
-    return max(0, min(round((wanted - at) / warming * 60), LONG_MIN, (window[1] - window[0]) % 1440 - 1))
+    duration = (window[1] - window[0]) % 1440 if duration_min is None else duration_min
+    return max(0, min(round((wanted - at) / warming * 60), LONG_MIN, duration - 1))
 
 
 def advice(room: Mapping[str, Any], target: float | None, learned: Learned, *, ua_kw_k: float | None, cop: float | None,
-           earlier: int = 0) -> dict[str, Any] | None:
+           earlier: int = 0, civil: CivilNight | None = None, zone: tzinfo | None = None) -> dict[str, Any] | None:
     """What this night brings in this home. A proposal: nothing here changes a setting.
 
     ``warm_min``: how long the room needs in the morning, None while unknown and 0
@@ -113,7 +168,8 @@ def advice(room: Mapping[str, Any], target: float | None, learned: Learned, *, u
     cooling, warming = _speed(learned.pauses, whole=True), _speed(learned.runs, whole=False)
     if window is None or target is None or night >= target or cooling is None:
         return None
-    length, margin = ((window[1] - window[0]) % 1440 - earlier) / 60, float(room["hysteresis"])
+    duration = (window[1] - window[0]) % 1440 if civil is None else civil.minutes
+    length, margin = max(0, duration - earlier) / 60, float(room["hysteresis"])
     drop = min(cooling * length, target - night)                         # around the night target
     lowest = min(cooling * length, target - night + margin)              # the coldest it may get
     warm = 0.0 if lowest < margin else lowest / warming if warming else None
@@ -121,7 +177,11 @@ def advice(room: Mapping[str, Any], target: float | None, learned: Learned, *, u
     if warm is not None and warm * 60 > LONG_MIN:
         warm = None
     if warm:
-        ready = (window[1] - earlier + round(warm * 60)) % 1440
+        if civil is not None and zone is not None:
+            local_ready = datetime.fromtimestamp(civil.release(earlier) + round(warm * 60) * 60, zone)
+            ready = local_ready.hour * 60 + local_ready.minute
+        else:
+            ready = (window[1] - earlier + round(warm * 60)) % 1440
     saved = None
     if ua_kw_k and cop and cop > 1:
         falling = drop / cooling

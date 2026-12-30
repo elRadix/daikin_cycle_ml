@@ -6,10 +6,11 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any
 
-from . import hybrid_cost, joint_heat_advice as joint, room_day, room_night, room_pause, solar_boost
-from .native_feature_inventory import FeatureCopy
 from . import blueprint_heat_shadow as shadow
+from . import hybrid_cost, room_day, room_night, room_pause, solar_boost
+from . import joint_heat_advice as joint
 from .delayed_house_plan import Bounds, Physics
+from .native_feature_inventory import FeatureCopy
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,7 @@ class Frame:
     planned: str | None = None       # EMHASS, or DCM itself (#1912), plans "heat" or "rest" for the rooms now (#1893)
     night_cold: bool = False         # same night/profile cold latch as the live signal
     night_lead: int = 0              # minutes the night ends earlier, to be warm in time (#1923)
+    night_active: bool | None = None  # live absolute-window result; None preserves historical replay
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,13 +86,13 @@ def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
 
     At night the night target counts, when it is lower (#1642) and not below the turnover limit (#1906)."""
     if not room.get("follow_room_setpoint"):
-        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead)
+        return room_night.lowered(room, float(room["setpoint"]), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead, active=frame.night_active)
     value = frame.target_c
     if room_day.at(room, frame.minute) is not None:
         value = 0.0                     # the targets of the day count instead (#1912)
     elif value is None or not _number(value) or not 10 <= value <= 30:
         return None
-    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead)
+    return room_night.lowered(room, float(value), frame.minute, frame.outdoor_c, was=frame.night_cold, lead=frame.night_lead, active=frame.night_active)
 
 
 def _stop_k(frame: Frame, room: dict[str, Any]) -> float:

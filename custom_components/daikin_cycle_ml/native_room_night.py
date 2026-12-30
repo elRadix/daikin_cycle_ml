@@ -1,13 +1,16 @@
 """Which step of the night Room start/stop is in, for the card and the rooms of another system (#1642)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import time
-from datetime import timedelta
+from datetime import datetime
 from typing import Any
 
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .const import CONF_ROOM_SETPOINT_C, CONF_ROOM_SETPOINT_ENTITY
 from .engine import room_day, room_night
 from .native_profiles import ROOM
 from .native_provider import Blocked
@@ -18,14 +21,49 @@ KEY = "room_night"          # in the control state: the night in which heating h
 COLD_KEY = "room_night_cold"  # scoped cold latch, persisted across coordinator reloads
 READY_KEY = "room_night_ready"  # the night whose warm-up began, and how early (#1923)
 DAY_KEY = "room_day_c"  # the followed target of the last day: a thermostat with its own night lowers it (#1923)
+DAY_SCOPE_KEY = "room_day_scope"  # binding of the remembered thermostat target
+
+
+def _night_date(window: room_night.CivilNight) -> str:
+    return datetime.fromtimestamp(window.start, dt_util.get_default_time_zone()).date().isoformat()
+
+
+def _digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def target_scope(tracker: Any, values: dict[str, Any]) -> str | None:
+    """Identify the followed target; a fixed target does not have a night of its own."""
+    if not values.get("follow_room_setpoint"):
+        return None
+    c = tracker.coordinator
+    opts = getattr(c, "options", None) or {}
+    entity = opts.get(CONF_ROOM_SETPOINT_ENTITY)
+    hass = getattr(c, "hass", None) or getattr(tracker, "hass", None)
+    if entity:
+        reg = er.async_get(hass).async_get(entity) if hass is not None else None
+        return _digest(["entity", entity, reg.id if reg is not None else None])
+    if opts.get(CONF_ROOM_SETPOINT_C) is not None:
+        return None
+    # The controller can have a schedule as well. Bind to the installed
+    # source/entry rather than retaining a number across source replacement.
+    entry = getattr(c, "entry", None)
+    data = getattr(entry, "data", None) or {}
+    source = getattr(c, "source_entity", None) or data.get("source_sensor")
+    reg = er.async_get(hass).async_get(source) if hass is not None and source else None
+    return _digest(["controller", getattr(entry, "entry_id", None), data.get("source_type"), source,
+                    reg.id if reg is not None else None, data.get("p1p2_prefix")])
+
+
+def _civil(values: dict[str, Any], now: float, *, adjacent: str = "") -> room_night.CivilNight | None:
+    return room_night.civil_night(values, now, dt_util.get_default_time_zone(), adjacent=adjacent)
 
 
 def cold_scope(values: dict[str, Any], now: float) -> str | None:
-    passed = room_night.since(values, local_minute(now))
-    if passed is None or not values.get("only_above_turnover"):
+    window = _civil(values, now)
+    if window is None or not values.get("only_above_turnover"):
         return None
-    began = (dt_util.as_local(dt_util.utc_from_timestamp(now)) - timedelta(minutes=passed)).date().isoformat()
-    return json.dumps([began, values[room_night.HOURS.name], float(values[room_night.SETPOINT.name]),
+    return json.dumps([_night_date(window), values[room_night.HOURS.name], float(values[room_night.SETPOINT.name]),
                        float(values["turnover_fallback"])], separators=(",", ":"))
 
 
@@ -34,29 +72,60 @@ def cold_latched(tracker: Any, values: dict[str, Any], outdoor: float | None, no
     return scope is not None and room_night.cold(values, outdoor, was=tracker.state.get(COLD_KEY) == scope)
 
 
-def ready_scope(values: dict[str, Any], passed: int, now: float) -> str:
-    began = (dt_util.as_local(dt_util.utc_from_timestamp(now)) - timedelta(minutes=passed)).date().isoformat()
-    return f"{began} {values[room_night.HOURS.name]} {float(values[room_night.SETPOINT.name])}|"
+def ready_scope(values: dict[str, Any], window: room_night.CivilNight) -> str:
+    """The same physical night, not simply the same repeated wall hour."""
+    return _digest([window.start, window.end, values[room_night.HOURS.name]]) + "|"
+
+
+def _source_lead_scope(tracker: Any, values: dict[str, Any], window: room_night.CivilNight) -> str:
+    # An explicit target change must not reuse a lead calculated for another
+    # target. Release of the external signal itself remains monotonic.
+    scope = target_scope(tracker, values) or _digest(["fixed", values.get("setpoint"),
+        (getattr(tracker.coordinator, "options", None) or {}).get(CONF_ROOM_SETPOINT_C)])
+    inputs = _digest([scope, values[room_night.SETPOINT.name], values.get(room_day.TARGETS.name)])
+    return ready_scope(values, window) + inputs + "|"
+
+
+def released(tracker: Any, values: dict[str, Any], window: room_night.CivilNight) -> bool:
+    saved = tracker.state.get(READY_KEY) or ""
+    if saved.startswith(ready_scope(values, window)) and saved.rsplit("|", 1)[1].isdecimal():
+        return True
+    # A previous-version receipt has no source binding. It must not lend
+    # its lead to the new source, but never close the rooms again this night.
+    legacy = f"{_night_date(window)} {values[room_night.HOURS.name]} {float(values[room_night.SETPOINT.name])}|"
+    return saved.startswith(legacy) and saved.rsplit("|", 1)[1].isdecimal()
 
 
 def day_target(tracker: Any, values: dict[str, Any], target: float | None, now: float) -> float | None:
-    """The target to be warm at. At night a followed thermostat may show its own night target."""
+    """Remember only a daytime target from the same currently followed source."""
     kept = tracker.state.get(DAY_KEY)
-    if (target is None or not kept or not values.get("follow_room_setpoint") or values.get(room_night.READY.name) is not True
-            or room_night.since(values, local_minute(now)) is None):
+    scope = target_scope(tracker, values)
+    if (target is None or not kept or scope is None or tracker.state.get(DAY_SCOPE_KEY) != scope
+            or values.get(room_night.READY.name) is not True or _civil(values, now) is None):
         return target
     return max(target, float(kept))
 
 
 def night_lead(tracker: Any, values: dict[str, Any], target: float | None, room_c: Any, now: float) -> int | None:
-    """Minutes the night ends earlier. A warm-up that began keeps its time: the room gets warmer, so less would seem needed."""
+    """Physical minutes before the ready instant; retain a begun same-source warm-up."""
     if values.get(room_night.READY.name) is not True:
         return 0
-    minute = local_minute(now)
-    passed, saved = room_night.since(values, minute), tracker.state.get(READY_KEY) or ""
-    if passed is not None and saved.startswith(ready_scope(values, passed, now)) and (kept := saved.rsplit("|", 1)[1]).isdecimal():
-        return min(int(kept), room_night.LONG_MIN)
-    return room_night.lead(values, day_target(tracker, values, target, now), room_c, minute, room_learned(tracker.coordinator))
+    window = _civil(values, now)
+    saved = tracker.state.get(READY_KEY) or ""
+    if (window is not None and saved.startswith(_source_lead_scope(tracker, values, window))
+            and (kept := saved.rsplit("|", 1)[1]).isdecimal()):
+        return min(int(kept), room_night.LONG_MIN, max(0, window.minutes - 1))
+    upcoming = window or _civil(values, now, adjacent="next")
+    return room_night.lead(values, day_target(tracker, values, target, now), room_c, local_minute(now),
+                           room_learned(tracker.coordinator), active=window is not None,
+                           duration_min=upcoming.minutes if upcoming else None)
+
+
+def active_at(tracker: Any, values: dict[str, Any], now: float, lead: int) -> bool:
+    """Use one real-time window for native control, comparisons and the external signal."""
+    window = _civil(values, now)
+    return bool(window is not None and (values.get(room_night.READY.name) is not True
+                or (not released(tracker, values, window) and now < window.release(lead))))
 
 
 def frame_lead(tracker: Any, values: dict[str, Any], frame: Any, now: float) -> int:
@@ -101,35 +170,57 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         tracker.coordinator.room_rules = None
     if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
         target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
+        scope = target_scope(tracker, values)
+        # A source observed to change must not revive another source's
+        # daytime value later, even if the previous source is reselected.
+        if tracker.state.get(DAY_KEY) is not None and tracker.state.get(DAY_SCOPE_KEY) != scope:
+            tracker.note(DAY_KEY, None)
+            tracker.note(DAY_SCOPE_KEY, None)
         lead = night_lead(tracker, values, target, auto.get("room_c"), now)
         tracker.coordinator.room_night_lead = earlier = lead or 0
-        whole, passed = (room_night.since(values, local_minute(now), early) for early in (0, earlier))
-        if whole is not None and passed is None and not (tracker.state.get(READY_KEY) or "").startswith(
-                scope := ready_scope(values, whole, now)):
-            tracker.note(READY_KEY, f"{scope}{earlier}")
-        if (whole is None and values.get(room_night.READY.name) is True and values["follow_room_setpoint"]
-                and target is not None and tracker.state.get(DAY_KEY) != target):
+        window = _civil(values, now)
+        active = active_at(tracker, values, now, earlier)
+        if window is not None and not active:
+            lead_scope = _source_lead_scope(tracker, values, window)
+            if not (tracker.state.get(READY_KEY) or "").startswith(lead_scope):
+                # Preserve the physical release, but attach the current
+                # source's freshly evaluated lead, never the older receipt.
+                tracker.note(READY_KEY, f"{lead_scope}{earlier}")
+        elif window is None and values.get(room_night.READY.name) is True:
+            # At the normal deadline (including a zero-minute lead), a
+            # previously signalled night is over even if the clock rolls back.
+            previous = _civil(values, now, adjacent="previous")
+            if previous is not None and tracker.state.get(KEY) == _night_date(previous) and not released(tracker, values, previous):
+                tracker.note(READY_KEY, f"{_source_lead_scope(tracker, values, previous)}0")
+        if (window is None and values.get(room_night.READY.name) is True and scope is not None
+                and target is not None and (tracker.state.get(DAY_KEY) != target or tracker.state.get(DAY_SCOPE_KEY) != scope)):
             tracker.note(DAY_KEY, target)
+            tracker.note(DAY_SCOPE_KEY, scope)
         phase = room_night.DAY
-        if passed is not None and cold_latched(tracker, values, auto.get("outdoor_c"), now):
+        if active and cold_latched(tracker, values, auto.get("outdoor_c"), now):
             phase = room_night.COLD
             latch = cold_scope(values, now) or ""
             if tracker.state.get(KEY):
-                tracker.note(KEY, "")            # milder again: the rooms first wait for the run that goes on
-        elif passed is not None:
-            began = (dt_util.as_local(dt_util.utc_from_timestamp(now)) - timedelta(minutes=passed)).date().isoformat()
+                tracker.note(KEY, "")
+            # milder again: the rooms first wait for the run that goes on
+        elif active and window is not None:
+            began = _night_date(window)
             if tracker.state.get(KEY) != began and heating_off(runtime, now):
                 tracker.note(KEY, began)
             phase = room_night.NIGHT if tracker.state.get(KEY) == began else room_night.WAITING
         start, end = values[room_night.HOURS.name].split("-")
+        upcoming = window or _civil(values, now, adjacent="next")
+        until = (datetime.fromtimestamp(upcoming.release(earlier), dt_util.get_default_time_zone()).strftime("%H:%M")
+                 if upcoming is not None else room_night.clock(end, earlier))
         found = {"phase": phase, "night_c": float(values[room_night.SETPOINT.name]), "from": start,
-                 "until": room_night.clock(end, earlier), "acts": acts}
+                 "until": until, "acts": acts}
         if values.get(room_night.READY.name) is True:
             found.update(ready=end, lead_min=lead)
         ua, cop = measured(tracker.coordinator)
         # With several targets a day the card compares the whole day (#1912), so one figure and not two.
         found["advice"] = None if phase == room_night.COLD or several else room_night.advice(
-            values, day_target(tracker, values, target, now), room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop, earlier=earlier)
+            values, day_target(tracker, values, target, now), room_learned(tracker.coordinator),
+            ua_kw_k=ua, cop=cop, earlier=earlier, civil=upcoming, zone=dt_util.get_default_time_zone())
     if tracker.state.get(COLD_KEY, "") != latch:
         tracker.note(COLD_KEY, latch)
     tracker.coordinator.room_night = found
