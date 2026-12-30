@@ -94,3 +94,31 @@ async def test_concurrent_finalization_rejects_second_same_source(hass):
         for entry in list(hass.config_entries.async_entries(DOMAIN)):
             await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("mapping,prefix,expected", [
+    ({}, None, None),
+    (None, None, None),
+    ({"lwt": None}, None, None),
+    ({"lwt": "sensor.bridge_lwt", "optional": None}, None, "p1p2-map:sensor.bridge_lwt"),
+    ({}, 12, None),
+    ({}, "", "p1p2:"),
+])
+def test_p1p2_identity_absent_mapping_or_prefix(mapping, prefix, expected):
+    """Missing or unusable identity cannot alias a genuine manually mapped or unprefixed bridge."""
+    from custom_components.daikin_cycle_ml.config_flow import _source_identity
+    assert _source_identity({"source_type": "p1p2", "p1p2_map": mapping, "p1p2_prefix": prefix}) == expected
+
+
+async def test_finalize_without_source_identity_does_not_invent_unique_id(hass):
+    """Legacy partially populated wizard state can finish without a fabricated source key."""
+    from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLConfigFlow
+    flow = DaikinCycleMLConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+    flow._data = {"model": MODEL, "source_type": "monolithic", "source_sensor": ""}
+    flow._options = {}
+    result = await flow.async_step_finalize({})
+    assert result["type"] == "create_entry"
+    assert result["data"] == flow._data
+    assert flow.context.get("unique_id") is None

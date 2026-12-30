@@ -38,7 +38,7 @@ async def test_successful_reconfigure_updates_live_runtime_without_manual_reload
     await hass.config_entries.async_remove(eid);await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize("block", ["held", "reserved", "fleet_holding", "journal_failure", "reload_failed"])
+@pytest.mark.parametrize("block", ["held", "reserved", "fleet_holding", "journal_failure", "reload_failed", "reload_exception"])
 async def test_reconfigure_never_abandons_control_or_reports_failed_reload_as_success(hass, monkeypatch, block):
     """The same real wizard is refused without mutation before unsafe reload."""
     from unittest.mock import AsyncMock
@@ -63,11 +63,13 @@ async def test_reconfigure_never_abandons_control_or_reports_failed_reload_as_su
                 m.setattr(native_fleet, "holding", lambda _: {"room": True})
             elif block=="journal_failure":
                 m.setattr(type(native.journal),"read",AsyncMock(side_effect=OSError("test")))
-            else:
+            elif block=="reload_failed":
                 m.setattr(hass.config_entries,"async_reload",AsyncMock(return_value=False))
+            else:
+                m.setattr(hass.config_entries,"async_reload",AsyncMock(side_effect=RuntimeError("reload failed")))
             result=await wizard(hass,"monolithic",B,OTHER_MODEL,reconfigure=eid)
             assert result["type"]=="abort"
-            assert result["reason"]==("reconfigure_reload_failed" if block=="reload_failed" else "reconfigure_control_pending")
+            assert result["reason"]==("reconfigure_reload_failed" if block in ("reload_failed", "reload_exception") else "reconfigure_control_pending")
             assert (dict(entry.data),dict(entry.options),entry.title,entry.unique_id)==old
             assert entry.runtime_data is runtime and runtime.source_entity==A
         result=await wizard(hass,"monolithic",B,OTHER_MODEL,reconfigure=eid)
@@ -76,4 +78,84 @@ async def test_reconfigure_never_abandons_control_or_reports_failed_reload_as_su
     finally:
         if hass.config_entries.async_get_entry(eid) is not None:
             await hass.config_entries.async_remove(eid)
+        await hass.async_block_till_done()
+
+
+async def test_legacy_reconfigure_listener_reloads_once(hass, monkeypatch):
+    """The compatibility listener, not a second explicit reload, owns the reload."""
+    from unittest.mock import AsyncMock
+    from custom_components import daikin_cycle_ml as component
+    from custom_components.daikin_cycle_ml import config_flow
+
+    monkeypatch.setattr(component, "NEEDS_MANUAL_RELOAD", True)
+    monkeypatch.setattr(config_flow, "NEEDS_MANUAL_RELOAD", True)
+    prepare(hass, "monolithic")
+    source(hass, B, 13.25)
+    created = await wizard(hass, "monolithic")
+    eid = created["result"].entry_id
+    entry = loaded(hass, eid)
+    old = entry.runtime_data
+    assert len(entry.update_listeners) == 1
+    reload = AsyncMock(wraps=hass.config_entries.async_reload)
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(hass.config_entries, "async_reload", reload)
+            result = await wizard(hass, "monolithic", B, OTHER_MODEL, reconfigure=eid)
+            reload.assert_awaited_once_with(eid)
+        assert result["reason"] == "reconfigure_successful"
+        new = loaded(hass, eid)
+        assert new.runtime_data is not old
+        assert new.runtime_data.source_entity == B
+        assert new.data["model"] == OTHER_MODEL
+        assert len(new.update_listeners) == 1
+    finally:
+        await hass.config_entries.async_remove(eid)
+        await hass.async_block_till_done()
+
+
+async def test_source_claimed_during_native_ownership_read_is_refused(hass, monkeypatch):
+    """A different config flow can commit the requested source while the ownership check yields."""
+    from asyncio import current_task
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.daikin_cycle_ml.const import DOMAIN
+    from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLConfigFlow
+
+    prepare(hass, "monolithic")
+    source(hass, B, 13.25)
+    created = await wizard(hass, "monolithic")
+    entry = loaded(hass, created["result"].entry_id)
+    runtime = entry.runtime_data
+    journal = runtime.control.native.journal
+    original_read = type(journal).read
+    task = current_task()
+    sibling = MockConfigEntry(domain=DOMAIN, data={"source_sensor": B, "model": MODEL})
+    claimed = False
+
+    async def read_then_claim(self):
+        nonlocal claimed
+        result = await original_read(self)
+        if self is journal and current_task() is task and not claimed:
+            sibling.add_to_hass(hass)
+            claimed = True
+        return result
+
+    before = (dict(entry.data), dict(entry.options), entry.title, entry.unique_id)
+    flow = DaikinCycleMLConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure", "entry_id": entry.entry_id}
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(type(journal), "read", read_then_claim)
+            result = await flow._update_and_abort(
+                entry, title="New title", data_updates={"source_sensor": B, "model": OTHER_MODEL}
+            )
+        assert claimed
+        assert result["type"] == "abort" and result["reason"] == "already_configured"
+        assert (dict(entry.data), dict(entry.options), entry.title, entry.unique_id) == before
+        assert entry.runtime_data is runtime and runtime.source_entity == A
+        assert hass.config_entries.async_get_entry(sibling.entry_id).data["source_sensor"] == B
+    finally:
+        if claimed:
+            await hass.config_entries.async_remove(sibling.entry_id)
+        await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
