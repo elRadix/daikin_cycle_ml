@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
-from .dhw_target_set import NEAR_K, _number
+from .dhw_target_set import NEAR_K, _number, _sources, _trusted, _value
 from .engine import dhw_comfort as comfort
 from .engine import dhw_fixed
 from .engine.dhw_advice import MIN_TANK_C, kwh_per_k
@@ -203,7 +203,7 @@ class Follow:
         self._odd_since, self._tried = None, time.time()
         if self.state.get("on") is True:
             await self._save(log=self._log(self._tried, None))
-        await self._save(on=False, ended=None, mine=mine)
+        await self._save(on=False, ended=None, mine=mine, pending=None)
 
     async def turn(self, on: bool, found: Mapping[str, Any] | None) -> bool:
         held = self._held(found) if found and self.blocked(found) is None else None
@@ -216,7 +216,7 @@ class Follow:
         if self.state.get("on") is True:
             return True
         base = found["target_c"] or held
-        await self._save(on=True, ended=None, mine=None, base=base, last=held, asked=None, run=None,
+        await self._save(on=True, ended=None, mine=None, base=base, last=held, asked=None, run=None, pending=None,
                          log=self._log(time.time(), base, base))
         return True
 
@@ -232,7 +232,7 @@ class Follow:
             await self._save(ended=ended)
         return True
 
-    async def _send(self, found: Mapping[str, Any], goal: float) -> None:
+    async def _send(self, found: Mapping[str, Any], goal: float) -> bool:
         usage, change = self.usage, self.usage.target_change
         async with change.lock:
             change.begin(found, goal, usage.tank_entity(), time.time())
@@ -242,6 +242,8 @@ class Follow:
                 await usage.hass.services.async_call(domain, service, {**data, "entity_id": found["entity"]}, blocking=True)
             except (HomeAssistantError, ValueError, OSError) as err:
                 _LOGGER.warning("Tank target: the control reported an error (%s)", type(err).__name__)
+                return False
+        return True
 
     async def async_tick(self, now: float) -> None:
         """Every minute, after the tank sample."""
@@ -255,9 +257,10 @@ class Follow:
         if found is None or held is None or await self._set_elsewhere(found, held, known, now):
             return
         if on:
+            await self._confirm_pending(found, held, now)
             safe = self.state.get("safe")
             if safe is not None and self.usage.cache and self.usage.cache[-1][2] & HEATER:
-                await self._save(safe=None, heater=now, asked=safe)
+                await self._save(safe=None, heater=now, asked=safe, pending=None)
                 await self._send(found, safe)
                 return
             await self._next_run(found, held, now)
@@ -267,6 +270,56 @@ class Follow:
                 return
             self._tried = now
             await self._send(found, float(mine))
+
+    async def _confirm_pending(self, found: Mapping[str, Any], held: float, now: float) -> None:
+        """A command receipt is not a measured gain. Only a fresh held target can establish its estimate."""
+        pending = self.state.get("pending")
+        if not pending:
+            return
+        start = pending["run"]
+        if (not pending["sent"] or now < pending["at"] or now > start + SUN_S
+                or _day(now) > _day(start)
+                or (found["route"], found["entity"]) != (pending["route"], pending["entity"])):
+            await self._save(pending=None)
+            return
+        state = self.usage.hass.states.get(found["entity"])
+        if state is not None and state.last_reported.timestamp() > now:
+            await self._save(pending=None)
+            return
+        if (found["by"] != "set" or abs(held - pending["goal"]) > NEAR_K
+                or not _trusted(state) or state is None
+                or state.last_reported.timestamp() <= pending["before"]):
+            return
+        # Reuse the Planner's independent unit confirmation. A trusted control
+        # echo alone does not establish a changed target, especially after restart.
+        receipt = pending.get("receipt")
+        tank = self.usage.tank_entity()
+        if not receipt or not receipt["at"] < state.last_reported.timestamp():
+            return
+        sources = _sources(self.usage.hass, found["entity"], tank)
+        if not sources or sources.keys() != receipt["before"].keys():
+            return
+        if any((reading := self.usage.hass.states.get(entity)) is not None
+               and reading.last_reported.timestamp() > now for entity in sources):
+            await self._save(pending=None)
+            return
+        if not self.usage.target_change._confirmed(receipt, dict(found), tank):
+            return
+        # Never backdate a late observation or rewrite a finalized day.
+        ts = max(start, now)
+        await self._save(pending=None, log=self._log(ts, pending["goal"], pending["base"], pending["sun_k"]))
+
+    def _equal_observed(self, found: Mapping[str, Any], goal: float, now: float) -> bool:
+        """No write is needed; a configured unit reading must not contradict its held target."""
+        hass = self.usage.hass
+        control = hass.states.get(found["entity"])
+        if not _trusted(control) or control is None or control.last_reported.timestamp() > now:
+            return False
+        for entity, attribute in _sources(hass, found["entity"], self.usage.tank_entity()).items():
+            state, value = hass.states.get(entity), _value(hass, entity, attribute)
+            if state is None or state.last_reported.timestamp() > now or value is None or abs(value - goal) > NEAR_K:
+                return False
+        return True
 
     async def _next_run(self, found: Mapping[str, Any], held: float, now: float) -> None:
         asked = self.state.get("asked")
@@ -281,12 +334,20 @@ class Follow:
         need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
         safe = self._sun(found, need, after[0], now, 0.0)
         goal = self._sun(found, need, after[0], now, self._probe_k(now))
-        await self._save(run=after[0], safe=safe if goal > safe else None,
-                         log=self._log(after[0], goal, self.state["base"], goal - need))
+        state = self.usage.hass.states.get(found["entity"])
+        await self._save(run=after[0], safe=safe if goal > safe else None, pending=None)
         if found["by"] == "set" and abs(held - goal) <= NEAR_K:
+            if self._equal_observed(found, goal, now):
+                await self._save(log=self._log(after[0], goal, self.state["base"], goal - need))
             return
-        await self._save(asked=goal)
-        await self._send(found, goal)
+        pending = {"run": after[0], "goal": goal, "base": self.state["base"], "sun_k": goal - need,
+                   "route": found["route"], "entity": found["entity"], "at": now,
+                   "before": state.last_reported.timestamp() if state else 0.0, "sent": False}
+        await self._save(asked=goal, pending=pending)
+        sent = await self._send(found, goal)
+        if self.state.get("pending") == pending:
+            receipt = self.usage.target_change.request
+            await self._save(pending={**pending, "sent": True, "receipt": dict(receipt)} if sent and receipt else None)
 
 
 @websocket_command({
