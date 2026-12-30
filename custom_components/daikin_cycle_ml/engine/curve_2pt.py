@@ -123,7 +123,7 @@ def delivered_gap(points: Sequence[Mapping[str, Any]], curve: Mapping[str, Any] 
     cut = len(gaps) // 4
     if gaps[-1 - cut] - gaps[cut] > GAP_SPREAD_K:
         return None
-    return round(min(GAP_MAX_K, max(0.0, median(gaps))), 1)
+    return float(round(min(GAP_MAX_K, max(0.0, median(gaps))), 1))
 
 
 def _held(pairs: Sequence[tuple[float, float, Mapping[str, float]]], ua_kw_k: float,

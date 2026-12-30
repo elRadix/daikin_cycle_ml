@@ -69,18 +69,25 @@ async def insert_live(
         # #1557: no full disk flush while this sample holds the write lock
         await conn.execute("PRAGMA synchronous = NORMAL")
         try:
-            await _execute_live_insert(conn, row)
+            accepted = await _execute_live_insert(conn, row)
         except sqlite3.OperationalError as err:
             if _busy(err):
                 raise SampleBusy(str(err)) from err
             raise
         restored: list[Sample] = []
         if pending:
-            # We already own the writer. Fill gaps only, preserving newer
-            # observations, including a replacement in the current minute.
+            # Fill gaps and upgrade held rows with frozen observations.
+            # A real persisted observation (including the current minute)
+            # always wins over a retried copy.
             await conn.executemany(
-                "INSERT OR IGNORE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)", pending)
-            restored = await fetch(conn, min(s[0] for s in pending))
+                "INSERT INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?) "
+                "ON CONFLICT(ts) DO UPDATE SET temp=excluded.temp, flags=excluded.flags "
+                "WHERE dhw_tank_samples.flags & 20 != 4 AND excluded.flags & 20 = 4", pending)
+            restored = await fetch(conn, min(row[0], min(s[0] for s in pending)))
+        elif not accepted:
+            # The incoming value was held/future-derived. Rebuild the
+            # cache suffix from the retained observed row, not that value.
+            restored = await fetch(conn, row[0])
         # Once COMMIT is submitted it can complete despite caller cancellation.
         # Finish that bounded operation and its cache update before unwinding.
         async def finish() -> None:
@@ -102,11 +109,14 @@ async def insert_live(
             raise failure
 
 
-async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> None:
-    """Retry a rejected single-row write, not a bulk operation or commit."""
+async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> bool:
+    """Retry a rejected single-row write; an observed row outranks a held value."""
     ts, temp, flags = row
-    args = (int(ts), temp, flags)
-    sql = "INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)"
+    args = (int(ts), temp, flags, int(ts), flags)
+    # The predicate is part of the write transaction, not a racy prior read.
+    # OBSERVED is 4 and HOURLY is 16: a direct observation is flags & 20 = 4.
+    sql = ("INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) SELECT ?, ?, ? "
+           "WHERE NOT EXISTS (SELECT 1 FROM dhw_tank_samples WHERE ts = ? AND flags & 20 = 4 AND ? & 20 != 4)")
     for delay in SAMPLE_RETRY_DELAYS_S:
         try:
             cur = await conn.execute(sql, args)
@@ -120,7 +130,9 @@ async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, flo
             break
     else:
         cur = await conn.execute(sql, args)
+    accepted = bool(cur.rowcount != 0)
     await cur.close()
+    return accepted
 
 
 async def fetch(conn: Any, since: float, *, until: float | None = None) -> list[tuple[float, float, int]]:

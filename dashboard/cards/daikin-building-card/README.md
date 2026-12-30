@@ -199,6 +199,10 @@ needs at today's outdoor temperature next to what the heat pump gives.
 
 ## Setup tab
 
+While saving, settings fields stay locked until readback settles. If the
+connection briefly drops, unsaved edits are restored for the same administrator
+and installation only.
+
 Use the top-right **Settings** button to open setup and diagnostics.
 **Back** returns to the card. The footer keeps status shortcuts and the
 card version. The tab has:

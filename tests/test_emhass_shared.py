@@ -178,7 +178,7 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     assert (await get(compare=True))["status"] == "review"
     wire.side_effect = [CONFIG, {}, dry, dry, CONFIG]
     assert (await get(compare=True))["forecast_cost"] == dict(original=12.24, proposed=12.24)
-    wire.side_effect = [CONFIG, run, packet, run]
+    wire.side_effect = [CONFIG, run, packet, run, CONFIG]
     coord.emhass_active_bridge = obj
     coord.emhass_report = await obj.update(None)
     clock(freezer, T + 1)
@@ -200,7 +200,7 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     )
     changed = deepcopy(packet)
     changed["plan"][0]["P_deferrable3"] = 5
-    wire.side_effect = [CONFIG, run, changed, run]
+    wire.side_effect = [CONFIG, run, changed, run, CONFIG]
     assert (await obj.update(None))["status"] == "unavailable"
     wire.side_effect = [CONFIG, {}, dry, CONFIG]
     hass.states.async_remove("sensor.hp")
@@ -344,7 +344,7 @@ async def test_passive_correlation(hass, monkeypatch):
     for store, lo, hi in zip(config["heat_topology"]["storage"], (18, 42), (22, 52)):
         store.update(min_temperatures=[lo] * 48, max_temperatures=hi)
     cfg["shared"]["digest"] = sh.fingerprint(config)
-    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[run, packet, run] * 2))
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[run, packet, run, config] * 2))
     monkeypatch.setattr(api, "time", SimpleNamespace(time=lambda: T - 20))
     obj = api.Bridge(hass, "sample", cfg)
     await obj.capture(None, config)

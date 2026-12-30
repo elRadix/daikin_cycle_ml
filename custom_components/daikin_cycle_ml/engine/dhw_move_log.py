@@ -25,13 +25,16 @@ def update(log: Mapping[str, Mapping[str, Any]], compare: Mapping[str, Any] | No
     if compare:
         key = str(round(compare["usual_ts"]))
         # The plan went on to a later run: nothing to gain any more on the ones before it.
-        out = {k: v for k, v in out.items() if not now < v["usual_ts"] < compare["usual_ts"] or k == mine}
+        # A confirmed move is an attribution receipt, not a pending forecast.
+        out = {k: v for k, v in out.items()
+               if v["moved"] or not now < v["usual_ts"] < compare["usual_ts"] or k == mine}
         seen = out.get(key)
         starts = {r["ts"]: r for r in compare["starts"]}
         usual = starts.get(compare["usual_ts"])
         best = starts.get(moved[0] if moved is not None and key == mine else compare["best_ts"])
         # Once the best start has passed, the comparison only has the later ones left.
-        if usual and best and (seen is None or now < seen["best_ts"]):
+        # A backward clock adjustment must not unconfirm a saved move.
+        if usual and best and (seen is None or (not seen["moved"] and now < seen["best_ts"])):
             out[key] = {"usual_ts": compare["usual_ts"], "best_ts": best["ts"], "moved": False,
                         "kwh": round(usual["kwh"] - best["kwh"], 3),
                         "solar_kwh": round(best["solar_kwh"] - usual["solar_kwh"], 3)}

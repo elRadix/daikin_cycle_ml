@@ -173,7 +173,9 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
                 return None
             sol = solar[k]["kw"] if solar else None
             if export_price is not None and sol is not None and sol >= DHW_HP_KW:
-                p = min(p, export_price)
+                # This surplus would have been sold, even when injection
+                # is dearer than import or either tariff is negative.
+                p = export_price
             return float((heat_kwh + loss_kw * lead_h) / cop_at(t) * p)
         base = cost(hk, 0.0)
         if base is None:

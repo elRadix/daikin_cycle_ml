@@ -1218,7 +1218,9 @@
       card.shadowRoot.querySelector("#root .planner-footer")?.remove();
       return;
     }
-    const key = valid && JSON.stringify([pc.key, m.lang, m.tab]);
+    // Backend status and binding are language-independent. Keep the same native
+    // profile mounted so its own relocalization can retain an unsaved draft.
+    const key = valid && JSON.stringify([pc.key, m.tab]);
     if (key !== card._nativeKey) {
       resetPanel(card);
       card._nativeKey = key;
@@ -1300,6 +1302,7 @@
       return K.hero(icon,K.C[color],now.chip,"",`<p${now.attrs}>${P.model.esc(now.line)}</p>`) + now.after
         + `<details class="dp-fold"><summary><span><b>${P.model.esc(L.f_about)}</b><small>${P.model.esc(L.f_about_s)}</small></span></summary><div class="dp-db pc-about">${now.about}</div></details>`;
     };
+    if (feature) card._nativePanel.heading = P.words(m.lang)["n_" + feature] || (T[m.lang] || T.en).names[feature];
     card._nativePanel.hass = card._hass;
     card._nativePanel.showHero?.();
     card._nativePanel.offline?.(false);

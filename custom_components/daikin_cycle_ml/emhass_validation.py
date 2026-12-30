@@ -99,11 +99,14 @@ def require_shared_compressor_capacity(config: Json, info: Json, rows: list[Json
     if info["mode"] != "enrich" or not info.get("nco"):
         return
     mapping = info["mapping"]
-    if not mapping["other_hp_loads"]:
+    if not mapping["other_hp_loads"] and "actuator_groups" not in config.get("heat_topology", {}):
         return
     bound = discover(config, dhw=False)
     if any(bound[key] != mapping[key] for key in ("source", "house", "load_index", "other_hp_loads", "step_seconds")):
         raise ValueError("unverified shared compressor mapping")
+    if not mapping["other_hp_loads"]:
+        _require_actuator_groups(config, mapping, rows)
+        return
     (source,) = [
         item for item in config["heat_topology"]["sources"]
         if item["id"] == mapping["source"]
@@ -116,6 +119,54 @@ def require_shared_compressor_capacity(config: Json, info: Json, rows: list[Json
     # tolerance covers solver numerical roundoff, not concurrent full loads.
     if any(sum(row[column] for column in columns) > capacity + 0.01 for row in rows):
         raise ValueError("shared compressor exceeds configured nominal power")
+    _require_actuator_groups(config, mapping, rows)
+
+
+def _require_actuator_groups(config: Json, mapping: Json, rows: list[Json]) -> None:
+    """Apply explicit constraints to the same source-flow order EMHASS uses."""
+    graph = config["heat_topology"]
+    groups = graph.get("actuator_groups", [])
+    if not isinstance(groups, list):
+        raise ValueError("unverified actuator groups")
+    if not groups:
+        return
+    sources = {source["id"] for source in graph["sources"]}
+    offset = config["number_of_deferrable_loads"] if graph.get("extend_deferrable_loads") else 0
+    flows = [(flow["from"], flow["to"]) for flow in graph["flows"] if flow["from"] in sources]
+    if len(set(flows)) != len(flows):
+        raise ValueError("ambiguous actuator group flows")
+    indices = {flow: offset + i for i, flow in enumerate(flows)}
+    for group in groups:
+        if not isinstance(group, dict) or not isinstance(group.get("flows"), list) or not group["flows"]:
+            raise ValueError("unverified actuator group")
+        members: list[tuple[str, str]] = []
+        for member in group["flows"]:
+            if (not isinstance(member, (list, tuple)) or len(member) != 2
+                    or not all(isinstance(value, str) for value in member)):
+                raise ValueError("unverified actuator group flow")
+            pair = (member[0], member[1])
+            if pair not in indices or pair in members:
+                raise ValueError("unverified actuator group flow")
+            members.append(pair)
+        # Groups of unrelated appliances do not constrain this pump.
+        if not any(member[0] == mapping["source"] for member in members):
+            continue
+        exclusive, limit = group.get("mutual_exclusion", False), group.get("max_combined_power")
+        if (type(exclusive) is not bool or ("max_combined_power" in group and
+                (not _finite(limit) or limit <= 0)) or (not exclusive and limit is None)):
+            raise ValueError("unverified actuator group constraint")
+        group_columns = [f"P_deferrable{indices[member]}" for member in members]
+        for row in rows:
+            powers: list[float] = []
+            for column in group_columns:
+                value = row.get(column)
+                if not _finite(value) or value < -0.01:
+                    raise ValueError("unverified actuator group power")
+                powers.append(max(0.0, value))
+            if exclusive and sum(value > 0.01 for value in powers) > 1:
+                raise ValueError("actuator group mutual exclusion")
+            if limit is not None and sum(powers) > limit + 0.01:
+                raise ValueError("actuator group exceeds configured combined power")
 
 
 def monitor(config: Json, mapping: Json, rows: list[Json]) -> bool:
@@ -159,7 +210,9 @@ def costs(original: list[Json], proposed: list[Json], step: int) -> Json:
             raise ValueError("invalid cost forecast")
         for row in (a, b):
             if (
-                row["P_grid_pos"] < -1e-6
+                row["P_Load"] < 0
+                or row["P_PV"] < 0
+                or row["P_grid_pos"] < -1e-6
                 or row["P_grid_neg"] > 1e-6
                 or row.get("step_duration_seconds", step) != step
                 or (

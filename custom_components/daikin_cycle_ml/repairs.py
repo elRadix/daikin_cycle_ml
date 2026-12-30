@@ -52,10 +52,10 @@ _ENTRY_ISSUES = (
 
 def _create_entry_issue(hass: HomeAssistant, entry_id: str, issue_id: str, **kwargs: Any) -> None:
     """Keep the same unique ID and ignored state while attaching an HA owner."""
+    if hass.config_entries.async_get_entry(entry_id) is None:
+        # A late callback for a removed entry must not re-create an orphan.
+        return
     if _ENTRY_OWNED_REPAIRS:
-        if hass.config_entries.async_get_entry(entry_id) is None:
-            # A late callback for a removed entry must not re-create an orphan.
-            return
         kwargs["config_entry_id"] = entry_id
     ir.async_create_issue(hass, DOMAIN, issue_id, **kwargs)
 

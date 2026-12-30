@@ -5691,7 +5691,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if state is None or getattr(state, "entity_id", None) != entity:
             return False
         unit = state.attributes.get("unit_of_measurement")
-        if unit not in {"W", "kW"}:
+        if not isinstance(unit, str) or unit not in PowerConverter.VALID_UNITS:
             return False
         try:
             if _normalize_power_w(float(state.state), unit) != watts:
@@ -10069,7 +10069,7 @@ def _cop_meter_report(coord: Any, now: float, watts: float | None) -> tuple[str,
     if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
         return None
     unit = state.attributes.get("unit_of_measurement")
-    if unit not in {"W", "kW"}:
+    if not isinstance(unit, str) or unit not in PowerConverter.VALID_UNITS:
         return None
     try:
         reported_watts = _normalize_power_w(float(state.state), unit)

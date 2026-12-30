@@ -33,8 +33,8 @@ class Schedule:
         block = self.block(start)
         # Keep a complete window within one scheduled level. Never clip a
         # modelled move and keep its former savings or paired coast.
-        return (block["block"] == ("eco" if kind == "coast" else "comfort")
-                and start < end <= block["until"])
+        return bool(block["block"] == ("eco" if kind == "coast" else "comfort")
+                    and start < end <= block["until"])
 
 
 def _mapping(value: Any) -> Mapping[str, Any]:

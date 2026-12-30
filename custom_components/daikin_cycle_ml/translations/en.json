@@ -377,6 +377,8 @@
     },
     "abort": {
       "already_configured": "Already configured",
+      "reconfigure_control_pending": "Stop active control and complete any pending return before reconfiguring.",
+      "reconfigure_reload_failed": "Home Assistant could not apply the new configuration. The previous settings were retained. Reload the integration before trying again.",
       "reconfigure_successful": "Reconfiguration successful",
       "reconfigure_hybrid_change": "Reconfiguration successful. Note: this changed the model between hybrid (EVLQ) and non-hybrid. Existing cycle history is preserved unchanged. New cycles will use the updated boiler-cycle detection."
     }

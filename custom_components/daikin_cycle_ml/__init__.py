@@ -619,11 +619,6 @@ async def async_remove_entry(
         from .storage.migration import _per_entry_db_path
 
         db_path = _per_entry_db_path(hass, entry.entry_id)
-        if not db_path.exists():
-            _LOGGER.debug(
-                "per-entry DB %s already absent, nothing to remove", db_path
-            )
-            return
         try:
             await hass.async_add_executor_job(remove_database, db_path)
         except OSError:

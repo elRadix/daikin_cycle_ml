@@ -163,7 +163,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.10";
+  const CARD_VERSION = "1.9.11";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -1919,7 +1919,7 @@
         const st = id && this._hass.states[id];
         return st ? id + "@" + (st.last_updated || st.last_changed || st.state) : "-";
       });
-      return parts.join("|") + "#" + (this._hass.connected === false) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
+      return parts.join("|") + "#" + (dcmDiagEntry(this._hass, ids) || "") + "#" + (this._hass.connected === false) + "#" + JSON.stringify(this._ui) + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
     }
 
     _draw() {

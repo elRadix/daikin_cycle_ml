@@ -33,6 +33,69 @@ STRINGS = json.loads((COMP / "strings.json").read_text())
 # libraries Home Assistant core itself requires
 CORE_LIBS = {"homeassistant", "voluptuous", "aiohttp", "cryptography", "sqlalchemy", "astral"}
 
+# Home Assistant Integration Quality Scale rule inventory, reviewed 2026-12-30.
+# https://contributors.home-assistant.io/core/quality-scale/
+IQS_RULES = {
+    # Bronze (20)
+    "action-setup",
+    "appropriate-polling",
+    "brands",
+    "common-modules",
+    "config-flow",
+    "config-flow-test-coverage",
+    "dependency-transparency",
+    "docs-actions",
+    "docs-conditions",
+    "docs-high-level-description",
+    "docs-installation-instructions",
+    "docs-removal-instructions",
+    "docs-triggers",
+    "entity-event-setup",
+    "entity-unique-id",
+    "has-entity-name",
+    "runtime-data",
+    "test-before-configure",
+    "test-before-setup",
+    "unique-config-entry",
+    # Silver (10)
+    "action-exceptions",
+    "config-entry-unloading",
+    "docs-configuration-parameters",
+    "docs-installation-parameters",
+    "entity-unavailable",
+    "integration-owner",
+    "log-when-unavailable",
+    "parallel-updates",
+    "reauthentication-flow",
+    "test-coverage",
+    # Gold (21)
+    "devices",
+    "diagnostics",
+    "discovery",
+    "discovery-update-info",
+    "docs-data-update",
+    "docs-examples",
+    "docs-known-limitations",
+    "docs-supported-devices",
+    "docs-supported-functions",
+    "docs-troubleshooting",
+    "docs-use-cases",
+    "dynamic-devices",
+    "entity-category",
+    "entity-device-class",
+    "entity-disabled-by-default",
+    "entity-translations",
+    "exception-translations",
+    "icon-translations",
+    "reconfiguration-flow",
+    "repair-issues",
+    "stale-devices",
+    # Platinum (3)
+    "async-dependency",
+    "inject-websession",
+    "strict-typing",
+}
+
 
 def _rules() -> dict[str, dict[str, str]]:
     rules: dict[str, dict[str, str]] = {}
@@ -56,11 +119,52 @@ def _py_files():
 def test_platinum_declared_and_every_rule_done_or_exempt():
     assert MANIFEST["quality_scale"] == "platinum"
     rules = _rules()
-    assert len(rules) >= 50
+    assert set(rules) == IQS_RULES, (IQS_RULES - set(rules), set(rules) - IQS_RULES)
     for name, r in rules.items():
         assert r.get("status") in ("done", "exempt"), name
         if r["status"] == "exempt":
             assert r.get("comment"), f"{name}: an exempt rule says why"
+
+
+def test_common_modules_are_used_by_entity_platforms():
+    assert "class DaikinCycleMLCoordinator(DataUpdateCoordinator" in (COMP / "coordinator.py").read_text()
+    assert "class DaikinCycleMLEntity(CoordinatorEntity" in (COMP / "entity.py").read_text()
+    for module in ("sensor.py", "binary_sensor.py"):
+        classes = [n for n in ast.walk(ast.parse((COMP / module).read_text()))
+                   if isinstance(n, ast.ClassDef)]
+        assert any(any(isinstance(base, ast.Name) and base.id == "DaikinCycleMLEntity"
+                       for base in n.bases) for n in classes), module
+
+
+@pytest.mark.parametrize("kind", ["trigger", "condition"])
+def test_automation_documentation_exemptions_require_no_custom_platform(kind):
+    assert _rules()[f"docs-{kind}s"]["status"] == "exempt"
+    platform_names = {kind, f"{kind}s", f"device_{kind}"}
+    assert not any(
+        p.stem in platform_names or bool(platform_names.intersection(p.relative_to(COMP).parts[:-1]))
+        for p in COMP.rglob("*") if p.is_file() and p.suffix in {".py", ".yaml", ".json"}
+    )
+    registration_names = {f"async_register_{kind}", f"async_get_{kind}s"}
+    for f in _py_files():
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.Call):
+                assert getattr(node.func, "id", getattr(node.func, "attr", "")) not in registration_names, f.name
+
+
+def test_emhass_uses_home_assistants_shared_websession():
+    assert _rules()["inject-websession"]["status"] == "done"
+    bridge = ast.parse((COMP / "emhass_bridge.py").read_text())
+    assert any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        and node.func.id == "async_get_clientsession"
+        and len(node.args) == 1 and isinstance(node.args[0], ast.Name)
+        and node.args[0].id == "hass"
+        for node in ast.walk(bridge)
+    )
+    for f in _py_files():
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.Call):
+                assert getattr(node.func, "id", getattr(node.func, "attr", "")) != "ClientSession", f.name
 
 
 def test_dependency_transparency_every_library_declared():

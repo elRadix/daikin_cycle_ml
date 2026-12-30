@@ -377,6 +377,8 @@
     },
     "abort": {
       "already_configured": "Już skonfigurowane",
+      "reconfigure_control_pending": "Zatrzymaj aktywne sterowanie i zakończ oczekujące przywracanie przed ponowną konfiguracją.",
+      "reconfigure_reload_failed": "Home Assistant nie mógł zastosować nowej konfiguracji. Zachowano poprzednie ustawienia. Przeładuj integrację przed ponowną próbą.",
       "reconfigure_successful": "Zapisano nową konfigurację",
       "reconfigure_hybrid_change": "Zapisano zmianę między modelem hybrydowym (EVLQ) a niehybrydowym. Historia cykli została zachowana. Nowe cykle będą wykrywane według aktualnych ustawień kotła."
     }

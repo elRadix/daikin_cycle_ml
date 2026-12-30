@@ -15,12 +15,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import native_action_log as action_log
+from . import native_advice_notice, native_notification_link, native_pause
 from .blueprint_support import _quiet_now
 from .control_ledger import price_source
-from . import native_action_log as action_log
-from . import native_advice_notice
-from . import native_notification_link
-from . import native_pause
 from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
 from .engine.native_notification_format import render_notification
@@ -156,6 +154,8 @@ class Entry:
     prior_value: str | None = None      # the time or temperature of the advice before this one
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
+    # Private delivery-time policy for ordinary observed advice/plans.
+    policy_features: tuple[str, ...] = ()
 
     def public(self) -> dict[str, Any]:
         return {key: value for key, value in {
@@ -231,6 +231,8 @@ class NotificationCenter:
         self.running: dict[str, Entry] = {}         # one line per change, from sent to confirmed
         self.withheld: dict[str, str] = {}
         self.pauses = native_pause.Pauses()
+        self._policy_status: dict[str, Any] = {}
+        self._policy_day: dict[str, Any] = {}
 
     async def load(self) -> None:
         if self.init_done:
@@ -337,16 +339,38 @@ class NotificationCenter:
         self.record(notice)
         return True
 
-    async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
+    def _handoff_allowed(self, notice: Entry) -> bool:
+        """Recheck ordinary advice after every asynchronous delivery boundary."""
         if self.closed or not self.runtime.current() or not self.settings.enabled:
+            return False
+        if self._suppress_quiet(notice):
+            return False
+        if notice.policy_features:
+            # Runtime.refresh publishes status before it awaits notification
+            # review; the current energy source wins over the old plan.
+            status = getattr(self.runtime, "status", None)
+            if not isinstance(status, dict):
+                status = self._policy_status
+            coordinator = getattr(self.runtime.tracker, "coordinator", None)
+            day = getattr(coordinator, "day_plan", None)
+            fixed = _fixed_price(day if isinstance(day, dict) else self._policy_day, coordinator)
+            if any(_plan_notification_allowed(status, name, fixed) and (
+                    notice.mode != "advise" or (status.get("requested_modes") or {}).get(name) == "advise")
+                   for name in notice.policy_features):
+                return True
+            notice.channels["policy"] = "suppressed"
+            self.record(notice)
+            return False
+        return True
+
+    async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
+        if not self._handoff_allowed(notice):
             return
         settings = self.settings
-        if self._suppress_quiet(notice):
-            return
         title, text = self.render(notice)
         path = await native_notification_link.link(self.hass, self.entry.entry_id, settings.path,
                                                    native_notification_link.tab(notice.mode, notice.status, notice.feature), notice.ts)
-        if self.closed or not self.runtime.current() or self._suppress_quiet(notice):
+        if not self._handoff_allowed(notice):
             return
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
@@ -357,10 +381,11 @@ class NotificationCenter:
         message = ChannelNotice(
             key=key or (f"{native_pause.KEY}{notice.feature}" if notice.action else f"{notice.mode}:{notice.feature or 'plan'}"),
             title=title, message=text, path=path, expires=button.expires if button else notice.deadline,
-            eligible=button is not None or notice.status == "pending" and self.pending.get(key) is notice,
+            eligible=button is not None or (notice.status == "pending" and self.pending.get(key) is notice),
             labels=(native_pause.label(lang, notice, button), labels[2]) if button else labels,
             expired=expired, handled=handled, superseded=superseded, failed=failed,
             audit=button.audit if button else None,
+            allowed=(lambda: self._handoff_allowed(notice)) if notice.policy_features else None,
         )
         sender = self.channels.async_replace if replace_card else self.channels.async_send
         if settings.mobile:
@@ -368,9 +393,11 @@ class NotificationCenter:
             ok = await sender(mobile, message)
             if self.closed or not self.runtime.current():
                 return
+            if "policy" in notice.channels or "quiet_hours" in notice.channels:
+                return
             notice.channels["mobile"] = "sent" if ok else "failed"
             if not ok and self.hass.services.has_service("notify", settings.mobile.removeprefix("notify.")):
-                if self._suppress_quiet(notice):
+                if not self._handoff_allowed(notice):
                     return
                 try:
                     # An unverified app registration gets a local URI, never a remote approval token.
@@ -387,23 +414,25 @@ class NotificationCenter:
                     return
             notice.channels["mobile"] = "sent" if ok else "failed"
         if settings.telegram_event and settings.telegram_chat is not None:
-            if self._suppress_quiet(notice):
+            if not self._handoff_allowed(notice):
                 return
             telegram = TelegramBinding(settings.admin, settings.telegram_entry, settings.telegram_event,
                                        settings.telegram_chat, settings.telegram_chat)
             ok = await sender(telegram, message)
             if self.closed or not self.runtime.current():
                 return
+            if "policy" in notice.channels or "quiet_hours" in notice.channels:
+                return
             notice.channels["telegram"] = "sent" if ok else "failed"
         if settings.notify.startswith("notify.") and settings.notify != settings.mobile:
-            if self._suppress_quiet(notice):
+            if not self._handoff_allowed(notice):
                 return
             ok = await async_send_notification(self.hass, settings.notify, f"{title}\n{text}")
             if self.closed or not self.runtime.current():
                 return
             notice.channels["notify"] = "sent" if ok else "failed"
         if not any(value == "sent" for value in notice.channels.values()):
-            if self._suppress_quiet(notice):
+            if not self._handoff_allowed(notice):
                 return
             persistent_notification.async_create(self.hass, text, title=title,
                 notification_id=f"dcm_native_notice_{self.entry.entry_id}_{notice.mode}_{notice.feature or 'all'}")
@@ -499,6 +528,7 @@ class NotificationCenter:
                                     before=trim.get("baseline"), after=trim.get("requested"))
 
     def observe(self, status: dict[str, Any], day: dict[str, Any], now: float) -> None:
+        self._policy_status, self._policy_day = status, day
         coordinator = getattr(self.runtime.tracker, "coordinator", None)
         intents = {intent.ticket: intent for intent in self.runtime.live.notification_intents()}
         outcomes = {intent.ticket: intent for intent in self.runtime.live.notification_outcomes()}
@@ -633,13 +663,16 @@ class NotificationCenter:
                         or native_advice_notice.told_today(self.log, feature, what, now)):
                     self.record(notice)         # for example after a hot-water run: the log says so, the phone stays quiet
                 else:
+                    notice.policy_features = (feature,)
                     self.emit(notice)
         self.advice = advice
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
             if self.plan and not self.stale_plan:
                 notice = Entry("plan", "deferred", now, reason="missing_inputs", command="not_sent")
-                if any(_plan_notification_allowed(status, FEATURES[kind], fixed) for kind in self.plan if kind in FEATURES):
+                notice.policy_features = tuple(sorted({FEATURES[kind] for kind in self.plan if kind in FEATURES
+                                     and _plan_notification_allowed(status, FEATURES[kind], fixed)}))
+                if notice.policy_features:
                     self.emit(notice)
                 else:
                     self.record(notice)
@@ -674,7 +707,8 @@ class NotificationCenter:
         self.plan = slots
 
     def _plan_notice(self, notice: Entry, status: dict[str, Any], fixed: bool) -> None:
-        if _plan_notification_allowed(status, notice.feature or "", fixed):
+        if notice.feature and _plan_notification_allowed(status, notice.feature, fixed):
+            notice.policy_features = (notice.feature,)
             self.emit(notice)
         else:
             self.record(notice)

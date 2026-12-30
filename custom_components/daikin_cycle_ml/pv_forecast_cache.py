@@ -239,6 +239,14 @@ def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[
                     cached=frozenset(cached))
 
 
+def source_receipt(hass: HomeAssistant, coordinator: Any) -> tuple[Any, ...]:
+    """The selected installation, including each provider's config identity."""
+    solar = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar")) or {}
+    ids = list(dict.fromkeys(str(e) for e in solar.get("forecast_entries") or []))
+    return (ids, bool(solar.get("forecast_scope_ambiguous")), _source_identities(hass, ids),
+            {eid: _site(hass, eid) for eid in ids})
+
+
 async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[float], now: float, *,
                      outlook_hours: Sequence[float] = ()) -> Snapshot:
     """Fetch valid current slots first, falling back only for the same source and local day.

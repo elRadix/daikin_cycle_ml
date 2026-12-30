@@ -35,7 +35,10 @@ def _fresh_flow() -> DaikinCycleMLConfigFlow:
     flow.hass = MagicMock()
     flow.hass.states.async_all = MagicMock(return_value=[])
     flow.hass.states.get = MagicMock(return_value=None)
-    flow.context = {}
+    flow.context = {"source": "user"}
+    flow.handler = "daikin_cycle_ml"
+    flow.flow_id = "fixture-flow"
+    flow.hass.config_entries.async_entry_for_domain_unique_id.return_value = None
     flow._data = {}
     flow._options = {}
     flow._selected_family = None
@@ -410,11 +413,11 @@ async def test_reconfigure_basic_switch_to_auto_skips_prefix_default(
     flow._get_reconfigure_entry = MagicMock(return_value=entry)
     captured: dict = {}
 
-    def fake_abort(entry_arg, data_updates=None, reason=None, title=None):  # #522: title kwarg
+    def fake_abort(entry_arg, data_updates=None, reason=None, title=None, **kwargs):  # #522: title kwarg
         captured["data_updates"] = dict(data_updates or {})
         return {"type": "abort", "reason": reason}
 
-    monkeypatch.setattr(flow, "async_update_and_abort", fake_abort)
+    monkeypatch.setattr(flow, "async_update_reload_and_abort", fake_abort)
     await flow.async_step_reconfigure_basic({
         CONF_SOURCE_TYPE: SOURCE_TYPE_AUTO,
     })
@@ -438,11 +441,11 @@ async def test_reconfigure_basic_switch_to_individual_sets_prefix_default(
     flow._get_reconfigure_entry = MagicMock(return_value=entry)
     captured: dict = {}
 
-    def fake_abort(entry_arg, data_updates=None, reason=None, title=None):  # #522: title kwarg
+    def fake_abort(entry_arg, data_updates=None, reason=None, title=None, **kwargs):  # #522: title kwarg
         captured["data_updates"] = dict(data_updates or {})
         return {"type": "abort", "reason": reason}
 
-    monkeypatch.setattr(flow, "async_update_and_abort", fake_abort)
+    monkeypatch.setattr(flow, "async_update_reload_and_abort", fake_abort)
     await flow.async_step_reconfigure_basic({
         CONF_SOURCE_TYPE: SOURCE_TYPE_INDIVIDUAL,
     })

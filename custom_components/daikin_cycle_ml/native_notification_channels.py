@@ -59,6 +59,7 @@ class ChannelNotice:
     superseded: str = "Request superseded. No command was sent."
     failed: str = "The answer was not confirmed. Check Home Assistant before trying again."
     audit: str | None = None  # server-side identity of the offered change, not the transport key
+    allowed: Callable[[], bool] | None = None  # ordinary notice policy, never command authority
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +223,10 @@ class NotificationChannels:
     async def _send(self, binding: Binding, notice: ChannelNotice, edit: bool) -> bool:
         if self._closed or not await _admin(self.hass, binding.user_id, external=isinstance(binding, TelegramBinding)) or self._closed:
             return False
+        # The channel lock and administrator lookup may both have yielded
+        # to a newer plan or preference. Check before creating any delivery.
+        if notice.allowed is not None and not notice.allowed():
+            return False
         key = binding, notice.key
         prior = self._latest.get(key)
         if prior is not None:
@@ -308,7 +313,9 @@ class NotificationChannels:
             except HomeAssistantError:
                 # A deleted/old Telegram message might not be editable. Its
                 # tokens are already revoked; deliver the current state once.
-                pass
+                if n.allowed is not None and not n.allowed():
+                    receipt.closed = True
+                    return False
         response = await self.hass.services.async_call(_TELEGRAM, "send_message", data, blocking=True, return_response=True)
         receipt.message_id = _message_id(response, binding.chat_id)
         return receipt.message_id is not None

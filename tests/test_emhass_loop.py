@@ -103,7 +103,7 @@ async def test_loop_wizard(hass, freezer, monkeypatch):
     with pytest.raises(ValueError):
         await ui.save(hass, entry, cfg)
     cfg["shared"]["binding"] = binding
-    wire.side_effect = [CONFIG, run, packet, run]
+    wire.side_effect = [CONFIG, run, packet, run, CONFIG]
     await check.store(hass, entry.entry_id).async_save(
         dict(
             revision=cfg["revision"],

@@ -72,7 +72,9 @@ ISSUE_KEYS_TO_REDACT: set[str] = TO_REDACT | {
 }
 
 _NOTIFY_SERVICE_RE = re.compile(r"\bnotify\.[A-Za-z0-9_]+\b")  # # DIAG-V1224
-_URL_CREDS_RE = re.compile(r"(?P<scheme>https?://)[^/\s:@]+:[^/\s@]+@")
+# Userinfo is optional and need not contain a colon. Restrict removal to
+# the URI authority; an @ in a path, query or fragment is ordinary content.
+_URL_CREDS_RE = re.compile(r"(?P<scheme>https?://)[^/\s?#]*@", re.IGNORECASE)
 _URL_QUERY_RE = re.compile(r"(?P<prefix>[?&])(?P<key>[^=&?\s#]+)=(?P<value>[^&\s#]*)")
 
 

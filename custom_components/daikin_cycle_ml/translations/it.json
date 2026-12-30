@@ -377,6 +377,8 @@
     },
     "abort": {
       "already_configured": "Già configurato",
+      "reconfigure_control_pending": "Arresta il controllo attivo e completa ogni ripristino in sospeso prima di riconfigurare.",
+      "reconfigure_reload_failed": "Home Assistant non ha potuto applicare la nuova configurazione. Le impostazioni precedenti sono state conservate. Ricarica l’integrazione prima di riprovare.",
       "reconfigure_successful": "Riconfigurazione riuscita",
       "reconfigure_hybrid_change": "Riconfigurazione riuscita. Nota: il modello è cambiato tra ibrido (EVLQ) e non ibrido. La cronologia dei cicli esistente viene mantenuta invariata. I nuovi cicli useranno il rilevamento aggiornato dei cicli caldaia."
     }

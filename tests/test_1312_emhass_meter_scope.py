@@ -98,7 +98,7 @@ async def test_completes_mapped_pump_or_explicit_room_meter(
             max_temp_heater4=52,
         )
     clock(freezer, T - 60)
-    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[config, run, packet, run]))
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[config, run, packet, run, config]))
     out = await bridge.update(None)
     assert out["status"] == "captured"
     assert out["comparison_scope"] == ("heating_only" if heating_only else "whole_pump")
@@ -134,7 +134,7 @@ async def test_reviewed_shared_house_topology_does_not_prove_native_dhw_scope(
             max_temp_heater3=22,
         )
     clock(freezer, T - 60)
-    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[config, run, packet, run]))
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[config, run, packet, run, config]))
     assert (await bridge.update(None))["status"] == "captured"
     boundary(hass, freezer, T, 10)
     bridge.report(T)

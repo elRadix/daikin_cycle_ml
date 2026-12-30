@@ -274,8 +274,9 @@ STARTS = [T + k * 1800 for k in range(4)]
 
 def shared(rows=ROWS, **report):
     energy = emhass_energy.rows(rows, {"use_inputs": True}, STARTS)
-    return NS(emhass_active_bridge=NS(energy=energy, step=1800, closed=False),
-              emhass_report={"status": "captured", "validation": "monitored", "as_of": T, **report})
+    receipt = {"status": "captured", "validation": "monitored", "as_of": T, **report}
+    return NS(emhass_active_bridge=NS(energy=energy, step=1800, closed=False, energy_report=receipt),
+              emhass_report=receipt)
 
 
 def test_the_values_of_the_last_checked_plan():
@@ -308,6 +309,7 @@ async def test_the_day_plan_uses_them_only_without_an_own_source(hass, monkeypat
     rows = [dict(unit_load_cost=0.5 if k < 8 else 0.2, unit_prod_price=0.04, P_PV=2000.0, P_Load=500.0) for k in range(48)]
     c.emhass_active_bridge = NS(energy=emhass_energy.rows(rows, {"use_inputs": True}, starts), step=1800, closed=False)
     c.emhass_report = {"status": "captured", "validation": "matched", "as_of": NOON}
+    c.emhass_active_bridge.energy_report = c.emhass_report
     seen = {}
 
     async def spy(_hass, _coordinator, **given):

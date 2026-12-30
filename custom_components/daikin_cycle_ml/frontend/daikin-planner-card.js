@@ -157,7 +157,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.71.0";
+  const CARD_VERSION = "2.71.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice", "words", "look", "day", "pages"];
@@ -218,6 +218,7 @@
       }
 
       disconnectedCallback() {
+        this._finishSettingsSaveGesture(false);
         P.tour.leave(this);
         P.tour.release(this);
         P.plan.release(this);
@@ -229,6 +230,13 @@
         clearTimeout(this._displayExpiry);
         clearTimeout(this._emhassExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
+      }
+
+      _finishSettingsSaveGesture(redraw) {
+        clearTimeout(this._settingsGestureTimer);
+        const deferred = this._settingsSaveGesture?.deferred;
+        this._settingsSaveGesture = null;
+        if (redraw && deferred && this.isConnected) this._draw(true);
       }
 
       _draw(force) {
@@ -244,7 +252,31 @@
           this._diagBox = diagBox;
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
-          this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+          const saveTarget = ev => (ev.composedPath?.() || [ev.target]).some(node => node?.getAttribute?.("data-st") === "save" && !node.disabled);
+          this.shadowRoot.addEventListener("pointerdown", ev => {
+            this._finishSettingsSaveGesture(true);
+            if (ev.button !== 0 || !saveTarget(ev)) return;
+            // Mouse focus can scroll back to the distant edited input while
+            // blurring it, moving Save out from under the pointer. Keep focus
+            // until the click has been dispatched; keyboard and touch keep
+            // their native activation behavior.
+            if (ev.pointerType === "mouse") ev.preventDefault();
+            this._settingsSaveGesture = { deferred: false };
+            this._settingsGestureTimer = setTimeout(() => this._finishSettingsSaveGesture(true), 5000);
+          });
+          this.shadowRoot.addEventListener("pointerup", () => {
+            if (!this._settingsSaveGesture) return;
+            clearTimeout(this._settingsGestureTimer);
+            // Touch can dispatch click after pointerup. If no activation occurs,
+            // release the deferred redraw without synthesizing a save.
+            this._settingsGestureTimer = setTimeout(() => this._finishSettingsSaveGesture(true), 500);
+          });
+          this.shadowRoot.addEventListener("pointercancel", () => this._finishSettingsSaveGesture(true));
+          this.shadowRoot.addEventListener("click", ev => {
+            const save = saveTarget(ev);
+            this._finishSettingsSaveGesture(!save);
+            this._onClick(ev);
+          });
           this.shadowRoot.addEventListener("keydown", (ev) => {
             P.tour.keydown(this, ev);
             if (!ev.defaultPrevented) this._tabKey(ev);
