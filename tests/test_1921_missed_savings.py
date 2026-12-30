@@ -95,7 +95,8 @@ assert.deepEqual(text(), ["Room Temperature Start/Stop: 11 kWh · €2.80", "Wat
 const html = page().html;
 assert.match(html, /data-savings-missed/); assert.match(html, /You could have saved/); assert.match(html, /Not part of the savings above/); assert.match(html, /data-tab="control"/);
 assert.ok(!/More own solar for hot water/.test(html));
-assert.match(html, /Own solar that made the tank warmer, last 30 days. Runs: 2/);
+assert.match(html, /Estimated solar electricity for higher tank targets, last 30 days \(forecast, not metered\)\. Runs: 2\./);
+assert.doesNotMatch(html, /Own solar that made the tank warmer/);
 assert.equal(text({ modes: { [ROOM]: "act", smart_hot_water: "ask", solar_boost: "advise" }, unsuitable: { [TRIM]: ["x"] } }).length, 1);   // what is on, or does not suit, is left out
 assert.equal(text({ control: { active: ["automation.a"], controllers: { "automation.a": { blueprint: ROOM }, "automation.old": { blueprint: TRIM } } } }).length, 3);
 const all = Object.fromEntries([ROOM, TRIM, "smart_hot_water", "solar_boost"].map((id) => [id, "act"]));
