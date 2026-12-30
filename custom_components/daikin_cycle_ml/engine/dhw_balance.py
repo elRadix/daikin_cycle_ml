@@ -95,7 +95,7 @@ def _covered(samples: Sequence[tank.Sample], start: float, end: float) -> bool:
 def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequence[Mapping[str, Any]],
            loss_kph: float, litres: float) -> list[dict[str, Any]]:
     """The half hours outside the draws in which the tank fell faster than by standing."""
-    busy = [(d["ts"] - tank.STEP_S, d["end_ts"] + tank.STEP_S) for d in draws]
+    busy = tank.busy_ranges((d["ts"] - tank.STEP_S, d["end_ts"] + tank.STEP_S) for d in draws)
     since = first_observation(samples)
     slots: dict[int, list[float]] = {}
     prev: tank.Sample | None = None
@@ -106,7 +106,7 @@ def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequ
         if flags & tank.DEFROSTING:
             last_defrost = ts
         if (ts - start <= tank.SETTLE_S or flags & tank.HEATING or ts - last_defrost < tank.SETTLE_S
-                or any(x <= ts <= y for x, y in busy) or (ts >= since and not tank.observed(flags))):
+                or tank.in_busy_ranges(busy, ts) or (ts >= since and not tank.observed(flags))):
             prev = None
             continue
         if prev is not None and ts - prev[0] <= (tank.OBSERVED_GAP_S if ts >= since else tank.GAP_S):
@@ -130,7 +130,7 @@ def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[
     if loss_kph is None:
         return []
     out: list[dict[str, float]] = []
-    busy = [(d["ts"] - tank.STEP_S, d["end_ts"] + tank.LAG_S) for d in draws]
+    busy = tank.busy_ranges((d["ts"] - tank.STEP_S, d["end_ts"] + tank.LAG_S) for d in draws)
     window: list[tuple[float, float]] = []
     last_heat = last_defrost = float("-inf")
     for ts, temp, flags in samples:
@@ -140,7 +140,7 @@ def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[
             last_defrost = ts
         if (ts < day_start or not tank.observed(flags) or flags & tank.HEATING
                 or temp < 45.0 or ts - max(last_heat, last_defrost) < tank.SETTLE_S or not 0 <= ts - last_heat <= 86400
-                or any(a <= ts <= b for a, b in busy)):
+                or tank.in_busy_ranges(busy, ts)):
             window = []
             continue
         if window and ts - window[-1][0] > tank.OBSERVED_GAP_S:

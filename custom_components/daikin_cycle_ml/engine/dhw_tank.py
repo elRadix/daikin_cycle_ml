@@ -27,7 +27,7 @@ No Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
@@ -207,9 +207,27 @@ def _slope_kph(pts: Sequence[tuple[float, float]]) -> float:
     return sum((t - mt) * (v - mv) for t, v in pts) / den * 3600.0
 
 
+def busy_ranges(intervals: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Union of inclusive busy intervals, for repeated membership checks."""
+    merged: list[tuple[float, float]] = []
+    for first, last in sorted((a, b) for a, b in intervals if a <= b):
+        if merged and first <= merged[-1][1]:
+            previous, end = merged[-1]
+            merged[-1] = (previous, max(end, last))
+        else:
+            merged.append((first, last))
+    return merged
+
+
+def in_busy_ranges(ranges: Sequence[tuple[float, float]], ts: float) -> bool:
+    """Membership in a sorted, disjoint inclusive union."""
+    i = bisect_right(ranges, ts, key=lambda bounds: bounds[0]) - 1
+    return i >= 0 and ts <= ranges[i][1]
+
+
 def quiet_stretches(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) -> list[list[tuple[float, float]]]:
     """Stretches without a reheat or a draw, after the tank settled."""
-    busy = [(d["ts"] - STEP_S, d["end_ts"] + LAG_S) for d in found]
+    busy = busy_ranges((d["ts"] - STEP_S, d["end_ts"] + LAG_S) for d in found)
     out: list[list[tuple[float, float]]] = []
     run: list[tuple[float, float]] = []
     last_heat: float | None = None
@@ -227,7 +245,7 @@ def quiet_stretches(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) 
         split = new_mode or (prev_ts is not None and ts - prev_ts > (OBSERVED_GAP_S if modern else GAP_S))
         if actual:
             prev_ts = ts
-        blocked = heating or any(a <= ts <= b for a, b in busy) or (last_heat is not None and ts - last_heat < SETTLE_S)
+        blocked = heating or in_busy_ranges(busy, ts) or (last_heat is not None and ts - last_heat < SETTLE_S)
         if split or blocked:
             if run:
                 out.append(run)
