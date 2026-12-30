@@ -1776,14 +1776,25 @@
     pl: ["DCM zacznie ogrzewać około {until}, aby pokój osiągnął temperaturę dzienną około {ready}.", "DCM nie wie jeszcze, jak szybko nagrzewa się pokój. Do tego czasu temperatura dzienna wraca o {ready}."],
   };
 
+  /* #1952: how the last morning went. [warm at, still too cold two hours later] */
+  const nightLast = {
+    en: ["Last warm-up: warm at {warm}, goal {goal}.", "Last warm-up: not yet warm two hours after {goal}."],
+    nl: ["Laatste keer: warm om {warm}, doel {goal}.", "Laatste keer: twee uur na {goal} nog niet warm."],
+    fr: ["Dernière fois : chaud à {warm}, objectif {goal}.", "Dernière fois : pas encore chaud deux heures après {goal}."],
+    it: ["Ultima volta: caldo alle {warm}, obiettivo {goal}.", "Ultima volta: non ancora caldo due ore dopo le {goal}."],
+    de: ["Letztes Mal: warm um {warm} Uhr, Ziel {goal} Uhr.", "Letztes Mal: zwei Stunden nach {goal} Uhr noch nicht warm."],
+    pl: ["Ostatnim razem: ciepło o {warm}, cel {goal}.", "Ostatnim razem: dwie godziny po {goal} nadal za zimno."],
+  };
+
   function nightTips(m, state, id) {
     const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, a = w?.advice;
     const text = nightAdvice[m.lang] || nightAdvice.en, {fill, fmt} = P.model;
     const own = !w?.ready || w.phase === "cold" || w.lead_min === 0 ? "" : fill((nightReady[m.lang] || nightReady.en)[w.lead_min ? 0 : 1], w);
-    if (!a) return own ? [own] : [];
+    const last = w?.last ? fill((nightLast[m.lang] || nightLast.en)[w.last.warm ? 0 : 1], w.last) : "";
+    if (!a) return [own, last].filter(Boolean);
     return [own || (a.warm_min === 0 ? fill(text[1], {until: w.until}) : a.ready && !w.ready
       ? fill(text[0], {until: w.until, min: a.warm_min, day: fmt(a.day_c, 1, m.lang), ready: a.ready}) : ""),
-    a.saved_kwh > 0 ? fill(text[2], {kwh: fmt(a.saved_kwh, 1, m.lang)}) : ""].filter(Boolean);
+    last, a.saved_kwh > 0 ? fill(text[2], {kwh: fmt(a.saved_kwh, 1, m.lang)}) : ""].filter(Boolean);
   }
 
   function roomNight(m, state, id) {

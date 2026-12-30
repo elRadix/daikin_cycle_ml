@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.72.0] - Unreleased
+
+### Added
+
+- Room start/stop, **More info**: with **Room warm at that time** the card shows when the room was warm the last time (#1952).
+
 ## [2.71.1] - Unreleased
 
 ### Fixed

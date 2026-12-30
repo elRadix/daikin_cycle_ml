@@ -10,8 +10,9 @@ from typing import Any
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_ROOM_SETPOINT_C, CONF_ROOM_SETPOINT_ENTITY
+from .const import CONF_ROOM_SETPOINT_C, CONF_ROOM_SETPOINT_ENTITY, MODE_DHW
 from .engine import room_day, room_night
+from .native_decisions import finite
 from .native_profiles import ROOM
 from .native_provider import Blocked
 from .native_quiet import local_minute
@@ -22,6 +23,8 @@ COLD_KEY = "room_night_cold"  # scoped cold latch, persisted across coordinator 
 READY_KEY = "room_night_ready"  # the night whose warm-up began, and how early (#1923)
 DAY_KEY = "room_day_c"  # the followed target of the last day: a thermostat with its own night lowers it (#1923)
 DAY_SCOPE_KEY = "room_day_scope"  # binding of the remembered thermostat target
+WARM_KEY = "room_warm"  # the last warm-up: due and goal while it runs, then how late it was; shift for the next nights
+NEAR_K, GAP_S, LATEST_S = 0.1, 600, 7200
 
 
 def _night_date(window: room_night.CivilNight) -> str:
@@ -118,7 +121,47 @@ def night_lead(tracker: Any, values: dict[str, Any], target: float | None, room_
     upcoming = window or _civil(values, now, adjacent="next")
     return room_night.lead(values, day_target(tracker, values, target, now), room_c, local_minute(now),
                            room_learned(tracker.coordinator), active=window is not None,
-                           duration_min=upcoming.minutes if upcoming else None)
+                           duration_min=upcoming.minutes if upcoming else None, shift=warm_shift(tracker))
+
+
+def warm_shift(tracker: Any) -> int:
+    return int((tracker.state.get(WARM_KEY) or {}).get("shift", 0))
+
+
+def begin_warm_up(tracker: Any, goal: float, room_c: Any, due: float) -> None:
+    if finite(room_c) and room_c < goal - NEAR_K:
+        tracker.note(WARM_KEY, {"goal": goal, "due": due, "shift": warm_shift(tracker)})
+
+
+def follow_warm_up(tracker: Any, auto: dict[str, Any], now: float) -> None:
+    """When was it really warm? Only a warm-up that DCM saw from start to end, without hot water in between, moves the next start."""
+    row, room_c = tracker.state.get(WARM_KEY) or {}, auto.get("room_c")
+    seen = getattr(tracker.coordinator, "room_warm_seen", 0.0)
+    if finite(room_c):
+        tracker.coordinator.room_warm_seen = now
+    if "goal" not in row:
+        return
+    shift = warm_shift(tracker)
+    if not 0 <= now - seen <= GAP_S:                      # a restart, a clock change or no room temperature
+        tracker.note(WARM_KEY, {"shift": shift})
+    elif finite(room_c):
+        ran = bool(row.get("ran") or auto.get("heating"))
+        water = bool(row.get("water") or (auto.get("running") and auto.get("mode") == MODE_DHW))
+        found = {**row, "ran": ran, "water": water}
+        if room_c >= row["goal"] - NEAR_K or now >= row["due"] + LATEST_S:
+            late = round((min(now, row["due"] + LATEST_S) - row["due"]) / 60)
+            found = {"due": row["due"], "late": late, "shift": room_night.shifted(shift, late) if ran and not water else shift}
+        if found != row:
+            tracker.note(WARM_KEY, found)
+
+
+def last_warm(tracker: Any, now: float) -> dict[str, Any] | None:
+    """The last morning, for the card. ``warm`` is None when it was still too cold two hours later."""
+    row = tracker.state.get(WARM_KEY) or {}
+    if "late" not in row or "due" not in row or now - row["due"] > 86400:
+        return None
+    due, warm = (dt_util.as_local(dt_util.utc_from_timestamp(row["due"] + late * 60)).strftime("%H:%M") for late in (0, row["late"]))
+    return {"goal": due, "warm": warm if row["late"] * 60 < LATEST_S else None}
 
 
 def active_at(tracker: Any, values: dict[str, Any], now: float, lead: int) -> bool:
@@ -186,6 +229,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
                 # Preserve the physical release, but attach the current
                 # source's freshly evaluated lead, never the older receipt.
                 tracker.note(READY_KEY, f"{lead_scope}{earlier}")
+                goal = room_night.goal(values, day_target(tracker, values, target, now))
+                if acts and earlier and goal is not None and not cold_latched(tracker, values, auto.get("outdoor_c"), now):
+                    begin_warm_up(tracker, goal, auto.get("room_c"), window.end)
         elif window is None and values.get(room_night.READY.name) is True:
             # At the normal deadline (including a zero-minute lead), a
             # previously signalled night is over even if the clock rolls back.
@@ -196,6 +242,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
                 and target is not None and (tracker.state.get(DAY_KEY) != target or tracker.state.get(DAY_SCOPE_KEY) != scope)):
             tracker.note(DAY_KEY, target)
             tracker.note(DAY_SCOPE_KEY, scope)
+        follow_warm_up(tracker, auto, now)
         phase = room_night.DAY
         if active and cold_latched(tracker, values, auto.get("outdoor_c"), now):
             phase = room_night.COLD
@@ -215,7 +262,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         found = {"phase": phase, "night_c": float(values[room_night.SETPOINT.name]), "from": start,
                  "until": until, "acts": acts}
         if values.get(room_night.READY.name) is True:
-            found.update(ready=end, lead_min=lead)
+            found.update(ready=end, lead_min=lead, last=last_warm(tracker, now))
         ua, cop = measured(tracker.coordinator)
         # With several targets a day the card compares the whole day (#1912), so one figure and not two.
         found["advice"] = None if phase == room_night.COLD or several else room_night.advice(

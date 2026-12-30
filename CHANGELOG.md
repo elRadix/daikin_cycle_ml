@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Room start/stop, **Room warm at that time**: DCM learns from how the morning went. Warm too late: the next night starts
+  earlier. Much too early: a little later. The Planner shows when the room was warm the last time (#1952).
 - Room start/stop: **Room warm at that time**, an option of the lower target at night. DCM ends the night earlier, by the
   warm-up time that your home showed. Off by default (#1923).
 - Planner, Savings: **You could have saved** estimates what each function that is off, or only advises, could have done in the

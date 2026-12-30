@@ -382,6 +382,11 @@ when you turn it on. You can change it while the function keeps running.
   room needs from its temperature of that moment: at most six hours, and usually earlier in a cold
   week than in a mild one. It measures this in the last heating runs, and needs three of them. Until
   then the day target returns at the time you chose. The usual margin around the target stays.
+  DCM also looks at how the morning went. Was the room warm too late, then the next night starts
+  earlier, at most 30 minutes at a time. Was it warm more than 20 minutes too early, then the next night
+  starts 10 minutes later. A warm-up becomes at most twice as long as measured, or half as long. A
+  morning with hot water in between, a restart or no heating changes nothing. Under **More info** the
+  Planner shows when the room was warm the last time.
   A thermostat that you follow may have a night target of its own: DCM then counts with the target
   that it saw by day. DCM does not raise that thermostat itself. Let it follow the sensor **Night target
   active**, which goes off when the warm-up starts. DCM remembers the daytime target only for

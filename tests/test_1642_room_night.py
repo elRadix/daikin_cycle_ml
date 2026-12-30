@@ -378,8 +378,8 @@ async def test_settings_and_planner_row_in_every_language(hass):
                        "steps": [None, {"phase": "day", **step, "advice": {**tip, "warm_min": 0, "ready": None, "saved_kwh": None}},
                                  {"phase": "night", **step, "advice": None}, {"phase": "cold", **step, "advice": None},
                                  {"phase": "waiting", **step, "advice": tip}],
-                       "ready": [{"phase": "night", **step, "until": "04:45", "ready": "06:00", "lead_min": 75, "advice": tip},
-                                 {"phase": "night", **step, "ready": "06:00", "lead_min": None, "advice": None},
+                       "ready": [{"phase": "night", **step, "until": "04:45", "ready": "06:00", "lead_min": 75, "advice": tip, "last": {"goal": "06:00", "warm": "06:12"}},
+                                 {"phase": "night", **step, "ready": "06:00", "lead_min": None, "advice": None, "last": {"goal": "06:00", "warm": None}},
                                  {"phase": "night", **step, "ready": "06:00", "lead_min": 0, "advice": {**tip, "saved_kwh": None}},
                                  {"phase": "cold", **step, "ready": "06:00", "lead_min": 0, "advice": None}]}, default=str)
     result = await hass.async_add_executor_job(lambda: subprocess.run(
@@ -396,8 +396,8 @@ async def test_settings_and_planner_row_in_every_language(hass):
         assert ("0.3 kWh" if lang == "en" else "0,3 kWh") in saving
         assert "{" not in warm + saving
         early, learning, warm_enough, frost = out["ready." + lang]
-        assert len(early) == 2 and "04:45" in early[0] and "06:00" in early[0] and warm not in early and "{" not in early[0]
-        assert len(learning) == 1 and "06:00" in learning[0] and learning[0] != early[0]
+        assert len(early) == 3 and "06:12" in early[1] and "04:45" in early[0] and "06:00" in early[0] and warm not in early and "{" not in early[0]
+        assert len(learning) == 2 and "06:00" in learning[1] and "{" not in early[1] + learning[1] and "06:00" in learning[0] and learning[0] != early[0]
         assert warm_enough == frost == []                                   # no advice to choose an earlier time yourself
         assert len(out["stay." + lang]) == 1 and "06:00" in out["stay." + lang][0]
     assert len({text for lang in card.LANGS for text in out[lang]}) == 4 * len(card.LANGS) + 1
