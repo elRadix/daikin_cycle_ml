@@ -22,10 +22,10 @@ on:
   workflow_dispatch:
     inputs:
       beta_shards:
-        description: "Beta benchmark: pytest runners (1 = current baseline)"
+        description: "Beta benchmark: pytest runners (1 = serial baseline)"
         type: choice
-        options: ["1", "2", "4"]
-        default: "4"
+        options: ["1", "2", "4", "6", "8"]
+        default: "6"
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -44,6 +44,7 @@ jobs:
       ha_blueprint_binding: ${{ steps.f.outputs.ha_blueprint_binding }}
       shard_ids: ${{ steps.f.outputs.shard_ids }}
       shard_count: ${{ steps.f.outputs.shard_count }}
+      native_parallel: ${{ steps.f.outputs.native_parallel }}
     steps:
       - id: f
         env:
@@ -54,17 +55,26 @@ jobs:
           REF: ${{ github.ref }}
           BENCHMARK_SHARDS: ${{ inputs.beta_shards }}
         run: |
-          # Only beta uses the pilot; main and the scheduled full run stay serial across runners.
+          # Beta uses six measured, balanced shards; main and the scheduled full run stay serial across runners.
           ids='[]'
           count=0
+          native_parallel=false
+          if { [ "$EVENT" = pull_request ] && [ "$BASE" = beta ]; } ||
+             { [ "$EVENT" = workflow_dispatch ] &&
+               [[ "$REF" == refs/heads/beta || "$REF" == refs/heads/feature/beta-ci-shards-1055 ]]; }; then
+            native_parallel=true
+          fi
+          echo "native_parallel=$native_parallel" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" = pull_request ] && [ "$BASE" = beta ]; then
-            ids='[0,1,2,3]'
-            count=4
+            ids='[0,1,2,3,4,5]'
+            count=6
           elif [ "$EVENT" = workflow_dispatch ] &&
                [[ "$REF" == refs/heads/beta || "$REF" == refs/heads/feature/beta-ci-shards-1055 ]]; then
             case "$BENCHMARK_SHARDS" in
               2) ids='[0,1]'; count=2 ;;
               4) ids='[0,1,2,3]'; count=4 ;;
+              6) ids='[0,1,2,3,4,5]'; count=6 ;;
+              8) ids='[0,1,2,3,4,5,6,7]'; count=8 ;;
               1|'') ;;
               *) exit 1 ;;
             esac
@@ -80,7 +90,7 @@ jobs:
           cat files.txt
           has() { grep -qE "$1" files.txt && echo true || echo false; }
           # Python lint / type checks: code, their config, this workflow
-          echo "python=$(has '^CHANGELOG\.md$|/manifest\.json$|^hacs\.json$|^tests/ha-native-overrides\.txt$|\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "python=$(has '^CHANGELOG\.md$|/manifest\.json$|^hacs\.json$|^tests/ha-native-overrides\.txt$|^scripts/ci_native_integrity\.sh$|\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
           echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|native_retirement|native_migration|native_trim_shadow|planner_automation|native_actions|native_fleet|native_profiles|engine/native_feature_(advice|inventory))\.py$|tests/(ha_blueprint_binding_smoke|test_upgrade_takeover|test_imported_recovery|test_1086_nc1_trim_shadow)\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
@@ -102,13 +112,42 @@ jobs:
           args: check --select E,F,W --ignore E501,E402,F401 --exclude tests
 
   build:
-    # pylint (the context name "build" is required by the ruleset)
-    needs: [changes, ha-native-matrix]
-    if: always() && needs.changes.outputs.python == 'true'
+    # The required context stays "build"; actual lint runs independently.
+    needs: [changes, pylint, ha-native-matrix, ha-native-upgrades]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: Require HA simulations and all nine reporting gates
-        run: test "${{ needs.ha-native-matrix.result }}" = success
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PYTHON_CHANGED: ${{ needs.changes.outputs.python }}
+          BINDING_CHANGED: ${{ needs.changes.outputs.ha_blueprint_binding }}
+          PARALLEL: ${{ needs.changes.outputs.native_parallel }}
+          LINT: ${{ needs.pylint.result }}
+          SIGNED: ${{ needs.ha-native-matrix.result }}
+          UPGRADES: ${{ needs.ha-native-upgrades.result }}
+        run: |
+          set -euo pipefail
+          test "$CHANGES" = success
+          case "$PYTHON_CHANGED:$LINT" in
+            true:success|false:skipped) ;;
+            *) echo "Unexpected Pylint result"; exit 1 ;;
+          esac
+          case "$PYTHON_CHANGED:$BINDING_CHANGED:$PARALLEL" in
+            true:true:true|true:false:true|false:true:true)
+              test "$SIGNED:$UPGRADES" = success:success ;;
+            true:true:false|true:false:false|false:true:false)
+              test "$SIGNED:$UPGRADES" = success:skipped ;;
+            false:false:true|false:false:false)
+              test "$SIGNED:$UPGRADES" = skipped:skipped ;;
+            *) echo "Unexpected native CI route"; exit 1 ;;
+          esac
+  pylint:
+    name: Pylint
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
@@ -267,6 +306,7 @@ jobs:
           path: nco-simulation.json
           if-no-files-found: error
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        if: needs.changes.outputs.native_parallel == 'false'
         with:
           # Released v2.0.0-beta.6, independent of the PR checkout.
           ref: 30d62eddd5784705880d345b7901c41f257b9ea2
@@ -274,6 +314,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: custom_components
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        if: needs.changes.outputs.native_parallel == 'false'
         with:
           # Published v1.41.1
           ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
@@ -281,6 +322,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: custom_components
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        if: needs.changes.outputs.native_parallel == 'false'
         with:
           # Published v2.0.0-beta.8
           ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
@@ -288,34 +330,68 @@ jobs:
           persist-credentials: false
           sparse-checkout: custom_components
       - name: Replay upgrades and extended reporting in isolated HA Core containers
-        run: |
-          set -euo pipefail
-          mkdir "$RUNNER_TEMP/audit"
-          docker build -t ha-integrity -f - tests <<'DOCKER'
-          FROM python:3.14
-          COPY ha-native-overrides.txt /overrides.txt
-          RUN pip install uv && uv pip install --system --override /overrides.txt \
-              pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
-          DOCKER
-          for release in previous v1.41.1 v2.0.0-beta.8; do
-            echo "Testing installed release $release"
-            mkdir "$RUNNER_TEMP/audit/$release"
-            for phase in seed upgrade restart; do
-              mounts=()
-              if [ "$phase" = seed ]; then
-                mounts=(-v "$GITHUB_WORKSPACE/$release/custom_components:/work/custom_components:ro")
-              fi
-              docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
-                -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
-                -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit/$release:/audit" \
-                -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
-                ha-integrity python -B -m tests.run_integrity
-            done
-          done
+        if: needs.changes.outputs.native_parallel == 'false'
+        run: bash scripts/ci_native_integrity.sh previous v1.41.1 v2.0.0-beta.8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: needs.changes.outputs.native_parallel == 'false'
         with:
           name: reporting-integrity
           path: ${{ runner.temp }}/audit/*/integrity.json
+          if-no-files-found: error
+
+  ha-native-upgrades:
+    name: HA upgrade and reporting (${{ matrix.release }})
+    needs: changes
+    if: needs.changes.outputs.native_parallel == 'true' && (needs.changes.outputs.python == 'true' || needs.changes.outputs.ha_blueprint_binding == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exact released integrations, never the moving beta branch.
+          - release: previous   # v2.0.0-beta.6
+            ref: 30d62eddd5784705880d345b7901c41f257b9ea2
+          - release: v1.41.1
+            ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
+          - release: v2.0.0-beta.8
+            ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: Arnold-n/P1P2MQTT
+          ref: 56fa520da628e480125ab091a955b59ac53c95c3
+          path: upstream/P1P2MQTT
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: raomin/ESPAltherma
+          ref: d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc
+          path: upstream/ESPAltherma
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: jwillemsen/daikin_onecta
+          ref: dc31c53823226a28fa588366d0af4187f7c32e50
+          path: upstream/daikin_onecta
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: ${{ matrix.release }}
+          persist-credentials: false
+          sparse-checkout: custom_components
+      - name: Replay one installed release (seed → upgrade → restart)
+        env:
+          RELEASE: ${{ matrix.release }}
+        run: bash scripts/ci_native_integrity.sh "$RELEASE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: reporting-integrity-${{ matrix.release }}
+          path: ${{ runner.temp }}/audit/${{ matrix.release }}/integrity.json
           if-no-files-found: error
 
   test-shards:
@@ -332,13 +408,25 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
-          cache-dependency-glob: requirements_test.txt
+          cache-dependency-glob: |
+            requirements_test.txt
+            requirements_ci_beta.txt
+            constraints_ci_beta.txt
       - name: Install test dependencies
-        run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+        env:
+          DCM_CI_EXPECTED_PYTHON: "3.14"
+          DCM_CI_EXPECTED_HA: "2026.10.4"
+          DCM_CI_EXPECTED_PHCC: "0.13.375"
+          DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
+        run: |
+          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt -c constraints_ci_beta.txt
+          uv pip check --system
+          python scripts/ci_runtime.py
       - name: Provision browser tests
         run: bash scripts/ci_browser.sh
       - name: Run and audit shard
@@ -347,12 +435,17 @@ jobs:
           DCM_SHARD_INDEX: ${{ matrix.shard }}
           DCM_SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
           DCM_SHARD_REVISION: ${{ github.sha }}
+          DCM_CI_EXPECTED_PYTHON: "3.14"
+          DCM_CI_EXPECTED_HA: "2026.10.4"
+          DCM_CI_EXPECTED_PHCC: "0.13.375"
+          DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
           DCM_SHARD_MANIFEST: ${{ runner.temp }}/ci-shard/manifest.json
           DCM_PROFILE_SHOTS: ${{ runner.temp }}/planner-shots
           COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
         run: |
           mkdir -p "$RUNNER_TEMP/ci-shard" "$DCM_PROFILE_SHOTS"
-          python -m pytest -q -rs -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
+          python -m pytest -q -rs --tb=short -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
           test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
@@ -388,19 +481,35 @@ jobs:
         run: |
           test "$CHANGES" = success
           case "$DOCS:$COUNT:$SHARDS" in
-            true:0:skipped|true:2:skipped|true:4:skipped|false:0:skipped|false:2:success|false:4:success) ;;
+            true:0:skipped|true:2:skipped|true:4:skipped|true:6:skipped|true:8:skipped|false:0:skipped|false:2:success|false:4:success|false:6:success|false:8:success) ;;
             *) echo "Unexpected CI results: docs=$DOCS shards=$COUNT status=$SHARDS"; exit 1 ;;
           esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
-          cache-dependency-glob: requirements_test.txt
-      - name: Install test dependencies
-        run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+          cache-dependency-glob: |
+            requirements_test.txt
+            requirements_ci_beta.txt
+            constraints_ci_beta.txt
+      - name: Install matched test runtime for serial or docs-only runs
+        if: needs.test-shards.result != 'success'
+        env:
+          DCM_CI_EXPECTED_PYTHON: "3.14"
+          DCM_CI_EXPECTED_HA: "2026.10.4"
+          DCM_CI_EXPECTED_PHCC: "0.13.375"
+          DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
+        run: |
+          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt -c constraints_ci_beta.txt
+          uv pip check --system
+          python scripts/ci_runtime.py
+      - name: Install coverage combiner only
+        if: needs.test-shards.result == 'success'
+        run: uv pip install --system pytest==9.0.3 coverage==7.16.2
       - name: Provision browser tests
         if: needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.shard_count == '0'
         run: bash scripts/ci_browser.sh
@@ -432,6 +541,11 @@ jobs:
         env:
           COUNT: ${{ needs.changes.outputs.shard_count }}
           REVISION: ${{ github.sha }}
+          DCM_CI_EXPECTED_PYTHON: "3.14"
+          DCM_CI_EXPECTED_HA: "2026.10.4"
+          DCM_CI_EXPECTED_PHCC: "0.13.375"
+          DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
           COVERAGE_FILE: ${{ runner.temp }}/ci-combined/.coverage
         run: |
           python scripts/ci_shards.py "$RUNNER_TEMP/ci-shards" "$COUNT" "$REVISION" "$RUNNER_TEMP/ci-combined"
