@@ -156,6 +156,6 @@ class HistoryPrefill:
             result["retry_after"] = now + EMPTY_RETRY_S
         await db.async_set_model_state(MARKER, result)
         self.result = result
-        self.retry_at = float("inf") if complete else result["retry_after"]
+        self.retry_at = float("inf") if complete else now + EMPTY_RETRY_S
         _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, result["hours"])
         return bool(readings or added)
