@@ -499,6 +499,7 @@ def _reconfig_wizard(current_model, new_model, src_attrs=None):
     flow._data = {}
     flow._options = {}
     flow._reconfigure_entry = entry
+    flow.context = {"source": "reconfigure", "entry_id": entry.entry_id}
     flow._get_reconfigure_entry = lambda: entry  # type: ignore[assignment]
     return flow, entry
 

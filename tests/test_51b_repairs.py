@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.repairs import (
     ISSUE_DB_CORRUPT,
@@ -15,6 +18,11 @@ from custom_components.daikin_cycle_ml.repairs import (
 from homeassistant.helpers import issue_registry as ir
 
 ENTRY_ID = "test_entry_51b"
+
+
+@pytest.fixture(autouse=True)
+def _installed_entry(hass):
+    MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID).add_to_hass(hass)
 
 
 def _snap():

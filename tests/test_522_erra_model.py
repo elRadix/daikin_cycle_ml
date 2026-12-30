@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.config_flow import _title_update, entry_title
 from custom_components.daikin_cycle_ml.const import (
@@ -176,7 +177,9 @@ async def test_repair_asks_to_correct_the_model(hass):
     from custom_components.daikin_cycle_ml.const import DOMAIN
     doc = json.loads(FILES[0].read_text())
     hass.states.async_set("sensor.althermasensors", "on", doc["source"]["attributes"])
-    coord = SimpleNamespace(entry=SimpleNamespace(data={"model": "epra08eav3"}))
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="e1", data={"model": "epra08eav3"})
+    entry.add_to_hass(hass)
+    coord = SimpleNamespace(entry=entry)
     repairs._check_model_mismatch(hass, "e1", coord)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "model_mismatch_e1")
     assert issue and issue.translation_key == "model_mismatch"
@@ -187,7 +190,7 @@ async def test_repair_asks_to_correct_the_model(hass):
                       "Altherma 3 R MT - ERRA12EAV3 (Split)",
     }
     # checked once an hour: a corrected model clears it on the next check
-    coord.entry.data["model"] = "erra08eav3"
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "model": "erra08eav3"})
     repairs._check_model_mismatch(hass, "e1", coord)
     assert ir.async_get(hass).async_get_issue(DOMAIN, "model_mismatch_e1") is not None
     coord._model_check_ts -= repairs.MODEL_CHECK_INTERVAL_S
@@ -202,7 +205,9 @@ async def test_repair_custom_is_left_alone_basic_profile_is_told(hass, model, ra
     from custom_components.daikin_cycle_ml import repairs
     from custom_components.daikin_cycle_ml.const import DOMAIN
     hass.states.async_set("sensor.espaltherma_unit_model", "ERRA08EAV37")
-    repairs._check_model_mismatch(hass, "e2", SimpleNamespace(entry=SimpleNamespace(data={"model": model})))
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="e2", data={"model": model})
+    entry.add_to_hass(hass)
+    repairs._check_model_mismatch(hass, entry.entry_id, SimpleNamespace(entry=entry))
     assert (ir.async_get(hass).async_get_issue(DOMAIN, "model_mismatch_e2") is not None) is raised
 
 

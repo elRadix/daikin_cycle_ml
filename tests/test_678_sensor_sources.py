@@ -169,6 +169,7 @@ async def test_source_stale_repair_uses_newer_reports_than_snapshot(hass):
     from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
     from custom_components.daikin_cycle_ml.repairs import _check_stale
 
+    MockConfigEntry(domain=DOMAIN, entry_id="e").add_to_hass(hass)
     now = float(round(time.time()))
     old = now - 400
     snap = DataSnapshot(source_entity_ids=(FLOW,), last_success_ts=old)

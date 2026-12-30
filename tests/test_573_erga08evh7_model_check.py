@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.engine.model_catalog import (
     model_check,
@@ -53,10 +54,14 @@ async def test_no_repair_for_erga08evh7(hass):
     from custom_components.daikin_cycle_ml import repairs
     from custom_components.daikin_cycle_ml.const import DOMAIN
     hass.states.async_set("sensor.althermasensors", "on", ATTRS)
-    coord = SimpleNamespace(entry=SimpleNamespace(data={"model": "erga08evh7"}))
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="e1", data={"model": "erga08evh7"})
+    entry.add_to_hass(hass)
+    coord = SimpleNamespace(entry=entry)
     repairs._check_model_mismatch(hass, "e1", coord)
     assert ir.async_get(hass).async_get_issue(DOMAIN, "model_mismatch_e1") is None
-    coord = SimpleNamespace(entry=SimpleNamespace(data={"model": "epra12eav3"}))
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="e2", data={"model": "epra12eav3"})
+    entry.add_to_hass(hass)
+    coord = SimpleNamespace(entry=entry)
     repairs._check_model_mismatch(hass, "e2", coord)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "model_mismatch_e2")
     assert issue is not None

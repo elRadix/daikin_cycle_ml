@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR, DOMAIN
 from custom_components.daikin_cycle_ml.engine import building_day as bd
@@ -206,6 +207,7 @@ def test_rebuilt_days_never_say_no_flow():
 
 
 async def test_repair_waits_while_the_source_gives_a_flow(hass):
+    MockConfigEntry(domain=DOMAIN, entry_id="e1").add_to_hass(hass)
     reg = ir.async_get(hass)
     iid = f"{ISSUE_NO_FLOW_HEAT_LOSS}_e1"
     coord = SimpleNamespace(_heat_loss={"reason": "no_flow_measurement"},

@@ -6,6 +6,9 @@ import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from custom_components.daikin_cycle_ml import repairs as rp
 from custom_components.daikin_cycle_ml import services as svc
 from custom_components.daikin_cycle_ml.const import DOMAIN
@@ -192,6 +195,10 @@ class TestRemove:
 
 
 class TestRepairsSmoke:
+    @pytest.fixture(autouse=True)
+    def _installed_entry(self, hass: HomeAssistant) -> None:
+        MockConfigEntry(domain=DOMAIN, entry_id=EID).add_to_hass(hass)
+
     def test_raise_import_invalid_calls_create(self, hass: HomeAssistant) -> None:
         with patch.object(ir, "async_create_issue") as m:
             rp.raise_datasheet_import_invalid(hass, EID, ["boom"])
