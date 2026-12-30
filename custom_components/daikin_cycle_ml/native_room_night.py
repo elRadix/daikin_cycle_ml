@@ -204,6 +204,13 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     latch = ""
     by_day = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
     acts = modes.get(ROOM) in ("act", "ask")
+    scheduled = row["effective"] != "off" and bool(room_night.hours(values.get(room_night.HOURS.name)))
+    # A morning is eligible only while DCM continues steering it. Preserve
+    # earlier learning, but permanently abandon a measurement after losing
+    # authority, even when Act resumes before the room reaches its target.
+    if ("goal" in (tracker.state.get(WARM_KEY) or {}) and
+            (not acts or not scheduled or values.get(room_night.READY.name) is not True)):
+        tracker.note(WARM_KEY, {"shift": warm_shift(tracker)})
     # Keep advisory comparison inputs separate from the shared control target.
     tracker.coordinator.room_day_target = by_day if acts else None
     several = row["effective"] != "off" and bool(room_day.rows(values.get(room_day.TARGETS.name)))
@@ -211,7 +218,7 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     tracker.coordinator.room_night_lead = 0
     if row["effective"] == "off":
         tracker.coordinator.room_rules = None
-    if row["effective"] != "off" and room_night.hours(values.get(room_night.HOURS.name)):
+    if scheduled:
         target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
         scope = target_scope(tracker, values)
         # A source observed to change must not revive another source's
@@ -226,11 +233,17 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         if window is not None and not active:
             lead_scope = _source_lead_scope(tracker, values, window)
             if not (tracker.state.get(READY_KEY) or "").startswith(lead_scope):
+                was_released = released(tracker, values, window)
                 # Preserve the physical release, but attach the current
                 # source's freshly evaluated lead, never the older receipt.
                 tracker.note(READY_KEY, f"{lead_scope}{earlier}")
                 goal = room_night.goal(values, day_target(tracker, values, target, now))
-                if acts and earlier and goal is not None and not cold_latched(tracker, values, auto.get("outdoor_c"), now):
+                if was_released:
+                    # Rebinding the lead must not start another measurement
+                    # partway through this already released morning.
+                    if "goal" in (tracker.state.get(WARM_KEY) or {}):
+                        tracker.note(WARM_KEY, {"shift": warm_shift(tracker)})
+                elif acts and earlier and goal is not None and not cold_latched(tracker, values, auto.get("outdoor_c"), now):
                     begin_warm_up(tracker, goal, auto.get("room_c"), window.end)
         elif window is None and values.get(room_night.READY.name) is True:
             # At the normal deadline (including a zero-minute lead), a

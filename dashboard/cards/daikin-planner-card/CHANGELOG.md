@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.2] - Unreleased
+
+### Fixed
+
+- Savings: tank-follow solar estimates are explicitly identified as forecasts, not metered PV, in every supported language (#1967).
+
 ## [2.74.1] - Unreleased
 
 ### Fixed
