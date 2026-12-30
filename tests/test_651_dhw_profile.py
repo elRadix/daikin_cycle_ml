@@ -50,7 +50,7 @@ def _learn(samples: list[tuple[float, float, int]], today: str) -> dict[str, Any
     t = datetime.fromisoformat(today).date()
     return dp.profile(dt.draws(samples, 180), dp.days_of(samples, _utc_day), _utc_day,
                       lambda ts: int(ts % 86400) // dp.SLOT_S, today=today,
-                      week_of=lambda d: (t - datetime.fromisoformat(d).date()).days // 7)
+                      week_of=lambda d: dp.week_age(t, d))
 
 
 def _weeks(n: int, *, away: tuple[int, ...] = (), half: tuple[int, ...] = (), first_k: float = 6.0) -> list[Any]:
@@ -80,7 +80,7 @@ def test_recent_weeks_weigh_more() -> None:
     p = _learn(_weeks(3, first_k=12.0), "2026-11-23")          # the oldest week drew twice as much
     shower = p["weekdays"]["monday"]["slots"][0]["kwh_draw"]
     six = _learn(_weeks(3), "2026-11-23")["weekdays"]["monday"]["slots"][0]["kwh_draw"]
-    # Mondays 3, 2 and 1 weeks old weigh 0.8^3, 0.8^2, 0.8: (0.512 x 2 + 0.64 + 0.8) / 1.952 = 1.262 x six;
+    # Mondays 2, 1 and 0 completed weeks old weigh 0.8^2, 0.8, 1: (0.64 x 2 + 0.8 + 1) / 2.44 = 1.262 x six;
     # equal weights would give 4/3 x six
     assert abs(shower / six - 1.262) < 0.03 and shower < six * 4 / 3    # 0.5 K steps: 12 K is not exactly 2 x 6 K
 

@@ -21,7 +21,7 @@ H = 3600
 
 
 @pytest.mark.parametrize("old", [52, 55, 57])
-async def test_real_learning_path(hass, tmp_path, old):
+async def test_real_learning_path(hass, tmp_path, old, monkeypatch):
     await hass.config.async_set_time_zone("UTC")
     e = await _setup(hass, options={"compressor_rps_threshold": 3, "energy_tank": 230})
     c = e.runtime_data
@@ -51,6 +51,9 @@ async def test_real_learning_path(hass, tmp_path, old):
     ]["actions"].values():
         day["12:00:00"] = {"domesticHotWaterTemperature": "comfort"}
     await _with_onecta(hass, raw)
+    # Positive dispatch fixture explicitly establishes a disabled native timer.
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.dhw_target.hygiene_fields",
+                        lambda *_: {"2-01": {"value": 0}})
     c._weather = {"ok_ts": now, "rows": [{"ts": start + h * H, "t": 5} for h in range(48)]}
     c.day_plan = {"ts": now, "price": [{"ts": start + h * H, "v": 0.30} for h in range(24)]}
     c.data = SimpleNamespace(

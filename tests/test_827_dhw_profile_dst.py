@@ -50,3 +50,25 @@ async def test_usage_learns_dst_coverage_in_configured_timezone(hass, day, minut
         usage._conn(), [(start + i * 60, 45.0 if i < 80 else 42.0, 4) for i in range(minutes)],
     )
     assert (await usage.async_learn(end))["days"] == int(eligible)
+
+
+def test_exact_56_completed_dates_including_dst():
+    zone = ZoneInfo("Europe/Brussels")
+    today = dt.date(2026, 11, 3)
+    oldest = today - dt.timedelta(days=56)
+    start = profile.history_start(today, zone)
+    assert dt.datetime.fromtimestamp(start, zone).date() == oldest
+    assert profile.week_age(today, oldest.isoformat()) == 7
+    assert profile.week_age(today, (oldest - dt.timedelta(days=1)).isoformat()) == 8
+    covered = {}
+    draws = []
+    for i in range(57):
+        day = oldest - dt.timedelta(days=1) + dt.timedelta(days=i)
+        covered[day.isoformat()] = (day.weekday(), 1)
+        draws.append({"ts": dt.datetime.combine(day, dt.time(12), zone).timestamp(), "kwh": 2})
+    result = profile.profile(draws, covered,
+        lambda ts: (dt.datetime.fromtimestamp(ts, zone).date().isoformat(),
+                    dt.datetime.fromtimestamp(ts, zone).weekday()),
+        lambda _ts: 24, today=today.isoformat(), week_of=lambda d: profile.week_age(today, d))
+    assert result["days"] == 56
+    assert all(v["days"] == 8 for v in result["weekdays"].values())

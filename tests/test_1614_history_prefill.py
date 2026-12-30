@@ -79,8 +79,8 @@ async def usage(hass: Any, recorder: Recorder, tmp_path: Any) -> Any:
 async def test_nine_weeks_come_from_readings_and_statistics(usage: Any, recorder: Recorder) -> None:
     assert await usage.prefill.async_run(NOW) is True
     rows = await ds.fetch(usage._conn(), 0)
-    assert recorder.asked == {"states": NOW - hp.SPAN_S, "hours": {SENSOR}}
-    assert rows[0][0] <= NOW - hp.SPAN_S + 7200 and rows[0][2] & tank.HOURLY
+    assert recorder.asked == {"states": hp.dprof.history_start(dt.datetime.fromtimestamp(NOW, dt.UTC).date(), dt.UTC), "hours": {SENSOR}}
+    assert rows[0][0] <= hp.dprof.history_start(dt.datetime.fromtimestamp(NOW, dt.UTC).date(), dt.UTC) + 7200 and rows[0][2] & tank.HOURLY
     assert not any(f & tank.HOURLY for ts, _, f in rows if ts > LIVE_FROM + 7200)    # readings come first
     assert [r for r in rows if r[0] >= NOW - 3600] == [(NOW - 3600 + m * 60, 57.0, tank.OBSERVED) for m in range(60)]
     assert usage.prefill.result["hours"] > 1000 and usage.prefill.result["readings"] > 8000
@@ -103,8 +103,9 @@ async def test_it_waits_for_the_repair_and_the_sensor(usage: Any, hass: Any) -> 
     assert await usage.prefill.async_run(NOW + hp.RETRY_S) is False and usage.prefill.result is None
     hass.config.components.remove("recorder")
     hass.states.async_set(SENSOR, "57.0")
-    assert await usage.prefill.async_run(NOW + 2 * hp.RETRY_S) is True
-    assert usage.prefill.result == {"completed": True, "entity": SENSOR, "readings": 0, "hours": 0, "first_ts": None}
+    assert await usage.prefill.async_run(NOW + 2 * hp.RETRY_S) is False
+    assert not usage.prefill.result["completed"] and usage.prefill.result["hours"] == 0
+    assert usage.prefill.result["retry_after"] == NOW + 2 * hp.RETRY_S + hp.EMPTY_RETRY_S
 
 
 @pytest.mark.parametrize(("offset", "sensor", "used"), [(0.0, True, True), (6.0, True, False), (0.0, False, False)])
@@ -173,3 +174,46 @@ async def test_a_tick_that_meets_a_closed_database_stops_quietly(
     await usage._on_interval()
     learn.assert_not_awaited()
     assert "hot-water" not in "".join(r.message for r in caplog.records if r.levelname == "WARNING")
+
+
+async def test_old_empty_marker_retries_and_finds_unique_proven_alias(usage, hass, recorder, monkeypatch):
+    db = usage.coordinator.db
+    await db.async_set_model_state(hp.MARKER, {"completed": True, "hours": 0})
+    await db.async_set_model_state(ds.BACKFILL_MARKER,
+                                  {"completed": True, "entity": "sensor.mono", "attribute": True})
+    alias = "sensor.other_dhw_tank_temp"
+    hass.states.async_set(alias, "57")
+    async def points(*_a):
+        return [(T0 + m * 60, t) for m, t, _ in DATA["points"] if T0 + m * 60 >= LIVE_FROM]
+    native = hp._statistics
+    async def statistics_for(hass, entity, start, end):
+        return await native(hass, entity, start, end) if entity == SENSOR else []
+    monkeypatch.setattr(du, "_recorder_points", points)
+    monkeypatch.setattr(hp, "_statistics", statistics_for)
+    assert await usage.prefill.async_run(NOW)
+    assert usage.prefill.result["completed"] and usage.prefill.result["hours"] > 1000
+    assert (await db.async_get_model_state(hp.MARKER))["checked_v2"]
+
+
+async def test_ambiguous_statistics_not_imported_and_retry_persisted(usage, hass, recorder, monkeypatch):
+    db = usage.coordinator.db
+    await db.async_set_model_state(ds.BACKFILL_MARKER,
+                                  {"completed": True, "entity": "sensor.mono", "attribute": True})
+    hass.states.async_set("sensor.other_dhw_tank_temp", "57")
+    async def points(*_a):
+        return [(T0 + m * 60, t) for m, t, _ in DATA["points"] if T0 + m * 60 >= LIVE_FROM]
+    monkeypatch.setattr(du, "_recorder_points", points)
+    assert await usage.prefill.async_run(NOW)
+    assert not usage.prefill.result["completed"] and usage.prefill.result["hours"] == 0
+    assert not any(f & tank.HOURLY for _, _, f in await ds.fetch(usage._conn(), 0))
+    later = hp.HistoryPrefill(usage)
+    assert not await later.async_run(NOW + hp.RETRY_S)
+    hass.states.async_remove("sensor.other_dhw_tank_temp")
+    assert await later.async_run(NOW + hp.EMPTY_RETRY_S)
+    assert later.result["completed"] and later.result["hours"] > 1000
+
+
+def test_reconstructed_minutes_cannot_corroborate_a_sensor():
+    hours = [hp.hourly.Row(T0 + h * 3600, 40, 35, 45) for h in range(24)]
+    rebuilt = [(r.start + m * 60, 40, tank.HOURLY) for r in hours for m in range(60)]
+    assert not hp._same(hours, rebuilt)

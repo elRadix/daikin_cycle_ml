@@ -60,6 +60,16 @@ def days_of(samples: Sequence[tuple[float, float, int]], day_of: Callable[[float
     return out
 
 
+def history_start(today: dt.date, zone: dt.tzinfo) -> float:
+    """Start of the previous WEEKS * 7 complete local dates, including DST."""
+    return _day_bounds(today - dt.timedelta(weeks=WEEKS), zone)[0]
+
+
+def week_age(today: dt.date, day: str) -> int:
+    """Yesterday through seven days ago are the newest completed week."""
+    return ((today - dt.date.fromisoformat(day)).days - 1) // 7
+
+
 def _day_bounds(day: dt.date, zone: dt.tzinfo) -> tuple[float, float]:
     first = dt.datetime.combine(day, dt.time(), zone).timestamp()
     end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), zone).timestamp()

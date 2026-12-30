@@ -909,7 +909,8 @@ class DhwUsage:
         epoch_at_cutoff = (self.forecast_evidence.state or {}).get("generation")
         # A clock rollback or a queued future-dated sample must not make a
         # later refill/calibration available at this learning cutoff.
-        since = now - dprof.WEEKS * WEEK_S
+        since = dprof.history_start(dt_util.as_local(dt_util.utc_from_timestamp(now)).date(),
+                                    dt_util.get_default_time_zone())
         source_since = (self.forecast_evidence.state or {}).get("source_since")
         if isinstance(source_since, (int, float)) and math.isfinite(source_since):
             # Untagged history from an earlier probe/configuration is not
@@ -940,7 +941,7 @@ class DhwUsage:
 
         def learn(events: list[dict[str, Any]]) -> dict[str, Any]:
             return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
-                                 today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7, home=home)
+                                 today=today, week_of=lambda d: dprof.week_age(today_d, d), home=home)
 
         self.profile = learn(draws)
         self.volume_training = None

@@ -65,6 +65,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: retry empty historical imports safely, corroborate hourly tank sources and include the oldest complete day of the eight-week training window (#1974).
+
 - Hot water: read the disinfection settings of the paired P1/P2 bridge even with ESPAltherma telemetry; unknown disinfection schedules no longer clear automatic changes (#1972).
 
 - Room warm-at-time learning abandons interrupted or superseded morning observations when Room start/stop loses control authority, preserving earlier learning and normal uninterrupted mornings (#1955).
