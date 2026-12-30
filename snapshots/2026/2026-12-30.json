@@ -3,16 +3,16 @@
  "first_retrieved_utc": "2026-12-30T08:03:29Z",
  "github": {
   "assets": {},
-  "closed_issues": 724,
+  "closed_issues": 752,
   "contributors": {
    "bots": 0,
    "humans": 5
   },
   "errors": {},
   "forks": 7,
-  "open_issues": 88,
+  "open_issues": 72,
   "release_count": 151,
-  "stars": 33,
+  "stars": 34,
   "status": "ok",
   "traffic_status": "not_configured",
   "watchers": 0
@@ -22,49 +22,50 @@
    "airzoneclouddaikin": 16,
    "daikin": 24,
    "daikin_airbase_hotwater": 2,
-   "daikin_altherma": 229,
+   "daikin_altherma": 230,
    "daikin_br": 135,
    "daikin_control": 7,
    "daikin_cycle_ml": 45,
    "daikin_d3net": 11,
    "daikin_ha_ekrhh_modbus": 106,
-   "daikin_madoka": 64,
-   "daikin_onecta": 8800,
+   "daikin_madoka": 66,
+   "daikin_onecta": 8819,
    "daikin_residential": 5,
-   "daikinone": 270,
+   "daikinone": 272,
    "godaikin": 88,
-   "ha_daikin_altherma4_modbus": 87,
+   "ha_daikin_altherma4_modbus": 89,
    "local_daikin": 68
   },
   "cohort_missing": [
    "daikinskyport"
   ],
-  "discovered": {},
+  "discovered": {
+   "daikin_one_local": 14
+  },
   "domain": {
    "total": 45,
    "versions": {
     "1.38.0": 1,
     "1.40.2": 1,
-    "1.41.1": 1,
-    "1.42.1": 3,
-    "1.43.0": 3,
-    "1.44.0": 33,
+    "1.42.1": 4,
+    "1.43.0": 2,
+    "1.44.0": 34,
     "2.0.0-beta.16": 2,
     "2.0.0-beta.18": 1
    }
   },
-  "domains_in_source": 8075,
+  "domains_in_source": 8265,
   "freshness": {
-   "age": "0",
+   "age": "1765",
    "cache-control": "public,max-age=0,must-revalidate",
-   "date": "Wed, 30 Dec 2026 08:03:29 GMT",
-   "etag": "\"8552b7eb8ddf9c627d3c0416c3c50fd0-ssl\""
+   "date": "Wed, 30 Dec 2026 17:11:03 GMT",
+   "etag": "W/\"00a39f66da2728e432623aef7aadfbdb-ssl\""
   },
   "source": "https://analytics.home-assistant.io/custom_integrations.json",
   "status": "ok"
  },
  "provenance": "automated",
- "retrieved_utc": "2026-12-30T08:03:29Z",
- "revisions": 1,
+ "retrieved_utc": "2026-12-30T17:11:03Z",
+ "revisions": 2,
  "schema": 1
 }
