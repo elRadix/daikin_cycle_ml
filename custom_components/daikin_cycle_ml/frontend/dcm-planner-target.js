@@ -10,52 +10,59 @@
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const COMMAND = "daikin_cycle_ml/tank_target";
+  const FOLLOW = "daikin_cycle_ml/tank_follow";
   const WORDS = {
-    en: { title: "Tank target", now: "The unit heats the tank to", change: "Change it myself", set: "Set {t}", less: "1 degree lower", more: "1 degree higher",
+    en: { who: "Who chooses the temperature?", mine: "I choose", auto: "Automatic", follows: "DCM follows what you use: one temperature per run.", own: "Next run, {day}: {t}, your own setting. DCM has no learned temperature for this run.", sun: "Sun to spare: DCM heats the next run {k} warmer.", days: "Temperature needed per run", days_say: "Learned from your use. With Automatic, DCM sets it in the hour before the run, never below 45 °C. Around a disinfection nothing changes.", learning: "DCM is still learning what you use per run. Until then your own temperature stays.", ended: "Another temperature was set. So DCM stopped following your use.", memory: "Automatic needs one setting in ESPAltherma: turn on 'working memory only' under Settings → Experimental. Otherwise every change wears the unit's permanent memory.", more: "How this works",
+      title: "Tank target", now: "The unit heats the tank to", change: "Change it myself", set: "Set {t}", less: "1 degree lower", more_deg: "1 degree higher",
       restore: "Back to the unit's own curve", advice: "Advice from your use: {t}", range: "From {low} to {high}.",
       by: { curve: "The unit works this out from its own curve: {warm} in mild weather, {cold} in cold weather.", curve_plain: "The unit works this out from its own curve.",
         set: "This temperature was set by hand.", smart: "Smart hot water set this temperature for now. It puts your own setting back by itself." },
-      saved: "Your temperature replaces the unit's own curve until you go back. The unit remembers it, also after a power cut.", held: "Your temperature replaces the unit's own curve until you go back. It is not stored in the unit's permanent memory. ESPAltherma can end it sooner: see Release a held target after on its web page, under Settings → Experimental.",
+      saved: "Your temperature replaces the unit's own curve until you go back. The unit remembers it, also after a power cut.", held: "Your temperature replaces the unit's own curve until you go back. It is not stored in the unit's permanent memory. When ESPAltherma ends it sooner, DCM sets it again: see Release a held target after on its web page, under Settings → Experimental.",
       smart: "Smart hot water picks the best time and keeps this temperature. It can also raise the temperature for a short time, if you choose an extra run in its settings and turn on 'working memory only' in ESPAltherma.",
       why: { not_linked: "DCM found a controller that can set the temperature, but it is not proven that it belongs to this heat pump. Link it to this heat pump in the Control tab.", no_control: "The temperature can only be changed on the heat pump itself. DCM found no controller here that may set it.", restoring: "The unit is getting its own curve back. One moment.", smart: "To change it yourself, first pause Smart hot water in the Control tab." },
       busy: "Sending…", wait: "Sent. Waiting until the unit confirms it.", done: "Confirmed by the unit.", late: "The unit has not confirmed it yet. Check the temperature on the heat pump.", released: "The unit confirmed {t} at {from} and went back to its own curve at {to}. Did you not do that yourself? ESPAltherma can end a temperature after a while. You can change that on ESPAltherma's own web page: Settings → Experimental → Release a held target after.", failed: "It is not certain that this was sent. Check the temperature on the heat pump.", changed: "Nothing was sent: something changed in the meantime. Look again and try once more.", denied: "You may not change this. Ask an administrator of Home Assistant." },
-    pl: { title: "Docelowa temperatura zasobnika", now: "Urządzenie grzeje zasobnik do", change: "Zmień samodzielnie", set: "Ustaw {t}", less: "1 stopień mniej", more: "1 stopień więcej",
+    pl: { who: "Kto wybiera temperaturę?", mine: "Ja wybieram", auto: "Automatycznie", follows: "DCM dopasowuje się do Twojego zużycia: jedna temperatura na cykl.", own: "Następny cykl, {day}: {t}, Twoje ustawienie. DCM nie ma wyuczonej temperatury dla tego cyklu.", sun: "Nadmiar słońca: DCM grzeje następny cykl o {k} mocniej.", days: "Potrzebna temperatura na cykl", days_say: "Wyuczona z Twojego zużycia. W trybie automatycznym DCM ustawia ją w ciągu godziny przed cyklem, nigdy poniżej 45 °C. W pobliżu dezynfekcji nic się nie zmienia.", learning: "DCM jeszcze uczy się zużycia na cykl. Do tego czasu obowiązuje Twoja temperatura.", ended: "Ustawiono inną temperaturę. Dlatego DCM przestał dopasowywać się do zużycia.", memory: "Tryb automatyczny wymaga jednego ustawienia w ESPAltherma: włącz tylko pamięć roboczą w Settings → Experimental. Inaczej każda zmiana zużywa pamięć trwałą urządzenia.", more: "Jak to działa",
+      title: "Docelowa temperatura zasobnika", now: "Urządzenie grzeje zasobnik do", change: "Zmień samodzielnie", set: "Ustaw {t}", less: "1 stopień mniej", more_deg: "1 stopień więcej",
       restore: "Wróć do własnej krzywej urządzenia", advice: "Zalecenie według zużycia: {t}", range: "Od {low} do {high}.",
       by: { curve: "Urządzenie oblicza to z własnej krzywej: {warm} przy łagodnej pogodzie, {cold} przy mrozie.", curve_plain: "Urządzenie oblicza to z własnej krzywej.",
         set: "Tę temperaturę ustawiono ręcznie.", smart: "Inteligentna ciepła woda ustawiła tę temperaturę tymczasowo. Sama przywróci Twoje ustawienie." },
-      saved: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Urządzenie ją pamięta, także po zaniku prądu.", held: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Nie jest zapisywana w pamięci trwałej urządzenia. ESPAltherma może zakończyć ją wcześniej: patrz Release a held target after na jej stronie WWW, w Settings → Experimental.",
+      saved: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Urządzenie ją pamięta, także po zaniku prądu.", held: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Nie jest zapisywana w pamięci trwałej urządzenia. Gdy ESPAltherma zakończy ją wcześniej, DCM ustawi ją ponownie: patrz Release a held target after na jej stronie WWW, w Settings → Experimental.",
       smart: "Inteligentna ciepła woda wybiera najlepszą porę i zachowuje tę temperaturę. Może też na krótko ją podnieść, jeśli w jej ustawieniach wybierzesz dodatkowy cykl i włączysz w ESPAltherma tylko pamięć roboczą.",
       why: { not_linked: "DCM znalazł sterownik, który może ustawić temperaturę, ale nie ma dowodu, że należy do tej pompy ciepła. Połącz go z tą pompą na karcie Sterowanie.", no_control: "Temperaturę można zmienić tylko w samej pompie ciepła. DCM nie znalazł sterownika, który może ją ustawić.", restoring: "Urządzenie odzyskuje własną krzywą. Chwileczkę.", smart: "Aby zmienić ją samodzielnie, najpierw wstrzymaj inteligentną ciepłą wodę w karcie Sterowanie." },
       busy: "Wysyłanie…", wait: "Wysłano. Czekam na potwierdzenie urządzenia.", done: "Potwierdzone przez urządzenie.", late: "Urządzenie jeszcze tego nie potwierdziło. Sprawdź temperaturę w pompie ciepła.", released: "Urządzenie potwierdziło {t} o {from} i wróciło do własnej krzywej o {to}. To nie Ty? ESPAltherma może po pewnym czasie zakończyć taką temperaturę. Zmienisz to na stronie WWW ESPAltherma: Settings → Experimental → Release a held target after.", failed: "Nie ma pewności, czy polecenie wysłano. Sprawdź temperaturę w pompie ciepła.", changed: "Nic nie wysłano: w międzyczasie coś się zmieniło. Sprawdź i spróbuj ponownie.", denied: "Nie możesz tego zmienić. Poproś administratora Home Assistant." },
-    nl: { title: "Doeltemperatuur tank", now: "De unit verwarmt de tank tot", change: "Zelf aanpassen", set: "Stel {t} in", less: "1 graad lager", more: "1 graad hoger",
+    nl: { who: "Wie kiest de temperatuur?", mine: "Zelf kiezen", auto: "Automatisch", follows: "DCM volgt je verbruik: één temperatuur per beurt.", own: "Volgende beurt, {day}: {t}, je eigen instelling. DCM heeft voor deze beurt nog geen geleerde temperatuur.", sun: "Zon over: DCM maakt de volgende beurt {k} warmer.", days: "Nodige temperatuur per beurt", days_say: "Geleerd uit je verbruik. Op Automatisch stelt DCM ze in het uur vóór de beurt in, nooit onder 45 °C. Rond een ontsmetting verandert er niets.", learning: "DCM leert nog hoeveel je per beurt gebruikt. Tot dan blijft je eigen temperatuur staan.", ended: "Er is een andere temperatuur ingesteld. Daarom volgt DCM je verbruik niet meer.", memory: "Automatisch heeft één instelling in ESPAltherma nodig: zet 'alleen werkgeheugen' aan bij Settings → Experimental. Anders slijt elke wijziging het vaste geheugen van de unit.", more: "Hoe werkt dit?",
+      title: "Doeltemperatuur tank", now: "De unit verwarmt de tank tot", change: "Zelf aanpassen", set: "Stel {t} in", less: "1 graad lager", more_deg: "1 graad hoger",
       restore: "Terug naar de eigen curve van de unit", advice: "Advies volgens je verbruik: {t}", range: "Van {low} tot {high}.",
       by: { curve: "De unit berekent dit met de eigen curve: {warm} bij zacht weer, {cold} bij koud weer.", curve_plain: "De unit berekent dit met de eigen curve.",
         set: "Deze temperatuur is met de hand ingesteld.", smart: "Slim warm water heeft deze temperatuur tijdelijk ingesteld. Het zet je eigen instelling zelf terug." },
-      saved: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. De unit onthoudt ze, ook na een stroomonderbreking.", held: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. Ze komt niet in het vaste geheugen van de unit. ESPAltherma kan ze eerder beëindigen: zie Release a held target after op zijn webpagina, bij Settings → Experimental.",
+      saved: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. De unit onthoudt ze, ook na een stroomonderbreking.", held: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. Ze komt niet in het vaste geheugen van de unit. Beëindigt ESPAltherma ze eerder, dan stelt DCM ze opnieuw in: zie Release a held target after op zijn webpagina, bij Settings → Experimental.",
       smart: "Slim warm water kiest de beste tijd en houdt deze temperatuur aan. Het kan de temperatuur ook even verhogen, als je in de instellingen ervan een extra run kiest en in ESPAltherma 'alleen werkgeheugen' aanzet.",
       why: { not_linked: "DCM vond een regelaar die de temperatuur kan instellen, maar het is niet bewezen dat die bij deze warmtepomp hoort. Koppel hem aan deze warmtepomp in het tabblad Regeling.", no_control: "De temperatuur kan alleen op de warmtepomp zelf worden aangepast. DCM vond hier geen regelaar die ze mag instellen.", restoring: "De unit krijgt de eigen curve terug. Even geduld.", smart: "Wil je ze zelf aanpassen, pauzeer dan eerst Slim warm water in het tabblad Regeling." },
       busy: "Versturen…", wait: "Verstuurd. Wachten tot de unit het bevestigt.", done: "Bevestigd door de unit.", late: "De unit heeft het nog niet bevestigd. Controleer de temperatuur op de warmtepomp.", released: "De unit bevestigde {t} om {from} en ging om {to} terug naar de eigen curve. Deed je dat niet zelf? ESPAltherma kan een temperatuur na een tijd beëindigen. Dat pas je aan op de webpagina van ESPAltherma: Settings → Experimental → Release a held target after.", failed: "Het is niet zeker dat dit verstuurd is. Controleer de temperatuur op de warmtepomp.", changed: "Er is niets verstuurd: er is intussen iets veranderd. Kijk opnieuw en probeer het nog eens.", denied: "Je mag dit niet aanpassen. Vraag het aan een beheerder van Home Assistant." },
-    fr: { title: "Consigne du ballon", now: "L'unité chauffe le ballon à", change: "Modifier moi-même", set: "Régler sur {t}", less: "1 degré de moins", more: "1 degré de plus",
+    fr: { who: "Qui choisit la température ?", mine: "Je choisis", auto: "Automatique", follows: "DCM suit votre usage : une température par chauffe.", own: "Prochaine chauffe, {day} : {t}, votre propre réglage. DCM n'a pas de température apprise pour cette chauffe.", sun: "Soleil en trop : DCM chauffe la prochaine fois {k} de plus.", days: "Température nécessaire par chauffe", days_say: "Apprise de votre usage. En automatique, DCM la règle dans l'heure avant la chauffe, jamais sous 45 °C. Autour d'une désinfection, rien ne change.", learning: "DCM apprend encore votre usage par chauffe. En attendant, votre propre température reste.", ended: "Une autre température a été réglée. DCM ne suit donc plus votre usage.", memory: "Le mode automatique demande un réglage dans ESPAltherma : activez la mémoire de travail seule sous Settings → Experimental. Sinon, chaque changement use la mémoire permanente de l'unité.", more: "Comment ça marche",
+      title: "Consigne du ballon", now: "L'unité chauffe le ballon à", change: "Modifier moi-même", set: "Régler sur {t}", less: "1 degré de moins", more_deg: "1 degré de plus",
       restore: "Revenir à la courbe de l'unité", advice: "Conseil selon votre usage : {t}", range: "De {low} à {high}.",
       by: { curve: "L'unité la calcule avec sa propre courbe : {warm} par temps doux, {cold} par temps froid.", curve_plain: "L'unité la calcule avec sa propre courbe.",
         set: "Cette température a été réglée à la main.", smart: "L'eau chaude intelligente a réglé cette température pour un moment. Elle remet elle-même votre réglage." },
-      saved: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. L'unité la retient, même après une coupure de courant.", held: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. Elle n'est pas écrite dans la mémoire permanente de l'unité. ESPAltherma peut y mettre fin plus tôt : voir Release a held target after sur sa page web, sous Settings → Experimental.",
+      saved: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. L'unité la retient, même après une coupure de courant.", held: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. Elle n'est pas écrite dans la mémoire permanente de l'unité. Si ESPAltherma y met fin plus tôt, DCM la règle à nouveau : voir Release a held target after sur sa page web, sous Settings → Experimental.",
       smart: "L'eau chaude intelligente choisit la meilleure heure et garde cette température. Elle peut aussi l'augmenter un court moment, si vous choisissez une chauffe supplémentaire dans ses réglages et activez la mémoire de travail seule dans ESPAltherma.",
       why: { not_linked: "DCM a trouvé un contrôleur qui peut régler la température, mais rien ne prouve qu'il appartient à cette pompe à chaleur. Associez-le dans l'onglet Contrôle.", no_control: "La température ne peut être modifiée que sur la pompe à chaleur. DCM n'a trouvé ici aucun contrôleur qui peut la régler.", restoring: "L'unité retrouve sa propre courbe. Un instant.", smart: "Pour la modifier vous-même, mettez d'abord l'eau chaude intelligente en pause dans l'onglet Contrôle." },
       busy: "Envoi…", wait: "Envoyé. En attente de la confirmation de l'unité.", done: "Confirmé par l'unité.", late: "L'unité ne l'a pas encore confirmé. Vérifiez la température sur la pompe à chaleur.", released: "L'unité a confirmé {t} à {from} et est revenue à sa propre courbe à {to}. Ce n'était pas vous ? ESPAltherma peut mettre fin à une température après un certain temps. Cela se règle sur la page web d'ESPAltherma : Settings → Experimental → Release a held target after.", failed: "Il n'est pas certain que la demande soit partie. Vérifiez la température sur la pompe à chaleur.", changed: "Rien n'a été envoyé : quelque chose a changé entre-temps. Vérifiez et réessayez.", denied: "Vous ne pouvez pas modifier ceci. Demandez à un administrateur de Home Assistant." },
-    it: { title: "Temperatura impostata del serbatoio", now: "L'unità scalda il serbatoio a", change: "Modifica da solo", set: "Imposta {t}", less: "1 grado in meno", more: "1 grado in più",
+    it: { who: "Chi sceglie la temperatura?", mine: "Scelgo io", auto: "Automatico", follows: "DCM segue il tuo uso: una temperatura per ciclo.", own: "Prossimo ciclo, {day}: {t}, la tua impostazione. DCM non ha una temperatura appresa per questo ciclo.", sun: "Sole in più: DCM scalda il prossimo ciclo {k} in più.", days: "Temperatura necessaria per ciclo", days_say: "Appresa dal tuo uso. In automatico DCM la imposta nell'ora prima del ciclo, mai sotto 45 °C. Vicino a una disinfezione non cambia nulla.", learning: "DCM sta ancora imparando il tuo uso per ciclo. Fino ad allora resta la tua temperatura.", ended: "È stata impostata un'altra temperatura. Per questo DCM non segue più il tuo uso.", memory: "L'automatico richiede un'impostazione in ESPAltherma: attiva la sola memoria di lavoro in Settings → Experimental. Altrimenti ogni modifica consuma la memoria permanente dell'unità.", more: "Come funziona",
+      title: "Temperatura impostata del serbatoio", now: "L'unità scalda il serbatoio a", change: "Modifica da solo", set: "Imposta {t}", less: "1 grado in meno", more_deg: "1 grado in più",
       restore: "Torna alla curva dell'unità", advice: "Consiglio secondo il tuo uso: {t}", range: "Da {low} a {high}.",
       by: { curve: "L'unità la calcola con la propria curva: {warm} con tempo mite, {cold} con il freddo.", curve_plain: "L'unità la calcola con la propria curva.",
         set: "Questa temperatura è stata impostata a mano.", smart: "L'acqua calda intelligente ha impostato questa temperatura per ora. Ripristina da sola la tua impostazione." },
-      saved: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. L'unità la ricorda, anche dopo un blackout.", held: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. Non viene scritta nella memoria permanente dell'unità. ESPAltherma può terminarla prima: vedi Release a held target after nella sua pagina web, in Settings → Experimental.",
+      saved: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. L'unità la ricorda, anche dopo un blackout.", held: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. Non viene scritta nella memoria permanente dell'unità. Se ESPAltherma la termina prima, DCM la imposta di nuovo: vedi Release a held target after nella sua pagina web, in Settings → Experimental.",
       smart: "L'acqua calda intelligente sceglie l'ora migliore e mantiene questa temperatura. Può anche alzarla per poco, se nelle sue impostazioni scegli un ciclo extra e attivi la sola memoria di lavoro in ESPAltherma.",
       why: { not_linked: "DCM ha trovato un controllore che può impostare la temperatura, ma non è provato che appartenga a questa pompa di calore. Collegalo a questa pompa nella scheda Controllo.", no_control: "La temperatura si può cambiare solo sulla pompa di calore. DCM non ha trovato un controllore che possa impostarla.", restoring: "L'unità sta riprendendo la propria curva. Un momento.", smart: "Per cambiarla da solo, metti prima in pausa l'acqua calda intelligente nella scheda Controllo." },
       busy: "Invio…", wait: "Inviato. In attesa della conferma dell'unità.", done: "Confermato dall'unità.", late: "L'unità non l'ha ancora confermato. Controlla la temperatura sulla pompa di calore.", released: "L'unità ha confermato {t} alle {from} ed è tornata alla propria curva alle {to}. Non l'hai fatto tu? ESPAltherma può terminare una temperatura dopo un certo tempo. Si cambia nella pagina web di ESPAltherma: Settings → Experimental → Release a held target after.", failed: "Non è certo che sia stato inviato. Controlla la temperatura sulla pompa di calore.", changed: "Non è stato inviato nulla: nel frattempo qualcosa è cambiato. Controlla e riprova.", denied: "Non puoi modificarlo. Chiedi a un amministratore di Home Assistant." },
-    de: { title: "Solltemperatur des Speichers", now: "Das Gerät heizt den Speicher auf", change: "Selbst ändern", set: "{t} einstellen", less: "1 Grad niedriger", more: "1 Grad höher",
+    de: { who: "Wer wählt die Temperatur?", mine: "Selbst wählen", auto: "Automatisch", follows: "DCM folgt Ihrem Verbrauch: eine Temperatur pro Lauf.", own: "Nächster Lauf, {day}: {t}, Ihre eigene Einstellung. DCM hat für diesen Lauf noch keine gelernte Temperatur.", sun: "Sonne übrig: DCM heizt den nächsten Lauf {k} wärmer.", days: "Nötige Temperatur pro Lauf", days_say: "Aus Ihrem Verbrauch gelernt. Bei Automatisch stellt DCM sie in der Stunde vor dem Lauf ein, nie unter 45 °C. Rund um eine Desinfektion ändert sich nichts.", learning: "DCM lernt noch, was Sie pro Lauf verbrauchen. Bis dahin bleibt Ihre eigene Temperatur.", ended: "Eine andere Temperatur wurde eingestellt. Deshalb folgt DCM Ihrem Verbrauch nicht mehr.", memory: "Automatisch braucht eine Einstellung in ESPAltherma: Schalten Sie unter Settings → Experimental nur den Arbeitsspeicher ein. Sonst nutzt jede Änderung den festen Speicher des Geräts ab.", more: "So funktioniert es",
+      title: "Solltemperatur des Speichers", now: "Das Gerät heizt den Speicher auf", change: "Selbst ändern", set: "{t} einstellen", less: "1 Grad niedriger", more_deg: "1 Grad höher",
       restore: "Zurück zur Kurve des Geräts", advice: "Rat nach Ihrem Verbrauch: {t}", range: "Von {low} bis {high}.",
       by: { curve: "Das Gerät berechnet sie mit der eigenen Kurve: {warm} bei mildem Wetter, {cold} bei Kälte.", curve_plain: "Das Gerät berechnet sie mit der eigenen Kurve.",
         set: "Diese Temperatur wurde von Hand eingestellt.", smart: "Intelligentes Warmwasser hat diese Temperatur vorübergehend eingestellt. Es stellt Ihre Einstellung selbst wieder her." },
-      saved: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Das Gerät merkt sie sich, auch nach einem Stromausfall.", held: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Sie wird nicht im festen Speicher des Geräts abgelegt. ESPAltherma kann sie früher beenden: siehe Release a held target after auf der Webseite von ESPAltherma, unter Settings → Experimental.",
+      saved: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Das Gerät merkt sie sich, auch nach einem Stromausfall.", held: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Sie wird nicht im festen Speicher des Geräts abgelegt. Beendet ESPAltherma sie früher, stellt DCM sie wieder ein: siehe Release a held target after auf der Webseite von ESPAltherma, unter Settings → Experimental.",
       smart: "Intelligentes Warmwasser wählt die beste Zeit und behält diese Temperatur bei. Es kann sie auch kurz erhöhen, wenn Sie in seinen Einstellungen einen zusätzlichen Lauf wählen und in ESPAltherma nur den Arbeitsspeicher nutzen.",
       why: { not_linked: "DCM hat einen Regler gefunden, der die Temperatur einstellen kann, aber es ist nicht belegt, dass er zu dieser Wärmepumpe gehört. Verknüpfen Sie ihn im Tab Steuerung.", no_control: "Die Temperatur lässt sich nur an der Wärmepumpe selbst ändern. DCM hat hier keinen Regler gefunden, der sie einstellen darf.", restoring: "Das Gerät erhält seine eigene Kurve zurück. Einen Moment.", smart: "Um sie selbst zu ändern, pausieren Sie zuerst Intelligentes Warmwasser im Tab Steuerung." },
       busy: "Wird gesendet…", wait: "Gesendet. Warten auf die Bestätigung des Geräts.", done: "Vom Gerät bestätigt.", late: "Das Gerät hat es noch nicht bestätigt. Prüfen Sie die Temperatur an der Wärmepumpe.", released: "Das Gerät hat {t} um {from} bestätigt und ist um {to} zu seiner eigenen Kurve zurückgekehrt. Waren Sie das nicht? ESPAltherma kann eine Temperatur nach einiger Zeit beenden. Das ändern Sie auf der Webseite von ESPAltherma: Settings → Experimental → Release a held target after.", failed: "Es ist nicht sicher, dass dies gesendet wurde. Prüfen Sie die Temperatur an der Wärmepumpe.", changed: "Es wurde nichts gesendet: Inzwischen hat sich etwas geändert. Schauen Sie erneut und versuchen Sie es noch einmal.", denied: "Sie dürfen dies nicht ändern. Fragen Sie einen Administrator von Home Assistant." },
@@ -92,26 +99,45 @@
     if (!d || (num(d.target_c) === null && !d.entity)) return "";
     const t = (v) => deg(v, m.lang), curve = Array.isArray(d.curve) && d.curve.every((v) => num(v) !== null) ? d.curve : null;
     const by = d.by === "curve" ? (curve ? fill(L.by.curve, { warm: t(curve[0]), cold: t(curve[1]) }) : L.by.curve_plain) : L.by[d.by];
-    let html = `<section class="hw-goal" aria-label="${E(L.title)}"><div class="hw-goal-head"><div><h4>${E(L.title)}</h4><small>${E(L.now)}</small></div>`
-      + `<b class="hw-goal-now">${num(d.target_c) === null ? "—" : E(t(d.target_c))}</b></div>` + (by ? `<p>${E(by)}</p>` : "");
+    const K = P.look, f = d.follow || {}, off = ui?.busy ? " disabled" : "", edit = canEdit(m), free = !d.reason && !!d.entity;
+    const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${extra}${off}>${E(label)}</button>`;
+    const pick = (act, text, on, no) => [`data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${on ? "" : off}`, text, on, no];
+    const choice = edit && d.follow && (free || f.on) ? `<div class="hw-goal-who">${K.seg(L.who, [pick("mine", L.mine, !f.on), pick("auto", L.auto, f.on, f.blocked === "memory" ? L.memory : "")])}</div>` : "";
     const state = progress(d, ui), r = d.request || {}, hour = (ts) => (num(ts) === null || !m.hhmm ? "—" : m.hhmm(ts));
     const said = { t: num(r.value) === null ? "—" : t(r.value), from: hour(r.confirmed), to: hour(r.released) };
     const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(fill(L[state], said))}</p>` : "";
-    if (d.reason || !d.entity) return html + `<p class="muted">${E(L.why[d.reason] || L.why.no_control)}</p>${status}</section>`;
-    if (!canEdit(m)) return html + `${status}</section>`;
-    const value = draft(d, ui), off = ui?.busy ? " disabled" : "";
-    const advice = num(m.hw.attributes.setpoint_advice?.advice?.setpoint_c);
-    const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${extra}${off}>${E(label)}</button>`;
-    html += status + `<div class="hw-goal-pick" role="group" aria-label="${E(L.change)}">`
-      + `<button type="button" class="btn" data-hw-target="less" aria-label="${E(L.less)}"${value <= d.min ? " disabled" : off}>−</button>`
-      + `<output aria-live="polite">${E(t(value))}</output>`
-      + `<button type="button" class="btn" data-hw-target="more" aria-label="${E(L.more)}"${value >= d.max ? " disabled" : off}>+</button>`
-      + button("set", fill(L.set, { t: t(value) }), d.by === "set" && num(d.target_c) !== null && Math.abs(value - d.target_c) < 0.6 ? " disabled" : "", " pri") + `</div>`
-      + (advice !== null && advice >= d.min && advice <= d.max && advice !== value ? button("advice", fill(L.advice, { t: t(advice) }), ` data-value="${advice}"`) : "")
-      + (d.restore ? button("restore", L.restore) : "")
-      + `<p class="muted">${E(fill(L.range, { low: t(d.min), high: t(d.max) }))}${d.route === "espaltherma" ? " " + E(d.saved === false ? L.held : L.saved) : ""}</p>`
-      + `<p class="muted">${E(L.smart)}</p>`;
-    return html + "</section>";
+    const n = f.on && !f.blocked && f.next?.learned === false ? fill(L.own, { day: weekday(m, f.next.ts, "long") + " " + hour(f.next.ts), t: t(f.next.c) }) : "";
+    let html = `<h3 class="dp-h">${E(L.title)}</h3><section class="hw-goal" aria-label="${E(L.title)}">`
+      + K.row("drop", K.C.water, "", num(d.target_c) === null ? "—" : t(d.target_c), f.on ? L.follows : by || L.now) + choice
+      + (n ? `<p class="hw-goal-next">${E(n)}</p>` : "")
+      + (f.on && !f.blocked && f.next?.sun_k > 0 ? `<p class="hw-goal-next">${E(fill(L.sun, { k: t(f.next.sun_k) }))}</p>` : "") + (!f.on && f.ended ? `<p class="muted">${E(L.ended)}</p>` : "")
+      + (f.blocked === "memory" ? `<p class="muted">${E(L.memory)}</p>` : "");
+    if (!free) return html + `<p class="muted">${E(L.why[d.reason] || L.why.no_control)}</p>${status}</section>`;
+    html += status;
+    if (edit && !f.on) {
+      const value = draft(d, ui), advice = num(m.hw.attributes.setpoint_advice?.advice?.setpoint_c);
+      html += `<div class="hw-goal-pick" role="group" aria-label="${E(L.change)}">`
+        + `<button type="button" class="btn" data-hw-target="less" aria-label="${E(L.less)}"${value <= d.min ? " disabled" : off}>−</button>`
+        + `<output aria-live="polite">${E(t(value))}</output>`
+        + `<button type="button" class="btn" data-hw-target="more" aria-label="${E(L.more_deg)}"${value >= d.max ? " disabled" : off}>+</button>`
+        + button("set", fill(L.set, { t: t(value) }), d.by === "set" && num(d.target_c) !== null && Math.abs(value - d.target_c) < 0.6 ? " disabled" : "", " pri") + `</div>`
+        + (advice !== null && advice >= d.min && advice <= d.max && advice !== value ? button("advice", fill(L.advice, { t: t(advice) }), ` data-value="${advice}"`) : "")
+        + (d.restore ? button("restore", L.restore) : "");
+    }
+    return html + bars(m, f, L) + "</section>" + K.fold(m, "goal", L.more, "", `<p>${E(fill(L.range, { low: t(d.min), high: t(d.max) }))}${d.route === "espaltherma" ? " " + E(d.saved === false ? L.held : L.saved) : ""}</p><p>${E(L.smart)}</p>`);
+  }
+
+  const weekday = (m, ts, style) => new Intl.DateTimeFormat(m.lang, { weekday: style, ...(m.hass?.config?.time_zone ? { timeZone: m.hass.config.time_zone } : {}) }).format(ts * 1000).replace(".", "");
+
+  /* One bar per hot-water run of the coming week: how hot the tank has to be for what is used until the next run. */
+  function bars(m, f, L) {
+    const runs = (f.runs || []).filter((x) => num(x.c) !== null && num(x.ts) !== null).slice(0, 8), E = P.model.esc;
+    if (!runs.length) return f.on ? `<p class="muted">${E(L.learning)}</p>` : "";
+    const first = f.next ? runs.findIndex((x) => Math.abs(x.ts - f.next.ts) < 43200) : -1;
+    if (f.on && first >= 0) runs[first] = { ...runs[first], c: f.next.c };        // what DCM really sets, also with the sun
+    return `<h4 class="hw-goal-sub">${E(L.days)}</h4><ol class="hw-goal-days">${runs.map((x, i) => `<li${i === first ? ' class="is-next"' : ""} aria-label="${E(weekday(m, x.ts, "long") + " " + deg(x.c, m.lang))}">`
+      + `<b>${E(P.model.fmt(x.c, 0, m.lang))}°</b><i style="height:${Math.round(Math.max(6, Math.min(48, (x.c - 40) * 2.4)))}px"></i><small>${E(weekday(m, x.ts, "short"))}</small></li>`).join("")}</ol>`
+      + `<p class="muted">${E(L.days_say)}</p>`;
   }
 
   /* The short line inside the tank panel. */
@@ -124,7 +150,8 @@
     const act = el.getAttribute("data-hw-target");
     if (!act) return false;
     const m = card._m, d = m && facts(m), ui = m && local(m, card._ui.tankTarget);
-    if (el.disabled || !d || d.reason || !d.entity || ui?.busy || !canEdit(m)) return true;
+    const follow = act === "auto" || act === "mine";
+    if (el.disabled || !d || (act !== "mine" && (d.reason || !d.entity)) || ui?.busy || !canEdit(m) || (follow && (act === "auto") === !!d.follow?.on)) return true;
     const key = scope(m), value = draft(d, ui);
     const current = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
       && card._hass?.connected !== false && !!card._hass?.user && card._hass.user.id === m.hass?.user?.id
@@ -132,7 +159,7 @@
     const keep = (patch) => { const next = { scope: key, entity: d.entity, value, ...patch }; card._ui.tankTarget = next; card._draw(true); return next; };
     if (act === "less" || act === "more") keep({ value: Math.min(d.max, Math.max(d.min, value + (act === "more" ? d.step : -d.step))) });
     else if (act === "advice") keep({ value: Number(el.getAttribute("data-value")) });
-    else if (act === "set" || act === "restore") {
+    else if (act === "set" || act === "restore" || follow) {
       /* What the user saw goes along: DCM refuses when another control, owner or way back applies by now. */
       const after = num(d.request?.at) ?? 0, seen = { type: COMMAND, entry_id: el.getAttribute("data-entry"), route: d.route, entity: d.entity, by: d.by };
       if (seen.entry_id !== m.hwEntry || (act === "restore" && !d.restore)) return true;
@@ -141,10 +168,10 @@
       Promise.resolve().then(async () => {
         if (!matching()) return;
         const live = facts(card._m);
-        if (live.reason || live.by !== d.by || (act === "restore" && live.restore !== d.restore)) {
+        if (!follow && (live.reason || live.by !== d.by || (act === "restore" && live.restore !== d.restore))) {
           keep({ after, error: "changed" }); return;
         }
-        const r = await card._hass.callWS({ ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) });
+        const r = await card._hass.callWS(follow ? { type: FOLLOW, entry_id: seen.entry_id, on: act === "auto" } : { ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) });
         if (matching()) keep({ sent: num(r?.at) ?? 0 });
       }).catch((e) => { if (matching()) keep({ after, error: { changed: "changed", unauthorized: "denied" }[e?.code] || "failed" }); })
         .finally(() => { if (card._ui.tankTarget === pending) { card._ui.tankTarget = null; card._draw(true); } });
@@ -153,15 +180,19 @@
   }
 
   const style = `
-    .hw-goal{min-width:0;margin:12px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px;background:var(--secondary-background-color)}
-    .hw-goal h4,.hw-goal p{margin:0 0 5px}.hw-goal small{color:var(--secondary-text-color)}
-    .hw-goal-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-bottom:6px}
-    .hw-goal-now{font-size:1.7em;font-variant-numeric:tabular-nums;white-space:nowrap}
-    .hw-goal summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-    .hw-goal summary::before{content:"＋";margin-right:8px}.hw-goal details[open] summary::before{content:"−"}
-    .hw-goal-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.hw-goal .btn{margin:0 8px 8px 0;white-space:normal;min-height:44px;min-width:44px}
-    .hw-goal-pick .btn{margin:0}.hw-goal-pick output{min-width:4.2em;text-align:center;font-size:1.25em;font-weight:700;font-variant-numeric:tabular-nums}
-    .hw-goal-status{font-weight:700}.hw-goal-status.is-failed,.hw-goal-status.is-denied,.hw-goal-status.is-changed,.hw-goal-status.is-late{color:var(--error-color,#b3261e)}
+    .hw-goal{min-width:0}.hw-goal p{margin:0 0 8px;color:var(--dp-body)}#root .hw-goal .muted{font-size:13px;color:var(--dp-mut)}.hw-goal .dp-row{border-top:0}
+    .hw-goal .dp-row b{font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
+    .hw-goal-who{margin:4px 0 12px}#root .hw-goal .hw-goal-next{color:var(--dp-ink);font-weight:600}
+    #root .hw-goal-pick{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 10px}#root .hw-goal-pick .btn{margin:0}
+    #root .hw-goal-pick .btn:is([data-hw-target=less],[data-hw-target=more]){width:44px;padding:0;font-size:20px}
+    .hw-goal-pick output{text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+    #root .hw-goal-sub{margin:8px 0 6px;font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--dp-ink)}
+    .hw-goal-days{display:flex;gap:6px;max-width:420px;margin:0 0 8px;padding:12px 10px 8px;list-style:none;background:var(--dp-soft);border-radius:12px}
+    .hw-goal-days li{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+    .hw-goal-days b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.hw-goal-days small{color:var(--dp-mut)}
+    .hw-goal-days i{display:block;width:100%;max-width:26px;border-radius:5px;background:#9dc8f7}
+    .hw-goal-days .is-next i{background:#257de0}.hw-goal-days .is-next :is(b,small){font-weight:700;color:var(--dp-ink)}
+    #root .hw-goal-status{font-weight:700}#root .hw-goal-status:is(.is-failed,.is-denied,.is-changed,.is-late){color:var(--error-color,#b3261e)}
     .hw-goal-status.is-released{padding-left:10px;border-left:4px solid var(--warning-color,#d98a00);font-weight:600}
     .hw-goal-line{margin:2px 0 4px;font-size:.95em}`;
 

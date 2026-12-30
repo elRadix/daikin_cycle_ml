@@ -240,6 +240,8 @@ async def tank_target(hass: HomeAssistant, connection: ActiveConnection, msg: di
             ("button", "press", {}) if "restore" in msg else
             ("number", "set_value", {"value": msg["value"]}) if msg["route"] == "espaltherma" else
             (target.split(".")[0], "set_temperature", {"temperature": msg["value"]}))
+        if (follow := getattr(usage, "follow", None)) is not None:
+            await follow.choose(msg.get("value"))     # #1957: the user decides, and DCM keeps it
         change.begin(found, msg.get("value"), usage.tank_entity(), time.time())
         try:
             await hass.services.async_call(domain, service, {**data, "entity_id": target}, blocking=True,

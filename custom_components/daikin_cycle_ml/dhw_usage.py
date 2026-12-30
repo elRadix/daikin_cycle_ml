@@ -45,6 +45,7 @@ from .const import (
     tolerant_on,
 )
 from .control_ledger import price_source, tariff
+from .dhw_follow import Follow
 from .dhw_forecast_evidence import ForecastEvidence
 from .dhw_history_prefill import HistoryPrefill
 from .dhw_history_repair import HistoryRepair
@@ -329,7 +330,8 @@ class DhwUsage:
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
         self.standing_loss = StandingLoss(hass, coordinator)  # diagnostic only
-        self.target_change = TargetChange(hass, self._publish_target)
+        self.target_change = TargetChange(hass, self.publish_target)
+        self.follow = Follow(self)                      # #1957
         self.week = HotWaterWeek(self)
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
@@ -347,6 +349,7 @@ class DhwUsage:
             await db.async_set_model_state(
                 dhw_cop_repair.MARKER, {"completed": True, **await dhw_cop_repair.repair(conn)})
         await self.one_off.async_load()
+        await self.follow.async_load()
         await self.week.once.async_load()
         now = time.time()
         await self._maybe_backfill(now)
@@ -669,9 +672,10 @@ class DhwUsage:
         value, source = self.setpoint()
         tank = self.tank_entity()
         found = dhw_target.facts(self.hass, self.coordinator, target_c=value, source=source, tank=tank)
-        return self.target_change.with_request(found, tank)
+        found = self.target_change.with_request(found, tank)
+        return found and {**found, "follow": self.follow.public(found, time.time())}
 
-    def _publish_target(self) -> None:
+    def publish_target(self) -> None:
         """#1623: show an answer of the unit at once instead of at the next sample."""
         current, found = getattr(self.coordinator, "dhw_usage", None) or {}, self.target()
         if "tank_target" in current and current["tank_target"] != found:
@@ -808,6 +812,13 @@ class DhwUsage:
     def _refresh_window(self, now: float) -> None:
         self._plan_window(now)
         usage = self.coordinator.dhw_usage
+        usage["tank_target"] = found = self.target()
+        coming = ((found or {}).get("follow") or {}).get("next")
+        if coming and self.follow.state.get("on") is True:      # everything that shows the next run says the same
+            usage["comfort_plan"]["scheduled_reheat"]["target_c"] = coming["c"]
+        usage["setpoint_advice"] = dadv.for_every_run(usage.get("setpoint_advice"), self.follow.runs(),
+                                                      dt_util.get_default_time_zone(), str(self.hass.config.language or "en")[:2],
+                                                      self.follow.state.get("on") is True)
         schedule = getattr(self.coordinator, "dhw_schedule", None) or {}
         zone = dt_util.get_default_time_zone()
         volume = known_tank_litres(self.coordinator)
@@ -848,6 +859,7 @@ class DhwUsage:
             prices=prices, spare=spare, previous=previous or {}, week=week, export_rate=rate)
         if week:
             usage["comfort_plan"]["learned_week"] = week
+            self.follow.learn(week, now)
         if self._window:
             self._window["later_block"] = dhw_learned.later_block(
                 now=now, zone=zone, water=usage, schedule=schedule, forecast=forecast,
@@ -1194,6 +1206,7 @@ class DhwUsage:
             await self.week.once.async_tick(now)
             if sample_failed:
                 return
+            await self.follow.async_tick(now)
             if now - self._runs_ts >= RUNS_EVERY_S:
                 await self._load_runs(now)
                 self.refresh(now)

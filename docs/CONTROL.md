@@ -558,6 +558,28 @@ When the card says that ESPAltherma would put an older curve back, press
 **Restore the unit's curve** in ESPAltherma once and set your own curve on the
 heat pump again.
 
+### One tank temperature per run
+
+Not every day needs the same amount of hot water. DCM learns how much you use
+between two hot-water runs. Open **Planner → Hot water → Tank target**. The bars
+show the temperature that each run of the coming week needs.
+
+Choose **Automatic** to let DCM set that temperature. It is off by default.
+
+| Question | Answer |
+|---|---|
+| When does DCM change it? | Once per run, in the hour before the run starts |
+| How low, how high? | Never below 45 °C, never above what the heat pump reaches by itself or what the controller allows |
+| What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic** |
+| What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM never goes above what the heat pump reached by itself |
+| What about disinfection? | When a disinfection is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |
+| How do I stop it? | Choose **I choose**, or set another temperature. The tank keeps that temperature: when the unit goes back to its own curve, DCM sets yours again. **Back to the unit's own curve** ends that |
+
+DCM needs a hot-water schedule from Onecta, the size of your tank and a
+controller that may set the temperature. With ESPAltherma v2, turn on **Keep the
+targets in the unit's working memory only** first. A busier day than usual can
+still use more hot water than DCM expects.
+
 ### Hot water at the best hour
 
 DCM compares every start time of the day for the next hot-water run. The

@@ -43,6 +43,16 @@ def solar(coordinator: Any, now: float) -> tuple[dict[float, float], dict[float,
     return own, spare if _battery(coordinator) else own
 
 
+def spare_kwh(coordinator: Any, now: float, start: float, end: float) -> float:
+    """#1957: solar power that nothing else takes between two moments: not the house, the battery or the usual heating."""
+    data = getattr(coordinator, "solar_plan", None) or {}
+    stamp, plan = _num(data.get("ts")), data.get("plan") or {}
+    if stamp is None or not 0 <= now - stamp <= SOLAR_FRESH_S or plan.get("base_src") != "learned":
+        return 0.0
+    return float(sum(row["spare"] * max(0.0, min(end, row["ts"] + 3600.0) - max(start, row["ts"])) / 3600.0
+                     for row in plan.get("rows") or () if row["ts"] >= stamp))
+
+
 def price(coordinator: Any, now: float) -> Callable[[float], float | None]:
     """The import price of an hour: the fixed tariff, else today's price rows."""
     source = price_source(coordinator) or {}

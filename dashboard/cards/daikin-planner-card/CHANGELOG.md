@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.73.0] - Unreleased
+
+### Added
+
+- Hot water, **Tank target**: choose **Automatic** to let DCM set the temperature that each run needs. Bars show the
+  temperature per run of the coming week (#1957).
+- With solar power to spare, the card shows how much warmer DCM heats the next run (#1957).
+- A temperature that you choose stays: DCM sets it again when the unit goes back to its own curve (#1957).
+
+### Changed
+
+- **Tank target** is on the first screen of Hot water, no longer under **Details** (#1957).
+
 ## [2.72.0] - Unreleased
 
 ### Added
