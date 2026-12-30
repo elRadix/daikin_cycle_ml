@@ -10,7 +10,7 @@ from scripts.ci_shards import assign, verify
 def independent_runtime_pins(monkeypatch):
     # The outer CI shard has real expected pins. These synthetic manifests
     # exercise their own pinned and unpinned cases independently.
-    for key in ("PYTHON", "HA", "PHCC", "COVERAGE"):
+    for key in ("PYTHON", "HA", "PHCC", "COVERAGE", "HABLUETOOTH"):
         monkeypatch.delenv(f"DCM_CI_EXPECTED_{key}", raising=False)
 
 
@@ -154,7 +154,7 @@ def test_bad_measured_durations_do_not_become_future_weights(duration):
 
 def test_runtime_receipts_match_expected_pins_without_installed_ha(monkeypatch):
     # The combining job need not import HA or use the same Python patch version.
-    expected = {"python": "3.14", "ha": "2026.10.4", "phcc": "0.13.375", "coverage": "7.16.2"}
+    expected = {"python": "3.14", "ha": "2026.10.4", "phcc": "0.13.375", "coverage": "7.16.2", "habluetooth": "9.0.0"}
     for key, value in expected.items():
         monkeypatch.setenv(f"DCM_CI_EXPECTED_{key.upper()}", value)
     manifests = _manifests()
@@ -187,7 +187,7 @@ def test_runtime_receipts_remain_fail_closed_without_expected_pins(monkeypatch):
     for key in RUNTIME_KEYS:
         monkeypatch.delenv(f"DCM_CI_EXPECTED_{key.upper()}", raising=False)
     assert verify(_manifests(), 2, "head") == {"a": 100, "b": 100}
-    observed = {"python": "3.14", "ha": "2026.10.4", "phcc": "0.13.375", "coverage": "7.16.2"}
+    observed = {"python": "3.14", "ha": "2026.10.4", "phcc": "0.13.375", "coverage": "7.16.2", "habluetooth": "9.0.0"}
     manifests = _manifests()
     for manifest in manifests:
         manifest["runtime"] = dict(observed)
@@ -204,7 +204,7 @@ def test_controller_cannot_publish_workers_from_a_different_runtime(monkeypatch,
     from types import SimpleNamespace
     from scripts.ci_shards import Audit, runtime_identity
 
-    for key in ("PYTHON", "HA", "PHCC", "COVERAGE"):
+    for key in ("PYTHON", "HA", "PHCC", "COVERAGE", "HABLUETOOTH"):
         monkeypatch.delenv(f"DCM_CI_EXPECTED_{key}", raising=False)
     monkeypatch.setenv("DCM_SHARD_INDEX", "0")
     monkeypatch.setenv("DCM_SHARD_COUNT", "1")

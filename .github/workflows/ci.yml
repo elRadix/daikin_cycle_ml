@@ -415,14 +415,16 @@ jobs:
           cache-dependency-glob: |
             requirements_test.txt
             requirements_ci_beta.txt
+            constraints_ci_beta.txt
       - name: Install test dependencies
         env:
           DCM_CI_EXPECTED_PYTHON: "3.14"
           DCM_CI_EXPECTED_HA: "2026.10.4"
           DCM_CI_EXPECTED_PHCC: "0.13.375"
           DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
         run: |
-          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt
+          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt -c constraints_ci_beta.txt
           uv pip check --system
           python scripts/ci_runtime.py
       - name: Provision browser tests
@@ -437,12 +439,13 @@ jobs:
           DCM_CI_EXPECTED_HA: "2026.10.4"
           DCM_CI_EXPECTED_PHCC: "0.13.375"
           DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
           DCM_SHARD_MANIFEST: ${{ runner.temp }}/ci-shard/manifest.json
           DCM_PROFILE_SHOTS: ${{ runner.temp }}/planner-shots
           COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
         run: |
           mkdir -p "$RUNNER_TEMP/ci-shard" "$DCM_PROFILE_SHOTS"
-          python -m pytest -q -rs -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
+          python -m pytest -q -rs --tb=short -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
           test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
@@ -491,6 +494,7 @@ jobs:
           cache-dependency-glob: |
             requirements_test.txt
             requirements_ci_beta.txt
+            constraints_ci_beta.txt
       - name: Install matched test runtime for serial or docs-only runs
         if: needs.test-shards.result != 'success'
         env:
@@ -498,8 +502,9 @@ jobs:
           DCM_CI_EXPECTED_HA: "2026.10.4"
           DCM_CI_EXPECTED_PHCC: "0.13.375"
           DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
         run: |
-          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt
+          uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt -c constraints_ci_beta.txt
           uv pip check --system
           python scripts/ci_runtime.py
       - name: Install coverage combiner only
@@ -540,6 +545,7 @@ jobs:
           DCM_CI_EXPECTED_HA: "2026.10.4"
           DCM_CI_EXPECTED_PHCC: "0.13.375"
           DCM_CI_EXPECTED_COVERAGE: "7.16.2"
+          DCM_CI_EXPECTED_HABLUETOOTH: "9.0.0"
           COVERAGE_FILE: ${{ runner.temp }}/ci-combined/.coverage
         run: |
           python scripts/ci_shards.py "$RUNNER_TEMP/ci-shards" "$COUNT" "$REVISION" "$RUNNER_TEMP/ci-combined"

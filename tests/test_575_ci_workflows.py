@@ -141,7 +141,8 @@ def test_beta_uses_six_shards_and_a_matched_runtime_without_duplicate_install():
     shard = ci["jobs"]["test-shards"]
     cov = ci["jobs"]["coverage"]
     pins = dict(DCM_CI_EXPECTED_PYTHON="3.14", DCM_CI_EXPECTED_HA="2026.10.4",
-                DCM_CI_EXPECTED_PHCC="0.13.375", DCM_CI_EXPECTED_COVERAGE="7.16.2")
+                DCM_CI_EXPECTED_PHCC="0.13.375", DCM_CI_EXPECTED_COVERAGE="7.16.2",
+                DCM_CI_EXPECTED_HABLUETOOTH="9.0.0")
     for job in (shard, cov):
         setup = next(step for step in job["steps"] if "actions/setup-python@" in step.get("uses", ""))
         assert setup["with"]["python-version"] == "3.14"
@@ -172,12 +173,30 @@ def test_runtime_assertion_rejects_resolver_downgrade(monkeypatch, capsys):
     import pytest
     from scripts import ci_runtime
 
-    pins = dict(PYTHON="3.14", HA="2026.10.4", PHCC="0.13.375", COVERAGE="7.16.2")
+    pins = dict(PYTHON="3.14", HA="2026.10.4", PHCC="0.13.375", COVERAGE="7.16.2", HABLUETOOTH="9.0.0")
     for key, value in pins.items():
         monkeypatch.setenv(f"DCM_CI_EXPECTED_{key}", value)
     monkeypatch.setattr(ci_runtime, "identity", lambda: pins)
+    monkeypatch.setattr(ci_runtime, "verify_fixture_api", lambda: None)
     ci_runtime.main()
     assert "Verified CI runtime" in capsys.readouterr().out
     monkeypatch.setattr(ci_runtime, "identity", lambda: pins | {"HA": "2026.2.3"})
     with pytest.raises(SystemExit, match="CI runtime mismatch"):
         ci_runtime.main()
+
+def test_matched_constraints_and_bluetooth_fixture_preflight(monkeypatch):
+    import pytest
+    from habluetooth import util
+    from scripts import ci_runtime
+
+    ci = _load("ci.yml")
+    for job in ("test-shards", "coverage"):
+        install = next(s for s in ci["jobs"][job]["steps"]
+                       if "uv pip install --system -r requirements_test.txt -r requirements_ci_beta.txt" in s.get("run", ""))
+        assert "-c constraints_ci_beta.txt" in install["run"]
+    assert "habluetooth==9.0.0" in (ROOT / "requirements_ci_beta.txt").read_text()
+    assert "habluetooth==9.0.0" in (ROOT / "constraints_ci_beta.txt").read_text()
+    ci_runtime.verify_fixture_api()
+    monkeypatch.delattr(util, "recover_adapter")
+    with pytest.raises(SystemExit, match="recover_adapter missing"):
+        ci_runtime.verify_fixture_api()

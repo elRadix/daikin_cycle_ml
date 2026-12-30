@@ -61,6 +61,7 @@ RUNTIME_PACKAGES = {
     "ha": "homeassistant",
     "phcc": "pytest-homeassistant-custom-component",
     "coverage": "coverage",
+    "habluetooth": "habluetooth",
 }
 RUNTIME_KEYS = ("python", *RUNTIME_PACKAGES)
 
