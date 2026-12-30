@@ -68,6 +68,16 @@
       busy: "Wird gesendet…", wait: "Gesendet. Warten auf die Bestätigung des Geräts.", done: "Vom Gerät bestätigt.", late: "Das Gerät hat es noch nicht bestätigt. Prüfen Sie die Temperatur an der Wärmepumpe.", released: "Das Gerät hat {t} um {from} bestätigt und ist um {to} zu seiner eigenen Kurve zurückgekehrt. Waren Sie das nicht? ESPAltherma kann eine Temperatur nach einiger Zeit beenden. Das ändern Sie auf der Webseite von ESPAltherma: Settings → Experimental → Release a held target after.", failed: "Es ist nicht sicher, dass dies gesendet wurde. Prüfen Sie die Temperatur an der Wärmepumpe.", changed: "Es wurde nichts gesendet: Inzwischen hat sich etwas geändert. Schauen Sie erneut und versuchen Sie es noch einmal.", denied: "Sie dürfen dies nicht ändern. Fragen Sie einen Administrator von Home Assistant." },
   };
 
+  // This indicator explains the backend's permission gate; it never infers authority from a requested mode.
+  const SOLAR = {
+    en: { title: "Solar boost · hot water", manual: "Tank target is manual.", blocked: "Tank control unavailable.", not_automatic: "Solar boost is not actively Automatic.", paused: "Solar boost is paused or stopping.", ready: "Available when spare solar power is forecast.", rule: "Extra heat only when both the tank target and Solar boost are Automatic." },
+    nl: { title: "Zonneboost · warm water", manual: "Je kiest de tanktemperatuur zelf.", blocked: "Tankregeling niet beschikbaar.", not_automatic: "Zonneboost staat niet effectief op Automatisch.", paused: "Zonneboost is gepauzeerd of stopt.", ready: "Beschikbaar bij voorspelde overtollige zonne-energie.", rule: "Extra warmte alleen als de tanktemperatuur én Zonneboost op Automatisch staan." },
+    fr: { title: "Boost solaire · eau chaude", manual: "La température du ballon est manuelle.", blocked: "Commande du ballon indisponible.", not_automatic: "Le boost solaire n’est pas effectivement automatique.", paused: "Le boost solaire est en pause ou s’arrête.", ready: "Disponible si un surplus solaire est prévu.", rule: "Chauffe supplémentaire uniquement si la température du ballon et le boost solaire sont automatiques." },
+    it: { title: "Boost solare · acqua calda", manual: "La temperatura del serbatoio è manuale.", blocked: "Controllo del serbatoio non disponibile.", not_automatic: "Il boost solare non è effettivamente automatico.", paused: "Il boost solare è in pausa o in arresto.", ready: "Disponibile quando è previsto un surplus solare.", rule: "Calore extra solo se temperatura del serbatoio e boost solare sono automatici." },
+    de: { title: "Solar-Boost · Warmwasser", manual: "Die Speichertemperatur wird manuell gewählt.", blocked: "Speicherregelung nicht verfügbar.", not_automatic: "Der Solar-Boost ist nicht effektiv automatisch.", paused: "Solar-Boost ist pausiert oder wird gestoppt.", ready: "Bei erwartetem Solarüberschuss verfügbar.", rule: "Zusätzliche Wärme nur, wenn Speichertemperatur und Solar-Boost auf Automatisch stehen." },
+    pl: { title: "Dodatkowe grzanie solarne · ciepła woda", manual: "Temperatura zasobnika jest ustawiana ręcznie.", blocked: "Sterowanie zasobnikiem niedostępne.", not_automatic: "Grzanie solarne nie działa w trybie automatycznym.", paused: "Grzanie solarne jest wstrzymane lub zatrzymywane.", ready: "Dostępne przy prognozowanej nadwyżce energii słonecznej.", rule: "Dodatkowe grzanie tylko wtedy, gdy temperatura zasobnika i grzanie solarne są automatyczne." },
+  };
+
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const facts = (m) => m.hw?.attributes?.tank_target || null;
   const scope = (m) => {
@@ -106,11 +116,15 @@
     const state = progress(d, ui), r = d.request || {}, hour = (ts) => (num(ts) === null || !m.hhmm ? "—" : m.hhmm(ts));
     const said = { t: num(r.value) === null ? "—" : t(r.value), from: hour(r.confirmed), to: hour(r.released) };
     const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(fill(L[state], said))}</p>` : "";
-    const n = f.on && !f.blocked && f.next?.learned === false ? fill(L.own, { day: weekday(m, f.next.ts, "long") + " " + hour(f.next.ts), t: t(f.next.c) }) : "";
+    const n = f.on && !f.blocked && f.next?.learned === false && (!(num(f.next.sun_k) > 0) || f.solar_status === "ready") ? fill(L.own, { day: weekday(m, f.next.ts, "long") + " " + hour(f.next.ts), t: t(f.next.c) }) : "";
+    const S = SOLAR[m.lang] || SOLAR.en;
+    const solar = !f.on ? "manual" : f.blocked ? "blocked" : ["ready", "paused", "not_automatic"].includes(f.solar_status) ? f.solar_status : "not_automatic";
+    const solarLine = solar === "ready" && num(f.next?.sun_k) > 0 ? fill(L.sun, { k: t(f.next.sun_k) }) : S[solar];
+    const solarCard = d.follow ? `<div class="hw-goal-solar${solar === "ready" ? " is-ready" : ""}" data-solar-status="${solar}">${K.icon("sun", "currentColor", 21)}<div><strong>${E(S.title)}</strong><span>${E(solarLine)}</span><small>${E(S.rule)}</small></div></div>` : "";
     let html = `<h3 class="dp-h">${E(L.title)}</h3><section class="hw-goal" aria-label="${E(L.title)}">`
       + K.row("drop", K.C.water, "", num(d.target_c) === null ? "—" : t(d.target_c), f.on ? L.follows : by || L.now) + choice
       + (n ? `<p class="hw-goal-next">${E(n)}</p>` : "")
-      + (f.on && !f.blocked && f.next?.sun_k > 0 ? `<p class="hw-goal-next">${E(fill(L.sun, { k: t(f.next.sun_k) }))}</p>` : "") + (!f.on && f.ended ? `<p class="muted">${E(L.ended)}</p>` : "")
+      + solarCard + (!f.on && f.ended ? `<p class="muted">${E(L.ended)}</p>` : "")
       + (f.blocked === "memory" ? `<p class="muted">${E(L.memory)}</p>` : "");
     if (!free) return html + `<p class="muted">${E(L.why[d.reason] || L.why.no_control)}</p>${status}</section>`;
     html += status;
@@ -134,7 +148,7 @@
     const runs = (f.runs || []).filter((x) => num(x.c) !== null && num(x.ts) !== null).slice(0, 8), E = P.model.esc;
     if (!runs.length) return f.on ? `<p class="muted">${E(L.learning)}</p>` : "";
     const first = f.next ? runs.findIndex((x) => Math.abs(x.ts - f.next.ts) < 43200) : -1;
-    if (f.on && first >= 0) runs[first] = { ...runs[first], c: f.next.c };        // what DCM really sets, also with the sun
+    if (f.on && !f.blocked && first >= 0 && (!(num(f.next.sun_k) > 0) || f.solar_status === "ready")) runs[first] = { ...runs[first], c: f.next.c };        // do not display an older uplift without current authority
     return `<h4 class="hw-goal-sub">${E(L.days)}</h4><ol class="hw-goal-days">${runs.map((x, i) => `<li${i === first ? ' class="is-next"' : ""} aria-label="${E(weekday(m, x.ts, "long") + " " + deg(x.c, m.lang))}">`
       + `<b>${E(P.model.fmt(x.c, 0, m.lang))}°</b><i style="height:${Math.round(Math.max(6, Math.min(48, (x.c - 40) * 2.4)))}px"></i><small>${E(weekday(m, x.ts, "short"))}</small></li>`).join("")}</ol>`
       + `<p class="muted">${E(L.days_say)}</p>`;
@@ -183,6 +197,11 @@
     .hw-goal{min-width:0}.hw-goal p{margin:0 0 8px;color:var(--dp-body)}#root .hw-goal .muted{font-size:13px;color:var(--dp-mut)}.hw-goal .dp-row{border-top:0}
     .hw-goal .dp-row b{font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
     .hw-goal-who{margin:4px 0 12px}#root .hw-goal .hw-goal-next{color:var(--dp-ink);font-weight:600}
+    .hw-goal-solar{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin:6px 0 12px;border:1px solid var(--dp-line);border-radius:12px;background:var(--dp-soft);min-width:0}
+    .hw-goal-solar.is-ready{background:color-mix(in srgb,#f7cf73 15%,var(--dp-soft));border-color:color-mix(in srgb,#d9a746 45%,var(--dp-line))}
+    .hw-goal-solar svg{flex:0 0 21px;margin-top:2px;color:var(--dp-mut)}.hw-goal-solar.is-ready svg{color:#a86f00}
+    :host(.dp-dark) .hw-goal-solar.is-ready svg{color:#f7cf73}.hw-goal-solar div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+    .hw-goal-solar strong{color:var(--dp-ink);font-size:13px;font-weight:650}.hw-goal-solar span{color:var(--dp-body);font-size:13px}.hw-goal-solar small{color:var(--dp-mut);font-size:12px;line-height:1.35}
     #root .hw-goal-pick{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 10px}#root .hw-goal-pick .btn{margin:0}
     #root .hw-goal-pick .btn:is([data-hw-target=less],[data-hw-target=more]){width:44px;padding:0;font-size:20px}
     .hw-goal-pick output{text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}

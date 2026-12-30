@@ -90,21 +90,27 @@ class Follow:
         wanted = base if learned is None else max(MIN_TANK_C, learned)
         return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
 
-    def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float) -> float:
-        """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
+    def _solar_authority(self) -> str:
+        """One resolved gate shared by the action and the card's status."""
         coordinator = self.usage.coordinator
-        usage = coordinator.dhw_usage
         native = getattr(getattr(coordinator, "control", None), "native", None)
         status = getattr(native, "status", None) or {}
         requested = status.get("requested_modes") or {}
         effective = status.get("function_modes") or {}
+        if requested.get("solar_boost") != "act":
+            return "not_automatic"
+        if ("solar_boost" in (status.get("paused_functions") or {})
+                or "solar_boost" in (status.get("stopping_functions") or [])):
+            return "paused"
+        return "ready" if effective.get("solar_boost") == "act" else "not_automatic"
+
+    def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float) -> float:
+        """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
+        coordinator = self.usage.coordinator
+        usage = coordinator.dhw_usage
         reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
-        # Tank follow authorizes its learned target, not extra solar heating when
-        # Solar Boost has no effective Act permission or is paused/stopping.
-        if (requested.get("solar_boost") != "act" or effective.get("solar_boost") != "act"
-                or "solar_boost" in (status.get("paused_functions") or {})
-                or "solar_boost" in (status.get("stopping_functions") or [])
-                or reach is None or not litres):
+        # Tank follow authorizes its learned target, not extra solar heating.
+        if self._solar_authority() != "ready" or reach is None or not litres:
             return goal
         extra = spare_kwh(coordinator, now, start, start + SUN_S) * SUN_COP / kwh_per_k(litres)
         low, step = found["min"], found["step"]
@@ -136,6 +142,8 @@ class Follow:
         after = self._next(now)
         out: dict[str, Any] = {"on": self.state.get("on") is True, "blocked": self.blocked(found),
                                "ended": self.state.get("ended"), "runs": self.runs(), "next": None}
+        out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
+                               else self._solar_authority())
         if found and out["blocked"] is None and after:
             learned = after[1] if self._hygiene(now, after[0]) != "due" else None
             base = self.state["base"] if out["on"] else found["target_c"]

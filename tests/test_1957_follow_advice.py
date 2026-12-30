@@ -59,6 +59,7 @@ async def test_each_run_gets_its_own_temperature_once(tank: Tank) -> None:
     calls = async_mock_service(tank.hass, "number", "set_value")
     f = tank.follow
     await f.async_tick(RUN - 1800)
+    assert f.public(tank.found, RUN - DAY)["solar_status"] == "manual"
     assert not calls and f.public(tank.found, RUN - DAY)["next"] == {"ts": RUN, "c": 45.0, "learned": True, "sun_k": 0.0}      # off: only shown
     assert await f.turn(True, tank.found)
     await f.async_tick(RUN - 3700)
@@ -188,6 +189,7 @@ async def test_spare_sun_heats_the_tank_further(tank: Tank) -> None:
     assert goal() == (45.0, 0.0)                                        # Solar boost only advises
     c.control.native.status["requested_modes"]["solar_boost"] = "act"
     c.control.native.status["function_modes"]["solar_boost"] = "act"
+    assert f.public(tank.found, now)["solar_status"] == "ready"
     assert goal() == (53.0, 8.0)                                        # 1.1 kWh of sun is 2.2 kWh of heat: 8 K in 230 litres
     rows[1]["spare"] = 3.0
     assert goal() == (55.0, 10.0)                                       # not above what the heat pump reaches by itself
@@ -344,6 +346,13 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
     c.solar_plan = {"ts": now - 60, "plan": {"base_src": "learned", "rows": [
         {"ts": RUN, "spare": 0.4}, {"ts": RUN + 3600, "spare": 0.7}]}}
     await tank.follow.turn(True, tank.found)
-    uplift = tank.follow.public(tank.found, now)["next"]["sun_k"]
+    view = tank.follow.public(tank.found, now)
+    assert view["solar_status"] == ("paused" if block else "not_automatic")
+    uplift = view["next"]["sun_k"]
     await tank.follow.async_tick(now)
     assert (uplift, [x.data["value"] for x in calls]) == (0.0, [45.0])
+
+
+async def test_solar_status_reports_blocked_tank_control(tank: Tank) -> None:
+    await tank.follow.turn(True, tank.found)
+    assert tank.follow.public(None, RUN)["solar_status"] == "blocked"
