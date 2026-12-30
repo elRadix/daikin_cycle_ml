@@ -4240,7 +4240,7 @@ class CycleDB:
             mode = r["mode"] or "unknown"
             buckets.setdefault((ts_hour, mode), []).append(r)
 
-        upserted = 0
+        updates: list[tuple[Any, ...]] = []
         for (ts_hour, mode), samples in buckets.items():
             cops = sorted(float(s["cop"]) for s in samples)
             n = len(cops)
@@ -4256,7 +4256,28 @@ class CycleDB:
                 float(s["flow_lmin"]) for s in samples
                 if s["flow_lmin"] is not None
             ]
-            await conn.execute(
+            updates.append(
+                (
+                    ts_hour,
+                    mode,
+                    n,
+                    mean,
+                    self._percentile(cops, 0.10),
+                    self._percentile(cops, 0.50),
+                    self._percentile(cops, 0.90),
+                    self._std(cops, mean),
+                    self._mean_or_none(lwts),
+                    self._mean_or_none(outdoors),
+                    min(outdoors) if outdoors else None,
+                    max(outdoors) if outdoors else None,
+                    self._mean_or_none(flows),
+                    now,
+                )
+            )
+        # Preserve the same snapshot, bucket order and single final commit.
+        # Bounded batches avoid hundreds of SQLite worker round-trips.
+        for offset in range(0, len(updates), 128):
+            await conn.executemany(
                 "INSERT INTO cop_hourly ("
                 "ts_hour, mode, n_samples, cop_mean, cop_p10, cop_p50, "
                 "cop_p90, cop_std, lwt_mean, outdoor_mean, outdoor_min, "
@@ -4275,26 +4296,10 @@ class CycleDB:
                 "outdoor_max=excluded.outdoor_max, "
                 "flow_mean=excluded.flow_mean, "
                 "updated_ts=excluded.updated_ts",
-                (
-                    ts_hour,
-                    mode,
-                    n,
-                    mean,
-                    self._percentile(cops, 0.10),
-                    self._percentile(cops, 0.50),
-                    self._percentile(cops, 0.90),
-                    self._std(cops, mean),
-                    self._mean_or_none(lwts),
-                    self._mean_or_none(outdoors),
-                    min(outdoors) if outdoors else None,
-                    max(outdoors) if outdoors else None,
-                    self._mean_or_none(flows),
-                    now,
-                ),
+                updates[offset:offset + 128],
             )
-            upserted += 1
         await conn.commit()
-        return upserted
+        return len(updates)
 
     async def _drain_pending_cop_samples(self, conn: Any) -> None:
         """Flush a bounded batch while the COP writer lock is held."""

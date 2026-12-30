@@ -51,6 +51,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Startup: batch hourly COP rollups and index hot-water draw exclusion intervals without changing the historical calculations or source/authority checks (#1954).
+
 - Room start/stop: remember the daytime target only for the currently followed thermostat; changing its source cannot inherit another thermostat's warm-up time (#1949).
 - Room start/stop: use real elapsed minutes for night warm-up across daylight-saving changes, and keep the external night signal released if the clock moves backwards in the same night (#1950).
 
