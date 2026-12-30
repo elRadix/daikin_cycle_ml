@@ -23,11 +23,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
 from .dhw_target_set import NEAR_K, _number
 from .engine import dhw_comfort as comfort
 from .engine.dhw_advice import MIN_TANK_C, kwh_per_k
+from .engine.dhw_tank import HEATER
 
 _LOGGER = logging.getLogger(__name__)
 COMMAND = f"{DOMAIN}/tank_follow"
@@ -37,6 +38,8 @@ LATEST_S = 60.0           # a run that starts now keeps what it has
 KEEP_S = 12 * 3600.0      # a run that moved to the sun keeps the temperature learned for that day
 SUN_S = 2 * 3600.0        # the extra heat goes into the tank within about two hours
 SUN_COP = 2.0             # on the low side: the last degrees are the least efficient, and the sun has to cover them
+PROBE_K = 1.0             # #1959: on spare sun one step above what the heat pump was seen to reach
+PROBE_REST_S = 14 * 86400.0      # the electric heater came on: this long no further than that
 CHANGED_S = 600.0         # a control that restarts can report another value for a moment
 
 
@@ -90,7 +93,13 @@ class Follow:
         wanted = base if learned is None else max(MIN_TANK_C, learned)
         return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
 
-    def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float) -> float:
+    def _probe_k(self, now: float) -> float:
+        """#1959: the measured limit only shows what was asked for. Find the real one, where the electric heater can be seen."""
+        attrs = getattr(getattr(self.usage.coordinator, "data", None), "attrs", None) or {}
+        seen = any(str(attrs.get(key)).strip().lower() in ("on", "off", "1", "0", "true", "false") for key in (ATTR_BUH_STEP1, "BSH"))
+        return PROBE_K if seen and now - (self.state.get("heater") or 0.0) >= PROBE_REST_S else 0.0
+
+    def _sun(self, found: Mapping[str, Any], goal: float, start: float, now: float, probe_k: float) -> float:
         """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
@@ -101,7 +110,7 @@ class Follow:
             return goal
         extra = spare_kwh(coordinator, now, start, start + SUN_S) * SUN_COP / kwh_per_k(litres)
         low, step = found["min"], found["step"]
-        top = min(found["max"], reach, goal + extra)
+        top = min(found["max"], reach + probe_k, goal + extra)
         return float(max(goal, low + math.floor(round((top - low) / step, 6)) * step))
 
     def _hygiene(self, now: float, start: float) -> str:
@@ -134,7 +143,7 @@ class Follow:
             base = self.state["base"] if out["on"] else found["target_c"]
             if base is not None:
                 goal = self._goal(found, learned, base)
-                best = self._sun(found, goal, after[0], now) if out["on"] else goal
+                best = self._sun(found, goal, after[0], now, self._probe_k(now)) if out["on"] else goal
                 out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1)}
         return out
 
@@ -188,6 +197,11 @@ class Follow:
         if found is None or held is None or await self._set_elsewhere(found, held, known, now):
             return
         if on:
+            safe = self.state.get("safe")
+            if safe is not None and self.usage.cache and self.usage.cache[-1][2] & HEATER:
+                await self._save(safe=None, heater=now, asked=safe)
+                await self._send(found, safe)
+                return
             await self._next_run(found, held, now)
         elif mine is not None and found["by"] == "curve" and now - self._tried >= CHANGED_S:
             self._tried = now
@@ -203,11 +217,13 @@ class Follow:
         hygiene = self._hygiene(now, after[0])
         if hygiene == "wait" or self.usage.coordinator.dhw_usage["comfort_plan"].get("heating") is not False:
             return                      # a run or a disinfection first
-        goal = self._sun(found, self._goal(found, None if hygiene == "due" else after[1], self.state["base"]), after[0], now)
+        need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
+        safe = self._sun(found, need, after[0], now, 0.0)
+        goal = self._sun(found, need, after[0], now, self._probe_k(now))
         if found["by"] == "set" and abs(held - goal) <= NEAR_K:
-            await self._save(run=after[0])
+            await self._save(run=after[0], safe=safe if goal > safe else None)
             return
-        await self._save(run=after[0], asked=goal)
+        await self._save(run=after[0], asked=goal, safe=safe if goal > safe else None)
         await self._send(found, goal)
 
 
