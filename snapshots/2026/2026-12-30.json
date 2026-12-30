@@ -10,9 +10,9 @@
   },
   "errors": {},
   "forks": 7,
-  "open_issues": 72,
+  "open_issues": 73,
   "release_count": 151,
-  "stars": 34,
+  "stars": 35,
   "status": "ok",
   "traffic_status": "not_configured",
   "watchers": 0
@@ -56,16 +56,16 @@
   },
   "domains_in_source": 8265,
   "freshness": {
-   "age": "1765",
+   "age": "1313",
    "cache-control": "public,max-age=0,must-revalidate",
-   "date": "Wed, 30 Dec 2026 17:11:03 GMT",
+   "date": "Wed, 30 Dec 2026 22:49:56 GMT",
    "etag": "W/\"00a39f66da2728e432623aef7aadfbdb-ssl\""
   },
   "source": "https://analytics.home-assistant.io/custom_integrations.json",
   "status": "ok"
  },
  "provenance": "automated",
- "retrieved_utc": "2026-12-30T17:11:03Z",
- "revisions": 2,
+ "retrieved_utc": "2026-12-30T22:49:56Z",
+ "revisions": 3,
  "schema": 1
 }
