@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.3] - Unreleased
+
+### Added
+
+- Savings: yesterday has a lighter, preliminary bar the next morning, and today says that the day is still running. The totals still count final days only (#1970).
+
 ## [2.74.2] - Unreleased
 
 ### Fixed

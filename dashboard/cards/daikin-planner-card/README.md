@@ -427,6 +427,8 @@ in **Settings** or **Configure → Energy**.
   The separate **Potential, not measured** line can appear when the solar
   sensor reports exported solar that a boost could have used. It is not
   added to the ledger or converted to a cost saving.
+  Yesterday has a lighter, **preliminary** bar from the next morning; it joins the
+  totals one night later. Today says that the day is still running.
   **You could have saved** lists each function that is off or only advises, with an
   estimate for the last 30 days. It is not part of the savings above and has no total,
   because two functions can count the same electricity

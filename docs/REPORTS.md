@@ -368,6 +368,11 @@ energy, no cooling and an outdoor temperature. The baseline is stored in
 
 ### 9.2 One day
 
+A complete day that is not final yet gets a preliminary figure per function
+the next morning ([#1970](https://github.com/elRadix/daikin_cycle_ml/issues/1970)):
+attribute `provisional` of the savings sensor. It is for the Planner chart only and
+is never stored or added to a total.
+
 Each finalised day from the freeze day on gets a `savings` block:
 
 - `el_expected_kwh`: the heat the day delivered divided by the frozen COP at

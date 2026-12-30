@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner, Savings: yesterday is visible the next morning as a lighter, preliminary bar, and today says that the day is still
+  running. Totals and running counters still wait for the final day (#1970).
 - Planner, Hot water: **Tank target** can be **Automatic**. DCM then sets the temperature that your use needs, per hot-water
   run, in the hour before it starts. Off by default (#1957).
 - With **Automatic** and Solar boost on Automatic, a run with solar power to spare heats the tank further, up to what the
