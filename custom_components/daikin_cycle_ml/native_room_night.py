@@ -19,12 +19,13 @@ from .native_quiet import local_minute
 from .native_routes import observe, room_learned, room_setpoint
 
 KEY = "room_night"          # in the control state: the night in which heating has been off
-COLD_KEY = "room_night_cold"  # scoped cold latch, persisted across coordinator reloads
+COLD_KEY = "room_night_cold"  # scoped cold latch and since when, 0 once it holds until the morning (#1977)
 READY_KEY = "room_night_ready"  # the night whose warm-up began, and how early (#1923)
 DAY_KEY = "room_day_c"  # the followed target of the last day: a thermostat with its own night lowers it (#1923)
 DAY_SCOPE_KEY = "room_day_scope"  # binding of the remembered thermostat target
 WARM_KEY = "room_warm"  # the last warm-up: due and goal while it runs, then how late it was; shift for the next nights
 NEAR_K, GAP_S, LATEST_S = 0.1, 600, 7200
+COLD_S = 120  # one wrong outdoor value must not cost the whole night
 
 
 def _night_date(window: room_night.CivilNight) -> str:
@@ -70,9 +71,17 @@ def cold_scope(values: dict[str, Any], now: float) -> str | None:
                        float(values["turnover_fallback"])], separators=(",", ":"))
 
 
+def cold_since(tracker: Any, scope: str | None) -> int | None:
+    """Since when this night is too cold: 0 when that holds until the morning, None when it is not."""
+    kept, _, since = (tracker.state.get(COLD_KEY) or "").rpartition("|")
+    return int(since) if scope is not None and kept == scope and since.isdecimal() else None
+
+
 def cold_latched(tracker: Any, values: dict[str, Any], outdoor: float | None, now: float) -> bool:
+    """A cold night stays cold: the outdoor sensor drops at each start of the unit and recovers after it (#1977)."""
     scope = cold_scope(values, now)
-    return scope is not None and room_night.cold(values, outdoor, was=tracker.state.get(COLD_KEY) == scope)
+    since = cold_since(tracker, scope)
+    return scope is not None and (since == 0 or room_night.cold(values, outdoor, was=since is not None))
 
 
 def ready_scope(values: dict[str, Any], window: room_night.CivilNight) -> str:
@@ -201,7 +210,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
     tracker, row, now = runtime.tracker, rows[ROOM], time.time()
     values = row["values"]
     found: dict[str, Any] | None = None
-    latch = ""
+    scope_cold = cold_scope(values, now)
+    since = cold_since(tracker, scope_cold)
+    latch = f"{scope_cold}|0" if since == 0 else ""       # also while the function is off for a moment
     by_day = room_day.at(values, local_minute(now)) if row["effective"] != "off" else None
     acts = modes.get(ROOM) in ("act", "ask")
     scheduled = row["effective"] != "off" and bool(room_night.hours(values.get(room_night.HOURS.name)))
@@ -259,10 +270,12 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict
         phase = room_night.DAY
         if active and cold_latched(tracker, values, auto.get("outdoor_c"), now):
             phase = room_night.COLD
-            latch = cold_scope(values, now) or ""
+            outdoor = auto.get("outdoor_c")
+            sure = since is not None and now - since >= COLD_S and finite(outdoor)
+            latch = f"{scope_cold}|{0 if since == 0 or sure else int(now) if since is None else since}"
             if tracker.state.get(KEY):
                 tracker.note(KEY, "")
-            # milder again: the rooms first wait for the run that goes on
+            # only a wrong value: the rooms first wait for the run that goes on
         elif active and window is not None:
             began = _night_date(window)
             if tracker.state.get(KEY) != began and heating_off(runtime, now):

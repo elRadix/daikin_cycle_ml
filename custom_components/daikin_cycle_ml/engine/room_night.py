@@ -103,7 +103,8 @@ def clock(end: str, earlier: int) -> str:
 def cold(room: Mapping[str, Any], outdoor: float | None, *, was: bool = False) -> bool:
     """Below the turnover limit heating runs on, so a lower target saves nothing (#1906).
 
-    The same 0.5 K as where DCM ends a stop. ``was``: back to the night only above the limit itself."""
+    The same 0.5 K as where DCM ends a stop. ``was``: back to the night only above the limit itself.
+    The caller keeps a night that was really cold until the morning (#1977)."""
     if not room.get("only_above_turnover"):
         return False
     if outdoor is None or type(outdoor) not in (int, float) or not isfinite(outdoor):

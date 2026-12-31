@@ -203,7 +203,8 @@ own schedule back afterwards.
 ### FF. The night target in cold weather
 
 **What is new:** below the turnover limit the lower target at night no longer counts, because heating runs on in such a night.
-The day target counts, and the Planner says so.
+The day target counts, and the Planner says so. A night that was once too cold stays so until the morning, also when it gets
+milder again.
 
 **Tell us:** the outdoor temperature and the target you saw in a cold night.
 

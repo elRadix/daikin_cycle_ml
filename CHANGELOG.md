@@ -67,8 +67,10 @@ All notable changes to this project are documented here. The format is based on
 
 - Hot water: retry empty historical imports safely, corroborate hourly tank sources and include the oldest complete day of the eight-week training window (#1974).
 
-- Hot water: read the disinfection settings of the paired P1/P2 bridge even with ESPAltherma telemetry; unknown disinfection schedules no longer clear automatic changes (#1972).
+- Hot water: read the disinfection settings of the paired P1/P2 bridge even with ESPAltherma telemetry; unknown or Home Assistant-restored disinfection settings no longer clear automatic changes (#1972).
 
+- Room start/stop: a night that is too cold for the night target stays so until the morning. The outdoor sensor drops at each
+  start of the heat pump, so around the limit the night target came and went, and heating stopped in between (#1977).
 - Room warm-at-time learning abandons interrupted or superseded morning observations when Room start/stop loses control authority, preserving earlier learning and normal uninterrupted mornings (#1955).
 - Tank-follow savings and spare-PV estimates require fresh independent confirmation of changed targets after a successful control call. Rejected, unconfirmed or invalid readbacks cannot accrue estimated solar or standing-loss corrections; delayed confirmations cannot rewrite closed days (#1967).
 
