@@ -469,7 +469,7 @@ def test_paired_dst_forecasts_use_same_civil_horizon(day, length):
     assert all(len(value) == length for value in state["rows"][0]["pair_forecasts"].values())
 
 
-@pytest.mark.parametrize("stage", ["bind", "week", "facts", "coverage", "journal", "advice"])
+@pytest.mark.parametrize("stage", ["bind", "week", "facts", "coverage", "journal", "advice", "research"])
 async def test_learning_discards_pair_after_observed_source_round_trip(hass, monkeypatch, stage):
     await hass.config.async_set_time_zone("UTC")
     entry = await _setup(hass, options={"energy_tank": 230})
@@ -503,8 +503,9 @@ async def test_learning_discards_pair_after_observed_source_round_trip(hass, mon
             await switched()
             await original_week(*args)
         monkeypatch.setattr(tank.week, "async_learn", change_during_week)
-    elif stage in ("facts", "coverage"):
-        target = v.learning.facts if stage == "facts" else v.learning.coverage_diagnostics
+    elif stage in ("facts", "coverage", "research"):
+        target = {"facts": v.learning.facts, "coverage": v.learning.coverage_diagnostics,
+                  "research": v.learning.window_shadow}[stage]
         original_executor = hass.async_add_executor_job
         async def change_during_facts(func, *args):
             result = await original_executor(func, *args)
@@ -694,3 +695,31 @@ async def test_restart_same_route_with_changed_training_probe_invalidates(unreso
     assert db.saved["generation"] == initial["generation"] + 2
     assert db.saved["training_source"] == OTHER
     assert db.saved["source_since"] == stamp(hour=14)
+
+async def test_optional_shadow_failure_keeps_incumbent_and_durable_pair(hass, monkeypatch):
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    now = time.time()
+    midnight = stamp(dt.datetime.fromtimestamp(now, UTC).date(), 0)
+    await ds.insert(tank._conn(), [(ts, temp, f | v.learning.tank.OBSERVED) for i in range(35, 0, -1)
+                                   for ts, temp, f in _day(midnight - i * 86400, [(7., 4.), (19., 3.)])])
+    await tank.async_learn(now)
+    before = json.loads(json.dumps(tank.learner.report))
+    pair = json.loads(json.dumps(tank.learner.replay.next_pair))
+    durable = await c.db.async_get_model_state(v.KEY)
+    original_executor = hass.async_add_executor_job
+
+    async def fail_research(func, *args):
+        if func is v.learning.window_shadow:
+            raise RuntimeError("injected optional diagnostic failure")
+        return await original_executor(func, *args)
+
+    monkeypatch.setattr(hass, "async_add_executor_job", fail_research)
+    await tank.async_learn(now)
+    assert tank.profile["research_shadow"] == {"mode": "comparison_only", "status": "unavailable"}
+    assert json.loads(json.dumps(tank.learner.report)) == before
+    assert json.loads(json.dumps(tank.learner.replay.next_pair)) == pair
+    assert await c.db.async_get_model_state(v.KEY) == durable

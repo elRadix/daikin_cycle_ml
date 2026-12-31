@@ -1154,16 +1154,6 @@ class DhwUsage:
             if source_since != (self.forecast_evidence.state or {}).get("source_since"):
                 return self._invalidate_source_learning()
             self.profile["learning_coverage"] = coverage
-            # Research diagnostics are evaluated off-loop, separate from the
-            # incumbent forecast, reserve, evidence journal and dispatch.
-            research = await self.hass.async_add_executor_job(
-                learning.window_shadow, {day: list(events) for day, events in observations.items()},
-                today_d, zone)
-            if (source_since != (self.forecast_evidence.state or {}).get("source_since")
-                    or epoch_at_cutoff != (self.forecast_evidence.state or {}).get("generation")
-                    or source_at_cutoff != self._forecast_source(self.tank_entity())):
-                return self._invalidate_source_learning()
-            self.profile["research_shadow"] = research
             report = self.learner.update(observations, today_d, zone, volume_known)
             # Timestamp at actual completion; never backdate a replay into a forecast.
             entity = self.tank_entity()
@@ -1198,6 +1188,26 @@ class DhwUsage:
             return self._invalidate_source_learning()
         self.advice = advice
         self.profile_ts = now
+        if volume_known:
+            # Optional research must not delay the durable incumbent forecast
+            # or prevent incumbent advice if an executor worker fails.
+            target_profile = self.profile
+            research_source = self._forecast_source(self.tank_entity())
+            research_epoch = (self.forecast_evidence.state or {}).get("generation")
+            try:
+                research = await self.hass.async_add_executor_job(
+                    learning.window_shadow, {day: list(events) for day, events in observations.items()},
+                    today_d, zone)
+            except Exception as err:  # pylint: disable=broad-exception-caught
+                _LOGGER.debug("DHW shadow research unavailable: %s", type(err).__name__)
+                research = {"mode": "comparison_only", "status": "unavailable"}
+            if self.profile is not target_profile:
+                return self.profile
+            if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+                return self._invalidate_source_learning()
+            if (research_source == self._forecast_source(self.tank_entity())
+                    and research_epoch == (self.forecast_evidence.state or {}).get("generation")):
+                target_profile["research_shadow"] = research
         return self.profile
 
     def setpoint(self) -> tuple[float | None, str | None]:
