@@ -666,9 +666,9 @@ class CycleDB:
         await conn.commit()
         return True
 
-    async def async_create_cop_hourly_v14(self) -> bool:
+    async def async_create_cop_hourly_v14(self, *, _writer: aiosqlite.Connection | None = None) -> bool:
         """Create cop_hourly rollup table for long-horizon stooklijn (T3)."""
-        conn = self._require()
+        conn = self._require() if _writer is None else _writer
         await conn.execute(
             """
             CREATE TABLE IF NOT EXISTS cop_hourly (
@@ -693,7 +693,8 @@ class CycleDB:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_cop_hourly_ts ON cop_hourly(ts_hour)"
         )
-        await conn.commit()
+        if _writer is None:
+            await conn.commit()
         return True
 
     async def async_migrate_to_v14(self) -> tuple[int, bool, bool]:
@@ -4311,10 +4312,32 @@ class CycleDB:
 
     async def async_rollup_cop_hourly(self, window_hours: int = 6) -> int:
         """Roll up cop_samples into cop_hourly. Idempotent UPSERT."""
+        conn = self._require()
+        if self._journal_mode == "wal" and self._path != ":memory:":
+            # Scheduled rollup is not the owner of an existing primary
+            # transaction. Defer rather than commit another task's work.
+            if conn.in_transaction:
+                return 0
+            await self.async_flush_pending_cop_samples(_isolated=True)
+            async with write_admission.for_path(self._path):
+                if conn.in_transaction:
+                    return 0
+                # A primary reader may retain an obsolete WAL snapshot even
+                # when in_transaction is false. Read and aggregate on a fresh
+                # reserved writer, with one atomic commit for the full rollup.
+                async with self._cycle_learning_transaction() as writer:
+                    await self.async_ensure_cop_samples_table(_writer=writer)
+                    await self.async_create_cop_hourly_v14(_writer=writer)
+                    return await self._rollup_cop_hourly_on(writer, window_hours)
         await self.async_flush_pending_cop_samples()
         await self.async_ensure_cop_samples_table()
         await self.async_create_cop_hourly_v14()
-        conn = self._require()
+        result = await self._rollup_cop_hourly_on(conn, window_hours)
+        if result:
+            await conn.commit()
+        return result
+
+    async def _rollup_cop_hourly_on(self, conn: Any, window_hours: int) -> int:
         now = time.time()
         # #605: start at a whole hour. A cutoff inside the oldest hour
         # re-rolled that hour from its newest samples only (prod-1: 68 of
@@ -4403,7 +4426,6 @@ class CycleDB:
                 "updated_ts=excluded.updated_ts",
                 updates[offset:offset + 128],
             )
-        await conn.commit()
         return len(updates)
 
     async def _drain_pending_cop_samples(self, conn: Any) -> None:
@@ -4438,11 +4460,14 @@ class CycleDB:
                     # or commit it through that shared connection.
                     if self._require().in_transaction:
                         return len(self._pending_cop_samples)
-                    async with aiosqlite.connect(self._path, timeout=1.0) as writer:
-                        await writer.execute("PRAGMA synchronous = NORMAL")
-                        await self.async_ensure_cop_samples_table(_writer=writer)
-                        await writer.commit()
-                        await self._drain_pending_cop_samples(writer)
+                    async with write_admission.for_path(self._path):
+                        if self._require().in_transaction:
+                            return len(self._pending_cop_samples)
+                        async with aiosqlite.connect(self._path, timeout=1.0) as writer:
+                            await writer.execute("PRAGMA synchronous = NORMAL")
+                            await self.async_ensure_cop_samples_table(_writer=writer)
+                            await writer.commit()
+                            await self._drain_pending_cop_samples(writer)
                 else:
                     await self.async_ensure_cop_samples_table()
                     await self._drain_pending_cop_samples(self._require())

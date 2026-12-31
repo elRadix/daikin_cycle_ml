@@ -944,3 +944,91 @@ async def test_failed_empty_replacement_zero_overlap_never_claims_history(hass, 
             assert await ds.fetch(db._require(), 0) == [(NOW-120, 48, 0), (NOW-60, 48, 0)]
     finally:
         await db.async_close()
+
+
+async def test_legacy_completed_import_without_binding_cannot_follow_replacement(hass, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        marker = {"completed": True, "entity": "sensor.althermasensors", "attribute": True}
+        await db.async_set_model_state(ds.BACKFILL_MARKER, marker)
+        await ds.insert(db._require(), [(NOW-60, 65, 0)])
+        c._source_resolution = {"chosen": "individual"}
+        reader = AsyncMock()
+        monkeypatch.setattr(du, "_recorder_points", reader)
+        assert not await u._maybe_backfill(NOW)
+        assert u.backfill["reason"] == "history_already_bound"
+        reader.assert_not_awaited()
+        assert await db.async_get_model_state(ds.BACKFILL_MARKER) == marker
+        assert await ds.fetch(db._require(), 0) == [(NOW-60, 65, 0)]
+    finally:
+        await db.async_close()
+
+
+async def test_stale_epoch_zero_insert_preserves_prior_binding(hass, tmp_path, monkeypatch):
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        prior = {"entity": "sensor.althermasensors", "attribute": True, "generation": 1}
+        await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": False, "binding": prior})
+        u.forecast_evidence.state = {"generation": 2}
+        await ds.insert(db._require(), [(NOW-120, 65, 0), (NOW-60, 65, 0)])
+        assert not await u._maybe_backfill(NOW)
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+        assert not marker["completed"] and marker["reason"] == "history_already_bound"
+        assert marker["binding"] == prior
+        assert await db.async_get_model_state(ds.HISTORY_OWNER_KEY) is None
+        assert await ds.fetch(db._require(), 0) == [(NOW-120, 65, 0), (NOW-60, 65, 0)]
+    finally:
+        await db.async_close()
+
+
+async def test_nonempty_recorder_without_completed_minute_is_not_a_receipt(hass, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        monkeypatch.setattr(du, "_recorder_points", AsyncMock(return_value=[(NOW, 65)]))
+        assert not await u._maybe_backfill(NOW)
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+        assert not marker["completed"] and marker["reason"] == "no_history"
+        assert await db.async_get_model_state(ds.HISTORY_OWNER_KEY) is None
+        assert await ds.fetch(db._require(), 0) == []
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("bound", [False, True])
+async def test_legacy_receipt_seeds_training_fence_on_new_probe(hass, tmp_path, monkeypatch, bound):
+    from datetime import UTC
+    from custom_components.daikin_cycle_ml.dhw_forecast_evidence import ForecastEvidence
+    from custom_components.daikin_cycle_ml.engine.dhw_forecast_evidence import probe_id
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        entity = {"entity": "sensor.althermasensors", "attribute": True}
+        marker = {"completed": False, "binding": {**entity, "generation": 1}} if bound else {"completed": True, **entity}
+        await db.async_set_model_state(ds.BACKFILL_MARKER, marker)
+        proof = ForecastEvidence()
+        assert await proof.record(db, "b" * 64, NOW, UTC, probe=probe_id(V2))
+        assert proof.state["source_since"] == NOW
+        assert proof.state["training_source"] == probe_id(V2)
+        assert await db.async_get_model_state(ds.HISTORY_OWNER_KEY) is None
+    finally:
+        await db.async_close()
+
+
+async def test_legacy_incomplete_attribute_receipt_rejects_repair_and_prefill(hass, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+    from custom_components.daikin_cycle_ml.dhw_history_repair import MARKER as REPAIR
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": True, "entity": "sensor.althermasensors"})
+        reader = AsyncMock()
+        monkeypatch.setattr(du, "_recorder_points", reader)
+        assert not await u.repair.async_run(NOW)
+        await db.async_set_model_state(REPAIR, {"completed": True})
+        assert not await u.prefill.async_run(NOW)
+        assert await u.repair._history("sensor.althermasensors", NOW-120, NOW, None) is None
+        assert await u.repair._history("sensor.althermasensors", NOW-120, NOW, (V2, False)) == []
+        reader.assert_not_awaited()
+        assert await ds.fetch(db._require(), 0) == []
+    finally:
+        await db.async_close()

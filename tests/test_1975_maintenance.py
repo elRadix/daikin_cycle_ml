@@ -268,3 +268,54 @@ async def test_maintenance_pending_flush_preserves_fifo_when_private_writer_busy
             assert reader.execute("SELECT ts,cop FROM cop_samples ORDER BY id").fetchall() == [(now, 3.0), (now + 30, 4.0)]
     finally:
         await db.async_close()
+
+
+async def test_scheduled_cop_rollup_uses_fresh_wal_snapshot_with_primary_reader(tmp_path):
+    db = CycleDB(str(tmp_path / "rollup-stale.db"), journal_mode="wal")
+    await db.async_initialize()
+    try:
+        conn = db._require()
+        now = time.time()
+        await conn.executemany("INSERT INTO cop_samples(ts,cop,mode) VALUES (?,?,?)",
+                               [(now-120, 3., "heating"), (now-60, 5., "heating")])
+        await conn.commit()
+        async with conn.execute("SELECT ts FROM cop_samples ORDER BY ts") as reader:
+            assert await reader.fetchone() is not None
+            with sqlite3.connect(db.path) as writer:
+                writer.execute("INSERT INTO cop_samples(ts,cop,mode) VALUES (?,?,?)", (now-30, 7., "heating"))
+            assert await db.async_rollup_cop_hourly(window_hours=6) >= 1
+        async with conn.execute("SELECT SUM(n_samples) FROM cop_hourly") as cur:
+            assert (await cur.fetchone())[0] == 3
+        assert not conn.in_transaction
+        assert await db.async_integrity_check()
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("queued", [False, True])
+async def test_scheduled_cop_rollup_never_commits_primary_transaction(tmp_path, queued):
+    from custom_components.daikin_cycle_ml.storage import write_admission
+    db = CycleDB(str(tmp_path / "rollup-owner.db"), journal_mode="wal")
+    await db.async_initialize()
+    try:
+        conn = db._require()
+        async def open_transaction():
+            await conn.execute("INSERT INTO model_state VALUES (?,?,?)", ("uncommitted", "{}", time.time()))
+        if queued:
+            async with write_admission.for_path(db.path):
+                task = asyncio.create_task(db.async_rollup_cop_hourly())
+                await asyncio.sleep(0)
+                assert not task.done()
+                await open_transaction()
+            assert await task == 0
+        else:
+            await open_transaction()
+            assert await db.async_rollup_cop_hourly() == 0
+        assert conn.in_transaction
+        with sqlite3.connect(db.path) as reader:
+            assert reader.execute("SELECT COUNT(*) FROM model_state WHERE key='uncommitted'").fetchone()[0] == 0
+        await conn.rollback()
+        assert await db.async_get_model_state("uncommitted") is None
+        assert await db.async_rollup_cop_hourly() == 0
+    finally:
+        await db.async_close()
