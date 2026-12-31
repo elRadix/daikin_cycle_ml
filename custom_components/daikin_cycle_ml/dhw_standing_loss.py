@@ -108,7 +108,10 @@ class StandingLoss:
                     if updated != state:
                         await put(loss.KEY, updated)
                         self.state = state = updated
-                self.info = loss.summary(state, now, litres)
+                    else:
+                        self.window.reason = "already_counted"
+                self.info = {**loss.summary(state, now, litres), "window_reason": self.window.reason,
+                             "training_by_band": {key: len(band["training"]) for key, band in state["bands"].items()}}
                 await self._notify(state, now, put)
             except (DatabaseClosed, OSError, sqlite3.Error, ValueError, TypeError, KeyError) as err:
                 self.window.reset(now)

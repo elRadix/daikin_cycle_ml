@@ -50,6 +50,27 @@ def _valid_pair(raw: Any, validator: Any) -> bool:
     return isinstance(raw, Mapping) and set(raw) == set(PAIR_MODELS) and all(validator(raw[k]) for k in PAIR_MODELS)
 
 
+def _valid_calibration(raw: Any, score: Any) -> bool:
+    """Optional diagnostic bins must agree exactly with the existing paired score."""
+    if not isinstance(raw, list) or len(raw) != 3:
+        return False
+    limits = ((0, 500), (500, 750), (750, 1000))
+    for row, (lo, hi) in zip(raw, limits, strict=True):
+        if not isinstance(row, list) or len(row) != 3 or any(type(v) is not int for v in row):
+            return False
+        count, hits, prob = row
+        if not 0 <= hits <= count or not lo * count <= prob <= hi * count:
+            return False
+    return bool(sum(row[0] for row in raw) == score[0] and sum(row[1] for row in raw) == score[2])
+
+
+def _paired_calibration(row: Mapping[str, Any]) -> bool:
+    raw = row.get("pair_calibration")
+    return (row.get("pair_status") == "scored" and isinstance(raw, Mapping)
+            and set(raw) == set(PAIR_MODELS)
+            and all(_valid_calibration(raw[key], row["pair_scores"][key]) for key in PAIR_MODELS))
+
+
 def eligible_labels(observations: learning.History, draws: Sequence[Mapping[str, Any]],
                     cutoff: float, zone: dt.tzinfo) -> list[str]:
     """Paired shadow evaluation needs complete days and reconciled inferred draws.
@@ -101,7 +122,11 @@ def restore(raw: Any) -> dict[str, Any]:
                     and _valid_pair(row["pair_scores"], _valid_score)
                     and row["pair_scores"]["incumbent"][1] == row["pair_scores"]["candidate"][1] == row["score"][1]):
                 return empty
-        result = dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
+        # Legacy scores remain valid; malformed optional diagnostics cannot
+        # qualify a score, nor discard an otherwise valid old journal.
+        result = dict(version=VERSION, source=source, generation=generation, rows=[
+            dict(row) if _paired_calibration(row) else {k: v for k, v in row.items() if k != "pair_calibration"}
+            for row in rows])
         if "source_since" in raw:
             since = raw["source_since"]
             if type(since) not in (int, float) or not math.isfinite(since) or since < 0:
@@ -188,6 +213,8 @@ def update(
             else:
                 row["pair_scores"] = {key: list(learning.match([tuple(r) for r in pair[key]], actual)[0]) for key in PAIR_MODELS}
                 row["pair_status"] = "scored"
+                row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
+                                           for key in PAIR_MODELS}
         row["forecast"] = []  # Mature evidence needs only the aggregate score.
     tomorrow = today + learning.ONE
     week = report.get("week") or []
@@ -217,8 +244,19 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
     current = [r for r in rows if r["generation"] == state["generation"]]
     scores = [tuple(r["score"]) for r in current if r["status"] == "scored"]
     paired = [r["pair_scores"] for r in current if r.get("pair_status") == "scored"]
+    calibrated = [r["pair_calibration"] for r in current if _paired_calibration(r)]
+    calibration = {}
+    for key in PAIR_MODELS:
+        bins = []
+        for i in range(3):
+            n, hits, prob = (sum(row[key][i][j] for row in calibrated) for j in range(3))
+            bins.append({"predictions": n, "hits": hits,
+                         "expected": round(prob / (1000 * n), 3) if n else None,
+                         "observed": round(hits / n, 3) if n else None})
+        calibration[key] = bins
     return dict(
         paired={"basis": "prospective_reconciled_inferred_draws", "days": len(paired),
+                "calibration": {"days": len(calibrated), **calibration},
                 **{key: learning.metrics([tuple(row[key]) for row in paired]) for key in PAIR_MODELS},
                 "pending": sum("pair_forecasts" in r for r in current if r["status"] == "pending"),
                 "unreconciled": sum(r.get("pair_status") == "unreconciled" for r in current),
