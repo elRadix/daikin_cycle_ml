@@ -1154,6 +1154,16 @@ class DhwUsage:
             if source_since != (self.forecast_evidence.state or {}).get("source_since"):
                 return self._invalidate_source_learning()
             self.profile["learning_coverage"] = coverage
+            # Research diagnostics are evaluated off-loop, separate from the
+            # incumbent forecast, reserve, evidence journal and dispatch.
+            research = await self.hass.async_add_executor_job(
+                learning.window_shadow, {day: list(events) for day, events in observations.items()},
+                today_d, zone)
+            if (source_since != (self.forecast_evidence.state or {}).get("source_since")
+                    or epoch_at_cutoff != (self.forecast_evidence.state or {}).get("generation")
+                    or source_at_cutoff != self._forecast_source(self.tank_entity())):
+                return self._invalidate_source_learning()
+            self.profile["research_shadow"] = research
             report = self.learner.update(observations, today_d, zone, volume_known)
             # Timestamp at actual completion; never backdate a replay into a forecast.
             entity = self.tank_entity()
