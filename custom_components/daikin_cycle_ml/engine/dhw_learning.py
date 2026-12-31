@@ -8,7 +8,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from statistics import median
-from typing import Any
+from typing import Any, cast
 
 from . import dhw_comfort as comfort
 from . import dhw_profile as profile
@@ -473,8 +473,10 @@ def midnight_shadow_facts(
                 or dt.datetime.fromtimestamp(draw["end_ts"], zone).date() != day + ONE
                 or draw.get("measured") is not True):
             continue
-        reconciled = draw.get("reconciled_at")
-        energy = draw.get("kwh")
+        # The exact runtime type checks below reject missing, boolean and
+        # nonnumeric payloads before these values are used.
+        reconciled = cast(float, draw.get("reconciled_at"))
+        energy = cast(float, draw.get("kwh"))
         if (type(reconciled) not in (int, float) or not math.isfinite(reconciled)
                 or not draw["onset_ts"] < draw["end_ts"] <= reconciled <= cutoff
                 or type(energy) not in (int, float) or not math.isfinite(energy) or energy <= 0):

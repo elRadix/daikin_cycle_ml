@@ -106,3 +106,24 @@ def test_real_reconciliation_crosses_midnight_once():
     report = v.midnight_shadow(trace, measured, incumbent, TODAY, UTC, CUTOFF)
     assert report["counts"] == counts and report["outcomes_comparable_to_incumbent"] is False
     assert incumbent == {}
+
+
+def test_crossing_from_before_window_is_only_continuation():
+    oldest = TODAY - timedelta(weeks=v.profile.WEEKS)
+    boundary = datetime.combine(oldest, time(), UTC).timestamp()
+    rows = [(boundary + i * 60, 48., v.tank.OBSERVED) for i in range(1440)]
+    event = {"onset_ts": boundary - 300, "end_ts": boundary + 300,
+             "kwh": 2., "measured": True, "reconciled_at": boundary + 900}
+    obs = v.facts(rows, [event], TODAY, UTC)
+    result, info = v.midnight_shadow_facts(rows, [event], obs, TODAY, UTC, CUTOFF)
+    assert result == obs == {}
+    assert info == {"crossing_onset_days": 0, "recovered_onset_days": 0, "continuation_days_excluded": 1}
+
+
+def test_qualified_daily_coverage_without_enclosing_end_reading():
+    rows = [row for row in samples() if row[0] < CUTOFF - 300]
+    event = {**crossing(), "end_ts": CUTOFF - 120, "reconciled_at": CUTOFF - 60}
+    assert set(v.facts(rows, [], TODAY, UTC)) == {D1, D2}
+    obs = v.facts(rows, [event], TODAY, UTC)
+    result, info = v.midnight_shadow_facts(rows, [event], obs, TODAY, UTC, CUTOFF)
+    assert result == obs == {} and info["recovered_onset_days"] == 0
