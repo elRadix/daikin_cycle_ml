@@ -1032,3 +1032,27 @@ async def test_legacy_incomplete_attribute_receipt_rejects_repair_and_prefill(ha
         assert await ds.fetch(db._require(), 0) == []
     finally:
         await db.async_close()
+
+
+async def test_readvise_excludes_samples_before_new_source_epoch(hass, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        # Valid temperature samples from two distinct sensor epochs. Schedule
+        # advice must not learn from the old sensor even if history is retained.
+        await ds.insert(db._require(), [(NOW-180, 65, 0), (NOW-120, 65, 0),
+                                        (NOW-60, 48, 0), (NOW, 49, 0), (NOW+60, 50, 0)])
+        u.forecast_evidence.state = {"source_since": NOW-60.5}
+        u.advice = {"reason": "old_schedule"}
+        u._advised_with = None
+        advise = AsyncMock(return_value={"reason": "new_schedule"})
+        refresh = Mock()
+        monkeypatch.setattr(u, "async_advise", advise)
+        monkeypatch.setattr(u, "refresh", refresh)
+        await u._readvise(NOW)
+        advise.assert_awaited_once_with(NOW, [(NOW-60, 48, 0), (NOW, 49, 0)])
+        refresh.assert_called_once_with(NOW)
+        assert u.advice == {"reason": "new_schedule"}
+    finally:
+        await db.async_close()

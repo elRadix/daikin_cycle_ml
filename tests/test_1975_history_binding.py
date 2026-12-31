@@ -162,3 +162,32 @@ async def test_repair_and_prefill_do_not_mix_a_new_source(hass, tmp_path, monkey
         assert await dhw_samples.fetch(db._require(), 0) == [(1_800_000_000, 65, 0)]
     finally:
         await db.async_close()
+
+
+async def test_auto_before_first_resolution_uses_coordinator_or_waits(hass):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    _set_v2_entities(hass)
+    hass.states.async_set(V2, "48", {"unit_of_measurement": "°C"})
+    hass.states.async_set(DECOY, "65")
+    c = _coord(hass, {"source_type": "auto"})
+    c._source_resolution = {}
+    assert du.history_entity(hass, c) == (V2, False)
+    # Legacy/test callers without an available resolver must wait rather than
+    # substitute another tank based on its name.
+    pending = SimpleNamespace(source_type="auto", source_entity=None, _source_resolution={})
+    assert du.history_entity(hass, pending) is None
+    pending._resolve_auto_source = Mock(return_value=SimpleNamespace(chosen="auto"))
+    assert du.history_entity(hass, pending) is None
+    pending._resolve_auto_source.assert_called_once_with()
+
+
+@pytest.mark.parametrize("state,restored", [("unavailable", False), ("unknown", False), ("Online", True)])
+async def test_monolithic_history_rejects_stale_probe_even_with_temperature(hass, state, restored):
+    c = _coord(hass, {"source_type": "monolithic", "source_sensor": "sensor.althermasensors"})
+    hass.states.async_set(DECOY, "65")
+    hass.states.async_set("sensor.althermasensors", state, {ATTR_DHW_TANK_TEMP: 65, "restored": restored})
+    assert du.history_entity(hass, c) is None
+    hass.states.async_set("sensor.althermasensors", "Online", {ATTR_DHW_TANK_TEMP: 48})
+    assert du.history_entity(hass, c) == ("sensor.althermasensors", True)
