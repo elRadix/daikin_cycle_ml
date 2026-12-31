@@ -5,7 +5,7 @@ import json
 import pytest
 
 from scripts import dhw_policy_replay as policy
-from tests.test_dhw_shadow_replay import recorded_day, window
+from tests.test_dhw_shadow_replay import recorded_day
 
 
 def fixture(backend="onecta"):
@@ -51,12 +51,12 @@ def test_equal_service_on_four_source_identities(backend):
 
 def test_decision_is_frozen_before_held_out_shortfall():
     data = fixture()
-    data["outcome"]["intervals"][6]["draw_kwh"] = 4
+    data["outcome"]["intervals"][6]["draw_kwh"] = 5
     result = policy.compare(data, "balanced")
     assert result["selected_index"] == 1 and not result["service_preserved"]
     assert result["held_out_selected"]["unmet_draw_kwh"] > 0
     # An expected early demand is protected for all profiles.
-    data["forecast"]["intervals"][6]["draw_kwh"] = 4
+    data["forecast"]["intervals"][6]["draw_kwh"] = 5
     for p in policy.PROFILES:
         assert policy.compare(data, p)["selected_index"] == 0
 
@@ -64,6 +64,7 @@ def test_decision_is_frozen_before_held_out_shortfall():
 def test_opt_in_profile_and_retained_floor():
     data = fixture()
     data["forecast"]["intervals"][6]["draw_kwh"] = 1
+    data["forecast"]["intervals"][12]["draw_kwh"] = 2
     assert policy.compare(data, "economy")["selected_index"] == 1
     assert policy.compare(data, "comfort")["selected_index"] == 0
     assert policy.compare(data, "balanced")["selected_index"] == 0
@@ -106,3 +107,28 @@ def test_command_requires_explicit_profile(tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["selected_index"] == 1
     path.write_text("{}")
     assert policy.main() == 2
+
+
+def test_full_tank_cannot_hide_a_bad_price():
+    data = fixture()
+    data["forecast"]["initial_kwh"] = 10
+    data["forecast"]["intervals"][8]["tariff_per_kwh"] = float("nan")
+    assert policy.compare(data, "economy")["status"] == "insufficient_evidence"
+
+
+def test_rejected_endpoints_never_become_training_peers():
+    data = fixture()
+    data["cycles"] = data["cycles"][:16]
+    for cycle in data["cycles"][:8]:
+        cycle["planned_c"] = 44
+    assert policy.thermal(data)["scored"] == 0
+
+
+def test_unexpected_minimum_dip_is_visible_on_held_out_day():
+    data = fixture()
+    data["outcome"]["intervals"][6]["draw_kwh"] = 1
+    data["outcome"]["intervals"][12]["draw_kwh"] = 2
+    for profile in policy.PROFILES:
+        result = policy.compare(data, profile)
+        assert result["selected_index"] == 1
+        assert result["service_preserved"] == (profile == "economy")

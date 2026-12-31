@@ -53,6 +53,7 @@ def thermal(data: dict[str, Any]) -> dict[str, Any]:
         raise EvidenceError("bounded cycles required")
     runs = [_cycle(row, source, cutoff) for row in rows]
     errors: list[list[float]] = []
+    qualified: list[tuple[float, ...]] = []
     for i, current in enumerate(runs):
         start, _, _, lower, gap, final, ambient, hours, cop, _, delivered = current
         if i and runs[i - 1][1] > start:
@@ -62,8 +63,9 @@ def thermal(data: dict[str, Any]) -> dict[str, Any]:
         target = _number(rows[i]["planned_c"], "planned target", high=90)
         if abs(target - final) > 1 or target <= lower:
             continue
-        peers = [r for r in runs[:i] if r[2] <= start and abs(r[3] - lower) <= 3
+        peers = [r for r in qualified if r[2] <= start and abs(r[3] - lower) <= 3
                  and abs(r[5] - target) <= 2 and abs(r[6] - ambient) <= 5]
+        qualified.append(current)
         paired = [r for r in peers if abs(r[4] - gap) <= 2]
         if len(paired) < 4 or len(peers) == len(paired):
             continue
@@ -110,7 +112,8 @@ def _evaluate(day: dict[str, Any], windows: list[dict[str, Any]], floor: float) 
         used = min(feed, max(0., pv - home - battery))
         solar += used
         grid += feed - used
-        cost += used * max(export, opportunity) + (feed - used) * row["tariff_per_kwh"]
+        tariff = _number(row["tariff_per_kwh"], "tariff", low=-100, high=100)
+        cost += used * max(export, opportunity) + (feed - used) * tariff
     return {**metrics, "grid_kwh": grid, "solar_kwh": solar, "opportunity_cost": cost,
             "minimum_kwh": minimum, "reserve_gap_kwh": max(0., floor - minimum)}
 
@@ -163,7 +166,9 @@ def compare(data: dict[str, Any], profile: str) -> dict[str, Any]:
         return {"mode": "comparison_only", "basis": forecast["evidence"], "profile": profile,
                 "selected_index": winner, "forecast": plans[winner], "currency": forecast["currency"],
                 "held_out_native": before, "held_out_selected": after,
-                "service_preserved": _safe(before, after), "thermal": thermal(data)}
+                "service_preserved": _safe(before, after) and (
+                    profile == "economy" or after["minimum_kwh"] >= before["minimum_kwh"]),
+                "thermal": thermal(data)}
     except (EvidenceError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
         return {"mode": "comparison_only", "status": "insufficient_evidence"}
 
