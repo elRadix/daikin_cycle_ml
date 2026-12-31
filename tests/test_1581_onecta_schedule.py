@@ -77,6 +77,10 @@ class Onecta:
 
 @pytest.fixture
 async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
+    # This fixture is imported by other modules; explicitly supply the
+    # simulated installer fields there as well as in this module.
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
     mode = getattr(request, "param", "act")
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
