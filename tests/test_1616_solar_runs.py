@@ -142,7 +142,7 @@ async def test_the_minute_tick_shows_it(usage: Any, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(usage.sources, "async_update", AsyncMock(return_value=True))
     shown: list[float] = []
     monkeypatch.setattr(usage, "refresh", shown.append)
-    usage._runs_ts = usage.profile_ts = usage.schedule_ts = 4e9
+    usage._runs_ts = usage.profile_ts = usage.schedule_ts = du.time.time()  # current, no rollback
     monkeypatch.setattr(du, "_day_of", lambda _ts: ("x", 0))
     await usage._on_interval()
     assert len(shown) == 1

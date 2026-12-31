@@ -516,6 +516,7 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
                           "reheats": [{"weekday": "daily", "time_s": 18 * 3600}]}
         u = c.dhw_tank
         u.cache = [(NOON, 58.0, 0)]
+        u.profile_ts = u.schedule_ts = NOON  # same snapshot as the readings below
         u.profile = {"ready": True, "weekdays": {"sunday": {"days": 4, "slots": [
             {"slot": 30, "p": .8, "kwh_draw": 1.0}, {"slot": 34, "p": .8, "kwh_draw": .8},
         ]}}}
