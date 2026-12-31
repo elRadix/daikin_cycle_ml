@@ -135,7 +135,7 @@ async def test_the_minute_tick_learns_after_the_fill(usage: Any, monkeypatch: py
     monkeypatch.setattr(usage.one_off, "async_tick", AsyncMock())
     monkeypatch.setattr(usage, "_maybe_backfill", AsyncMock(return_value=False))
     monkeypatch.setattr(usage.prefill, "async_run", AsyncMock(return_value=True))
-    usage.profile_ts = usage.schedule_ts = 4e9
+    usage.profile_ts = usage.schedule_ts = du.time.time()  # current, no rollback
     monkeypatch.setattr(du, "_day_of", lambda _ts: ("x", 0))
     monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
     await usage._on_interval()

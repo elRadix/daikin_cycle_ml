@@ -151,7 +151,8 @@ async def test_boost_plan_and_live_decision(hass: HomeAssistant, monkeypatch: py
     runs = [{"start_ts": now - 14 * DAY + i * DAY, "kwh": 2.5, "cop": 2.0 + 0.1 * (i % 2) * 10,
              "outdoor": -2.0 + (i % 2) * 10} for i in range(10)]
 
-    async def cycles(conn: Any, since: float) -> list[dict[str, Any]]:
+    async def cycles(conn: Any, since: float, *, until: float | None = None) -> list[dict[str, Any]]:
+        assert until is not None
         return runs
 
     monkeypatch.setattr(du.ds, "dhw_cycles", cycles)

@@ -205,7 +205,8 @@ async def test_usage_plans_from_the_original_and_decides(hass: HomeAssistant, mo
     usage = c.dhw_tank
     now = time.time()
 
-    async def cycles(conn: Any, since: float) -> list[dict[str, Any]]:
+    async def cycles(conn: Any, since: float, *, until: float | None = None) -> list[dict[str, Any]]:
+        assert until is not None
         return [{"start_ts": now - (i + 1) * DAY, "kwh": 2.5, "cop": 2.0 + (i % 2), "outdoor": -2.0 + (i % 2) * 10}
                 for i in range(10)]
 

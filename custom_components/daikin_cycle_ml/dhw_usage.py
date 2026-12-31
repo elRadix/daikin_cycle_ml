@@ -474,7 +474,7 @@ class DhwUsage:
         await self.week.once.async_load()
         now = time.time()
         await self._maybe_backfill(now)
-        self.cache = await ds.fetch(conn, now - WEEK_S)
+        self.cache = await ds.fetch(conn, now - WEEK_S, until=now)
         await self._load_runs(now)
         saved = await db.async_get_model_state(COUNTER_KEY) or {}      # #1671: a restart may not lower the meter
         self._counter = self._counter_saved = (_num(saved.get("day")) or 0.0, _num(saved.get("kwh")) or 0.0)
@@ -489,7 +489,7 @@ class DhwUsage:
 
     async def _load_runs(self, now: float) -> None:
         """#1585: a full reheat tells how much hot water the draws before it took."""
-        self._runs = await ds.dhw_cycles(self._conn(), now - WEEK_S, all_runs=True)
+        self._runs = await ds.dhw_cycles(self._conn(), now - WEEK_S, all_runs=True, until=now)
         self._runs_ts = now
 
     def history_owner(self, binding: tuple[tuple[str, bool] | None, Any]) -> dict[str, Any] | None:
@@ -940,12 +940,26 @@ class DhwUsage:
 
     def _small_uses(self, res: Mapping[str, Any], now: float) -> bool:
         """#1735: a day of only washbasins draws too little for a detected draw, but someone is home."""
-        return balance.someone_home(self.cache, res.get("draws") or [], res.get("standing_loss_k_per_h"), now - 86400)
+        return balance.someone_home([row for row in self.cache if row[0] <= now], res.get("draws") or [],
+                                    res.get("standing_loss_k_per_h"), now - 86400)
 
     def refresh(self, now: float) -> None:
         local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         day_start = dt_util.start_of_local_day(local_date).timestamp()
-        if not self.cache:
+        # A rollback can happen after a cycle/cache was already loaded. The
+        # SQL data is preserved, but never use a future snapshot as evidence.
+        if self.profile_ts > now:
+            self._invalidate_source_learning()
+        # Schedule responses can refit advice after the last profile update.
+        if (_num((self.advice or {}).get("as_of")) or 0.) > now:
+            self.advice = {}
+            self._advised_with = None
+        if self.schedule_ts > now:
+            self.schedule_ts = 0.0  # force a fresh schedule read; retain ownership context
+            self.coordinator.dhw_schedule = {}
+        samples = [row for row in self.cache if row[0] <= now]
+        runs = self._runs if self._runs_ts <= now else []
+        if not samples:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
@@ -955,28 +969,28 @@ class DhwUsage:
         volume = known_tank_litres(self.coordinator) or 0.0
 
         def measured(found: list[dict[str, Any]], loss: float) -> list[dict[str, Any]]:
-            return balance.reconcile(found, self.cache, self._runs, volume, loss)
+            return balance.reconcile(found, samples, runs, volume, loss)
 
-        res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
-                        size=measured if volume and self._runs else None)
+        res = dt_.usage(samples, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
+                        size=measured if volume and runs else None)
         counter = self._count(day_start, res)
         # Independent diagnostic only, never included in the observed draws,
         # energy counter, adaptive history, or planned reserve.
         draws = res.get("draws")
         res["weak_use_candidates"] = (balance.weak_use_candidates(
-            self.cache, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
-        res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs, self.stock.get("reference_c"))}
-                        if self.stock and self.stock["litres"] == volume else None)
-        res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
-                               "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now)
+            samples, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
+        res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(samples, runs, self.stock.get("reference_c"))}
+                        if self.stock and self.stock["litres"] == volume and self._runs_ts <= now else None)
+        res["pause_reason"] = ("holiday" if samples[-1][2] & dt_.HOLIDAY else
+                               "away" if dprof.absent(samples, res.get("last_draw_ts"), now)
                                and not self._small_uses(res, now) else None)
         # #1712: retain the latest genuinely observed earlier activity for
         # presentation only. Never include a previous day in today's runs,
         # energy accounting, forecast, or control evidence.
-        prior_reheat = dt_.last_observed_reheat(self.cache, now - WEEK_S, day_start)
+        prior_reheat = dt_.last_observed_reheat(samples, now - WEEK_S, day_start)
         self.coordinator.dhw_usage = {"state": counter, **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
-                                      "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
+                                      "observed_reheats": dt_.observed_reheats(samples, day_start, now),
                                       "last_observed_reheat": prior_reheat,
                                       "room_recovery": self.room.result,                            # #1570
                                       "standing_loss_learning": self.standing_loss.public(),
@@ -1356,7 +1370,8 @@ class DhwUsage:
     async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
         """#651 phase 3: the tank temperature the pattern needs (advice only)."""
         self._advised_with = self._advice_inputs()
-        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
+        samples = [row for row in samples if row[0] <= now]
+        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400, until=now)
         # Storage returns samples ordered by timestamp. Never fit a run's COP
         # to an earlier run's or a stale tank temperature after a reporting gap.
         for r in runs:
@@ -1433,23 +1448,23 @@ class DhwUsage:
             if sample_failed:
                 return
             await self.follow.async_tick(now)
-            if now - self._runs_ts >= RUNS_EVERY_S:
+            if now < self._runs_ts or now - self._runs_ts >= RUNS_EVERY_S:
                 await self._load_runs(now)
                 self.refresh(now)
             if await self.sources.async_update(now, dt_util.start_of_local_day().timestamp()):
                 self.refresh(now)
             if (await self.repair.async_run(now) or await self._maybe_backfill(now)
                     or await self.prefill.async_run(now)):
-                self.cache = await ds.fetch(self._conn(), now - WEEK_S)
+                self.cache = await ds.fetch(self._conn(), now - WEEK_S, until=now)
                 await self.async_learn(now)
                 self.refresh(now)
-            if (time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time())
+            if (time.time() < self.schedule_ts or time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time())
                     or best_in.due(self.hass, self.coordinator, self.schedule_ts)
                     or (self._judged_without_forecast and self._forecast_rows())
                     or await self._schedule_changed()):
                 await self.async_judge_schedule()
                 await self._readvise(time.time())
-            if time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
+            if time.time() < self.profile_ts or time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
                 await self.async_learn()
                 self.refresh(time.time())
         except DatabaseClosed:
@@ -1581,7 +1596,7 @@ class DhwUsage:
         from .plan_builder import export_price  # pylint: disable=import-outside-toplevel
         raw = await self._read_onecta()
         parsed = dsch.parse_onecta(self._original_raw(raw))   # beta.2: plan from the original
-        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
+        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400, until=now)
         selection = self._active_schedule(parsed)
         items = dsch.reheats(parsed)
         if not items:

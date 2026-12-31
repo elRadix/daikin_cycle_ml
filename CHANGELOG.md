@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format is based on
 - Hot water: research fully reconciled, continuously observed midnight-spanning draws once on their onset day; separate comparison-only results, no extra prospective labels or control authority (#1987).
 
 - Hot water: compare advisory-only 7-, 14-, 28- and up-to-56-day learning windows and genuine no-use days on the same historical holdouts. Diagnostics report available context and insufficient-context days; the incumbent forecast, reserve, control authority and safety gates are unchanged (#1996, #1987).
+- Hot water: compare a prospective risk-aware daily-energy reserve against the original frozen reserve only after 21 reconciled days; research only, no control or reserve changes (#1996, #1519).
 
 - Planner, Savings: yesterday is visible the next morning as a lighter, preliminary bar, and today says that the day is still
   running. Totals and running counters still wait for the final day (#1970).
@@ -78,6 +79,8 @@ All notable changes to this project are documented here. The format is based on
   automations you linked yourself stay (#1893).
 
 ### Fixed
+
+- Hot water: exclude future-dated cycle ends and tank readings from reheat timing, recovery power, COP and temperature advice after clock corrections (#547, #1522).
 
 - Cancel and await entry-owned background refreshes before unloading the integration or rolling back failed setup; no refresh may outlive its SQLite database (#1988).
 
