@@ -277,3 +277,36 @@ def test_unregistered_alias_needs_dynamic_agreement_not_just_a_median():
     assert hp._same(hourly(pattern), series(pattern), require_variation=True)
     wrong = pattern[:12] + [v + 6. for v in pattern[12:]]
     assert not hp._same(hourly(wrong), series(pattern), require_variation=True)
+
+
+@pytest.mark.parametrize("change", ["disabled_before", "disabled_during", "foreign_during"])
+async def test_alias_registry_changes_fail_closed(hass, monkeypatch, change):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    devices, registry = dr.async_get(hass), er.async_get(hass)
+    own, foreign = (devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", name)})
+                    for name in ("own", "foreign"))
+    source = registry.async_get_or_create("sensor", "mqtt", "own_combined",
+                                         config_entry=mqtt, device_id=own.id).entity_id
+    alias = registry.async_get_or_create("sensor", "mqtt", "own_r5t",
+                                        suggested_object_id="own_r5t", config_entry=mqtt, device_id=own.id).entity_id
+    hass.states.async_set(alias, "40")
+    if change == "disabled_before":
+        registry.async_update_entity(alias, disabled_by=er.RegistryEntryDisabler.USER)
+        # A stale state can still exist when a registry row has just been disabled.
+        hass.states.async_set(alias, "40")
+    hours = [hp.hourly.Row(T0 + h * 3600, 40, 39, 41) for h in range(hp.PROOF_H)]
+    observed = [(row.start + m * 60, 40, tank.OBSERVED) for row in hours for m in range(60)]
+    async def statistics(*_):
+        if change == "disabled_during":
+            registry.async_update_entity(alias, disabled_by=er.RegistryEntryDisabler.USER)
+        elif change == "foreign_during":
+            registry.async_update_entity(alias, device_id=foreign.id)
+        return hours
+    reader = AsyncMock(side_effect=statistics)
+    monkeypatch.setattr(hp, "_statistics", reader)
+    assert await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed) == []
+    assert reader.await_count == (0 if change == "disabled_before" else 1)

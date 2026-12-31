@@ -429,3 +429,22 @@ async def test_heater_probe_cannot_lower_target_inside_disinfection(tank: Tank):
     tank.coordinator.dhw_schedule["legionella"]["scheduled"] = None
     await tank.follow.async_tick(now + 60)
     assert not calls and tank.follow.state["safe"] == 48.
+
+
+async def test_stale_heat_still_reserves_timer_and_send_rechecks_under_lock(tank: Tank):
+    now = RUN - 600
+    f = tank.follow
+    calls = async_mock_service(tank.hass, "number", "set_value")
+    assert tank.found is not None
+    await f.turn(True, tank.found)
+    tank.coordinator.dhw_schedule = {"legionella": {"last_hot_ts": None, "scheduled":
+        {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+    assert f._hygiene(now, RUN) == "wait"
+    assert not await f._send(tank.found, 45., run=RUN, now=now)
+    # A disabled timer is not evidence that the water was hot enough.
+    tank.coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 0}
+    assert f._hygiene(now, RUN) == "due"
+    assert not await f._send(tank.found, 45., run=RUN, now=now)
+    assert not calls
+    assert await f._send(tank.found, 51., run=RUN, now=now)
+    assert [c.data["value"] for c in calls] == [51.]

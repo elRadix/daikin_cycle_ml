@@ -320,6 +320,11 @@ async def test_queue_hold_checks_keep_native_heating_and_temperature_limits(hass
     ]:
         r.coord.dhw_schedule = {"legionella": {"status": "scheduled", "scheduled": {"enabled": 1, **guard}}}
         assert q._may_start(r.now, row) == expected
+    with monkeypatch.context() as m:
+        # Defensive check: an inconsistent normalized schedule cannot admit a boost.
+        m.setattr(mod, "hygiene_schedule", lambda *_: {"legionella": {
+            "status": "ok", "scheduled": {"enabled": 1, "start_hour": None, "duration_min": 30}}})
+        assert q._may_start(r.now, row) == "disinfection_guard"
     r.coord.dhw_schedule = {"legionella": {"status": "off", "scheduled": {"enabled": 0}}}
     hass.states.async_set(SWITCH, "on")
     assert q._may_start(r.now, row) == "equipment_busy"
