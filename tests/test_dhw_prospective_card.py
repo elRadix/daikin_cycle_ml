@@ -18,16 +18,18 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
         const history = {days:5,predictions:4,draws:12,hits:3,precision:.75,recall:.25,mae:4};
         const zero = {days:0,predictions:0,draws:0,hits:0,precision:null,recall:null,mae:null};
         const future = {basis:"prospective_inferred_draws",retention_days:56,maturation_days:3,pending:2,missing:1,unpersisted:2,source_changed:0,current_epoch:zero};
-        const v = {days:14,adaptive:true,seven:history,thirty:history,baseline:history,candidate:history,prospective:future};
-        const attrs = {tank_c:45,profile:{ready:true,weekdays:{}},learning_v2:v,comfort_plan:{mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:45}};
+        const v = {days:14,adaptive:true,seven:history,thirty:history,baseline:history,candidate:history,prospective:future,ordered_shadow:{incumbent:history,candidate:history}};
+        const attrs = {tank_c:45,profile:{ready:true,days:56,weekdays:{},learning_coverage:{window_days:56,span_days:56,covered_days:56,hourly_days:33,observed_event_days:13,observed_no_event_days:2,excluded:{midnight:3,retrospective_only:38}}},learning_v2:v,comfort_plan:{mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:45}};
         const hass = {language,config:{time_zone:"UTC"},states:{"sensor.plan":{state:"ok",attributes:{start:now-3600,end:now+23*3600}},"sensor.water":{state:"1",attributes:attrs}},entities:{"sensor.plan":{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},"sensor.water":{platform:"daikin_cycle_ml",translation_key:"dhw_usage",device_id:"hp"}}};
         const render = () => Object.values(P.water.parts(P.model.buildModel(hass,{device_id:"hp"},{}))).filter((x) => typeof x === "string").join(""); // #1828: the tab is built from parts
         const pending = render();
         future.current_epoch={days:3,predictions:5,draws:5,hits:4,precision:.8,recall:.8,mae:1.32};
-        future.paired={basis:"prospective_reconciled_inferred_draws",days:3,incumbent:{...future.current_epoch,mae:2.12},candidate:{...future.current_epoch,mae:0.72},pending:2,missing:1,unreconciled:4,unpaired:8};
+        future.paired={basis:"prospective_reconciled_inferred_draws",days:3,incumbent:{...future.current_epoch,mae:2.12},candidate:{...future.current_epoch,mae:0.72},pending:2,missing:1,unreconciled:4,unpaired:8,calibration:{days:3,incumbent:[{predictions:2,hits:1,expected:.35,observed:.5}],candidate:[{predictions:1,hits:1,expected:.4,observed:1}]}};
         const mature = render();
         delete v.prospective;
-        result[language] = [pending,mature,render()];
+        const old = render();
+        v.days = 3;
+        result[language] = [pending,mature,old,render()];
       }
       return result;
     }'''
@@ -44,7 +46,7 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
     unpersisted = {"en": "Not saved before target day", "nl": "Niet vóór de doeldag opgeslagen",
                    "fr": "Non enregistrées avant le jour visé", "it": "Non salvate prima del giorno previsto",
                    "de": "Nicht vor dem Zieltag gespeichert", "pl": "Niezapisane przed dniem docelowym"}
-    for language, (pending, mature, old) in result.items():
+    for language, (pending, mature, old, early) in result.items():
         assert unpersisted[language] in pending
         assert source_labels[language] in pending
         assert headings[language] in pending and headings[language] in mature
@@ -54,4 +56,8 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
         assert "0.72" in mature or "0,72" in mature
         assert "2.12" in mature or "2,12" in mature
         assert 'class="muted hw-learning-policy"' in pending and 'class="muted hw-learning-models"' in mature
-        assert "undefined" not in pending and 'class="hw-prospective"' not in old
+        assert 'class="hw-learning-coverage"' in pending and 'class="hw-learning-coverage"' in mature
+        assert "56 / 56" in pending and "56 / 56" in early
+        assert 'class="hw-learning-coverage"' in early and 'class="hw-prospective"' not in early
+        assert "(n=2)" in mature and "(n=2)" not in pending
+        assert "undefined" not in pending and "undefined" not in mature and 'class="hw-prospective"' not in old
