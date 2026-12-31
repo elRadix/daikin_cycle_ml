@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import sqlite3
@@ -333,12 +334,15 @@ async def test_learning_cutoff_ignores_future_dated_reheat_and_samples(hass, mon
         await conn.commit()
     await insert_run(runs[0])
     observed = []
-    real_facts = learning.facts
-    def capture(samples, draws, today, zone):
-        facts = real_facts(samples, draws, today, zone)
-        observed.append(facts)
-        return facts
-    monkeypatch.setattr(learning, "facts", capture)
+    real_executor = hass.async_add_executor_job
+    async def capture(func, *args):
+        result = await real_executor(func, *args)
+        # Observe each incumbent forecast input once. The midnight research
+        # worker also calls facts internally, but never supplies production labels.
+        if func is learning.facts:
+            observed.append(result)
+        return result
+    monkeypatch.setattr(hass, "async_add_executor_job", capture)
     await tank.async_learn(now)
     first = await c.db.async_get_model_state(v.KEY)
     original_report = json.loads(json.dumps(tank.learner.report))
@@ -357,6 +361,7 @@ async def test_learning_cutoff_ignores_future_dated_reheat_and_samples(hass, mon
     tank.learner = learning.Learner()
     tank.forecast_evidence = ForecastEvidence(time.time)
     await tank.async_learn(now)
+    assert len(observed) == 2
     assert observed[0] == observed[1]  # red: a future refill revised yesterday
     assert json.loads(json.dumps(tank.learner.report)) == original_report
     assert json.loads(json.dumps(tank.profile)) == original_profile
@@ -366,6 +371,7 @@ async def test_learning_cutoff_ignores_future_dated_reheat_and_samples(hass, mon
     later = now+12*3600
     freezer.move_to(dt.datetime.fromtimestamp(later, UTC))
     await tank.async_learn(later)
+    assert len(observed) == 3
     assert observed[2] != observed[0]
     assert await c.db.async_get_model_state(v.KEY) == first
 
@@ -696,7 +702,8 @@ async def test_restart_same_route_with_changed_training_probe_invalidates(unreso
     assert db.saved["training_source"] == OTHER
     assert db.saved["source_since"] == stamp(hour=14)
 
-async def test_optional_shadow_failure_keeps_incumbent_and_durable_pair(hass, monkeypatch):
+@pytest.mark.parametrize("worker", ["window_shadow", "midnight_shadow"])
+async def test_optional_shadow_failure_keeps_incumbent_and_durable_pair(hass, monkeypatch, worker):
     await hass.config.async_set_time_zone("UTC")
     entry = await _setup(hass, options={"energy_tank": 230})
     c = entry.runtime_data
@@ -713,19 +720,27 @@ async def test_optional_shadow_failure_keeps_incumbent_and_durable_pair(hass, mo
     original_executor = hass.async_add_executor_job
 
     async def fail_research(func, *args):
-        if func is v.learning.window_shadow:
+        if func is getattr(v.learning, worker):
             raise RuntimeError("injected optional diagnostic failure")
         return await original_executor(func, *args)
 
     monkeypatch.setattr(hass, "async_add_executor_job", fail_research)
     await tank.async_learn(now)
-    assert tank.profile["research_shadow"] == {"mode": "comparison_only", "status": "unavailable"}
+    research = tank.profile["research_shadow"]
+    assert research["mode"] == "comparison_only"
+    if worker == "window_shadow":
+        assert research["status"] == "unavailable"
+        assert research["midnight"]["outcomes_comparable_to_incumbent"] is False
+    else:
+        assert research["status"] == "evaluated"
+        assert research["midnight"] == {"mode": "comparison_only", "status": "unavailable"}
     assert json.loads(json.dumps(tank.learner.report)) == before
     assert json.loads(json.dumps(tank.learner.replay.next_pair)) == pair
     assert await c.db.async_get_model_state(v.KEY) == durable
 
 @pytest.mark.parametrize("change", ["source_since", "route", "epoch"])
-async def test_shadow_only_snapshot_fence(hass, monkeypatch, change):
+@pytest.mark.parametrize("worker", ["window_shadow", "midnight_shadow"])
+async def test_shadow_only_snapshot_fence(hass, monkeypatch, change, worker):
     """Late research cannot overwrite a new probe or route's diagnostics."""
     await hass.config.async_set_time_zone("UTC")
     entry = await _setup(hass, options={"energy_tank": 230})
@@ -741,7 +756,7 @@ async def test_shadow_only_snapshot_fence(hass, monkeypatch, change):
 
     async def change_during_research(func, *args):
         result = await original_executor(func, *args)
-        if func is v.learning.window_shadow:
+        if func is getattr(v.learning, worker):
             if change == "source_since":
                 # Journal state may advance before the separate profile fence.
                 tank.forecast_evidence.state["source_since"] = time.time()
@@ -793,3 +808,27 @@ async def test_shadow_original_cutoff_fence(hass, monkeypatch, change):
     result = await tank.async_learn(now)
     assert "research_shadow" not in result
     assert result["days"] and tank.learner.report
+
+
+async def test_midnight_worker_cancellation_propagates(hass, monkeypatch):
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    now = time.time()
+    midnight = stamp(dt.datetime.fromtimestamp(now, UTC).date(), 0)
+    await ds.insert(tank._conn(), [(ts, temp, f | v.learning.tank.OBSERVED) for i in range(14, 0, -1)
+                                   for ts, temp, f in _day(midnight - i * 86400, [(7., 4.), (19., 3.)])])
+    original_executor = hass.async_add_executor_job
+
+    async def cancel_midnight(func, *args):
+        if func is v.learning.midnight_shadow:
+            raise asyncio.CancelledError
+        return await original_executor(func, *args)
+
+    monkeypatch.setattr(hass, "async_add_executor_job", cancel_midnight)
+    with pytest.raises(asyncio.CancelledError):
+        await tank.async_learn(now)
+    assert "research_shadow" not in tank.profile
+    assert tank.learner.report

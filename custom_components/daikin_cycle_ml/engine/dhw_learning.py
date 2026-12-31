@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from statistics import median
@@ -426,6 +427,94 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
             for name, days in available.items()
         }
     return result
+
+
+def midnight_shadow_facts(
+    samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]],
+    observations: History, today: Day, zone: dt.tzinfo, cutoff: float,
+) -> tuple[History, dict[str, int]]:
+    """Research only: assign a fully reconciled crossing draw to its onset day.
+
+    Never convert the continuation day to a quiet outcome; missing coverage,
+    duplicate drawings and uncertain reconciliation still exclude the day.
+    The original observed/prospective label set is never mutated.
+    """
+    oldest = today - profile.WEEKS * 7 * ONE
+    first = profile._day_bounds(oldest, zone)[0]
+    scoped = [row for row in samples if first <= row[0] <= cutoff]
+    dates = facts(scoped, [], today, zone)
+    stamps = sorted({stamp for stamp, _, flags in scoped if tank.observed(flags)})
+    ordinary: list[Mapping[str, Any]] = []
+    crossing: dict[Day, list[Mapping[str, Any]]] = defaultdict(list)
+    continuations: set[Day] = set()
+    for draw in draws:
+        start = dt.datetime.fromtimestamp(draw["onset_ts"], zone).date()
+        end = dt.datetime.fromtimestamp(draw["end_ts"], zone).date()
+        if end < oldest or start >= today:
+            continue
+        if start == end:
+            ordinary.append(draw)
+            continue
+        if oldest <= start < today:
+            crossing[start].append(draw)
+        for offset in range(profile.WEEKS * 7):
+            day = oldest + offset * ONE
+            if start < day <= end:
+                continuations.add(day)
+    uninterrupted = facts(scoped, ordinary, today, zone)
+    recovered = {day: list(events) for day, events in observations.items()}
+    for day, events in crossing.items():
+        # A day with multiple crossings or a continuation from another day
+        # has an ambiguous daily outcome. Never add it as a negative.
+        if len(events) != 1 or day in continuations:
+            continue
+        draw = events[0]
+        if (day not in dates or day + ONE not in dates
+                or dt.datetime.fromtimestamp(draw["end_ts"], zone).date() != day + ONE
+                or draw.get("measured") is not True):
+            continue
+        reconciled = draw.get("reconciled_at")
+        energy = draw.get("kwh")
+        if (type(reconciled) not in (int, float) or not math.isfinite(reconciled)
+                or not draw["onset_ts"] < draw["end_ts"] <= reconciled <= cutoff
+                or type(energy) not in (int, float) or not math.isfinite(energy) or energy <= 0):
+            continue
+        # Reject overlapping ordinary draw intervals rather than duplicate
+        # the same uncertain tank fall across two events.
+        if any(other["onset_ts"] < draw["end_ts"] and other["end_ts"] > draw["onset_ts"]
+               for other in ordinary):
+            continue
+        # Check actual observed continuity through midnight, not just
+        # separate local-day coverage, including enclosing readings.
+        lower = bisect_right(stamps, draw["onset_ts"]) - 1
+        upper = bisect_left(stamps, draw["end_ts"])
+        if lower < 0 or upper >= len(stamps):
+            continue
+        if any(b - a > tank.OBSERVED_GAP_S for a, b in zip(stamps[lower:upper], stamps[lower + 1:upper + 1])):
+            continue
+        daily = sorted((other["onset_ts"], other["end_ts"]) for other in ordinary
+                       if dt.datetime.fromtimestamp(other["onset_ts"], zone).date() == day)
+        if (any(start >= end for start, end in daily)
+                or any(next_start <= end for (_, end), (next_start, _) in zip(daily, daily[1:]))):
+            continue
+        at = dt.datetime.fromtimestamp(draw["onset_ts"], zone)
+        recovered[day] = sorted([*uninterrupted[day], (at.hour * 60 + at.minute, energy)])
+    return recovered, {
+        "crossing_onset_days": len(crossing),
+        "recovered_onset_days": len(recovered.keys() - observations.keys()),
+        "continuation_days_excluded": len(continuations),
+    }
+
+
+def midnight_shadow(
+    samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]], observations: History,
+    today: Day, zone: dt.tzinfo, cutoff: float,
+) -> dict[str, Any]:
+    """Separately score recovered outcomes; never compare unlike holdouts."""
+    recovered, counts = midnight_shadow_facts(samples, draws, observations, today, zone, cutoff)
+    return {"mode": "comparison_only", "basis": "reconciled_onset_day_research",
+            "counts": counts, "outcomes_comparable_to_incumbent": False,
+            "evaluation": window_shadow(recovered, today, zone)}
 
 
 def learn(history: History, today: Day, replay: Replay | None = None) -> dict[str, Any]:
