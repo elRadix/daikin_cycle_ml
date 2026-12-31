@@ -94,17 +94,16 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
                 entry = registry.async_get(entity)
                 if entry and entry.device_id == source.device_id and not entry.disabled_by:
                     aliases.add(entity)
-    candidates = []
+    entries = {}
     for entity in sorted(named | aliases):
         entry = registry.async_get(entity)
         if entry and entry.disabled_by:
             continue
         if not (entry and entry.device_id) or (source and source.device_id
                 and entry and entry.device_id == source.device_id):
-            candidates.append(entity)
-    if len(candidates) > MAX_CANDIDATES:
+            entries[entity] = entry
+    if len(entries) > MAX_CANDIDATES:
         return []
-    entries = {entity: registry.async_get(entity) for entity in candidates}
 
     def current() -> bool:
         # RegistryEntry is immutable; identity changes on an update, including
@@ -114,14 +113,11 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
                 and all(registry.async_get(entity) is entry for entity, entry in entries.items()))
 
     matches = []
-    for entity in candidates:
+    for entity, entry in entries.items():
         rows = await _statistics(hass, entity, start, end)
         if not current():
             return []
-        entry = entries[entity]
         proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
-        if (entry and entry.device_id and not proven_device) or (entity in aliases and not proven_device):
-            continue
         if _same(rows, series, require_variation=not proven_device or entity in aliases):
             matches.append(rows)
     if len(matches) != 1 or not current():
