@@ -604,7 +604,8 @@ class DhwUsage:
             flags |= dt_.OBSERVED
         binding_ok = await self._observe_forecast_source(
             now, tank_entity, establish_training=dt_.observed(flags))
-        if self._forecast_source(tank_entity) is not None and not binding_ok:
+        if not binding_ok and (self._forecast_source(tank_entity) is not None
+                               or self.forecast_evidence.startup_unresolved):
             # Never mix observed temperatures with an uncommitted replacement
             # identity. A restart can retry the binding, but not replay this tick.
             raise ds.SampleBusy("tank learning source not durably bound")
@@ -694,7 +695,8 @@ class DhwUsage:
                                                   expected_binding=expected_binding, establish_training=establish_training,
                                                   probe=self._probe(tank_entity))
         after = (self.forecast_evidence.state or {}).get("source_since")
-        if before != after or (not ok and report is None and source is not None):
+        if (before != after or self.forecast_evidence.startup_unresolved
+                or (not ok and report is None and source is not None)):
             self._invalidate_source_learning()
         return ok
 
@@ -1081,7 +1083,8 @@ class DhwUsage:
         source_at_cutoff = self._forecast_source(entity_at_cutoff)
         # Load the journal's epoch before awaiting history; an observed A→B→A
         # transition during learning must not masquerade as an unchanged source.
-        if not await self._observe_forecast_source(time.time(), entity_at_cutoff) and source_at_cutoff is not None:
+        if (not await self._observe_forecast_source(time.time(), entity_at_cutoff)
+                and (source_at_cutoff is not None or self.forecast_evidence.startup_unresolved)):
             return self._invalidate_source_learning()
         training_source = (self.forecast_evidence.state or {}).get("training_source")
         if source_at_cutoff is None and training_source:
