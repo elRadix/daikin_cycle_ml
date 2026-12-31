@@ -274,6 +274,23 @@ async def test_actual_ha_learning_records_forecast_without_controlling_heat_pump
     assert tank.forecast_evidence.summary()["pending"] == 1
     await tank.async_learn(now)
     assert await c.db.async_get_model_state(v.KEY) == saved
+    # Startup with a previously persisted journal but no selected tank.
+    tank.forecast_evidence = ForecastEvidence()
+    monkeypatch.setattr(tank, "tank_entity", lambda: None)
+    from custom_components.daikin_cycle_ml import dhw_usage
+    monkeypatch.setattr(dhw_usage, "sample_of", lambda _: None)
+    assert not await tank.async_sample(now)
+    monkeypatch.setattr(dhw_usage, "sample_of", lambda _: (48., 0))
+    monkeypatch.setattr(tank, "_tank_observation", lambda: (None, None, None))
+    with pytest.raises(ds.SampleBusy, match="tank learning source not durably bound"):
+        await tank.async_sample(now)
+    assert not tank._pending_samples
+    assert await tank.async_learn(now) == {}
+    assert tank.forecast_evidence.summary() == {}
+    assert await c.db.async_get_model_state(v.KEY) == saved
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    await tank.async_learn(now)
+    assert await c.db.async_get_model_state(v.KEY) == saved
 
 
 async def test_learning_cutoff_ignores_future_dated_reheat_and_samples(hass, monkeypatch, freezer):
@@ -611,3 +628,69 @@ def test_bound_extra_ordered_shadow_without_truncating_live_history(dense):
     r = learning.learn(history, DAY, replay)
     assert r["days"] >= 7 and len(r["week"]) == 7
     assert replay.next_pair is None
+
+
+@pytest.mark.parametrize("route", ["espaltherma_v1", "espaltherma_v2", "p1p2", "onecta"])
+async def test_startup_unresolved_holds_journal_until_route_is_verified(route):
+    source = v.fingerprint("sensor.tank", 230., UTC, route)
+    probe = v.probe_id("sensor.tank")
+    db = Store()
+    initial = ForecastEvidence()
+    assert await initial.record(db, source, stamp(), UTC, report(), {}, probe=probe)
+    assert await initial.record(db, source, stamp(), UTC, establish_training=True, probe=probe)
+    saved = json.loads(json.dumps(db.saved))
+    writes = db.writes
+    restarted = ForecastEvidence()
+    for hour in (13, 14):
+        assert not await restarted.record(db, None, stamp(hour=hour), UTC)
+        assert restarted.startup_unresolved and restarted.summary() == {}
+        assert db.saved == saved and db.writes == writes
+    assert await restarted.record(db, source, stamp(hour=15), UTC, probe=probe)
+    assert not restarted.startup_unresolved and restarted.summary()["pending"] == 1
+    assert db.saved == saved and db.writes == writes
+    # A real loss during runtime is not a startup gap.
+    assert await restarted.record(db, None, stamp(hour=16), UTC)
+    assert await restarted.record(db, source, stamp(hour=17), UTC, probe=probe)
+    assert db.saved["generation"] == saved["generation"] + 2
+    assert db.saved["rows"][0]["status"] == "source_changed"
+
+
+async def test_startup_unresolved_then_replacement_and_stale_report():
+    db = Store()
+    db.saved = save()
+    restarted = ForecastEvidence()
+    assert not await restarted.record(db, None, stamp(hour=13), UTC)
+    assert not await restarted.record(db, OTHER, stamp(hour=14), UTC,
+                                      expected_binding=(SOURCE, db.saved["generation"]))
+    assert restarted.startup_unresolved and restarted.summary() == {}
+    assert await restarted.record(db, OTHER, stamp(hour=15), UTC)
+    assert db.saved["rows"][0]["status"] == "source_changed"
+    assert db.saved["generation"] == 2
+
+
+async def test_startup_unresolved_draft_cannot_be_promoted_after_horizon():
+    db = Store()
+    db.saved = save()
+    db.saved["rows"][0]["status"] = "draft"
+    start = db.saved["rows"][0]["start"]
+    restarted = ForecastEvidence()
+    assert not await restarted.record(db, None, start - 60, UTC)
+    assert await restarted.record(db, SOURCE, start + 60, UTC)
+    assert db.saved["rows"][0]["status"] == "unpersisted"
+
+
+@pytest.mark.parametrize("unresolved_first", [False, True])
+async def test_restart_same_route_with_changed_training_probe_invalidates(unresolved_first):
+    db = Store()
+    first = ForecastEvidence()
+    assert await first.record(db, SOURCE, stamp(), UTC, report(), {}, probe=SOURCE)
+    assert await first.record(db, SOURCE, stamp(), UTC, establish_training=True, probe=SOURCE)
+    initial = json.loads(json.dumps(db.saved))
+    restarted = ForecastEvidence()
+    if unresolved_first:
+        assert not await restarted.record(db, None, stamp(hour=13), UTC)
+    assert await restarted.record(db, SOURCE, stamp(hour=14), UTC, probe=OTHER)
+    assert db.saved["rows"][0]["status"] == "source_changed"
+    assert db.saved["generation"] == initial["generation"] + 2
+    assert db.saved["training_source"] == OTHER
+    assert db.saved["source_since"] == stamp(hour=14)

@@ -200,8 +200,14 @@ async def test_training_binding_is_durable_before_first_forecast(db):
     state = await db.async_get_model_state(e.KEY)
     assert state["training_source"] == a and not state["rows"]
     second = ForecastEvidence()
-    assert await second.record(db, None, now + 60, dt.UTC)
+    # The durable binding remains intact, but an unresolved startup route
+    # cannot authorize learning or evidence publication.
+    assert not await second.record(db, None, now + 60, dt.UTC)
+    assert second.startup_unresolved and second.summary() == {}
+    assert await db.async_get_model_state(e.KEY) == state
     assert await second.record(db, a, now + 120, dt.UTC)
+    assert not second.startup_unresolved
+    assert await db.async_get_model_state(e.KEY) == state
     assert second.state["training_source"] == a and "source_since" not in second.state
     assert await second.record(db, b, now + 180, dt.UTC, establish_training=True)
     assert second.state["training_source"] == b and second.state["source_since"] == now + 180
