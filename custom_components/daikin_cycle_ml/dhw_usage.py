@@ -1146,6 +1146,11 @@ class DhwUsage:
             observations = await self.hass.async_add_executor_job(learning.facts, samples, draws, today_d, zone)
             if source_since != (self.forecast_evidence.state or {}).get("source_since"):
                 return self._invalidate_source_learning()
+            coverage = await self.hass.async_add_executor_job(
+                learning.coverage_diagnostics, samples, draws, observations, today_d, zone)
+            if source_since != (self.forecast_evidence.state or {}).get("source_since"):
+                return self._invalidate_source_learning()
+            self.profile["learning_coverage"] = coverage
             report = self.learner.update(observations, today_d, zone, volume_known)
             # Timestamp at actual completion; never backdate a replay into a forecast.
             entity = self.tank_entity()
