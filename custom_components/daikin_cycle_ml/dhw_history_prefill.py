@@ -118,10 +118,17 @@ class HistoryPrefill:
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
         coordinator = self.usage.coordinator
         # At startup the combined sensor can be unavailable: the import says which one it was.
-        found = ((str(imported["entity"]), True) if imported.get("attribute")
-                 and imported.get("entity") == getattr(coordinator, "source_entity", None)
-                 else du.history_entity(self.usage.hass, coordinator))
+        found = du.history_entity(self.usage.hass, coordinator)
+        if imported.get("attribute") and imported.get("entity") == getattr(coordinator, "source_entity", None):
+            mode = getattr(coordinator, "source_type", None)
+            chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+            if mode in (None, "monolithic") or (mode == "auto" and chosen == "monolithic"):
+                found = (str(imported["entity"]), True)
         if not repaired.get("completed") or found is None:
+            return False
+        # The older import belongs to a different source. Do not mix series.
+        if imported.get("completed") and imported.get("entity") and (
+                imported["entity"], bool(imported.get("attribute"))) != found:
             return False
         entity, attr = found
         conn = self.usage._conn()
