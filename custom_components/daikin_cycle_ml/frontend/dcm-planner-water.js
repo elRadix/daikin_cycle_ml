@@ -381,7 +381,16 @@
       + `<div class="hw-learn-top"><span>${E(t.days)} · ${E(v.days)}</span>`
       + (v.days < 7 ? `<progress max="7" value="${v.days}" aria-label="${E(t.days)}"></progress>`
         : `<strong>${E(v.adaptive ? t.adaptive : t.weekly)}</strong>`) + "</div>";
-    if (v.days < 7 || !v.seven || !v.thirty) return head + "</section>";
+    const cov = w.data.profile?.learning_coverage, ct = t.coverageLabels;
+    const coverage = cov && ct && Number.isFinite(cov.window_days) ? '<details class="hw-learning-coverage" '
+      + disclosure("coverage") + '><summary>' + E(ct.title) + '</summary><dl>'
+      + line(ct.span, value(cov.span_days,"",0) + " / " + value(cov.window_days,"",0))
+      + line(ct.covered,value(cov.covered_days,"",0)) + line(ct.profile,value(w.data.profile.days,"",0))
+      + line(ct.retrospective,value(cov.hourly_days,"",0)) + line(ct.observedUse,value(cov.observed_event_days,"",0))
+      + line(ct.observedQuiet,value(cov.observed_no_event_days,"",0))
+      + Object.keys(cov.excluded || {}).filter(k => Number.isFinite(cov.excluded[k]) && cov.excluded[k] > 0 && ct[k])
+        .map(k => line(ct[k],value(cov.excluded[k],"",0))).join("") + '</dl></details>' : "";
+    if (v.days < 7 || !v.seven || !v.thirty) return head + coverage + "</section>";
     const metric = (n, row, name = "") => `<tr><th scope="row">${name ? E(name) + " · " : ""}${E(row.days)} / ${n}</th><td>${E(percent(row.precision))}</td>`
       + `<td>${E(percent(row.recall))}</td><td>${E(value(row.mae))}</td></tr>`;
     const evidence = (n, row) => `<p class="muted">${E(n)} · ${E(t.predictions)} ${E(row.predictions)} · ${E(t.draws)} ${E(row.draws)} · ${E(t.matched)} ${E(row.hits)}</p>`;
@@ -389,15 +398,27 @@
     const comparison = v.baseline && v.candidate ? `<p class="muted hw-learning-models">${E(t.modelComparison)}</p>`
       + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
       + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
-    const q = v.prospective, pt = w.T.prospectiveEvidence;
+    const pt = w.T.prospectiveEvidence;
+    const ordered = v.ordered_shadow, orderedPanel = ct && pt && ordered?.incumbent?.days > 0
+      && ordered.incumbent.days === ordered.candidate?.days
+      ? '<p class="muted">' + E(ct.ordered) + '</p><table class="hw-ordered-models">' + columns + '<tbody>'
+        + metric(14,ordered.incumbent,pt.pairIncumbent) + metric(14,ordered.candidate,pt.pairCandidate) + '</tbody></table>' : "";
+    const q = v.prospective;
     const pair = q?.paired;
+    const cal = pair?.calibration;
+    const calibration = ct && pt && cal?.days > 0 && Array.isArray(cal.incumbent) && Array.isArray(cal.candidate)
+      ? '<p class="muted">' + E(ct.calibration) + ' · ' + E(value(cal.days,"",0)) + '</p><dl>'
+        + [ ["incumbent",pt.pairIncumbent], ["candidate",pt.pairCandidate] ].flatMap(([key,label]) =>
+          cal[key].map((bin,i) => bin.predictions > 0 ? line(label + " · " + ["0–49%","50–74%","75–100%"][i],
+            ct.expected + " " + percent(bin.expected) + " / " + ct.observed + " " + percent(bin.observed)
+            + " (n=" + value(bin.predictions,"",0) + ")") : "")).join("") + '</dl>' : "";
     const paired = pair?.basis === "prospective_reconciled_inferred_draws" && pt && Number.isFinite(pair.days)
       && pair.incumbent?.days === pair.days && pair.candidate?.days === pair.days
       ? `<section class="hw-prospective-paired"><h5>${E(pt.pairTitle)}</h5><p class="muted">${E(pt.pairExplain)}</p>`
         + `<dl>${line(pt.pairDays,value(pair.days,"",0))}${line(pt.pending,value(pair.pending,"",0))}`
         + `${line(pt.pairUnreconciled,value(pair.unreconciled,"",0))}${line(pt.missing,value(pair.missing,"",0))}${line(pt.pairUnpaired,value(pair.unpaired,"",0))}</dl>`
         + `<table>${columns}<tbody>${metric(q.retention_days,pair.incumbent,pt.pairIncumbent)}${metric(q.retention_days,pair.candidate,pt.pairCandidate)}</tbody></table>`
-        + evidence(pt.pairIncumbent,pair.incumbent) + evidence(pt.pairCandidate,pair.candidate) + `</section>` : "";
+        + evidence(pt.pairIncumbent,pair.incumbent) + evidence(pt.pairCandidate,pair.candidate) + calibration + `</section>` : "";
     const prospective = q?.basis === "prospective_inferred_draws" && pt && Number.isFinite(q.current_epoch?.days)
       ? `<section class="hw-prospective"><h5>${E(pt.title)}</h5><p class="muted">${E(pt.explain)}</p>`
         + `<dl>${line(pt.maturation,value(q.maturation_days,"",0))}${line(pt.pending,value(q.pending,"",0))}`
@@ -405,7 +426,7 @@
         + `<table>${columns}<tbody>${metric(q.retention_days,q.current_epoch)}</tbody></table>`
         + evidence(pt.title,q.current_epoch) + paired + `</section>` : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
-    return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
+    return head + coverage + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
         + line(t.showers, value(v.showers, "", 1)) + line(t.reserve, kwh(v.reserve_kwh))
         + line(t.predicted, kwh(v.expected)) + line(t.actual, kwh(v.observed))
@@ -415,7 +436,7 @@
       + `<details ${disclosure("quality")}><summary>${E(t.quality)} · ±30 min</summary>`
       + `<p class="muted hw-learning-policy">${E(t.historicPolicy)}</p>`
       + `<table>${columns}<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
-      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison + prospective
+      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison + orderedPanel + prospective
       + "<dl>" + line(t.saving,kwh(savings)) + line(t.meter,Number.isFinite(v.meter_change) ? kwh(v.meter_change) : t.missing)
       + `</dl><p class="muted">${E(t.caution)}</p></details></section>`;
   }
@@ -891,6 +912,12 @@
     const diff = compared && status !== "ready" && Number.isFinite(row.difference_k_per_h)
       ? P.model.fill(T[18], {k: (row.difference_k_per_h > 0 ? "+" : "") + w.fmt(row.difference_k_per_h, 2),
         pct: Number.isFinite(row.difference_pct) ? " (" + (row.difference_pct > 0 ? "+" : "") + w.fmt(row.difference_pct, 1) + "%)" : ""}) : null;
+    const ct = w.T.learningV2?.coverageLabels;
+    const windowReason = m.hass?.connected !== false && status !== "stale" && ct?.[row.window_reason]
+      ? ct.lossStatus + ": " + ct[row.window_reason] : null;
+    const bandDays = ct && row.training_by_band ? Object.entries(row.training_by_band)
+      .filter(([k,v]) => Number.isFinite(Number(k)) && Number.isFinite(v))
+      .map(([k,v]) => k + "–" + (Number(k) + 5) + " °C: " + v + "/" + (row.need_days || 7)).join(" · ") : "";
     let stamp = null;
     if (fresh) {
       const dt = new Date(row.observed_at * 1000);
@@ -900,7 +927,7 @@
     return '<section class="hw-standing-loss" data-standing-loss="' + E(status || "unavailable") + '"><h3>' + E(T[0]) + "</h3><p>" + E(message) + "</p>"
       + (band ? '<p class="muted">' + E(band) + "</p>" : "") + rows
       + '<div class="hw-loss-detail muted">'
-      + [coverage, window, diff, stamp ? T[13] + ": " + stamp : null].filter(Boolean).map(line => "<p>" + E(line) + "</p>").join("") + "</div>"
+      + [coverage, window, diff, windowReason, bandDays ? ct.bandDays + ": " + bandDays : null, stamp ? T[13] + ": " + stamp : null].filter(Boolean).map(line => "<p>" + E(line) + "</p>").join("") + "</div>"
       + '<p class="hw-loss-note muted">' + E(T[12] + " " + T[15]) + "</p></section>";
   }
 
