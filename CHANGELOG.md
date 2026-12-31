@@ -65,7 +65,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- Configure and hot water: suggest a viable detected telemetry source, bind history to its exact selected probe through Recorder and SQLite awaits, and retain prior history on a source change. Avoid WAL read-snapshot upgrades for retention and repeated savings schema writes (#1975).
+- Configure and hot water: suggest a viable detected telemetry source, bind history to its exact selected probe through Recorder and SQLite awaits, and retain prior history on a source change. Avoid WAL read-snapshot upgrades for retention, atomically finalize and prune cycle/alert history without committing unrelated writes, and avoid repeated savings schema writes (#1975).
 
 - Hot water: retry empty historical imports safely, corroborate hourly tank sources and include the oldest complete day of the eight-week training window (#1974).
 
