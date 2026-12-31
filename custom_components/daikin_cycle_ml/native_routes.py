@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop, native_schedule, native_space, native_tank_curve
+from . import emhass_loop, native_schedule, native_space, native_tank_curve, solar_now
 from .const import DOMAIN
 from .engine import dhw_advice, dhw_boost, dhw_comfort, dhw_move
 from .engine.native_feature_advice import Opportunity
@@ -878,6 +878,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                                         sched_id=cur.get("id"), boost=boost, day_start=day, held=None,
                                         zone=str(dt_util.get_default_time_zone())),
                            regret=native_schedule.regret(coordinator, now))
+    if name == SUN:         # also without a window: the check needs an earlier reading
+        c = replace(c, sun_missing=not solar_now.shines(coordinator, now))
     solar = auto.get("solar_boost") or {}
     signal = {HOT: auto.get("dhw_boost"), SUN: solar, PRICE: auto.get("price_shift")}[name] or {}
     slot = signal.get("window" if name == PRICE else "boost") or {}

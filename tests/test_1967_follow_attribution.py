@@ -177,3 +177,9 @@ async def test_user_toggle_during_setter_does_not_restore_pending(hass: Any, fre
     hass.services.async_register("number", "set_value", disable)
     await f.async_tick(RUN - 600)
     assert f.state["pending"] is None and f.state["on"] is False
+
+
+@pytest.fixture(autouse=True)
+def _fresh_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
