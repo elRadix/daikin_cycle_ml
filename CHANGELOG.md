@@ -88,6 +88,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Retry a legacy Comfort Trim shadow capture when a valid cycle changes during inventory, and wait for the entry to be loaded; bounded event-driven recovery preserves identity checks and the original backup (#2009).
+
 - Hot water: exclude future-dated cycle ends and tank readings from reheat timing, recovery power, COP and temperature advice after clock corrections (#547, #1522).
 
 - Cancel and await entry-owned background refreshes before unloading the integration or rolling back failed setup; no refresh may outlive its SQLite database (#1988).

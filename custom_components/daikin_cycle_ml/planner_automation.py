@@ -7,6 +7,7 @@ import hashlib
 import logging
 import math
 import re
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -245,6 +246,8 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
     state_unsub: Callable[[], None] | None = None
     rerun = False
     stopped = False
+    retry_cycle: str | None = None
+    retry_after = 0.0
 
     @callback
     def detach_state_watch() -> None:
@@ -254,9 +257,11 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
             state_unsub = None
 
     async def scan() -> None:
-        nonlocal rerun
-        while rerun and not stopped and hass.state is CoreState.running:
+        nonlocal rerun, retry_cycle, retry_after
+        while (rerun and not stopped and hass.state is CoreState.running
+               and entry.state is ConfigEntryState.LOADED):
             rerun = False
+            retry_cycle = None
             try:
                 cycles = _cycle_states(hass)
                 if (cycle := cycles.get(entry.entry_id)) is not None:
@@ -266,6 +271,18 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
                     if result.get("snapshot") == "saved":
                         detach_state_watch()
                         return
+                    # Inventory can yield while an ordinary report replaces
+                    # the cycle. Never save that old snapshot: re-read once,
+                    # then wait for a later real report rather than spinning.
+                    if (result.get("reason") == PreviewBlock.IDENTITY.value and not stopped
+                            and hass.state is CoreState.running and entry.state is ConfigEntryState.LOADED):
+                        latest = _cycle_states(hass).get(entry.entry_id)
+                        if latest is not None and latest.entity_id == cycle.entity_id and latest is not cycle:
+                            retry_cycle = latest.entity_id
+                            now = time.monotonic()
+                            if now >= retry_after:
+                                retry_after = now + 30.0
+                                rerun = True
             except Exception:
                 # Keep HA running and do not log automation contents or paths.
                 logging.getLogger(__name__).warning("Comfort Trim settings capture deferred")
@@ -273,7 +290,7 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
     @callback
     def schedule(_: HomeAssistant | Event[Any]) -> None:
         nonlocal pending, rerun
-        if stopped or hass.state is not CoreState.running:
+        if stopped or hass.state is not CoreState.running or entry.state is not ConfigEntryState.LOADED:
             return
         rerun = True
         if pending is None or pending.done():
@@ -281,11 +298,23 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
     @callback
     def source_available(event: Event[EventStateChangedData]) -> None:
+        nonlocal retry_cycle, retry_after
         old, new = event.data["old_state"], event.data["new_state"]
-        if (old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)) and (
-            new is not None and new.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
-        ):
+        if new is None or new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        if old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             schedule(event)
+        elif retry_cycle == new.entity_id:
+            now = time.monotonic()
+            if now >= retry_after:
+                retry_cycle = None
+                retry_after = now + 30.0
+                schedule(event)
+
+    @callback
+    def entry_loaded() -> None:
+        if entry.state is ConfigEntryState.LOADED:
+            schedule(hass)
 
     @callback
     def stop() -> None:
@@ -295,6 +324,7 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # The entry cancels and drains its outstanding background task.
 
     state_unsub = async_track_state_change_event(hass, _trim_wake_entities(hass, entry), source_available)
+    entry.async_on_unload(entry.async_on_state_change(entry_loaded))
     entry.async_on_unload(async_at_started(hass, schedule))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, schedule))
     entry.async_on_unload(stop)
