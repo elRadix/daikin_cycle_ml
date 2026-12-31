@@ -118,13 +118,13 @@ def coverage_diagnostics(
             "observed_no_event_days": sum(not v for v in qualified), "excluded": excluded}
 
 
-def baseline(day: Day, history: History) -> Forecast:
+def baseline(day: Day, history: History, *, include_no_use: bool = False) -> Forecast:
     """Reconstruct the original half-hour rule on the same training observations."""
     slots: dict[int, list[tuple[float, float]]] = defaultdict(list)
     total = 0.0
     count = 0
     for date, events in history.items():
-        if date.weekday() != day.weekday() or not events:
+        if date.weekday() != day.weekday() or (not events and not include_no_use):
             continue
         count += 1
         weight = profile.WEEK_DECAY ** ((day - date).days // 7)
@@ -370,6 +370,62 @@ class Replay:
                     ordered = civil_forecast(adaptive(date, self.prior, ordered_matching=True)[0], date, self.zone)
                     self.ordered_pairs.append((incumbent, match(ordered, events)[0]))
             self.prior[date] = events
+
+
+def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, Any]:
+    """Bounded past-only research; never select a model or change dispatch reserves.
+
+    No-use observations are genuine negatives; missing days are never filled.
+    All candidates use the same held-out outcomes. Retrospectively reconciled
+    draws are not prospective evidence, even for strictly chronological replay.
+    """
+    dates = sorted(d for d in history if today - 56 * ONE <= d < today)
+    windows = (7, 14, 28, 56)
+    result: dict[str, Any] = {
+        "basis": "retrospective_held_out_inferred_draws", "mode": "comparison_only",
+        "status": "insufficient_history", "scores": {},
+    }
+    if (sum(len(history[d]) for d in dates) > SHADOW_MAX_INPUT_EVENTS
+            or any(len(history[d]) > SHADOW_MAX_DAY_EVENTS for d in dates)):
+        result["status"] = "bounded_input"
+        return result
+    scores: dict[str, list[Score]] = {
+        "baseline": [], "baseline_no_use": [],
+        **{f"ordered_{days}d": [] for days in windows},
+    }
+    insufficient = {f"ordered_{days}d": 0 for days in windows}
+    available: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
+    calendar: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
+    for day in dates[-14:]:
+        prefix = {d: history[d] for d in dates if d < day}
+        if sum(bool(rows) for rows in prefix.values()) < profile.MIN_DAYS:
+            continue
+        actual = history[day]
+        predictions = {
+            "baseline": baseline(day, prefix),
+            "baseline_no_use": baseline(day, prefix, include_no_use=True),
+        }
+        for days in windows:
+            recent = {d: rows for d, rows in prefix.items() if d >= day - days * ONE}
+            name = f"ordered_{days}d"
+            available[name].append(len(recent))
+            calendar[name].append(min(days, (day - dates[0]).days))
+            comparable = sum((d.weekday() < 5) == (day.weekday() < 5) for d in recent)
+            if comparable < 3:
+                insufficient[name] += 1
+            predictions[name] = adaptive(day, recent, ordered_matching=True)[0]
+        for name, predicted in predictions.items():
+            scores[name].append(match(civil_forecast(predicted, day, zone), actual)[0])
+    if scores["baseline"]:
+        result["status"] = "evaluated"
+        result["scores"] = {name: metrics(rows) for name, rows in scores.items()}
+        result["insufficient_context_days"] = insufficient
+        result["window_coverage"] = {
+            name: {"observed_min": min(days), "observed_max": max(days),
+                   "calendar_min": min(calendar[name]), "calendar_max": max(calendar[name])}
+            for name, days in available.items()
+        }
+    return result
 
 
 def learn(history: History, today: Day, replay: Replay | None = None) -> dict[str, Any]:
