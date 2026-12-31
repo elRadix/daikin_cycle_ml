@@ -31,7 +31,7 @@ def test_current_curve_needs_all_four_numbers() -> None:
 
 
 RES = {"low_ambient_c": -10.0, "low_lwt_c": 38, "high_ambient_c": 15.0, "high_lwt_c": 26, "days": 40,
-       "confidence": {"low": "extrapolated", "high": "measured"}}
+       "confidence": {"low": "interpolated", "high": "measured"}, "qualification": "consistent"}
 
 
 def test_message_in_every_language() -> None:
@@ -67,6 +67,7 @@ async def test_one_notification_per_confident_change(hass: HomeAssistant, monkey
     c = SimpleNamespace(db=_Db(), _notify_language=lambda: "en")
     day = 86400.0
     assert not await ca.async_notify_change(hass, c, {"reason_unknown": "few_days"}, 0.0)
+    assert not await ca.async_notify_change(hass, c, {k: v for k, v in RES.items() if k != "qualification"}, day)
     assert not await ca.async_notify_change(hass, c, {**RES, "confidence": {"low": "extrapolated", "high": "interpolated"}}, 0.0)
     assert await ca.async_notify_change(hass, c, RES, day)                       # first confident advice
     assert sent[-1]["title"] == "Heating curve advice" and "[1-00]..[1-03]" in sent[-1]["message"]

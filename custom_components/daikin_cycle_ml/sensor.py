@@ -922,7 +922,7 @@ def _alert_language(options: Any, c: Any) -> str:
 
 
 def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
-    from .curve_advice import presented
+    from .curve_advice import live_advice, presented
     data = s.stooklijn_advies or {}
     _lang = 'en'
     with contextlib.suppress(Exception):
@@ -961,7 +961,7 @@ def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
         "overheating": data.get("overheating"),
         "curve_flatness": data.get("curve_flatness"),
         # #660: the whole two-point curve, from the house's own days
-        "curve_2pt": presented(getattr(c, "curve_2pt", None), data),
+        "curve_2pt": presented(getattr(c, "curve_2pt", None), live_advice(s, c, data)),
         # #427: DHW too; the measured data stays (buckets, LWT)
         "suppressed_by": (
             data.get("reason")

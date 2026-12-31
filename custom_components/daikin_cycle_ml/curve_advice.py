@@ -67,7 +67,7 @@ def message(res: Mapping[str, Any], lang: str) -> tuple[str, str]:
 
 async def async_notify_change(hass: HomeAssistant, coordinator: Any, res: Mapping[str, Any], now: float) -> bool:
     """One notification when the advised points change (at most one a day)."""
-    if res.get("low_lwt_c") is None or res.get("qualification", "consistent") != "consistent":
+    if res.get("low_lwt_c") is None or res.get("qualification") != "consistent":
         return False
     key = [res["low_ambient_c"], res["low_lwt_c"], res["high_ambient_c"], res["high_lwt_c"]]
     if "measured" not in (res.get("confidence") or {}).values():   # not confident: no point measured
@@ -119,6 +119,22 @@ def target_with_source(hass: HomeAssistant, coordinator: Any) -> tuple[float, st
 
 def target_c(hass: HomeAssistant, coordinator: Any) -> float:
     return target_with_source(hass, coordinator)[0]
+
+
+def live_advice(snapshot: Any, coordinator: Any, live: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Cached advice is not live evidence when the source frame is unavailable."""
+    from .binary_sensor import _is_source_stale  # noqa: PLC0415
+    if snapshot is None:
+        return {}
+    stamp = getattr(snapshot, "last_success_ts", 0)
+    if not isinstance(stamp, (int, float)) or not stamp > 0:
+        return {}
+    hold = getattr(snapshot, "report_hold", None)
+    if isinstance(hold, str) and hold and hold not in ("repeated_report", "mixed_reports"):
+        return {}
+    if _is_source_stale(snapshot, coordinator):
+        return {}
+    return live
 
 
 def qualification(res: Mapping[str, Any], live: Mapping[str, Any]) -> str:
@@ -190,7 +206,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
                      for p in pts]
     coordinator.curve_2pt = res
     coordinator.curve_2pt_points = pts
-    await async_notify_change(hass, coordinator, presented(res, getattr(coordinator, "_stooklijn_cache", None) or {}) or {}, now)
+    live = live_advice(getattr(coordinator, "data", None), coordinator,
+                       getattr(coordinator, "_stooklijn_cache", None) or {})
+    await async_notify_change(hass, coordinator, presented(res, live) or {}, now)
     return res
 
 
