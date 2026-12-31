@@ -8,7 +8,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from statistics import median
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from . import dhw_comfort as comfort
 from . import dhw_profile as profile
@@ -144,7 +144,7 @@ def baseline(day: Day, history: History, *, include_no_use: bool = False) -> For
     return result
 
 
-def _assign_draws(centers: Sequence[float], daily: Sequence[Event]) -> dict[int, int]:
+def _assign_draws(centers: Sequence[float], daily: Sequence[Event], *, tolerance: int = 60) -> dict[int, int]:
     """Maximise chronological one-to-one assignments, then minimise timing error.
 
     On days with an occasional additional draw (or one missing draw), a
@@ -156,7 +156,7 @@ def _assign_draws(centers: Sequence[float], daily: Sequence[Event]) -> dict[int,
     """
     # Each cell stores the number matched, negative absolute timing error
     # and the ordered pairs. Lexicographic maximisation breaks exact ties
-    # deterministically without changing the 60-minute admission rule.
+    # deterministically without changing the selected admission tolerance.
     Assignment = tuple[int, float, tuple[tuple[int, int], ...]]
     empty: Assignment = (0, 0.0, ())
     previous = [empty] * (len(daily) + 1)
@@ -165,7 +165,7 @@ def _assign_draws(centers: Sequence[float], daily: Sequence[Event]) -> dict[int,
         for j, event in enumerate(daily):
             best = max(previous[j + 1], current[j])
             distance = abs(event[0] - center)
-            if distance <= 60:
+            if distance <= tolerance:
                 count, cost, pairs = previous[j]
                 best = max(best, (count + 1, cost - distance, (*pairs, (j, i))))
             current.append(best)
@@ -437,6 +437,95 @@ def aligned(day: Day, history: History, ordered: Forecast) -> Forecast:
     return [(t, k * scale, p) for t, k, p in result]
 
 
+class Outlook(NamedTuple):
+    """Probability of any draw, unconditional mean count and scheduled hypotheses."""
+
+    probability: float
+    expected: float
+    events: Forecast
+
+
+def occurrence(day: Day, history: History, zone: dt.tzinfo, anchors: Forecast) -> Outlook | None:
+    """Estimate use first, then allocate a typical active day's draws to time blocks.
+
+    Input is complete observed dates only. Empty dates count as negative
+    observations. Absent dates supply neither exposure nor draws.
+    """
+    dates = sorted(d for d in history if 0 < (day - d).days <= 56)
+    peers = [d for d in dates if (d.weekday() < 5) == (day.weekday() < 5)]
+    same = [d for d in peers if d.weekday() == day.weekday()]
+    pool = same if len(same) >= 4 else peers
+    if (len(pool) < 3 or len(anchors) > SHADOW_MAX_DAY_EVENTS
+            or any(len(history[d]) > SHADOW_MAX_DAY_EVENTS for d in pool)
+            or sum(len(history[d]) for d in pool) > SHADOW_MAX_INPUT_EVENTS):
+        return None
+    active = [d for d in pool if history[d]]
+    # Jeffreys smoothing keeps even an all-active sample below certainty.
+    probability = (len(active) + .5) / (len(pool) + 1)
+    # Conditional on use there must be at least one draw, even with no positive examples.
+    conditional = sum(len(history[d]) for d in active) / len(active) if active else 1.
+    expected = probability * conditional
+    if probability < .5:
+        return Outlook(probability, expected, [])
+
+    # A typical count is a poor hard cap on busy days. Preserve supported
+    # routines up to the empirical 90th percentile. Add residual slots only
+    # up to the active-day median, in order of distinct supporting dates.
+    totals = sorted(len(history[d]) for d in active)
+    typical_count = int(median(totals) + .5)
+    upper = totals[math.ceil(.9 * len(totals)) - 1]
+    typical = median(sum(k for _, k in history[d]) for d in active)
+    # Recheck support for each earlier timing hypothesis in the selected pool.
+    # Only unmatched draws can supply additional hypotheses.
+    centers = [float(t) for t, _, _ in anchors]
+    supported: list[list[float]] = [[] for _ in centers]
+    # Count the first, second, ... use of each time block on distinct days.
+    # A busy morning can support a second draw but not two votes for the first.
+    slots: dict[tuple[int, int], list[tuple[int, float]]] = defaultdict(list)
+    for date in active:
+        ranks: dict[int, int] = defaultdict(int)
+        daily = sorted(history[date])
+        matched = _assign_draws(centers, daily, tolerance=30)
+        for j, (minute, energy) in enumerate(daily):
+            if j in matched:
+                supported[matched[j]].append(energy)
+                continue
+            block = minute // 120
+            slots[block, ranks[block]].append((minute, energy))
+            ranks[block] += 1
+    candidates = [(1, len(values), 0, anchors[i][0], median(values))
+                  for i, values in enumerate(supported) if len(values) >= 2]
+    count = min(upper, max(typical_count, len(candidates)))
+    candidates.extend((0, 1, 0, anchors[i][0], values[0]) for i, values in enumerate(supported) if len(values) == 1)
+    candidates.extend((0, len(events), -rank, int(median(t for t, _ in events)), median(k for _, k in events))
+                      for (_, rank), events in slots.items())
+    result: Forecast = []
+    used: set[int] = set()
+    for _, votes, _, minute, energy in sorted(candidates, reverse=True):
+        if minute in used or comfort._civil(day, minute * 60, zone) is None:
+            continue
+        used.add(minute)
+        result.append((minute, energy, votes / len(pool)))
+        if len(result) == count:
+            break
+    mass = sum(k for _, k, _ in result)
+    scale = typical / mass if mass > 0 else 1.
+    return Outlook(probability, expected, sorted((t, k * scale, p) for t, k, p in result))
+
+
+def count_metrics(rows: list[tuple[float, float, Score]]) -> dict[str, Any]:
+    """Score presence and totals separately from the one-to-one timing metric."""
+    n = len(rows)
+    return {
+        "days": n,
+        "active_days": sum(score[1] > 0 for _, _, score in rows),
+        "predicted_active_days": sum(p >= .5 for p, _, _ in rows),
+        "brier": round(sum((p - int(score[1] > 0)) ** 2 for p, _, score in rows) / n, 4) if n else None,
+        "expected_count_mae": round(sum(abs(mean - score[1]) for _, mean, score in rows) / n, 3) if n else None,
+        "scheduled_count_mae": round(sum(abs(s[0] - s[1]) for _, _, s in rows) / n, 3) if n else None,
+    }
+
+
 def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, Any]:
     """Bounded past-only research; never select a model or change dispatch reserves.
 
@@ -461,6 +550,8 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
     insufficient = {**{f"ordered_{days}d": 0 for days in windows}, "ordered_fresh_context": 0}
     available: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
     calendar: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
+    counts: list[tuple[float, float, Score]] = []
+    comparable_times: list[Score] = []
     for day in dates[-14:]:
         prefix = {d: history[d] for d in dates if d < day}
         if sum(bool(rows) for rows in prefix.values()) < profile.MIN_DAYS:
@@ -484,11 +575,20 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
                 insufficient[name] += 1
             predictions[name] = adaptive(day, recent, ordered_matching=True)[0]
         predictions["aligned"] = aligned(day, prefix, civil_forecast(predictions["ordered_56d"], day, zone))
+        outlook = occurrence(day, prefix, zone, predictions["aligned"])
+        if outlook is not None:
+            comparable_times.append(match(civil_forecast(predictions["aligned"], day, zone), actual)[0])
+            counts.append((outlook.probability, outlook.expected, match(outlook.events, actual)[0]))
         for name, predicted in predictions.items():
             scores[name].append(match(civil_forecast(predicted, day, zone), actual)[0])
     if scores["baseline"]:
         result["status"] = "evaluated"
         result["scores"] = {name: metrics(rows) for name, rows in scores.items()}
+        result["occurrence"] = {
+            **count_metrics(counts), "unavailable": len(scores["aligned"]) - len(counts),
+            "events": metrics([score for _, _, score in counts]),
+            "aligned": metrics(comparable_times),
+        }
         result["insufficient_context_days"] = insufficient
         result["window_coverage"] = {
             name: {"observed_min": min(days), "observed_max": max(days),

@@ -112,8 +112,36 @@ def _timing_forecast(row: dict[str, Any], observations: learning.History, today:
         return
 
 
-def _aligned_valid(row: Mapping[str, Any]) -> bool:
-    score = row.get("aligned_score")
+def _count_forecast(row: dict[str, Any], observations: learning.History, today: dt.date,
+                    zone: dt.tzinfo, report: Mapping[str, Any]) -> None:
+    """Freeze a separate count comparison, including explicit zero-use predictions."""
+    labels = report.get("pair_labels")
+    if "aligned_forecast" not in row or not isinstance(labels, list):
+        return
+    try:
+        policy = report.get("policy_outcomes") or {}
+        prior = {d: events for d, events in observations.items() if d < today and d.isoformat() in labels
+                 and policy.get(d.isoformat()) != "confounded"}
+        # Derive the seeds from eligible dates too. An excluded date must
+        # not move a routine via the existing unfiltered timing comparison.
+        tomorrow = today + learning.ONE
+        ordered = learning.adaptive(tomorrow, prior, ordered_matching=True)[0]
+        anchors = learning.aligned(tomorrow, prior, learning.civil_forecast(ordered, tomorrow, zone))
+        prediction = learning.occurrence(tomorrow, prior, zone, anchors)
+        if prediction is not None and _valid_timing_forecast(prediction.events):
+            frozen = [prediction.probability, prediction.expected, [list(event) for event in prediction.events]]
+            if _count_valid(frozen):
+                row["count_forecast"] = frozen
+    except Exception:  # pylint: disable=broad-exception-caught
+        return
+
+
+def _count_valid(raw: Any) -> bool:
+    return bool(isinstance(raw, list) and len(raw) == 3 and dhw_risk.finite(raw[0])
+                and 0 <= raw[0] <= 1 and dhw_risk.finite(raw[1]) and raw[0] <= raw[1] <= learning.SHADOW_MAX_DAY_EVENTS)
+
+
+def _comparison_valid(row: Mapping[str, Any], score: Any) -> bool:
     return bool(row.get("pair_status") == "scored" and row.get("status") == "scored"
                 and isinstance(score, list) and len(score) == 4
                 and all(type(n) is int for n in score[:3]) and score[0] <= learning.SHADOW_MAX_DAY_EVENTS
@@ -177,8 +205,14 @@ def restore(raw: Any) -> dict[str, Any]:
             if "aligned_forecast" in row and not ("pair_forecasts" in row
                     and _valid_timing_forecast(row["aligned_forecast"])):
                 row.pop("aligned_forecast")
-            if "aligned_score" in row and not _aligned_valid(row):
+            if "aligned_score" in row and not _comparison_valid(row, row["aligned_score"]):
                 row.pop("aligned_score")
+            if "count_forecast" in row and not ("aligned_forecast" in row and _count_valid(row["count_forecast"])
+                    and _valid_timing_forecast(row["count_forecast"][2])):
+                row.pop("count_forecast")
+            if "count_result" in row and not ("aligned_score" in row and _count_valid(row["count_result"])
+                    and _comparison_valid(row, row["count_result"][2])):
+                row.pop("count_result")
             if dhw_risk.KEY in row and not dhw_risk.valid(row):
                 row.pop(dhw_risk.KEY)
         if "source_since" in raw:
@@ -214,7 +248,7 @@ def observe(
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", dhw_risk.KEY)}
+            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", "count_forecast", dhw_risk.KEY)}
             if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
@@ -224,7 +258,7 @@ def observe(
 def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """An unconfirmed write that crossed its horizon is not prospective evidence."""
     return {**state, "rows": [
-        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", dhw_risk.KEY)}
+        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", "count_forecast", dhw_risk.KEY)}
         if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
 
 
@@ -259,6 +293,7 @@ def update(
         else:
             row["score"] = list(learning.match([tuple(r) for r in row["forecast"]], actual)[0])
             row["status"] = "scored"
+        count = row.pop("count_forecast", None)
         aligned = row.pop("aligned_forecast", None)
         if (pair := row.pop("pair_forecasts", None)) is not None:
             if actual is None:
@@ -270,6 +305,9 @@ def update(
                 row["pair_status"] = "scored"
                 if aligned is not None:
                     row["aligned_score"] = list(learning.match([tuple(r) for r in aligned], actual)[0])
+                    if count is not None:
+                        matched = learning.match([tuple(r) for r in count[2]], actual)[0]
+                        row["count_result"] = [count[0], count[1], list(matched)]
                 row["pair_scored_at"] = now
                 row["pair_scored_cutoff"] = observed_until
                 row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
@@ -308,6 +346,7 @@ def update(
                 # A separate, non-promotable forecast on the same issue date.
                 # Never backfill old pairs or replace the ordered comparator.
                 _timing_forecast(row, observations, today, zone, pair["candidate"])
+                _count_forecast(row, observations, today, zone, report)
                 # The candidate is frozen with the exact incumbent forecast,
                 # and uses only prior already-mature reconciled labels.
                 # A restored journal can include outcomes scored after a
@@ -361,11 +400,22 @@ def summarize(state: Mapping[str, Any], *, as_of: float | None = None) -> dict[s
     cutoff = time.time() if as_of is None else as_of
     adaptive = [r["adaptive_scores"] for r in sorted(current, key=lambda row: row["day"])
                 if _eligible(r, cutoff) and r["observation_cutoff"] >= state.get("source_since", 0)][-14:]
-    timing = [r for r in current if _aligned_valid(r) and r["pair_scored_at"] <= cutoff
+    timing = [r for r in current if _comparison_valid(r, r.get("aligned_score")) and r["pair_scored_at"] <= cutoff
               and r["observation_cutoff"] >= state.get("source_since", 0) and r.get("policy_outcome") != "confounded"]
+    counted = [r for r in timing if "count_result" in r]
+    next_use = next((r["count_forecast"] for r in current if r["status"] == "pending" and "count_forecast" in r
+                     and r["issued"] <= cutoff < r["start"] and r["observation_cutoff"] >= state.get("source_since", 0)), None)
     ready = learning.better([tuple(row["baseline"]) for row in adaptive], [tuple(row["adaptive"]) for row in adaptive])
     return dict(
         adaptive_promotion_ready=ready,
+        occurrence_shadow={
+            "mode": "comparison_only", "basis": "prospective_reconciled_inferred_draws",
+            "next_day": {"probability": round(next_use[0], 4), "expected": round(next_use[1], 3),
+                         "scheduled": len(next_use[2])} if next_use else None,
+            **learning.count_metrics([(p, mean, tuple(s)) for p, mean, s in (r["count_result"] for r in counted)]),
+            "events": learning.metrics([tuple(r["count_result"][2]) for r in counted]),
+            "aligned": learning.metrics([tuple(r["aligned_score"]) for r in counted]),
+        },
         timing_shadow={"mode": "comparison_only", "basis": "prospective_reconciled_inferred_draws",
                        "days": len(timing),
                        "ordered": learning.metrics([tuple(r["pair_scores"]["candidate"]) for r in timing]),
