@@ -96,3 +96,5 @@ async def test_the_plan_keeps_the_day_target_after_the_first_cold_hour(monkeypat
     assert await plan(lambda a, b: 9.0, {}) == [20.5] * 10
     assert await plan(lambda a, b: 4.0 if a == T + dip * 1800 else 9.0, {}) == [20.5] * 4 + [21.5] * 6
     assert await plan(lambda a, b: 9.0, {night.COLD_KEY: f"{night.cold_scope(rules, tonight.start)}|0"}) == [21.5] * 10
+    rules["only_above_turnover"] = False
+    assert await plan(lambda a, b: -4.0, {}) == [20.5] * 10                      # then the night target always counts
