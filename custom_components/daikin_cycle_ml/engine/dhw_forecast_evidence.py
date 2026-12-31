@@ -11,6 +11,7 @@ from typing import Any
 from . import dhw_balance as balance
 from . import dhw_learning as learning
 from . import dhw_profile as profile
+from . import dhw_risk
 
 KEY = "dhw_prospective_forecasts_v1"
 KEEP_DAYS = 56
@@ -127,6 +128,9 @@ def restore(raw: Any) -> dict[str, Any]:
         result = dict(version=VERSION, source=source, generation=generation, rows=[
             dict(row) if _paired_calibration(row) else {k: v for k, v in row.items() if k != "pair_calibration"}
             for row in rows])
+        for row in result["rows"]:
+            if dhw_risk.KEY in row and not dhw_risk.valid(row):
+                row.pop(dhw_risk.KEY)
         if "source_since" in raw:
             since = raw["source_since"]
             if type(since) not in (int, float) or not math.isfinite(since) or since < 0:
@@ -160,7 +164,7 @@ def observe(
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k != "pair_forecasts"}
+            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", dhw_risk.KEY)}
             if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
@@ -170,7 +174,7 @@ def observe(
 def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """An unconfirmed write that crossed its horizon is not prospective evidence."""
     return {**state, "rows": [
-        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k != "pair_forecasts"}
+        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", dhw_risk.KEY)}
         if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
 
 
@@ -216,6 +220,8 @@ def update(
                 row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
                                            for key in PAIR_MODELS}
         row["forecast"] = []  # Mature evidence needs only the aggregate score.
+        if dhw_risk.KEY in row and not dhw_risk.valid(row):
+            row.pop(dhw_risk.KEY)
     tomorrow = today + learning.ONE
     week = report.get("week") or []
     if (source is not None and observed_day == today and report.get("date") == today.isoformat()
@@ -232,6 +238,11 @@ def update(
             bounded = {key: [list(event) for event in learning.civil_forecast(pair[key], tomorrow, zone)] for key in PAIR_MODELS}
             if _valid_pair(bounded, _valid_prediction) and bounded["incumbent"] == row["forecast"]:
                 row["pair_forecasts"] = bounded
+                # The candidate is frozen with the exact incumbent forecast,
+                # and uses only prior already-mature reconciled labels.
+                risk = dhw_risk.candidate(rows, out["generation"], row["reserve_kwh"], out.get("source_since"))
+                if risk is not None:
+                    row[dhw_risk.KEY] = risk
         rows.append(row)
         out["training_source"] = probe or source      # a forecast proves which probe it learned from
     out["rows"] = rows
@@ -262,6 +273,7 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
                 "unreconciled": sum(r.get("pair_status") == "unreconciled" for r in current),
                 "missing": sum(r.get("pair_status") == "missing" for r in current),
                 "unpaired": sum(r["status"] == "scored" and "pair_status" not in r for r in current)},
+        risk_shadow=dhw_risk.summarize(current, state["generation"], state.get("source_since")),
         basis="prospective_inferred_draws", retention_days=KEEP_DAYS,
         maturation_days=balance.MAX_PERIOD_S // 86400,
         current_epoch=learning.metrics(scores),
