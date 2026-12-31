@@ -97,9 +97,16 @@ Unattended operation and automatic blueprint removal remain outside public testi
 Room automations can read `native_control.room_night_disabled` on the DCM
 Control sensor. Only an explicit `true` confirms a disabled night schedule
 under active room control. If the night target is unknown, keep existing
-targets unless that confirmation is fresh, from the same entry, and all
-local safety checks pass. Older versions omit the field. A missing or
-false value does not establish a night phase. See #2006.
+targets unless `native_control.room_night_confirmed_at` is a recent Unix
+timestamp from the successful DCM review (not in the future and within the
+consumer's allowed age), `settings_status` is `ready`,
+the signals belong to the same entry, and all local safety checks pass.
+A Control sensor report alone cannot renew this timestamp. Profile changes,
+source replacement and recovery withdraw the previous proof on the existing
+Control sensor without waiting for another telemetry update. Any deferred,
+imported or recovering settings pass withholds confirmation, even when the
+other profile caused the incomplete review. Older versions
+omit the fields; missing or false does not establish a night phase. See #2006.
 
 **Beta field checks.** The simulated checks cover P1/P2 MQTT, ESPAltherma
 v2 and Onecta. ESPAltherma v1 remains read-only. Check each main-zone

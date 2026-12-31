@@ -1062,7 +1062,16 @@ class ControlTracker:
         inst = self._instances()
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
         if self.native:
-            out["native_control"] = self.native.status
+            native = self.native.status
+            stamp = native.get("room_night_confirmed_at")
+            # A wall-clock correction or restored/malformed proof must not
+            # turn an older successful review into a new day-mode permission.
+            if native.get("room_night_disabled") is True and (
+                    not self.native.current() or type(stamp) not in (int, float)
+                    or not 0 <= now - cast(float, stamp) < float("inf")):
+                self.native.invalidate_night_disabled(publish=False)
+                native = self.native.status
+            out["native_control"] = native
             notifications = getattr(self.native, "notifications", None)
             if notifications and notifications.log:
                 out["notification_log"] = notifications.view()

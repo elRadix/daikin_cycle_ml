@@ -109,6 +109,45 @@ def test_explicit_night_disable_requires_current_authority():
         assert not _night_disabled(saved, rows, None, dict(status, **change))
 
 
+@pytest.mark.parametrize("transition", ["same", "unrelated", "missing_before", "missing_after", "unavailable",
+                                         "entry", "map", "controls", "paused", "inhibited", "direct"])
+def test_night_confirmation_source_events_do_not_refresh_old_proof(transition):
+    from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
+
+    runtime = NativeRuntime.__new__(NativeRuntime)
+    runtime.status = {"room_night_disabled": True, "room_night_confirmed_at": 10.0}
+    runtime._night_revision = 0
+    runtime._publish_night_proof = lambda: None
+    runtime.current = lambda: True
+    runtime.task = NS(done=lambda: False)
+    runtime.notifications = NS(pauses=NS(active=lambda _: {ROOM: 1} if transition == "paused" else {}))
+    runtime.inhibit = transition == "inhibited"
+    before = NS(state="heating", attributes={"configured_entry_id": "same", "entity_map": {"room": "a"},
+                                             "controls": {"p1p2": "a"}})
+    after = NS(state=before.state, attributes=dict(before.attributes))
+    if transition == "unrelated":
+        after.attributes["temperature"] = 22
+    elif transition == "missing_before":
+        before = None
+    elif transition == "missing_after":
+        after = None
+    elif transition == "unavailable":
+        after.state = "unavailable"
+    elif transition == "entry":
+        after.attributes["configured_entry_id"] = "other"
+    elif transition == "map":
+        after.attributes["entity_map"] = {"room": "b"}
+    elif transition == "controls":
+        after.attributes["controls"] = {"p1p2": "b"}
+    event = None if transition == "direct" else NS(data={"old_state": before, "new_state": after})
+    runtime.schedule(event)
+    retained = transition in ("same", "unrelated", "direct")
+    assert runtime.status["room_night_disabled"] is retained
+    assert runtime.status["room_night_confirmed_at"] == (10.0 if retained else None)
+    assert runtime._night_revision == (0 if retained else 1)
+    assert runtime.dirty
+
+
 class Home:
     """One installation: its state survives a restart of DCM, its routes do not."""
 
