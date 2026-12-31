@@ -919,3 +919,28 @@ async def test_empty_failed_import_does_not_bind_replacement_probe(hass, tmp_pat
         assert all(row[1] == 48 for row in await ds.fetch(db._require(), 0))
     finally:
         await db.async_close()
+
+async def test_failed_empty_replacement_zero_overlap_never_claims_history(hass, tmp_path, monkeypatch):
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        async def empty(*_):
+            return []
+        with monkeypatch.context() as m:
+            m.setattr(du, "_recorder_points", empty)
+            assert not await u._maybe_backfill(NOW)
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+        assert not marker["completed"] and "binding" not in marker
+        c._source_resolution = {"chosen": "individual"}
+        async def bounded(*_):
+            return [(NOW-120, 48), (NOW-60, 48), (NOW, None)]
+        monkeypatch.setattr(du, "_recorder_points", bounded)
+        await ds.insert(db._require(), [(NOW-120, 48, 0), (NOW-60, 48, 0)])
+        for tick in (1, 2):
+            assert not await u._maybe_backfill(NOW + tick * (du.BACKFILL_RETRY_S + 1))
+            marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+            assert not marker["completed"] and marker["reason"] == "history_already_bound"
+            assert "binding" not in marker
+            assert await db.async_get_model_state(ds.HISTORY_OWNER_KEY) is None
+            assert await ds.fetch(db._require(), 0) == [(NOW-120, 48, 0), (NOW-60, 48, 0)]
+    finally:
+        await db.async_close()

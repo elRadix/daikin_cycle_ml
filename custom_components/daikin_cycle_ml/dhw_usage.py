@@ -534,7 +534,12 @@ class DhwUsage:
             # INSERT OR IGNORE preserved a previous probe's rows. Zero new
             # observations cannot establish a different source's completion.
             self.backfill = {**self.backfill, "reason": "history_already_bound"}
-            prior_receipt = {"binding": marker["binding"]}
+            if isinstance(marker.get("binding"), Mapping):
+                prior_receipt = {"binding": marker["binding"]}
+            else:
+                # A failed empty legacy receipt has no binding. Preserve its
+                # old identity so repeated zero-insert retries cannot bless B.
+                prior_receipt = {k: marker[k] for k in ("entity", "attribute") if k in marker}
 
         def current() -> bool:
             return (self.coordinator.db is db and getattr(db, "is_open", True) is not False
