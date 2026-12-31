@@ -118,16 +118,29 @@ def test_onecta_and_p1p2_count_once_the_user_linked_them(heat_pump: Any, monkeyp
     hass.states.async_set(tank, "performance", dict(min_temp=-127, max_temp=127, temperature=58))
     assert heat_pump.facts()["entity"] is None          # weather dependent: the unit decides
     hass.states.async_set(tank, "heat_pump", dict(min_temp=30, max_temp=60, temperature=52))
-    dhw, heating = (heat_pump.another(name) for name in ("bridge_DHW", "bridge_LWT"))
-    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", dhw, min_temp=30, max_temp=60, temperature=50)
-    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_LWT_Deviation_0", "heat", heating)
+    owner = registry.async_get(TANK).config_entry_id
+    mqtt = hass.config_entries.async_get_entry(owner)
+    assert mqtt is not None
+    def device(name: str) -> str:
+        return dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name)}, model="P1P2MQTT_bridge").id
+    dhw, heating = device("bridge0_house_DHW"), device("bridge0_house_LWT")
+    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_house_S0_DHW_Setpoint_0", "heat", dhw,
+                           min_temp=30, max_temp=60, temperature=50)
+    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_house_LWT_Heating", "heat", heating)
+    foreign = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", device("bridge0_DHW"),
+                            min_temp=30, max_temp=60, temperature=49)
     curve = [True]
     monkeypatch.setattr(native_p1p2, "tank_on_curve", lambda *_: curve[0])
-    assert heat_pump.facts()["route"] == "onecta"       # a bridge alone in the house is not proof
+    assert heat_pump.facts()["route"] == "onecta"
     linked.append(offset)
     assert heat_pump.facts()["route"] == "onecta"
     curve[0] = False
     assert heat_pump.facts()["entity"] == bridge
+    hass.states.async_set(bridge, "unavailable")
+    assert heat_pump.facts()["entity"] != foreign
+    assert heat_pump.facts()["entity"] == tank
+
 
 
 def test_only_an_unchanged_link_counts(hass: Any, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -26,7 +26,6 @@ from .temperature_sensor import celsius_temperature_action
 
 NUMBER = "_dhw_target"                # number.<name>_hot_water_target; ESPAltherma, include/topics.h
 ONECTA = "daikin_onecta"
-BRIDGE = re.compile(r"P1P2MQTT_([A-Za-z0-9-]+)_")
 OFFLINE = ("unknown", "unavailable")
 
 
@@ -34,17 +33,14 @@ def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e6 else None
 
 
-def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> tuple[set[str], set[str]]:
+def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> set[str]:
     """Devices and P1/P2 bridges proven to be this heat pump: its own source, its tank sensor and connections the user confirmed."""
     registry = er.async_get(hass)
     proven = [scope for scope in (installation_source_identity(hass, entry),
                                   installation_entity_identity(hass, tank, "mqtt") if tank else None) if scope]
     rows = [row for entity in paired_targets(hass, entry) if (row := registry.async_get(entity))]
-    devices = {scope[0] for scope in proven} | {row.device_id for row in rows if row.device_id}
-    # The bridge makes one device per subject: its name in the unique id ties them together.
-    bridges = {m[1] for device in devices for row in er.async_entries_for_device(registry, device, include_disabled_entities=True)
-               if row.platform == "mqtt" and (m := BRIDGE.match(row.unique_id))}
-    return devices, bridges
+    return {scope[0] for scope in proven} | {row.device_id for row in rows if row.device_id and not row.disabled_by}
+
 
 
 DISINFECTION_FIELDS = {
@@ -56,12 +52,8 @@ DISINFECTION_FIELDS = {
 }
 
 
-def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> dict[str, dict[str, Any]]:
-    """Read installer fields from the pump's proven bridge, independently of telemetry."""
-    entry = getattr(coordinator, "entry", None)
-    if entry is None:
-        return {}
-    devices, _bridges = _devices(hass, entry, tank)
+def _bridge_bindings(hass: HomeAssistant, devices: set[str]) -> set[tuple[str, str]]:
+    """Only exact bridge/device and MQTT owner pairs proven by the installation."""
     registry = er.async_get(hass)
     device_registry = dr.async_get(hass)
     bindings: set[tuple[str, str]] = set()
@@ -81,6 +73,16 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
                         and (scope := installation_entity_identity(hass, row.entity_id, "mqtt"))
                         and scope[0] == device):
                     bindings.add((bridge, scope[1]))
+    return bindings
+
+
+def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> dict[str, dict[str, Any]]:
+    """Read installer fields from the pump's proven bridge, independently of telemetry."""
+    entry = getattr(coordinator, "entry", None)
+    if entry is None:
+        return {}
+    bindings = _bridge_bindings(hass, _devices(hass, entry, tank))
+    registry = er.async_get(hass)
     if len(bindings) != 1:
         return {}
     bridge, owner = next(iter(bindings))
@@ -132,7 +134,8 @@ def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tupl
     """(route, entity, state) of every control of this heat pump that is online, best first, and whether others exist.
 
     The only control in Home Assistant can still belong to another heat pump, so being alone proves nothing."""
-    devices, bridges = _devices(hass, coordinator.entry, tank)
+    devices = _devices(hass, coordinator.entry, tank)
+    bindings = _bridge_bindings(hass, devices)
     found: dict[str, list[str]] = {"espaltherma": [], "p1p2": [], "onecta": []}
     out, unproven = [], False
     for row in er.async_get(hass).entities.values():
@@ -142,7 +145,10 @@ def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tupl
         if row.platform == "mqtt" and row.domain == "number" and row.unique_id.endswith(NUMBER):
             route = "espaltherma"
         elif row.platform == "mqtt" and row.domain == "climate" and (m := native_p1p2.TANK.fullmatch(row.unique_id)) and m[2] == "Setpoint":
-            route, own = "p1p2", own or m[1] in bridges
+            route = "p1p2"
+            scope = installation_entity_identity(hass, row.entity_id, "mqtt")
+            own = bool(scope and len(bindings) == 1 and (m[1], scope[1]) in bindings
+                       and native_p1p2._device_matches(hass, scope[0], m[1] + "_DHW"))
         elif row.platform == ONECTA and row.domain == "water_heater":
             route = "onecta"
         else:
