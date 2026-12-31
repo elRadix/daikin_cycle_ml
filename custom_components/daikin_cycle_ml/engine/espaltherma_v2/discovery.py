@@ -64,6 +64,8 @@ def build_slug_index(
     Empty slugs (entity_id == prefix, which should not occur in practice)
     are skipped.
     """
+    if "." not in prefix:
+        prefix = f"{DEFAULT_DOMAIN}.{prefix}"
     index: dict[str, str] = {}
 
     # Pass 1: primary domain (from `prefix`)
