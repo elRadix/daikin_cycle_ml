@@ -67,7 +67,7 @@ def message(res: Mapping[str, Any], lang: str) -> tuple[str, str]:
 
 async def async_notify_change(hass: HomeAssistant, coordinator: Any, res: Mapping[str, Any], now: float) -> bool:
     """One notification when the advised points change (at most one a day)."""
-    if res.get("low_lwt_c") is None:
+    if res.get("low_lwt_c") is None or res.get("qualification", "consistent") != "consistent":
         return False
     key = [res["low_ambient_c"], res["low_lwt_c"], res["high_ambient_c"], res["high_lwt_c"]]
     if "measured" not in (res.get("confidence") or {}).values():   # not confident: no point measured
@@ -102,14 +102,55 @@ def points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def target_c(hass: HomeAssistant, coordinator: Any) -> float:
-    from .coordinator import resolve_room_setpoint  # noqa: PLC0415
+def target_with_source(hass: HomeAssistant, coordinator: Any) -> tuple[float, str]:
+    from .coordinator import _stooklijn_room, resolve_room_setpoint  # noqa: PLC0415
+    from .binary_sensor import _is_source_stale  # noqa: PLC0415
     opts = getattr(coordinator, "options", None) or {}
-    sp, _src = resolve_room_setpoint(hass, opts, None)
+    snap = getattr(coordinator, "data", None)
+    controller = None
+    if snap is not None and not _is_source_stale(snap, coordinator):
+        controller = _stooklijn_room(getattr(snap, "attrs", None)).get("room_setpoint_c")
+    sp, src = resolve_room_setpoint(hass, opts, controller)
     if sp is not None:
-        return float(sp)
+        return float(sp), str(src)
     v = opts.get("comfort_min_c")
-    return float(v) if isinstance(v, (int, float)) else DEFAULT_COMFORT_MIN_C
+    return (float(v) if isinstance(v, (int, float)) else DEFAULT_COMFORT_MIN_C), "comfort_floor"
+
+
+def target_c(hass: HomeAssistant, coordinator: Any) -> float:
+    return target_with_source(hass, coordinator)[0]
+
+
+def qualification(res: Mapping[str, Any], live: Mapping[str, Any]) -> str:
+    """A fitted curve is not a live action. Withhold actionable wording on disagreement."""
+    if res.get("low_lwt_c") is None:
+        return "learning"
+    if "extrapolated" in (res.get("confidence") or {}).values():
+        return "extrapolated"
+    if res.get("target_source") == "comfort_floor":
+        return "target_unknown"
+    state = live.get("state")
+    if state not in ("raise_lwt", "lower_lwt", "keep"):
+        return "live_unavailable"
+    if live.get("reason") in ("dhw_active", "buh_active", "no_indoor_sensor"):
+        return "live_unavailable"
+    if live.get("room_target_c") != res.get("target_c"):
+        return "target_mismatch"
+    delta = res.get("delta_at") or {}
+    if not delta or res.get("current_state", "active") not in IN_USE:
+        return "current_unknown"
+    direction = {"raise_lwt": 1, "lower_lwt": -1, "keep": 0}[state]
+    if any((1 if v > 0 else -1 if v < 0 else 0) not in (0, direction) for v in delta.values()):
+        return "live_disagreement"
+    return "consistent"
+
+
+def presented(res: Any, live: Mapping[str, Any]) -> dict[str, Any] | None:
+    if not isinstance(res, dict):
+        return None
+    return {**res, "qualification": qualification(res, live),
+            "live_state": live.get("state"), "live_target_c": live.get("room_target_c"),
+            "live_target_source": live.get("room_target_source")}
 
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None = None) -> dict[str, Any]:
@@ -127,7 +168,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
     # points that are not in use now (fixed water, or not read) are shown, not reckoned with;
     # they only say at which outdoor temperatures the unit wants its two settings
     used = cur if unit.state in IN_USE else None
-    tgt = target_c(hass, coordinator)
+    tgt, target_source = target_with_source(hass, coordinator)
     anchors = (cur["low_ambient_c"], cur["high_ambient_c"]) if cur and cur["low_ambient_c"] < cur["high_ambient_c"] else c2.ANCHORS
     evidence = await async_evidence(hass, coordinator, now)
     # #1572: the days hold water that was delivered; the advice is a setting
@@ -143,12 +184,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
     res["bridge_unconfirmed"] = unit.unconfirmed
     res["delivered_gap_k"] = gap
     res["target_c"] = round(tgt, 1)
+    res["target_source"] = target_source
     res["points"] = [{"day": p["day"], "t_out": round(p["t_out"], 1), "t_in": round(p["t_in"], 1), "lwt": round(p["lwt"], 1),
                       "room": "cool" if p["t_in"] < tgt - ROOM_BAND_K else "warm" if p["t_in"] > tgt + ROOM_BAND_K else "ok"}
                      for p in pts]
     coordinator.curve_2pt = res
     coordinator.curve_2pt_points = pts
-    await async_notify_change(hass, coordinator, res, now)
+    await async_notify_change(hass, coordinator, presented(res, getattr(coordinator, "_stooklijn_cache", None) or {}) or {}, now)
     return res
 
 

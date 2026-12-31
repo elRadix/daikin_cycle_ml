@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.16] - Unreleased
+
+### Fixed
+
+- Clearly separate a fitted curve from live advice, label extrapolations and identify the water-temperature fit error (#1980).
+
 ## [1.33.15] - Unreleased
 
 ### Fixed

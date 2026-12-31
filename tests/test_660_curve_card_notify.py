@@ -103,11 +103,14 @@ async def test_refresh_uses_the_units_anchors_and_colours_the_days(hass: HomeAss
     res = await _refresh(hass, uc.read_curve(FIELDS))
     assert (res["low_ambient_c"], res["high_ambient_c"]) == (-7.0, 18.0)          # [1-00] / [1-01]
     assert res["current_curve"]["low_lwt_c"] == 35.0 and set(res["delta_at"]) == {"low", "high"}
-    assert res["target_c"] == 21.5
+    assert res["target_c"] == 21.0 and res["target_source"] == "controller"  # #1980: controller before comfort floor
     rooms = {p["room"] for p in res["points"]}
     assert rooms <= {"cool", "ok", "warm"} and len(rooms) >= 2                      # prod-1: cool cold days, warm mild days
+    raw = {p["day"]: p["t_in"] for p in ca.points(_rows())}
     for p in res["points"]:
-        assert p["room"] == ("cool" if p["t_in"] < 21.0 else "warm" if p["t_in"] > 22.0 else "ok")
+        # Classification uses the unrounded measurement, not the display value.
+        t_in = raw[p["day"]]
+        assert p["room"] == ("cool" if t_in < 20.5 else "warm" if t_in > 21.5 else "ok")
 
 
 async def test_refresh_keeps_the_default_anchors_without_a_usable_curve(hass: HomeAssistant) -> None:
