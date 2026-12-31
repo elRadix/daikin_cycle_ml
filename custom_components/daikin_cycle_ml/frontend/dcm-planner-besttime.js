@@ -98,6 +98,15 @@
     .hw-best p { margin: 6px 0 0; } .hw-best .bt-note { font-size: .86em; line-height: 1.4; color: var(--primary-text-color); }
   `;
 
+  const ROOM_ADVICE = {
+    en: { hygiene: "Disinfection takes priority; no timing advice.", title: "Room comfort advice", safe: "Recommended {time}; measured room drop {loss} °C, up to {min} min recovery ({n} runs). Advice only; your schedule is unchanged.", conflict: "No safe alternative confirmed around your room warm-up; the existing schedule is unchanged.", insufficient: "Not enough measured recovery evidence or a verified room comfort window." },
+    nl: { hygiene: "Legionellabeveiliging gaat voor; geen tijdadvies.", title: "Kamercomfortadvies", safe: "Aanbevolen {time}; gemeten kamerdaling {loss} °C, maximaal {min} min herstel ({n} beurten). Alleen advies; je schema blijft ongewijzigd.", conflict: "Geen veilig alternatief bevestigd rond het opwarmen van de kamer; je schema blijft ongewijzigd.", insufficient: "Nog onvoldoende gemeten herstelgegevens of geen bevestigd comfortvenster." },
+    de: { hygiene: "Die Desinfektion hat Vorrang; keine Zeitempfehlung.", title: "Raumkomfort-Empfehlung", safe: "Empfohlen {time}; gemessener Raumtemperaturabfall {loss} °C, bis zu {min} min Erholung ({n} Läufe). Nur Empfehlung; Ihr Zeitplan bleibt unverändert.", conflict: "Keine sichere Alternative rund um das Aufheizen des Raums bestätigt; der Zeitplan bleibt unverändert.", insufficient: "Nicht genügend gemessene Erholungsdaten oder kein bestätigtes Komfortfenster." },
+    fr: { hygiene: "La désinfection est prioritaire ; aucun conseil horaire.", title: "Conseil de confort intérieur", safe: "Recommandé à {time} ; baisse mesurée de {loss} °C, récupération jusqu’à {min} min ({n} chauffes). Conseil uniquement ; le planning reste inchangé.", conflict: "Aucune alternative sûre confirmée pendant le réchauffement de la pièce ; le planning reste inchangé.", insufficient: "Données de récupération insuffisantes ou plage de confort non vérifiée." },
+    it: { hygiene: "La disinfezione ha la priorità; nessun consiglio orario.", title: "Consiglio per il comfort", safe: "Consigliato alle {time}; calo misurato di {loss} °C, recupero fino a {min} min ({n} cicli). Solo consiglio; il programma resta invariato.", conflict: "Nessuna alternativa sicura confermata durante il riscaldamento della stanza; il programma resta invariato.", insufficient: "Dati di recupero insufficienti o fascia di comfort non verificata." },
+    pl: { hygiene: "Dezynfekcja ma pierwszeństwo; brak porady dotyczącej czasu.", title: "Porada dotycząca komfortu", safe: "Zalecane {time}; zmierzony spadek temperatury {loss} °C, odzyskanie do {min} min ({n} cykli). Tylko porada; harmonogram pozostaje bez zmian.", conflict: "Brak potwierdzonej bezpiecznej alternatywy podczas nagrzewania pomieszczenia; harmonogram bez zmian.", insufficient: "Za mało pomiarów odzyskania temperatury lub brak potwierdzonego okna komfortu." },
+  };
+
   function view(plan, lang) {
     const c = plan && plan.compare, num = P.model.num;
     if (!c || !Array.isArray(c.starts)) return null;
@@ -205,6 +214,13 @@
       else if (v.starts.every((r) => r.solar_kwh < 0.1)) notes.push(L.sunless);
       if (moves && c.price_known && more >= 0.3 && saved < 0.01) notes.push(L.no_credit);
       if (!c.price_known) notes.push(L.no_price);
+      if (c.room_advice?.mode === "advice") {
+        const A = ROOM_ADVICE[lang] || ROOM_ADVICE.en, r = c.room_advice;
+        const stamp = P.model.num(r.recommended_ts), zone = hass?.config?.time_zone;
+        const time = stamp === null ? "" : new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(zone ? { timeZone: zone } : {}) }).format(new Date(stamp * 1000));
+        const message = r.status === "room_safe" && stamp !== null ? F(A.safe, { time, loss: fmt(r.loss_k, 1), min: fmt(r.recovery_min, 0), n: fmt(r.runs, 0) }) : r.status === "comfort_conflict" ? A.conflict : r.status === "disinfection_guard" ? A.hygiene : A.insufficient;
+        notes.push(A.title + ": " + message);
+      }
       head = `<p class="bt-main">${E(F(moves ? L.best : L.same, { best: best.start, usual: usual.start }))}</p>`
         + (why ? `<p class="bt-note bt-wait"><b>${E(F(why, { best: best.start, usual: usual.start }))}</b></p>` : "")
         + `<p class="bt-note">${E(F(L.run, { day, heat: fmt(c.heat_kwh, 1), min: length }))}</p>`

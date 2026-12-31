@@ -59,6 +59,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner, Hot water: Automatic ESPAltherma tank targets are temporary for the verified run; return the original curve or previously held setting when independently verified and safe, and never override manual or competing control or disinfection (#1984).
+- Hot water: distinguish physical heating observations from independently confirmed automatic policy outcomes; prospective clean baseline/adaptive comparisons must mature before adaptive reserve steering. Historical replay remains advice (#1984).
+- Planner, Hot water: a separate measured room-recovery comfort-window timing recommendation is advisory only and leaves the existing schedule and control plan untouched (#1984).
+
 - Beta pull requests have a lightweight R404 metadata policy check for issue links, classification and priority labels, core/card changelogs, and trusted exact-head validation; metadata edits do not rerun the heavy CI matrix (#1999).
 
 - Solar boost can get **Automatic** at any time of the year: a forecast that came true is no longer needed. Instead, DCM

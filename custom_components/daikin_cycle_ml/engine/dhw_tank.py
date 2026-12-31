@@ -296,7 +296,8 @@ def reheats(samples: Sequence[Sample]) -> int:
     return n
 
 
-def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) -> list[dict[str, float | bool]]:
+def observed_reheats(samples: Sequence[Sample], day_start: float, now: float, *,
+                     all_events: bool = False) -> list[dict[str, float | bool]]:
     """Bounded observed DHW activity, without filling gaps or using Recorder holds.
     #1570: a few minutes of heating without a matching tank report stay in the run."""
     events: list[dict[str, float | bool]] = []
@@ -319,7 +320,7 @@ def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) ->
         else:
             events[-1]["last_ts"] = ts
         last = ts
-    return events[-6:]
+    return events if all_events else events[-6:]
 
 
 def last_observed_reheat(samples: Sequence[Sample], since: float, before: float) -> dict[str, float | bool] | None:

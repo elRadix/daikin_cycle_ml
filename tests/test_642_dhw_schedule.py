@@ -207,6 +207,10 @@ async def test_onecta_failure_is_kept_for_diagnostics(hass: HomeAssistant) -> No
     tank = er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "tank-1")
     hass.states.async_set(tank.entity_id, "auto")
     assert await usage._read_onecta() is None and usage.schedule_error == "cloud unreachable"
+    await _with_onecta(hass, {tank.entity_id: REAL["water_heater.water_heater"]})
+    assert await usage._read_onecta() and usage.schedule_error is None
+    await _with_onecta(hass, {"other": {}})
+    assert await usage._read_onecta() is None
 
 
 async def test_dhw_cycles_query(hass: HomeAssistant) -> None:

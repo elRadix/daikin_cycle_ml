@@ -570,12 +570,20 @@ Choose **Automatic** to let DCM set that temperature. It is off by default.
 
 | Question | Answer |
 |---|---|
-| When does DCM change it? | Once per run, in the hour before the run starts |
+| When does DCM change it? | In the hour before the run starts. On ESPAltherma v2 a confirmed hold may be re-established after an unexpected release only within the same verified plan while safely idle |
 | How low, how high? | Never below 45 °C, never above what the heat pump reaches by itself or what the controller allows |
 | What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic** |
 | What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM goes at most 1 °C above what the heat pump reached by itself in the last week, so it finds the real limit step by step. When the electric heater comes on, DCM goes back and waits two weeks. Without a reading of the electric heater, DCM does not try |
 | What about disinfection? | When a disinfection is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |
 | How do I stop it? | Choose **I choose**, or set another temperature. The tank keeps that temperature: when the unit goes back to its own curve, DCM sets yours again. **Back to the unit's own curve** ends that |
+
+On ESPAltherma v2 DCM records the original curve or held temperature before
+the temporary change. It waits for independent confirmation, then checks
+the same control and probe again before returning the setting after the run
+or cancellation. Unknown activity, disinfection and competing control block
+the return. A manual change takes precedence. A measured run can still inform
+thermal learning when its controller is unknown. Only mature, reconciled
+forecast comparisons with verified control can qualify adaptive reserve use.
 
 **What does it save?** The Savings tab counts it for Smart hot water, against the
 temperature that you had when you chose **Automatic**. Cooler water needs less

@@ -78,6 +78,15 @@
     pl: { title: "Dodatkowe grzanie solarne · ciepła woda", manual: "Temperatura zasobnika jest ustawiana ręcznie.", blocked: "Sterowanie zasobnikiem niedostępne.", not_automatic: "Grzanie solarne nie działa w trybie automatycznym.", paused: "Grzanie solarne jest wstrzymane lub zatrzymywane.", ready: "Dostępne przy prognozowanej nadwyżce energii słonecznej.", rule: "Dodatkowe grzanie tylko wtedy, gdy temperatura zasobnika i grzanie solarne są automatyczne." },
   };
 
+  const TEMPORARY = {
+    en: { description: "Automatic is temporary during a planned run. DCM returns the original setting when safe.", waiting: "Planned temperature is not held. DCM waits for a safe opportunity.", reverted: "Planned temperature is not held. DCM waits for a safe opportunity.", returning: "Returning your original setting…", uncertain: "The original target or ownership is unverified. Automatic writes are suspended.", held: "Temporary target confirmed." },
+    nl: { description: "Automatisch is tijdelijk tijdens een geplande beurt. DCM zet de oorspronkelijke instelling veilig terug.", waiting: "De geplande temperatuur wordt niet aangehouden. DCM wacht op een veilig moment.", reverted: "De geplande temperatuur wordt niet aangehouden. DCM wacht op een veilig moment.", returning: "Oorspronkelijke instelling terugzetten…", uncertain: "Oorspronkelijke instelling of bevoegdheid is niet bevestigd. Automatische opdrachten zijn gepauzeerd.", held: "Tijdelijke doeltemperatuur bevestigd." },
+    fr: { description: "Le mode automatique est temporaire pendant une chauffe prévue. DCM rétablit le réglage initial en sécurité.", waiting: "La consigne prévue n’est pas maintenue. DCM attend un moment sûr.", reverted: "La consigne prévue n’est pas maintenue. DCM attend un moment sûr.", returning: "Rétablissement du réglage initial…", uncertain: "Le réglage initial ou la commande n’est pas vérifié. Les commandes automatiques sont suspendues.", held: "Consigne temporaire confirmée." },
+    it: { description: "La modalità automatica è temporanea durante il ciclo programmato. DCM ripristina l’impostazione iniziale quando è sicuro.", waiting: "La temperatura prevista non è mantenuta. DCM attende un momento sicuro.", reverted: "La temperatura prevista non è mantenuta. DCM attende un momento sicuro.", returning: "Ripristino dell’impostazione iniziale…", uncertain: "L’impostazione iniziale o l’autorizzazione non è verificata. I comandi automatici sono sospesi.", held: "Temperatura temporanea confermata." },
+    de: { description: "Automatisch gilt vorübergehend für einen geplanten Lauf. DCM stellt die ursprüngliche Einstellung sicher wieder her.", waiting: "Die geplante Temperatur wird nicht gehalten. DCM wartet auf einen sicheren Zeitpunkt.", reverted: "Die geplante Temperatur wird nicht gehalten. DCM wartet auf einen sicheren Zeitpunkt.", returning: "Ursprüngliche Einstellung wird wiederhergestellt…", uncertain: "Die ursprüngliche Einstellung oder Berechtigung ist nicht bestätigt. Automatische Befehle sind angehalten.", held: "Vorübergehendes Ziel bestätigt." },
+    pl: { description: "Tryb automatyczny jest tymczasowy podczas zaplanowanego cyklu. DCM bezpiecznie przywraca pierwotne ustawienie.", waiting: "Zaplanowana temperatura nie jest utrzymywana. DCM czeka na bezpieczny moment.", reverted: "Zaplanowana temperatura nie jest utrzymywana. DCM czeka na bezpieczny moment.", returning: "Przywracanie pierwotnego ustawienia…", uncertain: "Pierwotne ustawienie lub uprawnienie nie jest potwierdzone. Polecenia automatyczne są wstrzymane.", held: "Potwierdzono tymczasową temperaturę." },
+  };
+
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const facts = (m) => m.hw?.attributes?.tank_target || null;
   const scope = (m) => {
@@ -116,13 +125,15 @@
     const state = progress(d, ui), r = d.request || {}, hour = (ts) => (num(ts) === null || !m.hhmm ? "—" : m.hhmm(ts));
     const said = { t: num(r.value) === null ? "—" : t(r.value), from: hour(r.confirmed), to: hour(r.released) };
     const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(fill(L[state], said))}</p>` : "";
+    const T = TEMPORARY[m.lang] || TEMPORARY.en;
+    const temporary = d.route === "espaltherma" && T[f.temporary] ? `<p class="hw-goal-status" role="status" data-temporary="${E(f.temporary)}">${E(T[f.temporary])}</p>` : "";
     const n = f.on && !f.blocked && f.next?.learned === false && (!(num(f.next.sun_k) > 0) || f.solar_status === "ready") ? fill(L.own, { day: weekday(m, f.next.ts, "long") + " " + hour(f.next.ts), t: t(f.next.c) }) : "";
     const S = SOLAR[m.lang] || SOLAR.en;
     const solar = !f.on ? "manual" : f.blocked ? "blocked" : ["ready", "paused", "not_automatic"].includes(f.solar_status) ? f.solar_status : "not_automatic";
     const solarLine = solar === "ready" && num(f.next?.sun_k) > 0 ? fill(L.sun, { k: t(f.next.sun_k) }) : S[solar];
     const solarCard = d.follow ? `<div class="hw-goal-solar${solar === "ready" ? " is-ready" : ""}" data-solar-status="${solar}">${K.icon("sun", "currentColor", 21)}<div><strong>${E(S.title)}</strong><span>${E(solarLine)}</span><small>${E(S.rule)}</small></div></div>` : "";
     let html = `<h3 class="dp-h">${E(L.title)}</h3><section class="hw-goal" aria-label="${E(L.title)}">`
-      + K.row("drop", K.C.water, "", num(d.target_c) === null ? "—" : t(d.target_c), f.on ? L.follows : by || L.now) + choice
+      + K.row("drop", K.C.water, "", num(d.target_c) === null ? "—" : t(d.target_c), f.on ? (d.route === "espaltherma" ? T.description : L.follows) : by || L.now) + choice + temporary
       + (n ? `<p class="hw-goal-next">${E(n)}</p>` : "")
       + solarCard + (!f.on && f.ended ? `<p class="muted">${E(L.ended)}</p>` : "")
       + (f.blocked === "memory" ? `<p class="muted">${E(L.memory)}</p>` : "");

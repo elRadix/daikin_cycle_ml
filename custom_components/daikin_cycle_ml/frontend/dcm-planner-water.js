@@ -301,7 +301,7 @@
     const draws = (Array.isArray(a.draws) ? a.draws : []).map((d) => ({ ts: num(d.onset_ts) || num(d.ts), k: num(d.k),
       kwh: num(d.kwh), l: num(d.litres_40), open: num(a.draws_provisional) > 0 && d.measured !== true })).filter((d) => d.ts !== null);
     return {
-      T, tiles, provisional: prov[1], next, notes, learning, days, data: a, drawEnergy: num(a.kwh_drawn ?? st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
+      T, lang, tiles, provisional: prov[1], next, notes, learning, days, data: a, drawEnergy: num(a.kwh_drawn ?? st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
@@ -368,6 +368,15 @@
     return s + "</svg>";
   }
 
+  const POLICY = {
+    en: { advice: "Adaptive control: advice only (not enough mature clean comparison evidence).", qualified: "Adaptive reserve qualified on mature clean prospective evidence.", clean: "Clean prospective comparisons", confounded: "Manual or externally changed days", unattributed_days: "Unattributed days", confirmed_automatic: "Confirmed automatic run", manual_or_unowned: "Manual or unowned target", unattributed: "Physical observation; control not attributed" },
+    nl: { advice: "Adaptieve sturing: alleen advies (nog onvoldoende betrouwbare, uitgerijpte vergelijkingen).", qualified: "Adaptieve reserve gekwalificeerd met uitgerijpt, betrouwbaar prospectief bewijs.", clean: "Betrouwbare prospectieve vergelijkingen", confounded: "Handmatig of extern gewijzigde dagen", unattributed_days: "Niet-toegeschreven dagen", confirmed_automatic: "Bevestigde automatische beurt", manual_or_unowned: "Handmatig of niet-toegeschreven doel", unattributed: "Fysieke meting; sturing niet toegeschreven" },
+    de: { advice: "Adaptive Steuerung: nur Empfehlung (noch nicht genügend ausgereifte, saubere Vergleiche).", qualified: "Adaptive Reserve durch ausgereifte, saubere prospektive Evidenz qualifiziert.", clean: "Saubere prospektive Vergleiche", confounded: "Manuell oder extern geänderte Tage", unattributed_days: "Nicht zugeordnete Tage", confirmed_automatic: "Bestätigter automatischer Lauf", manual_or_unowned: "Manuelles oder nicht zugeordnetes Ziel", unattributed: "Physische Beobachtung; Steuerung nicht zugeordnet" },
+    fr: { advice: "Commande adaptative : conseil uniquement (comparaisons fiables arrivées à maturité insuffisantes).", qualified: "Réserve adaptative qualifiée par des preuves prospectives fiables et matures.", clean: "Comparaisons prospectives fiables", confounded: "Jours modifiés manuellement ou de l’extérieur", unattributed_days: "Jours non attribués", confirmed_automatic: "Chauffe automatique confirmée", manual_or_unowned: "Consigne manuelle ou non attribuée", unattributed: "Observation physique ; commande non attribuée" },
+    it: { advice: "Controllo adattivo: solo consiglio (confronti maturi e affidabili insufficienti).", qualified: "Riserva adattiva qualificata da evidenza prospettica matura e affidabile.", clean: "Confronti prospettici affidabili", confounded: "Giorni modificati manualmente o esternamente", unattributed_days: "Giorni non attribuiti", confirmed_automatic: "Ciclo automatico confermato", manual_or_unowned: "Obiettivo manuale o non attribuito", unattributed: "Osservazione fisica; controllo non attribuito" },
+    pl: { advice: "Sterowanie adaptacyjne: tylko porada (za mało dojrzałych, wiarygodnych porównań).", qualified: "Rezerwa adaptacyjna zakwalifikowana na podstawie dojrzałych, wiarygodnych danych prospektywnych.", clean: "Wiarygodne porównania prospektywne", confounded: "Dni zmienione ręcznie lub zewnętrznie", unattributed_days: "Dni nieprzypisane", confirmed_automatic: "Potwierdzony cykl automatyczny", manual_or_unowned: "Cel ręczny lub nieprzypisany", unattributed: "Obserwacja fizyczna; sterowanie nieprzypisane" },
+  };
+
   function learningPanel(w, c, disclosure) {
     const v = w?.data.learning_v2;
     if (!v || !Number.isFinite(v.days)) return "";
@@ -398,12 +407,12 @@
     const comparison = v.baseline && v.candidate ? `<p class="muted hw-learning-models">${E(t.modelComparison)}</p>`
       + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
       + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
-    const pt = w.T.prospectiveEvidence;
+    const q = v.prospective, pt = w.T.prospectiveEvidence, policy = POLICY[w.lang] || POLICY.en;
+    const control = typeof v.control_adaptive === "boolean" && Number.isFinite(q?.adaptive_days) ? `<p class="muted">${E(v.control_adaptive ? policy.qualified : policy.advice)}</p><dl>${line(policy.clean,value(q.adaptive_days,"",0))}${line(policy.confounded,value(q.policy_confounded,"",0))}${line(policy.unattributed_days,value(q.policy_unattributed,"",0))}</dl>` : "";
     const ordered = v.ordered_shadow, orderedPanel = ct && pt && ordered?.incumbent?.days > 0
       && ordered.incumbent.days === ordered.candidate?.days
       ? '<p class="muted">' + E(ct.ordered) + '</p><table class="hw-ordered-models">' + columns + '<tbody>'
         + metric(14,ordered.incumbent,pt.pairIncumbent) + metric(14,ordered.candidate,pt.pairCandidate) + '</tbody></table>' : "";
-    const q = v.prospective;
     const pair = q?.paired;
     const cal = pair?.calibration;
     const calibration = ct && pt && cal?.days > 0 && Array.isArray(cal.incumbent) && Array.isArray(cal.candidate)
@@ -424,7 +433,7 @@
         + `<dl>${line(pt.maturation,value(q.maturation_days,"",0))}${line(pt.pending,value(q.pending,"",0))}`
         + `${line(pt.missing,value(q.missing,"",0))}${Number.isFinite(q.unpersisted) ? line(pt.unpersisted,value(q.unpersisted,"",0)) : ""}${line(pt.changed,value(q.source_changed,"",0))}</dl>`
         + `<table>${columns}<tbody>${metric(q.retention_days,q.current_epoch)}</tbody></table>`
-        + evidence(pt.title,q.current_epoch) + paired + `</section>` : "";
+        + evidence(pt.title,q.current_epoch) + paired + control + `</section>` : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
     return head + coverage + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
@@ -742,8 +751,15 @@
     const heated = (Array.isArray(runs) ? runs : []).filter((r) => r && r.mode === "dhw"
       && Number.isFinite(r.start) && Number.isFinite(r.end) && r.start < r.end && r.end <= now);
     const seen = rows.filter(Boolean), within = (x, r) => x.first_ts < r.end + 600 && x.last_ts > r.start - 600;
-    return [...heated.map((r) => ({first_ts: r.start, last_ts: r.end,
-      auxiliary: seen.some((x) => x.auxiliary === true && within(x, r))})),
+    return [...heated.map((r) => {
+      const matching = seen.filter((x) => within(x, r));
+      const overlaps = (x, unit) => x.first_ts < unit.end && x.last_ts >= unit.start;
+      const attributed = matching.filter((x) => overlaps(x, r));
+      const control = attributed.some((x) => x.control_outcome === "manual_or_unowned") ? "manual_or_unowned"
+        : attributed.length === 1 && attributed[0].control_outcome === "confirmed_automatic"
+          && heated.filter((other) => overlaps(attributed[0], other)).length === 1 ? "confirmed_automatic" : "unattributed";
+      return {first_ts: r.start, last_ts: r.end, auxiliary: matching.some((x) => x.auxiliary === true), control_outcome: control};
+    }),
     ...seen.filter((x) => !heated.some((r) => within(x, r)))];
   }
 
@@ -1066,8 +1082,10 @@
       + (entries.length ? `<ul aria-label="${E(L.scheduleTitle)}">${entries.map((entry) =>
         `<li><b>${E(entry.time)}</b> · ${E(w.sch.label(entry.action))}</li>`).join("")}</ul>` : "")
       + `<small>${E(L.scheduleUnchanged)}</small></div>`;
+    const attribution = POLICY[m.lang] || POLICY.en;
     const allActivity = historyRows.length ? `<ol>${historyRows.map((x) => `<li>${measuredTime(x)}`
-        + ` <span>${E(x.auxiliary === true ? L.auxiliaryObserved : L.reheatObserved)}</span></li>`).join("")}</ol>`
+        + ` <span>${E(x.auxiliary === true ? L.auxiliaryObserved : L.reheatObserved)}</span>`
+        + ` <small>${E(attribution[x.control_outcome] || attribution.unattributed)}</small></li>`).join("")}</ol>`
       : `<small>${E(L.noActivity)}</small>`;
     const timeline = `<section class="hw-boiler-activity" aria-label="${E(text[1])}"><div class="hw-card-head"><h3>${E(text[1])}</h3>`
       + `<span class="hw-basis${c.activity === true ? " is-heating" : ""}">${E(activity)}</span></div>`

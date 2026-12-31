@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.74.5] - Unreleased
+
+### Changed
+
+- Hot water: show temporary Automatic tank target ownership, room-comfort timing advice, physical-versus-confirmed-control attribution and prospective adaptive-control qualification separately (#1984).
+
+
 ## [2.74.4] - Unreleased
 
 ### Changed
