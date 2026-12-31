@@ -57,6 +57,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
+    DETECTION_CRITICAL_ATTRIBUTES,
     BUILD_PERIODS,
     CONF_BUILD_PERIOD,
     CONF_CALC_HEAT_LOSS_W,
@@ -681,11 +682,13 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         _mono = self.hass.states.get(SOURCE_SENSOR_ENTITY)
         _mono_found = "yes" if _mono is not None else "no"
         _v2_count = 0
+        _v2_ready = False
         try:
             from .engine.espaltherma_v2.discovery import (
                 build_slug_index as _v2_idx,
             )
             _v2_count = len(_v2_idx(self.hass))
+            _v2_ready = not set(DETECTION_CRITICAL_ATTRIBUTES).intersection(resolve_attrs(self.hass).missing_required)
         except Exception as _disc_exc:  # R580: log loud, never silent
             # Discovery must never brick the config flow. But per R580 we
             # must NOT hide the failure: a broken discovery means the user
@@ -697,10 +700,13 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 type(_disc_exc).__name__, _disc_exc,
             )
             _v2_count = 0
-        _p1p2_count = len(_p1.detect(self.hass).mapping)
+        _p1p2_mapping = _p1.detect(self.hass).mapping
+        _p1p2_count = len(_p1p2_mapping)
+        _, _p1p2_errors = _p1.validate(self.hass, _p1p2_mapping)
+        _p1p2_ready = not _p1p2_errors
         _suggest = "monolithic" if _mono_found == "yes" else (
-            "individual" if _v2_count > 0 else (
-                SOURCE_TYPE_P1P2 if _p1p2_count >= len(_p1.CRITICAL_ROLES) else "auto"
+            "individual" if _v2_count > 0 and (_v2_ready or not _p1p2_ready) else (
+                SOURCE_TYPE_P1P2 if _p1p2_ready else "auto"
             )
         )
         schema = vol.Schema({

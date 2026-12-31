@@ -70,9 +70,14 @@ class HistoryRepair:
         conn = self.usage._conn()
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
         from . import dhw_usage as du
-        current = du.history_entity(self.usage.hass, self.usage.coordinator)
+        binding = du.history_binding(self.usage, imported)
+        found = binding[0]
+
+        def current() -> bool:
+            return du.history_binding(self.usage, imported) == binding
+
         if (getattr(self.usage.coordinator, "source_type", None) is not None
-                and current and imported.get("completed") and imported.get("entity") and current != (
+                and found and imported.get("completed") and imported.get("entity") and found != (
                 imported["entity"], bool(imported.get("attribute")))):
             return False
         span = await ds.unobserved_span(conn)
@@ -86,10 +91,12 @@ class HistoryRepair:
             removed = await ds.drop_frozen(conn, FROZEN_S)
             saved["removed"] = removed
             await self._save(saved)
-        rows = await self._history(str(imported.get("entity")), saved["from_ts"], saved["to_ts"])
+        rows = await self._history(str(imported.get("entity")), saved["from_ts"], saved["to_ts"], found)
         if rows is None:
             return bool(saved.get("removed"))
-        restored = await ds.restore_history(conn, rows)
+        restored = await ds.restore_bound_history(db.path, rows, current)
+        if restored is None:
+            return bool(saved.get("removed"))
         await self._save({**saved, "completed": True, "restored": restored,
                           "first_restored_ts": rows[0][0] if rows else None})
         _LOGGER.info("Hot-water history repaired: %s stale minutes removed, %s read again",
@@ -103,18 +110,10 @@ class HistoryRepair:
         if state["completed"]:
             self.retry_at = float("inf")
 
-    async def _history(self, entity: str, start: float, end: float) -> list[ds.Sample] | None:
+    async def _history(self, entity: str, start: float, end: float,
+                       found: tuple[str, bool] | None) -> list[ds.Sample] | None:
         """The minutes of the period from the same sensor; None to try again later."""
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
-        coordinator = self.usage.coordinator
-        # At startup the combined sensor can be unavailable, and history_entity would
-        # then name another one: the import already says which sensor it read.
-        found = du.history_entity(self.usage.hass, coordinator)
-        if entity == getattr(coordinator, "source_entity", None):
-            mode = getattr(coordinator, "source_type", None)
-            chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
-            if mode in (None, "monolithic") or (mode == "auto" and chosen == "monolithic"):
-                found = (entity, True)
         if found is None:
             return None
         if found[0] != entity:      # another tank sensor by now: never mix two series

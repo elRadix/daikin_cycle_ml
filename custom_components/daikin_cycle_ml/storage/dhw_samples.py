@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from asyncio import sleep
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 import aiosqlite
@@ -58,6 +58,50 @@ async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserv
     await cur.close()
     await conn.commit()
     return int(n)
+
+
+
+async def _guarded_history_write(path: str, batches: Sequence[tuple[str, Sequence[Sample]]],
+                                 current: Callable[[], bool]) -> list[int] | None:
+    """An independent, bounded transaction: do not commit a stale source's rows."""
+    if not current():
+        return None
+    if not any(rows for _, rows in batches):
+        return [0] * len(batches)
+    async with aiosqlite.connect(path, timeout=5.0) as writer:
+        await writer.execute("PRAGMA synchronous = NORMAL")
+        counts = []
+        for sql, rows in batches:
+            if not rows:
+                counts.append(0)
+                continue
+            data = [(int(ts), float(temp), int(flags)) for ts, temp, flags in rows]
+            async with writer.executemany(sql, data) as cur:
+                counts.append(cur.rowcount)
+        # SQL awaits can yield to a different selected probe. Both batches
+        # are still uncommitted; rollback never touches the shared reader.
+        if not current():
+            await writer.rollback()
+            return None
+        await writer.commit()
+        return counts
+
+
+async def insert_history(path: str, readings: Sequence[Sample], hourly: Sequence[Sample],
+                         current: Callable[[], bool]) -> tuple[int, int] | None:
+    """Insert raw and reconstructed minutes atomically, preserving live values."""
+    sql = "INSERT OR IGNORE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)"
+    counts = await _guarded_history_write(path, ((sql, readings), (sql, hourly)), current)
+    return (counts[0], counts[1]) if counts is not None else None
+
+
+async def restore_bound_history(path: str, rows: Sequence[Sample], current: Callable[[], bool]) -> int | None:
+    """Repair only while the same historical probe is still selected."""
+    sql = ("INSERT INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?) ON CONFLICT(ts) DO UPDATE "
+           "SET temp = excluded.temp, flags = (dhw_tank_samples.flags & ~20) | (excluded.flags & 20) "
+           "WHERE dhw_tank_samples.flags & 20 != 4")
+    counts = await _guarded_history_write(path, ((sql, rows),), current)
+    return len(rows) if counts is not None else None
 
 
 async def insert_live(

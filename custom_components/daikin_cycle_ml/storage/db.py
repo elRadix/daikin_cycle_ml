@@ -482,16 +482,17 @@ class CycleDB:
         # v1.4.2: prune cop_hourly older than retention_days.
         conn = self._require()
         cutoff = int((time.time() - float(retention_days) * 86400.0) // 3600)
-        cur = await conn.execute(
-            "DELETE FROM cop_hourly WHERE ts_hour < ?",
-            (cutoff,),
-        )
-        try:
-            deleted = int(cur.rowcount or 0)
-        finally:
-            await cur.close()
-        await conn.commit()
-        return deleted
+        async def prune(writer: aiosqlite.Connection) -> int:
+            async with writer.execute("DELETE FROM cop_hourly WHERE ts_hour < ?", (cutoff,)) as cur:
+                deleted = int(cur.rowcount or 0)
+            await writer.commit()
+            return deleted
+
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                return await prune(writer)
+        return await prune(conn)
 
     async def async_insert_cycle(self, record: dict[str, Any]) -> int | None:
         conn = self._require()
@@ -3602,6 +3603,26 @@ class CycleDB:
                 return n
         return await prune(conn)
 
+    async def _async_prune_cop_samples(self, cutoff: float) -> int:
+        """Prune samples and meter gaps together, without upgrading a WAL reader."""
+        await self.async_ensure_cop_samples_table()
+        conn = self._require()
+
+        async def prune(writer: aiosqlite.Connection) -> int:
+            async with writer.execute("DELETE FROM cop_samples WHERE ts < ?", (cutoff,)) as cur:
+                deleted = int(cur.rowcount or 0)
+            async with writer.execute("DELETE FROM dhw_cop_meter_gaps WHERE ts < ?", (cutoff,)):
+                pass
+            return deleted
+
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                deleted = await prune(writer)
+                await writer.commit()
+                return deleted
+        return await prune(conn)
+
     async def async_run_maintenance(
         self,
         *,
@@ -3714,16 +3735,12 @@ class CycleDB:
         alerts_deleted = cur.rowcount or 0
         await cur.close()
 
+        # Finish cycle/alert retention before the independent COP writer.
+        await conn.commit()
         cop_cutoff = time.time() - float(cop_retention_days) * 86400.0
         cop_deleted = 0
         try:
-            await self.async_ensure_cop_samples_table()
-            cur = await conn.execute(
-                "DELETE FROM cop_samples WHERE ts < ?", (cop_cutoff,)
-            )
-            cop_deleted = cur.rowcount or 0
-            await cur.close()
-            await conn.execute("DELETE FROM dhw_cop_meter_gaps WHERE ts < ?", (cop_cutoff,))
+            cop_deleted = await self._async_prune_cop_samples(cop_cutoff)
         except Exception:
             _LOGGER.exception("cop_samples prune failed")
 
@@ -4123,6 +4140,20 @@ class CycleDB:
 
     async def async_ensure_cop_samples_table(self) -> None:
         conn = self._require()
+        # The normal path is read-only. Check the actual schema so explicit
+        # repairs of old databases still work without unnecessary DDL/COMMIT.
+        async with conn.execute("PRAGMA table_info(cop_samples)") as cur:
+            columns = {row[1] for row in await cur.fetchall()}
+        required = {"boiler_active", "boiler_mode", "thermal_kw", "power_w", "rps",
+                    "is_reconstructed", "cop_source", "buh_active", "power_basis", "power_stability"}
+        if required <= columns:
+            async with conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name IN "
+                "('dhw_cop_meter_gaps', 'idx_cop_samples_ts', 'idx_cop_samples_outdoor')"
+            ) as cur:
+                row = await cur.fetchone()
+            if row is not None and row[0] == 3:
+                return
         # R549 (v112.7): this CREATE TABLE MUST match schema.sql column-for-column.
         # Only fires when async_ensure runs before async_initialize (tests, edge
         # paths). Production path has schema.sql run first, then this is a no-op.

@@ -118,12 +118,8 @@ class HistoryPrefill:
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
         coordinator = self.usage.coordinator
         # At startup the combined sensor can be unavailable: the import says which one it was.
-        found = du.history_entity(self.usage.hass, coordinator)
-        if imported.get("attribute") and imported.get("entity") == getattr(coordinator, "source_entity", None):
-            mode = getattr(coordinator, "source_type", None)
-            chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
-            if mode in (None, "monolithic") or (mode == "auto" and chosen == "monolithic"):
-                found = (str(imported["entity"]), True)
+        binding = du.history_binding(self.usage, imported)
+        found = binding[0]
         if not repaired.get("completed") or found is None:
             return False
         # The older import belongs to a different source. Do not mix series.
@@ -138,19 +134,26 @@ class HistoryPrefill:
                     now - int(options.get("cycle_retention_days") or 90) * 86400)
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
-        readings = 0
-        if points:
-            rows = du.resample(points, runs, max(start, points[0][0]), now)
-            readings = await ds.insert(conn, rows, preserve_existing=True)
-        # An attribute has no statistics of its own. Corroborate candidates against
-        # non-hourly history; a previously rebuilt series cannot prove its own source.
-        series = await ds.fetch(conn, start)
-        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, series)
+        def current() -> bool:
+            return du.history_binding(self.usage, imported) == binding
+
+        if not current():
+            return False
+        rows = du.resample(points, runs, max(start, points[0][0]), now) if points else []
+        # Stage the would-be raw readings, so corroboration sees exactly the
+        # same preserved series without a partial commit during Recorder I/O.
+        series = {int(row[0]): row for row in await ds.fetch(conn, start)}
+        for row in rows:
+            series.setdefault(int(row[0]), row)
+        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()))
                  if attr else await _statistics(self.usage.hass, entity, start, now))
-        stored = {int(ts // hourly.HOUR) for ts, _, _ in series}
+        stored = {int(ts // hourly.HOUR) for ts, _, _ in series.values()}
         rebuilt = [s for s in hourly.minutes(hours, runs)
                    if start <= s[0] < now and int(s[0] // hourly.HOUR) not in stored]
-        added = await ds.insert(conn, rebuilt, preserve_existing=True)
+        inserted = await ds.insert_history(db.path, rows, rebuilt, current)
+        if inserted is None:
+            return False
+        readings, added = inserted
         # Missing stats (or insufficient overlap proof) is not a successful import.
         # Retry at most daily, persisted across restarts. A fully covered window
         # needs no import, and successful historical reads remain one-shot.

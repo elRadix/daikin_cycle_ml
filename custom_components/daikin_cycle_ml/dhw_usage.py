@@ -251,6 +251,25 @@ def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | 
     return (match, False) if match is not None else None
 
 
+
+def history_binding(usage: Any, imported: Mapping[str, Any] | None = None) -> tuple[tuple[str, bool] | None, Any]:
+    """Capture the selected historical source and its learning-journal epoch.
+
+    An unavailable startup composite may use its own saved attribute source,
+    but a different, live selection must never be replaced by an old marker.
+    """
+    coordinator = usage.coordinator
+    found = history_entity(usage.hass, coordinator)
+    if imported and imported.get("attribute") and imported.get("entity") == getattr(coordinator, "source_entity", None):
+        mode = getattr(coordinator, "source_type", None)
+        chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+        if mode is None or (found is None and (mode == SOURCE_TYPE_MONOLITHIC
+                             or (mode == SOURCE_TYPE_AUTO and chosen == SOURCE_TYPE_MONOLITHIC))):
+            found = (str(imported["entity"]), True)
+    evidence = getattr(getattr(usage, "forecast_evidence", None), "state", None) or {}
+    return found, evidence.get("generation")
+
+
 def _bound_entity(hass: HomeAssistant, coordinator: Any, candidates: Sequence[str], *,
                   allow_separate_device: bool = False) -> str | None:
     """Prefer a shared registered device; never borrow from another known device."""
@@ -427,13 +446,17 @@ class DhwUsage:
         return bool(self.backfill["rows"])
 
     async def async_backfill(self, now: float) -> dict[str, Any]:
-        found = history_entity(self.hass, self.coordinator)
+        binding = history_binding(self)
+        found = binding[0]
         if found is None:
             return {"rows": 0, "reason": "no_tank_entity"}
         entity, attr = found
         start = now - BACKFILL_DAYS * 86400
         pts = await _recorder_points(self.hass, entity, attr, start)
-        if history_entity(self.hass, self.coordinator) != found:
+        def current() -> bool:
+            return history_binding(self) == binding
+
+        if not current():
             return {"rows": 0, "reason": "source_changed"}
         if not any(value is not None for _, value in pts):
             return {"rows": 0, "entity": entity, "reason": "no_history"}
@@ -442,8 +465,10 @@ class DhwUsage:
         rows = resample(pts, runs, max(start, pts[0][0]), now)
         if not rows:
             return {"rows": 0, "entity": entity, "reason": "no_history"}
-        n = await ds.insert(conn, rows, preserve_existing=True)
-        return {"rows": n, "entity": entity, "attribute": attr}
+        inserted = await ds.insert_history(self.coordinator.db.path, rows, [], current)
+        if inserted is None:
+            return {"rows": 0, "reason": "source_changed"}
+        return {"rows": inserted[0], "entity": entity, "attribute": attr}
 
     async def async_sample(self, now: float | None = None) -> bool:
         now = time.time() if now is None else now
