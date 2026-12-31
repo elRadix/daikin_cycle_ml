@@ -243,15 +243,14 @@ class Follow:
             await self._save(ended=ended)
         return True
 
-    async def _send(self, found: Mapping[str, Any], goal: float, *, run: float | None = None, now: float | None = None, manual: bool = False) -> bool:
+    async def _send(self, found: Mapping[str, Any], goal: float, *, run: float, now: float, manual: bool = False) -> bool:
         usage, change = self.usage, self.usage.target_change
         async with change.lock:
-            if run is not None and now is not None:
-                gate = self._hygiene(now, run)
-                base = _number(self.state.get("base"))
-                if gate == "wait" or (gate == "due" and not manual
-                                      and (base is None or goal != self._goal(found, None, base))):
-                    return False
+            gate = self._hygiene(now, run)
+            base = _number(self.state.get("base"))
+            if gate == "wait" or (gate == "due" and not manual
+                                  and (base is None or goal != self._goal(found, None, base))):
+                return False
             change.begin(found, goal, usage.tank_entity(), time.time())
             try:
                 domain = found["entity"].split(".")[0]

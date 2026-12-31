@@ -309,3 +309,17 @@ def simulated_installer_fields(_hass, coordinator, _tank):
     from custom_components.daikin_cycle_ml.engine.dhw_schedule import LEGIONELLA_FIELDS
     timer = ((getattr(coordinator, "dhw_schedule", None) or {}).get("legionella") or {}).get("scheduled") or {}
     return {code: {"value": timer[name]} for code, name in LEGIONELLA_FIELDS.items() if name in timer}
+
+
+def test_bridge_binding_rejects_non_stock_identifiers_and_foreign_rows(hass):
+    owner = MockConfigEntry(domain="mqtt")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("other", "foreign_LWT"), ("mqtt", "not-a-stock-role"), ("mqtt", "house_LWT")},
+        model="P1P2MQTT_bridge")
+    registry = er.async_get(hass)
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_foreign_LWT", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, {device.id}) == set()
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_house_LWT", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, {device.id}) == {("house", owner.entry_id)}
