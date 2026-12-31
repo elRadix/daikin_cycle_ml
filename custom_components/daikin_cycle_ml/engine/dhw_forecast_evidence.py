@@ -61,7 +61,7 @@ def _valid_calibration(raw: Any, score: Any) -> bool:
         count, hits, prob = row
         if not 0 <= hits <= count or not lo * count <= prob <= hi * count:
             return False
-    return sum(row[0] for row in raw) == score[0] and sum(row[1] for row in raw) == score[2]
+    return bool(sum(row[0] for row in raw) == score[0] and sum(row[1] for row in raw) == score[2])
 
 
 def _paired_calibration(row: Mapping[str, Any]) -> bool:
