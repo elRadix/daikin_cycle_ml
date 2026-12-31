@@ -125,7 +125,7 @@ def restore(raw: Any) -> dict[str, Any]:
                 return empty
         # Legacy scores remain valid; malformed optional diagnostics cannot
         # qualify a score, nor discard an otherwise valid old journal.
-        result = dict(version=VERSION, source=source, generation=generation, rows=[
+        result: dict[str, Any] = dict(version=VERSION, source=source, generation=generation, rows=[
             dict(row) if _paired_calibration(row) else {k: v for k, v in row.items() if k != "pair_calibration"}
             for row in rows])
         for row in result["rows"]:

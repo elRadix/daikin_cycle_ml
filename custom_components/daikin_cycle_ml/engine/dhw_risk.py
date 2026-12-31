@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, TypeGuard, cast
 
 from .dhw_comfort import BUFFER_KWH
 
@@ -14,7 +14,7 @@ MAX_RESEARCH_KWH = 1000.  # reject corrupted/unbounded inputs, never clamp an eq
 KEY = "risk_shadow_kwh"
 
 
-def finite(value: Any) -> bool:
+def finite(value: Any) -> TypeGuard[int | float]:
     """Reject nonnumeric, boolean, nonfinite and unrepresentable values."""
     try:
         return type(value) in (int, float) and math.isfinite(value)
@@ -22,7 +22,7 @@ def finite(value: Any) -> bool:
         return False
 
 
-def energy(value: Any) -> bool:
+def energy(value: Any) -> TypeGuard[int | float]:
     return bool(finite(value) and 0 <= value <= MAX_RESEARCH_KWH)
 
 
@@ -42,7 +42,7 @@ def paired(row: Mapping[str, Any]) -> bool:
 def eligible(row: Mapping[str, Any], generation: int, source_since: float | None) -> bool:
     cutoff = row.get("observation_cutoff")
     return bool(row["generation"] == generation and paired(row)
-                and (source_since is None or cutoff >= source_since))
+                and (source_since is None or cast(float, cutoff) >= source_since))
 
 
 def valid(row: Mapping[str, Any]) -> bool:
