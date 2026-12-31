@@ -34,9 +34,9 @@ def home(hass):
              "battery": {"ins": ["sensor.charge"], "outs": ["sensor.discharge"]}}
     c = NS(hass=hass, entry=NS(entry_id="one"), energy_setup={"lines": lines}, solar_plan={"plan": PLAN})
 
-    def show(unit="kWh", **values):
+    def show(of="kWh", **values):
         for name, value in {**dict(buy=5, sell=5, charge=5, discharge=5), **values}.items():
-            hass.states.async_set("sensor." + name, value, {"unit_of_measurement": unit})
+            hass.states.async_set("sensor." + name, value, {"unit_of_measurement": of})
     return NS(c=c, show=show, at=lambda s: shines(c, T0 + s), kw=lambda s: solar_now.spare_kw(c, T0 + s))
 
 
@@ -54,9 +54,9 @@ async def test_the_meters_decide(home, after, kw):
 
 
 async def test_without_a_usable_reading_there_is_no_start(hass, home):
-    home.show(unit="Wh", sell=5000)
+    home.show(of="Wh", sell=5000)
     home.at(0)
-    home.show(unit="Wh", sell=5250)
+    home.show(of="Wh", sell=5250)
     assert home.at(600)
     hass.states.async_set("sensor.charge", "unavailable", {"unit_of_measurement": "Wh"})
     assert not home.at(601)
@@ -66,7 +66,7 @@ async def test_without_a_usable_reading_there_is_no_start(hass, home):
     assert not home.at(603)                         # the counter of a new day
     hass.states.async_remove("sensor.charge")
     assert not home.at(604)
-    home.show(unit="Wh", sell=5250)
+    home.show(of="Wh", sell=5250)
     assert home.at(605)
     home.c.solar_plan = None
     assert not home.at(606)
