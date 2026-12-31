@@ -9,7 +9,7 @@ whole series, so days learned with an older version are worked out again too.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -73,12 +73,14 @@ def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample], *, require_v
 
 
 async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: float, end: float,
-                               series: Sequence[ds.Sample]) -> list[hourly.Row]:
+                               series: Sequence[ds.Sample], *,
+                               proof: list[Callable[[], bool]] | None = None) -> list[hourly.Row]:
     """Only a uniquely corroborated source; never borrow from another known device."""
     from homeassistant.helpers import entity_registry as er
     from . import dhw_usage as du
     registry = er.async_get(hass)
-    source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
+    source_entity = getattr(coordinator, "source_entity", "") or ""
+    source = registry.async_get(source_entity)
     # A same-device template may expose the very same probe under a
     # conventional tank-temperature name instead of the R5T catalog name.
     # Do not widen discovery to similarly named unbound or foreign sensors.
@@ -102,19 +104,31 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
             candidates.append(entity)
     if len(candidates) > MAX_CANDIDATES:
         return []
+    entries = {entity: registry.async_get(entity) for entity in candidates}
+
+    def current() -> bool:
+        # RegistryEntry is immutable; identity changes on an update, including
+        # a reassignment followed by restoration to the same values.
+        return ((getattr(coordinator, "source_entity", "") or "") == source_entity
+                and registry.async_get(source_entity) is source
+                and all(registry.async_get(entity) is entry for entity, entry in entries.items()))
+
     matches = []
     for entity in candidates:
         rows = await _statistics(hass, entity, start, end)
-        entry = registry.async_get(entity)
-        source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
-        if entry and entry.disabled_by:
-            continue
+        if not current():
+            return []
+        entry = entries[entity]
         proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
         if (entry and entry.device_id and not proven_device) or (entity in aliases and not proven_device):
             continue
         if _same(rows, series, require_variation=not proven_device or entity in aliases):
             matches.append(rows)
-    return matches[0] if len(matches) == 1 else []
+    if len(matches) != 1 or not current():
+        return []
+    if proof is not None:
+        proof.append(current)
+    return matches[0]
 
 
 class HistoryPrefill:
@@ -169,8 +183,11 @@ class HistoryPrefill:
                     now - int(options.get("cycle_retention_days") or 90) * 86400)
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
+        proofs: list[Callable[[], bool]] = []
+
         def current() -> bool:
-            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+            return (all(check() for check in proofs)
+                    and self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
                     and du.history_binding(self.usage, imported) == binding)
 
         if not current():
@@ -181,7 +198,7 @@ class HistoryPrefill:
         series = {int(row[0]): row for row in await ds.fetch(conn, start)}
         for row in rows:
             series.setdefault(int(row[0]), row)
-        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()))
+        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()), proof=proofs)
                  if attr else await _statistics(self.usage.hass, entity, start, now))
         stored = {int(ts // hourly.HOUR) for ts, _, _ in series.values()}
         rebuilt = [s for s in hourly.minutes(hours, runs)
