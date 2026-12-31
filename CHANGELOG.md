@@ -50,6 +50,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Solar boost can get **Automatic** at any time of the year: a forecast that came true is no longer needed. Instead, DCM
+  measures the spare solar power right before each start, and waits while there is not enough (#1982).
 - Beta CI rebalances the six pytest shards using median per-file durations from four verified matching-runtime runs. The
   exactly-once test inventory, full statement and branch coverage, and all required safety and migration checks are unchanged.
 - Beta CI uses a matched supported HA/Python runtime, six measured balanced pytest shards, parallel isolated upgrade replays and a lightweight exact-revision coverage combiner. Required coverage, native simulation and migration checks are unchanged.

@@ -91,6 +91,12 @@ def _db_retry_waits_on_a_frozen_clock(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _the_sun_shines(monkeypatch):
+    """#1982: Solar boost measures the energy meters before it starts. Only its own tests have such meters."""
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.solar_now.shines", lambda *_: True)
+
+
+@pytest.fixture(autouse=True)
 def mock_frontend_dependency(request):
     """Mark the frontend loaded for tests that set the integration up.
 

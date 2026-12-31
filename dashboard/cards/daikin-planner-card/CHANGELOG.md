@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.4] - Unreleased
+
+### Changed
+
+- Control: Solar boost on Automatic says that it waits for a sunny moment while the meters show too little spare solar power (#1982).
+
 ## [2.74.3] - Unreleased
 
 ### Added

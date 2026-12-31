@@ -39,6 +39,7 @@ class Conditions:
     veto: str = ""
     day: dict[str, Any] = field(default_factory=dict)
     move: dict[str, Any] = field(default_factory=dict)
+    sun_missing: bool = False  # #1982: the meters do not show the solar power that a boost needs
     tank_request: str = ""
     boost_limit_c: float | None = None
     restore_schedule: bool = False
