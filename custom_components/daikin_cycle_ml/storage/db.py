@@ -23,7 +23,7 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..ml.features import VECTOR_LEN, extract_feature_vector
-from . import clock_days, quality_now, run_lengths
+from . import clock_days, dhw_history_journal, quality_now, run_lengths, write_admission
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
 from .safe_connection import SafeConnection
@@ -283,6 +283,8 @@ class CycleDB:
         schema = await asyncio.to_thread(_SCHEMA_PATH.read_text)
         await conn.executescript(schema)
         await conn.commit()
+        # Recover an interrupted tank history import before any planner or DHW reader.
+        await dhw_history_journal.recover_pending(conn, path=self._path)
 
         # v1.12.0 (#105, #107): schema v16 migration. Idempotent.
         # - is_transient: adds column + backfills historical transients
@@ -3170,12 +3172,13 @@ class CycleDB:
             # it would wait for itself.
             if self._journal_mode == "wal" and self._path != ":memory:" and (
                     not conn.in_transaction or key.startswith(("runtime_acc.", "energy_acc."))):
-                async with aiosqlite.connect(self._path, timeout=10.0) as writer:
-                    # #1557: as the main WAL connection. Without it every
-                    # save holds the write lock during a full disk flush.
-                    await writer.execute("PRAGMA synchronous = NORMAL")
-                    await writer.execute(sql, args)
-                    await writer.commit()
+                async with write_admission.for_path(self._path):
+                    async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                        # #1557: as the main WAL connection. Without it every
+                        # save holds the write lock during a full disk flush.
+                        await writer.execute("PRAGMA synchronous = NORMAL")
+                        await writer.execute(sql, args)
+                        await writer.commit()
                 return
             try:
                 await conn.execute(sql, args)
@@ -3326,6 +3329,15 @@ class CycleDB:
         finalized or partially retained day using an incomplete raw set.
         """
         conn = self._require() if _writer is None else _writer
+        if (_writer is None and self._journal_mode == "wal" and self._path != ":memory:"
+                and not conn.in_transaction):
+            # A live DHW history cursor can leave the primary connection on
+            # an obsolete snapshot. Reserve a fresh independent writer;
+            # explicit caller/maintenance transactions retain ownership.
+            async with write_admission.for_path(self._path):
+                async with self._cycle_learning_transaction() as writer:
+                    return await self.async_rollup_day(day, modes=modes, open_cycle=open_cycle,
+                                                       preserve_history=preserve_history, _writer=writer)
         try:
             start_ts = report_dates.day_start_ts(day, self.report_tz)
         except (ValueError, TypeError):
@@ -3763,10 +3775,12 @@ class CycleDB:
             idle_primary()
             # BEGIN IMMEDIATE gets a fresh snapshot on a private connection,
             # without committing an unrelated task's shared transaction.
-            async with self._cycle_learning_transaction() as writer:
-                counts = await self._maintenance_cycle_alerts(
-                    writer, now=now, zone=zone, cutoff=cutoff, alert_cutoff=alert_cutoff, isolated=True,
-                )
+            async with write_admission.for_path(self._path):
+                idle_primary()
+                async with self._cycle_learning_transaction() as writer:
+                    counts = await self._maintenance_cycle_alerts(
+                        writer, now=now, zone=zone, cutoff=cutoff, alert_cutoff=alert_cutoff, isolated=True,
+                    )
         else:
             counts = await self._maintenance_cycle_alerts(
                 conn, now=now, zone=zone, cutoff=cutoff, alert_cutoff=alert_cutoff, isolated=False,

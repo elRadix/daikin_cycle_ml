@@ -100,16 +100,20 @@ class HistoryPrefill:
 
     async def async_run(self, now: float) -> bool:
         """True when readings were added."""
-        if now < self.retry_at:
-            return False
-        self.retry_at = now + RETRY_S
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
+        if now < self.retry_at:
+            if (self.retry_at != float("inf") or not self.result
+                    or du.history_marker_status(self.result, du.history_marker_binding(self.usage, self.result)) is not False):
+                return False
+        self.retry_at = now + RETRY_S
         db = self.usage.coordinator.db
         saved = await db.async_get_model_state(MARKER) or {}
         if saved.get("completed") and (saved.get("hours", 0) > 0 or saved.get("checked_v2")):
-            self.retry_at = float("inf")
-            self.result = saved
-            return False
+            status = du.history_marker_status(saved, du.history_marker_binding(self.usage, saved))
+            if status is not False:
+                self.retry_at = float("inf")
+                self.result = saved
+                return False
         if now < saved.get("retry_after", 0):
             self.retry_at = saved["retry_after"]
             self.result = saved
@@ -120,7 +124,11 @@ class HistoryPrefill:
         # At startup the combined sensor can be unavailable: the import says which one it was.
         binding = du.history_binding(self.usage, imported)
         found = binding[0]
-        if not repaired.get("completed") or found is None:
+        if found is None or du.history_marker_status(repaired, binding) is not True:
+            return False
+        # A bound incomplete receipt still owns the older source's history.
+        # Do not qualify its statistics/repair for the replacement probe.
+        if (imported.get("completed") or "binding" in imported) and du.history_marker_status(imported, binding) is not True:
             return False
         # The older import belongs to a different source. Do not mix series.
         if imported.get("completed") and imported.get("entity") and (
@@ -135,7 +143,8 @@ class HistoryPrefill:
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
         def current() -> bool:
-            return du.history_binding(self.usage, imported) == binding
+            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and du.history_binding(self.usage, imported) == binding)
 
         if not current():
             return False
@@ -164,8 +173,10 @@ class HistoryPrefill:
                   "first_ts": rebuilt[0][0] if rebuilt else None}
         if not complete:
             result["retry_after"] = now + EMPTY_RETRY_S
-        await db.async_set_model_state(MARKER, result)
+        result = await du.persist_history_marker(db, MARKER, result, binding, current)
         self.result = result
+        if result.get("reason") == "source_changed":
+            return False
         self.retry_at = float("inf") if complete else now + EMPTY_RETRY_S
         _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, result["hours"])
         return bool(readings or added)

@@ -58,24 +58,33 @@ class HistoryRepair:
 
     async def async_run(self, now: float) -> bool:
         """True when the stored series changed."""
+        from . import dhw_usage as du
         if now < self.retry_at:
-            return False
+            if (self.retry_at != float("inf") or not self.result
+                    or du.history_marker_status(self.result, du.history_marker_binding(self.usage, self.result)) is not False):
+                return False
         self.retry_at = now + RETRY_S
         db = self.usage.coordinator.db
         saved = await db.async_get_model_state(MARKER) or {}
         if saved.get("completed"):
-            self.retry_at = float("inf")
-            self.result = saved
-            return False
+            status = du.history_marker_status(saved, du.history_marker_binding(self.usage, saved))
+            if status is not False:
+                self.retry_at = float("inf")
+                self.result = saved
+                return False
         conn = self.usage._conn()
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
-        from . import dhw_usage as du
         binding = du.history_binding(self.usage, imported)
         found = binding[0]
 
         def current() -> bool:
-            return du.history_binding(self.usage, imported) == binding
+            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and du.history_binding(self.usage, imported) == binding)
 
+        # A bound incomplete receipt still owns the older source's history.
+        # Do not qualify its statistics/repair for the replacement probe.
+        if (imported.get("completed") or "binding" in imported) and du.history_marker_status(imported, binding) is not True:
+            return False
         if (getattr(self.usage.coordinator, "source_type", None) is not None
                 and found and imported.get("completed") and imported.get("entity") and found != (
                 imported["entity"], bool(imported.get("attribute")))):
@@ -97,8 +106,13 @@ class HistoryRepair:
         restored = await ds.restore_bound_history(db.path, rows, current)
         if restored is None:
             return bool(saved.get("removed"))
-        await self._save({**saved, "completed": True, "restored": restored,
-                          "first_restored_ts": rows[0][0] if rows else None})
+        result = await du.persist_history_marker(db, MARKER,
+            {**saved, "completed": True, "restored": restored,
+             "first_restored_ts": rows[0][0] if rows else None}, binding, current)
+        self.result = result
+        if not result.get("completed"):
+            return bool(saved.get("removed"))
+        self.retry_at = float("inf")
         _LOGGER.info("Hot-water history repaired: %s stale minutes removed, %s read again",
                      saved.get("removed"), restored)
         return True

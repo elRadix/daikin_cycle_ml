@@ -270,6 +270,64 @@ def history_binding(usage: Any, imported: Mapping[str, Any] | None = None) -> tu
     return found, evidence.get("generation")
 
 
+def history_marker_status(marker: Mapping[str, Any], binding: tuple[tuple[str, bool] | None, Any]) -> bool | None:
+    """Completed receipt for this exact probe/epoch, False stale, None unknown.
+
+    Legacy receipts remain one-shot. A cold import precedes the first forecast
+    observation (None/0 -> generation 1); that initial hydration is not a
+    probe change. Established epochs are exact, never wildcard matches.
+    """
+    if not marker.get("completed"):
+        return False
+    if "binding" not in marker:
+        return True
+    receipt = marker["binding"]
+    found, generation = binding
+    if not isinstance(receipt, Mapping):
+        return False
+    if found is None:
+        return None
+    if (type(receipt.get("attribute")) is not bool
+            or (receipt.get("entity"), receipt.get("attribute")) != found):
+        return False
+    saved = receipt.get("generation")
+    if ((saved is not None and (type(saved) is not int or saved < 0))
+            or (generation is not None and (type(generation) is not int or generation < 0))):
+        return False
+    if generation is None and type(saved) is int and saved > 0:
+        return None
+    if saved is None or saved == 0:
+        return generation in (None, 0, 1)
+    return saved == generation
+
+
+def history_marker_binding(usage: Any, marker: Mapping[str, Any]) -> tuple[tuple[str, bool] | None, Any]:
+    """Retain the exact old startup attribute fallback only for a valid receipt."""
+    receipt = marker.get("binding")
+    return history_binding(usage, receipt if isinstance(receipt, Mapping) else None)
+
+
+async def persist_history_marker(
+    db: Any, key: str, result: Mapping[str, Any], binding: tuple[tuple[str, bool] | None, Any],
+    current: Callable[[], bool],
+) -> dict[str, Any]:
+    """Bind completion durably; a crash before correction cannot bless another probe."""
+    state = dict(result)
+    if state.get("completed"):
+        found, generation = binding
+        if found is None:
+            state.update(completed=False, reason="source_changed")
+        else:
+            state["binding"] = {"entity": found[0], "attribute": found[1], "generation": generation}
+            if not current():
+                state.update(completed=False, reason="source_changed")
+    await db.async_set_model_state(key, state)
+    if state.get("completed") and not current():
+        state.update(completed=False, reason="source_changed")
+        await db.async_set_model_state(key, state)
+    return state
+
+
 def _bound_entity(hass: HomeAssistant, coordinator: Any, candidates: Sequence[str], *,
                   allow_separate_device: bool = False) -> str | None:
     """Prefer a shared registered device; never borrow from another known device."""
@@ -433,19 +491,38 @@ class DhwUsage:
             return False
         db = self.coordinator.db
         marker = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
-        if marker.get("completed") and not marker.get("reason"):
+        binding = history_binding(self)
+        # Compare even an incomplete receipt left by a source-switch correction.
+        # It still identifies the already validated rows, not the new probe.
+        receipt_status = history_marker_status({**marker, "completed": True}, binding)
+        if receipt_status is None or (marker.get("completed") and not marker.get("reason")
+                                      and receipt_status):
             return False
         checked = _num(marker.get("checked_ts"))
         if checked is not None and now - checked < BACKFILL_RETRY_S:
             return False
         self.backfill_retry_at = now + BACKFILL_RETRY_S
         self.backfill = await self.async_backfill(now)
-        await db.async_set_model_state(ds.BACKFILL_MARKER, {
-            "completed": not self.backfill.get("reason"), "checked_ts": now, **self.backfill,
-        })
+        prior_receipt = {}
+        if receipt_status is False and not self.backfill.get("reason") and not self.backfill["rows"]:
+            # INSERT OR IGNORE preserved a previous probe's rows. Zero new
+            # observations cannot establish a different source's completion.
+            self.backfill = {**self.backfill, "reason": "history_already_bound"}
+            prior_receipt = {"binding": marker["binding"]}
+
+        def current() -> bool:
+            return (self.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and history_binding(self) == binding)
+
+        state = await persist_history_marker(db, ds.BACKFILL_MARKER, {
+            "completed": not self.backfill.get("reason"), "checked_ts": now, **self.backfill, **prior_receipt,
+        }, binding, current)
+        if state.get("reason") == "source_changed":
+            self.backfill = {**self.backfill, "rows": 0, "reason": "source_changed"}
         return bool(self.backfill["rows"])
 
     async def async_backfill(self, now: float) -> dict[str, Any]:
+        db = self.coordinator.db
         binding = history_binding(self)
         found = binding[0]
         if found is None:
@@ -454,7 +531,8 @@ class DhwUsage:
         start = now - BACKFILL_DAYS * 86400
         pts = await _recorder_points(self.hass, entity, attr, start)
         def current() -> bool:
-            return history_binding(self) == binding
+            return (self.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and history_binding(self) == binding)
 
         if not current():
             return {"rows": 0, "reason": "source_changed"}
@@ -465,7 +543,7 @@ class DhwUsage:
         rows = resample(pts, runs, max(start, pts[0][0]), now)
         if not rows:
             return {"rows": 0, "entity": entity, "reason": "no_history"}
-        inserted = await ds.insert_history(self.coordinator.db.path, rows, [], current)
+        inserted = await ds.insert_history(db.path, rows, [], current)
         if inserted is None:
             return {"rows": 0, "reason": "source_changed"}
         return {"rows": inserted[0], "entity": entity, "attribute": attr}

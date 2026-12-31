@@ -84,7 +84,10 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
         if not scope or scope[1] != owner or not native_p1p2._device_matches(hass, scope[0], bridge + "_FieldSettings"):
             continue
         state = hass.states.get(entity)
-        if state is None:
+        # A HA-restored value is not a report by the paired bridge.
+        # Static installer fields do not need a made-up short expiry, but
+        # restored placeholders cannot clear a disinfection window.
+        if state is None or state.attributes.get("restored") is True:
             continue
         try:
             value = float(state.state)

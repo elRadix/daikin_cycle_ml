@@ -232,6 +232,52 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     registry.async_update_entity(duration, device_id=field_device, config_entry_id=owner)
     hass.states.async_set(duration, "40")
     assert read() == fields
+    # Fresh static installer fields: Sunday 11:00, 60°C, 40 min.
+    # A previous natural hot observation is thermal evidence, not a command.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from custom_components.daikin_cycle_ml.engine import dhw_schedule as dsch
+    from custom_components.daikin_cycle_ml import native_tank_curve as tc
+    from homeassistant.util import dt as dt_util
+    zone = ZoneInfo("Europe/Brussels")
+    dt_util.set_default_time_zone(zone)
+    def stamp(day: str, clock: str) -> float:
+        return datetime.fromisoformat(day + "T" + clock).replace(tzinfo=zone).timestamp()
+    last_hot = stamp("2026-12-27", "12:51")
+    now = stamp("2027-01-03", "08:00")
+    first = stamp("2026-12-01", "00:00")
+    tank_target = heat_pump.add("number", "espaltherma_hot_water_target", "58", **OWN)
+    state = hass.states.get(tank_target)
+    def gate(at: float) -> bool:
+        return tc.hygiene(NS(dhw_schedule={"legionella": dsch.legionella(last_hot, first, now, read())}), state, at)
+    # Otherwise-valid target is admitted outside, not inside, the actual
+    # Sunday 10:00–13:40 protective window (one-hour candidate horizon).
+    from dataclasses import replace
+    from custom_components.daikin_cycle_ml.engine.native_control_admission_policy import GuardKind, GuardState, DecisionStatus
+    from tests.test_1087_native_control_admission_policy import GUARDS, FACTS, ACT_FACTS, ACT_PROPOSAL, _decision
+    def admission(at: float, permitted: bool) -> None:
+        clear = gate(at)
+        assert clear is permitted
+        guards = tuple(replace(g, state=GuardState.PASS if clear else GuardState.BLOCK)
+                       if g.kind is GuardKind.OEM_SAFETY else g for g in GUARDS)
+        assert _decision(replace(FACTS, guards=guards)).status is (
+            DecisionStatus.ASK_ELIGIBLE if permitted else DecisionStatus.DENIED)
+        assert _decision(replace(ACT_FACTS, guards=guards), ACT_PROPOSAL, ACT_PROPOSAL).status is (
+            DecisionStatus.ACT_ELIGIBLE if permitted else DecisionStatus.DENIED)
+    admission(now, True)
+    admission(stamp("2027-01-03", "10:00"), False)
+    admission(stamp("2027-01-03", "13:40"), False)
+    admission(stamp("2027-01-03", "13:41"), True)
+    # HA-restored value is not a report by the actual bridge. It must not
+    # authorize even the outside-window candidate until current facts arrive.
+    hass.states.async_set(duration, "40", {"restored": True})
+    admission(now, False)
+    assert read() == without_duration
+    for raw in ("unknown", "unavailable"):
+        hass.states.async_set(duration, raw)
+        assert not gate(now)
+    hass.states.async_set(duration, "40")
+    assert gate(now) and read() == fields
     registry.async_remove(duration)
     assert read() == without_duration
     paired.append(other)

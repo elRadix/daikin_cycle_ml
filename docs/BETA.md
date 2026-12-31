@@ -203,7 +203,8 @@ own schedule back afterwards.
 ### FF. The night target in cold weather
 
 **What is new:** below the turnover limit the lower target at night no longer counts, because heating runs on in such a night.
-The day target counts, and the Planner says so.
+The day target counts, and the Planner says so. A night that was once too cold stays so until the morning, also when it gets
+milder again.
 
 **Tell us:** the outdoor temperature and the target you saw in a cold night.
 
@@ -1059,7 +1060,8 @@ the functions under **Control**. The [EMHASS guide](EMHASS_BRIDGE.md#quick-start
 1. Stop authorized functions. Confirm all returns and local schedules on the pump.
 2. Restore the **full pre-beta backup** from **Settings → System → Backups**.
    Installing an older integration over the new database can leave incompatible
-   tables. A full restore also reverses other HA changes since the backup.
+   tables. Tank history may contain a private recovery journal after an interrupted import; direct in-place downgrade is unsupported.
+   A full restore also reverses other HA changes since the backup.
 3. Verify heating, hot water, readings and controller ownership after restart.
 
 ## Reporting a problem
