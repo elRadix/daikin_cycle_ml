@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: compare adjusted routine times against the existing ordered forecast on identical days. Freeze the separate comparison before the day starts, with no change to dispatch or reserve (#1987, #1996).
+
 - Room control reports an explicitly disabled night schedule and its actual successful-review timestamp on the existing Control sensor, withdrawing stale or recovery evidence so external automations can avoid polling the database (#2006).
 
 - Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).

@@ -382,6 +382,61 @@ class Replay:
             self.prior[date] = events
 
 
+def _center(times: list[int], anchor: int, low: int, high: int) -> tuple[int, int]:
+    """Maximise covered dates, then minimise timing error and movement."""
+    def utility(minute: int) -> tuple[int, int, int]:
+        distances = [abs(m - minute) for m in times]
+        return sum(d <= 30 for d in distances), -sum(min(d, 60) for d in distances), -abs(minute - anchor)
+
+    best = max(range(low, high + 1), key=utility)
+    return best, utility(best)[0]
+
+
+def aligned(day: Day, history: History, ordered: Forecast) -> Forecast:
+    """Refine the ordered comparison only, preserving order and distinct draws.
+
+    Each prior day contributes at most one draw to each anchor. Quiet days
+    count towards frequency. Missing days never enter the denominator.
+    The existing reserve, probability thresholds and policy remain separate.
+    """
+    dates = sorted(d for d in history if day - 56 * ONE <= d < day)
+    if (not dates or len(ordered) > SHADOW_MAX_DAY_EVENTS
+            or sum(len(history[d]) for d in dates) > SHADOW_MAX_INPUT_EVENTS
+            or any(len(history[d]) > SHADOW_MAX_DAY_EVENTS for d in dates)):
+        return []
+    peers = [d for d in dates if (d.weekday() < 5) == (day.weekday() < 5)]
+    if not peers:
+        return []
+    dates = peers
+    centers = [float(t) for t, _, _ in ordered]
+    clusters: list[list[int]] = [[] for _ in centers]
+    for date in dates:
+        daily = sorted(history[date])
+        for j, i in _assign_draws(centers, daily).items():
+            clusters[i].append(daily[j][0])
+
+    result: Forecast = []
+    for index, (minute, energy, _) in enumerate(ordered):
+        # Disjoint midpoint cells keep adjacent routines from swapping.
+        low = max(0, minute - 30)
+        high = min(1439, minute + 30)
+        if index:
+            low = max(low, (ordered[index - 1][0] + minute) // 2 + 1)
+        if index + 1 < len(ordered):
+            high = min(high, (ordered[index + 1][0] + minute) // 2)
+        if low <= high:
+            center, hits = _center(clusters[index], minute, low, high)
+            if hits >= 2:
+                result.append((center, energy, hits / len(dates)))
+
+    # Splitting a use into separate events can bias the sum of per-event
+    # medians. Keep relative size but anchor the total to a typical day.
+    typical = median(sum(k for _, k in history[d]) for d in dates)
+    mass = sum(k for _, k, _ in result)
+    scale = typical / mass if typical > 0 and mass > 0 else 1.
+    return [(t, k * scale, p) for t, k, p in result]
+
+
 def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, Any]:
     """Bounded past-only research; never select a model or change dispatch reserves.
 
@@ -400,7 +455,7 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
         result["status"] = "bounded_input"
         return result
     scores: dict[str, list[Score]] = {
-        "baseline": [], "baseline_no_use": [], "ordered_fresh_context": [],
+        "baseline": [], "baseline_no_use": [], "ordered_fresh_context": [], "aligned": [],
         **{f"ordered_{days}d": [] for days in windows},
     }
     insufficient = {**{f"ordered_{days}d": 0 for days in windows}, "ordered_fresh_context": 0}
@@ -428,6 +483,7 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
             if comparable < 3:
                 insufficient[name] += 1
             predictions[name] = adaptive(day, recent, ordered_matching=True)[0]
+        predictions["aligned"] = aligned(day, prefix, civil_forecast(predictions["ordered_56d"], day, zone))
         for name, predicted in predictions.items():
             scores[name].append(match(civil_forecast(predicted, day, zone), actual)[0])
     if scores["baseline"]:

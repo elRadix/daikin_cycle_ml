@@ -26,7 +26,7 @@ def test_windows_share_outcomes_and_ignore_future():
     assert shadow["mode"] == "comparison_only"
     assert shadow["status"] == "evaluated"
     assert set(shadow["scores"]) == {"baseline", "baseline_no_use", "ordered_7d", "ordered_14d",
-                                     "ordered_28d", "ordered_56d", "ordered_fresh_context"}
+                                     "ordered_28d", "ordered_56d", "ordered_fresh_context", "aligned"}
     assert len({(score["days"], score["draws"]) for score in shadow["scores"].values()}) == 1
     assert shadow["insufficient_context_days"]["ordered_7d"] > 0
     assert shadow["insufficient_context_days"]["ordered_56d"] == 0
