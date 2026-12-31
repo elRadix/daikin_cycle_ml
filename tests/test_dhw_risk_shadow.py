@@ -137,3 +137,19 @@ def test_legacy_scored_pair_without_cutoff_preserved_but_not_risk_evidence():
     assert restored["rows"] and restored["rows"][0]["score"] == row["score"]
     assert risk.KEY not in restored["rows"][0]
     assert not risk.paired(restored["rows"][0])
+
+
+@pytest.mark.parametrize("has_actual", [False, True])
+def test_frozen_reserve_is_removed_if_mature_outcome_unqualified(has_actual):
+    state, outcomes = _mature_history()
+    r = state["rows"][-1]
+    assert r["status"] == "pending" and risk.KEY in r
+    due = r["end"] + v.balance.MAX_PERIOD_S
+    day = dt.date.fromisoformat(r["day"])
+    actual = {**outcomes, day: [(420, 4.)]} if has_actual else outcomes
+    mature = save(state, now=due, actual=actual, fitted={"observation_cutoff":due,"pair_labels":[]})
+    row = next(item for item in mature["rows"] if item["day"] == str(day))
+    assert risk.KEY not in row
+    assert row["pair_status"] == ("unreconciled" if has_actual else "missing")
+    assert row["status"] == ("scored" if has_actual else "missing")
+    assert v.restore(mature) == mature
