@@ -69,7 +69,7 @@ async def test_defrost_review_drops_forecast_when_provider_fails_during_cache_li
 
 async def test_history_prefill_retries_when_completion_marker_write_fails(monkeypatch):
     from custom_components.daikin_cycle_ml import dhw_usage
-    db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=[{}, {"completed": True}, {}]),
+    db = SimpleNamespace(path=":memory:", async_get_model_state=AsyncMock(side_effect=[{}, {"completed": True}, {}]),
                          async_set_model_state=AsyncMock(side_effect=OSError("temporary")))
     monitor = SimpleNamespace(coordinator=SimpleNamespace(db=db), hass=None, _conn=lambda: None)
     worker = prefill.HistoryPrefill(monitor)
@@ -78,7 +78,6 @@ async def test_history_prefill_retries_when_completion_marker_write_fails(monkey
     monkeypatch.setattr(prefill, "_statistics", AsyncMock(return_value=[]))
     monkeypatch.setattr(prefill.ds, "dhw_runs", AsyncMock(return_value=[]))
     monkeypatch.setattr(prefill.ds, "fetch", AsyncMock(return_value=[]))
-    monkeypatch.setattr(prefill.ds, "insert", AsyncMock(return_value=0))
     try:
         await worker.async_run(NOW)
     except OSError:

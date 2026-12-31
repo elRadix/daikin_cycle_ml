@@ -58,17 +58,37 @@ class HistoryRepair:
 
     async def async_run(self, now: float) -> bool:
         """True when the stored series changed."""
+        from . import dhw_usage as du
         if now < self.retry_at:
-            return False
+            if (self.retry_at != float("inf") or not self.result
+                    or du.history_marker_status(self.result, du.history_marker_binding(self.usage, self.result)) is not False):
+                return False
         self.retry_at = now + RETRY_S
         db = self.usage.coordinator.db
         saved = await db.async_get_model_state(MARKER) or {}
         if saved.get("completed"):
-            self.retry_at = float("inf")
-            self.result = saved
-            return False
+            status = du.history_marker_status(saved, du.history_marker_binding(self.usage, saved))
+            if status is not False:
+                self.retry_at = float("inf")
+                self.result = saved
+                return False
         conn = self.usage._conn()
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
+        binding = du.history_binding(self.usage, imported)
+        found = binding[0]
+
+        def current() -> bool:
+            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and du.history_binding(self.usage, imported) == binding)
+
+        # A bound incomplete receipt still owns the older source's history.
+        # Do not qualify its statistics/repair for the replacement probe.
+        if (imported.get("completed") or "binding" in imported) and du.history_marker_status(imported, binding) is not True:
+            return False
+        if (getattr(self.usage.coordinator, "source_type", None) is not None
+                and found and imported.get("completed") and imported.get("entity") and found != (
+                imported["entity"], bool(imported.get("attribute")))):
+            return False
         span = await ds.unobserved_span(conn)
         if not saved:
             # Remember the period first: removing the stretches shortens it.
@@ -80,12 +100,19 @@ class HistoryRepair:
             removed = await ds.drop_frozen(conn, FROZEN_S)
             saved["removed"] = removed
             await self._save(saved)
-        rows = await self._history(str(imported.get("entity")), saved["from_ts"], saved["to_ts"])
+        rows = await self._history(str(imported.get("entity")), saved["from_ts"], saved["to_ts"], found)
         if rows is None:
             return bool(saved.get("removed"))
-        restored = await ds.restore_history(conn, rows)
-        await self._save({**saved, "completed": True, "restored": restored,
-                          "first_restored_ts": rows[0][0] if rows else None})
+        restored = await ds.restore_bound_history(db.path, rows, current, owner=self.usage.history_owner(binding))
+        if restored is None:
+            return bool(saved.get("removed"))
+        result = await du.persist_history_marker(db, MARKER,
+            {**saved, "completed": True, "restored": restored,
+             "first_restored_ts": rows[0][0] if rows else None}, binding, current)
+        self.result = result
+        if not result.get("completed"):
+            return bool(saved.get("removed"))
+        self.retry_at = float("inf")
         _LOGGER.info("Hot-water history repaired: %s stale minutes removed, %s read again",
                      saved.get("removed"), restored)
         return True
@@ -97,14 +124,10 @@ class HistoryRepair:
         if state["completed"]:
             self.retry_at = float("inf")
 
-    async def _history(self, entity: str, start: float, end: float) -> list[ds.Sample] | None:
+    async def _history(self, entity: str, start: float, end: float,
+                       found: tuple[str, bool] | None) -> list[ds.Sample] | None:
         """The minutes of the period from the same sensor; None to try again later."""
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
-        coordinator = self.usage.coordinator
-        # At startup the combined sensor can be unavailable, and history_entity would
-        # then name another one: the import already says which sensor it read.
-        found = ((entity, True) if entity == getattr(coordinator, "source_entity", None)
-                 else du.history_entity(self.usage.hass, coordinator))
         if found is None:
             return None
         if found[0] != entity:      # another tank sensor by now: never mix two series

@@ -15,6 +15,7 @@ import pytest
 from custom_components.daikin_cycle_ml.dhw_forecast_evidence import ForecastEvidence
 from custom_components.daikin_cycle_ml.engine import dhw_forecast_evidence as v
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
+from custom_components.daikin_cycle_ml.storage.dhw_history_journal import OWNER_KEY
 from tests.test_574_blueprint_support import _setup
 from tests.test_651_dhw_profile import _day
 
@@ -124,6 +125,9 @@ class Store:
         self.writes = 0
 
     async def async_get_model_state(self, key):
+        # Unbound legacy stores have no historical owner or import marker.
+        if key in (OWNER_KEY, ds.BACKFILL_MARKER):
+            return None
         assert key == v.KEY
         return self.saved
 

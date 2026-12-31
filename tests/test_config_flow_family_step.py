@@ -169,6 +169,12 @@ async def test_model_step_schema_basis(hass):
     assert "attribute_mode" in fields
 
 
+async def test_no_detected_source_defaults_to_auto(hass):
+    r = await _start(hass)
+    default = next(k.default() for k in r["data_schema"].schema if str(k) == "source_type")
+    assert default == r["description_placeholders"]["suggestion"] == "auto"
+
+
 # ---------- legacy shim ----------
 async def test_legacy_no_model_fallback(hass):
     r = await _start(hass)
@@ -195,7 +201,7 @@ async def test_legacy_with_model(hass):
 async def test_legacy_empty_selected_model(hass):
     # CF-5: empty _selected_model → fallback to MODEL_BASISPROFIEL in async_step_model
     r = await _start(hass)
-    r = await _cfg(hass, r["flow_id"], {"family": "erga"})
+    r = await _cfg(hass, r["flow_id"], {"family": "erga", "source_type": "monolithic"})
     f = _flow(hass, r["flow_id"])
     f._selected_model = ""
     r = await hass.config_entries.flow.async_configure(
@@ -210,7 +216,7 @@ async def test_legacy_empty_selected_model(hass):
 async def test_schema_default_forced_mismatch(hass):
     # _selected_model not in _selected_family → schema falls back to fam_models[0]
     r = await _start(hass)
-    r = await _cfg(hass, r["flow_id"], {"family": "erga"})
+    r = await _cfg(hass, r["flow_id"], {"family": "erga", "source_type": "monolithic"})
     f = _flow(hass, r["flow_id"])
     f._selected_family = "epra"
     f._selected_model = MODEL_ERGA08EAV3
@@ -221,7 +227,7 @@ async def test_schema_default_forced_mismatch(hass):
 async def test_schema_empty_selected_model_real_family(hass):
     # not default_model → True branch when _selected_model=""
     r = await _start(hass)
-    r = await _cfg(hass, r["flow_id"], {"family": "erga"})
+    r = await _cfg(hass, r["flow_id"], {"family": "erga", "source_type": "monolithic"})
     f = _flow(hass, r["flow_id"])
     f._selected_model = ""
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {})

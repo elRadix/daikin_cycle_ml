@@ -114,16 +114,20 @@ class HistoryPrefill:
 
     async def async_run(self, now: float) -> bool:
         """True when readings were added."""
-        if now < self.retry_at:
-            return False
-        self.retry_at = now + RETRY_S
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
+        if now < self.retry_at:
+            if (self.retry_at != float("inf") or not self.result
+                    or du.history_marker_status(self.result, du.history_marker_binding(self.usage, self.result)) is not False):
+                return False
+        self.retry_at = now + RETRY_S
         db = self.usage.coordinator.db
         saved = await db.async_get_model_state(MARKER) or {}
         if saved.get("completed") and (saved.get("hours", 0) > 0 or saved.get("checked_v2")):
-            self.retry_at = float("inf")
-            self.result = saved
-            return False
+            status = du.history_marker_status(saved, du.history_marker_binding(self.usage, saved))
+            if status is not False:
+                self.retry_at = float("inf")
+                self.result = saved
+                return False
         if now < saved.get("retry_after", 0):
             self.retry_at = saved["retry_after"]
             self.result = saved
@@ -132,10 +136,17 @@ class HistoryPrefill:
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
         coordinator = self.usage.coordinator
         # At startup the combined sensor can be unavailable: the import says which one it was.
-        found = ((str(imported["entity"]), True) if imported.get("attribute")
-                 and imported.get("entity") == getattr(coordinator, "source_entity", None)
-                 else du.history_entity(self.usage.hass, coordinator))
-        if not repaired.get("completed") or found is None:
+        binding = du.history_binding(self.usage, imported)
+        found = binding[0]
+        if found is None or du.history_marker_status(repaired, binding) is not True:
+            return False
+        # A bound incomplete receipt still owns the older source's history.
+        # Do not qualify its statistics/repair for the replacement probe.
+        if (imported.get("completed") or "binding" in imported) and du.history_marker_status(imported, binding) is not True:
+            return False
+        # The older import belongs to a different source. Do not mix series.
+        if imported.get("completed") and imported.get("entity") and (
+                imported["entity"], bool(imported.get("attribute"))) != found:
             return False
         entity, attr = found
         conn = self.usage._conn()
@@ -145,19 +156,27 @@ class HistoryPrefill:
                     now - int(options.get("cycle_retention_days") or 90) * 86400)
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
-        readings = 0
-        if points:
-            rows = du.resample(points, runs, max(start, points[0][0]), now)
-            readings = await ds.insert(conn, rows, preserve_existing=True)
-        # An attribute has no statistics of its own. Corroborate candidates against
-        # non-hourly history; a previously rebuilt series cannot prove its own source.
-        series = await ds.fetch(conn, start)
-        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, series)
+        def current() -> bool:
+            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and du.history_binding(self.usage, imported) == binding)
+
+        if not current():
+            return False
+        rows = du.resample(points, runs, max(start, points[0][0]), now) if points else []
+        # Stage the would-be raw readings, so corroboration sees exactly the
+        # same preserved series without a partial commit during Recorder I/O.
+        series = {int(row[0]): row for row in await ds.fetch(conn, start)}
+        for row in rows:
+            series.setdefault(int(row[0]), row)
+        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()))
                  if attr else await _statistics(self.usage.hass, entity, start, now))
-        stored = {int(ts // hourly.HOUR) for ts, _, _ in series}
+        stored = {int(ts // hourly.HOUR) for ts, _, _ in series.values()}
         rebuilt = [s for s in hourly.minutes(hours, runs)
                    if start <= s[0] < now and int(s[0] // hourly.HOUR) not in stored]
-        added = await ds.insert(conn, rebuilt, preserve_existing=True)
+        inserted = await ds.insert_history(db.path, rows, rebuilt, current, owner=self.usage.history_owner(binding) if rows or rebuilt else None)
+        if inserted is None:
+            return False
+        readings, added = inserted
         # Missing stats (or insufficient overlap proof) is not a successful import.
         # Retry at most daily, persisted across restarts. A fully covered window
         # needs no import, and successful historical reads remain one-shot.
@@ -168,8 +187,10 @@ class HistoryPrefill:
                   "first_ts": rebuilt[0][0] if rebuilt else None}
         if not complete:
             result["retry_after"] = now + EMPTY_RETRY_S
-        await db.async_set_model_state(MARKER, result)
+        result = await du.persist_history_marker(db, MARKER, result, binding, current)
         self.result = result
+        if result.get("reason") == "source_changed":
+            return False
         self.retry_at = float("inf") if complete else now + EMPTY_RETRY_S
         _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, result["hours"])
         return bool(readings or added)

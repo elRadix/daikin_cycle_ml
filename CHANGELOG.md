@@ -69,6 +69,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Configure and hot water: suggest a viable detected telemetry source, bind history to its exact selected probe through Recorder and SQLite awaits, and retain prior history on a source change. Quarantine history until the selected probe survives SQLite commit, bind completion to its source and learning epoch, and recover interrupted imports before readers start. Avoid WAL read-snapshot upgrades for retention, atomically finalize and prune cycle/alert history without committing unrelated writes, and avoid repeated savings schema writes (#1975).
+- Daily rollups use a fresh WAL writer when no caller transaction is active; known independent model-state, maintenance and
+  tank-sample writers use bounded local admission without interfering with history quarantine or external writers (#1975).
+
 - Hot water: retry empty historical imports safely, corroborate hourly tank sources and include the oldest complete day of the eight-week training window (#1974).
 
 - Hot water: read the disinfection settings of the paired P1/P2 bridge even with ESPAltherma telemetry; unknown or Home Assistant-restored disinfection settings no longer clear automatic changes (#1972).

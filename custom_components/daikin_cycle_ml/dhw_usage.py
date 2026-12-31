@@ -40,8 +40,13 @@ from .const import (
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
+    ATTR_DHW_TANK_TEMP,
     DOMAIN,
     MODE_DHW,
+    SOURCE_TYPE_AUTO,
+    SOURCE_TYPE_INDIVIDUAL,
+    SOURCE_TYPE_MONOLITHIC,
+    SOURCE_TYPE_P1P2,
     tolerant_on,
 )
 from .control_ledger import price_source, tariff
@@ -197,20 +202,136 @@ def tank_sensors(hass: HomeAssistant) -> list[str]:
 def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | None:
     """The entity whose history holds the tank temperature: (entity, in an
     attribute of the monolithic sensor) or None."""
+    mode = getattr(coordinator, "source_type", None)
     src = getattr(coordinator, "source_entity", None)
+    if mode == SOURCE_TYPE_AUTO:
+        # The coordinator's actual AUTO choice, not a second heuristic.
+        mode = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+        if mode not in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_INDIVIDUAL):
+            choose = getattr(coordinator, "_resolve_auto_source", None)
+            mode = choose().chosen if callable(choose) else SOURCE_TYPE_AUTO
+    if mode == SOURCE_TYPE_INDIVIDUAL:
+        from .engine.espaltherma_v2.resolver import resolve_attrs
+        resolved = resolve_attrs(hass, prefix=coordinator.individual_prefix)
+        entity = resolved.entity_ids.get(ATTR_DHW_TANK_TEMP)
+        state = hass.states.get(entity) if entity else None
+        if entity and entity.startswith("sensor.") and state is not None and state.attributes.get("restored") is not True:
+            return entity, False
+        return None
+    if mode == SOURCE_TYPE_P1P2:
+        # The saved role map or the coordinator's selected bridge detection.
+        mapping = coordinator._p1p2_mapping(time.time())
+        entity = mapping.get("dhw_tank")
+        state = hass.states.get(entity) if entity else None
+        temp = temperature_to_celsius(state.state, state.attributes.get("unit_of_measurement")) if state else None
+        if (entity and entity.startswith("sensor.") and state is not None
+                and state.attributes.get("restored") is not True and temp is not None and 0 <= temp <= 90):
+            return entity, False
+        return None
+    if mode not in (None, SOURCE_TYPE_MONOLITHIC):
+        return None
     st = hass.states.get(src) if src else None
     if st is not None and dhw_tank_temp_from_attrs(dict(st.attributes)) is not None:
+        if mode == SOURCE_TYPE_MONOLITHIC and (st.state in ("unavailable", "unknown")
+                                               or st.attributes.get("restored") is True):
+            return None
         return str(src), True
+    if mode is not None:
+        # No local telemetry on the selected source: wait, never borrow a tank.
+        return None
     candidates = tank_sensors(hass)
     prefix = getattr(coordinator, "individual_prefix", None)
     if isinstance(prefix, str) and prefix:
-        selected = [e for e in candidates if e.startswith(f"sensor.{prefix}")]
+        selected = [e for e in candidates if e.startswith(prefix if "." in prefix else f"sensor.{prefix}")]
         if len(selected) == 1:
             return selected[0], False
         if selected:
             return None
     match = _bound_entity(hass, coordinator, candidates)
     return (match, False) if match is not None else None
+
+
+
+def history_binding(usage: Any, imported: Mapping[str, Any] | None = None) -> tuple[tuple[str, bool] | None, Any]:
+    """Capture the selected historical source and its learning-journal epoch.
+
+    An unavailable startup composite may use its own saved attribute source,
+    but a different, live selection must never be replaced by an old marker.
+    """
+    coordinator = usage.coordinator
+    found = history_entity(usage.hass, coordinator)
+    if imported and imported.get("attribute") and imported.get("entity") == getattr(coordinator, "source_entity", None):
+        mode = getattr(coordinator, "source_type", None)
+        chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+        if mode is None or (found is None and (mode == SOURCE_TYPE_MONOLITHIC
+                             or (mode == SOURCE_TYPE_AUTO and chosen == SOURCE_TYPE_MONOLITHIC))):
+            found = (str(imported["entity"]), True)
+    evidence = getattr(getattr(usage, "forecast_evidence", None), "state", None) or {}
+    return found, evidence.get("generation")
+
+
+def history_marker_status(marker: Mapping[str, Any], binding: tuple[tuple[str, bool] | None, Any]) -> bool | None:
+    """Completed receipt for this exact probe/epoch, False stale, None unknown.
+
+    Legacy receipts remain one-shot. A cold import precedes the first forecast
+    observation (None/0 -> generation 1); that initial hydration is not a
+    probe change. Established epochs are exact, never wildcard matches.
+    """
+    if not marker.get("completed"):
+        return False
+    if "binding" not in marker:
+        found = binding[0]
+        if marker.get("entity") is not None:
+            if found is None:
+                return None
+            if marker["entity"] != found[0] or ("attribute" in marker and marker["attribute"] != found[1]):
+                return False
+        return True
+    receipt = marker["binding"]
+    found, generation = binding
+    if not isinstance(receipt, Mapping):
+        return False
+    if found is None:
+        return None
+    if (type(receipt.get("attribute")) is not bool
+            or (receipt.get("entity"), receipt.get("attribute")) != found):
+        return False
+    saved = receipt.get("generation")
+    if ((saved is not None and (type(saved) is not int or saved < 0))
+            or (generation is not None and (type(generation) is not int or generation < 0))):
+        return False
+    if generation is None and type(saved) is int and saved > 0:
+        return None
+    if saved is None or saved == 0:
+        return generation in (None, 0, 1)
+    return saved == generation
+
+
+def history_marker_binding(usage: Any, marker: Mapping[str, Any]) -> tuple[tuple[str, bool] | None, Any]:
+    """Retain the exact old startup attribute fallback only for a valid receipt."""
+    receipt = marker.get("binding")
+    return history_binding(usage, receipt if isinstance(receipt, Mapping) else None)
+
+
+async def persist_history_marker(
+    db: Any, key: str, result: Mapping[str, Any], binding: tuple[tuple[str, bool] | None, Any],
+    current: Callable[[], bool],
+) -> dict[str, Any]:
+    """Bind completion durably; a crash before correction cannot bless another probe."""
+    state = dict(result)
+    if state.get("completed"):
+        found, generation = binding
+        if found is None:
+            state.update(completed=False, reason="source_changed")
+        else:
+            state["binding"] = {"entity": found[0], "attribute": found[1], "generation": generation}
+            if not current():
+                state.update(completed=False, reason="source_changed")
+    await db.async_set_model_state(key, state)
+    if state.get("completed") and not current():
+        state.update(completed=False, reason="source_changed")
+        await db.async_set_model_state(key, state)
+    return state
 
 
 def _bound_entity(hass: HomeAssistant, coordinator: Any, candidates: Sequence[str], *,
@@ -371,30 +492,81 @@ class DhwUsage:
         self._runs = await ds.dhw_cycles(self._conn(), now - WEEK_S, all_runs=True)
         self._runs_ts = now
 
+    def history_owner(self, binding: tuple[tuple[str, bool] | None, Any]) -> dict[str, Any] | None:
+        found, generation = binding
+        if found is None:
+            return None
+        return {"entity": found[0], "attribute": found[1], "generation": generation, "probe": self._probe(found[0])}
+
     async def _maybe_backfill(self, now: float) -> bool:
         if now < self.backfill_retry_at:
             return False
         db = self.coordinator.db
         marker = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
-        if marker.get("completed") and not marker.get("reason"):
-            return False
+        binding = history_binding(self)
         checked = _num(marker.get("checked_ts"))
         if checked is not None and now - checked < BACKFILL_RETRY_S:
             return False
+        # Compare even an incomplete receipt left by a source-switch correction.
+        # It still identifies the already validated rows, not the new probe.
+        receipt_status = history_marker_status({**marker, "completed": True}, binding)
+        owner = await db.async_get_model_state(ds.HISTORY_OWNER_KEY)
+        desired = self.history_owner(binding)
+        prior = owner if isinstance(owner, dict) else marker.get("binding")
+        mismatch = isinstance(prior, Mapping) and desired is not None and (
+            prior.get("entity") != desired["entity"] or prior.get("attribute") != desired["attribute"]
+            or ("probe" in prior and prior["probe"] != desired["probe"]))
+        if mismatch or (marker.get("completed") and marker.get("entity") and receipt_status is False and "binding" not in marker):
+            self.backfill_retry_at = now + BACKFILL_RETRY_S
+            self.backfill = {"rows": 0, "reason": "history_already_bound"}
+            if isinstance(prior, Mapping):
+                identity = {k: prior[k] for k in ("entity", "attribute", "generation") if k in prior}
+                await db.async_set_model_state(ds.BACKFILL_MARKER, {**marker, "completed": False,
+                    "checked_ts": now, "reason": "history_already_bound", "binding": identity})
+            return False
+        if receipt_status is None or (marker.get("completed") and not marker.get("reason")
+                                      and receipt_status):
+            return False
         self.backfill_retry_at = now + BACKFILL_RETRY_S
         self.backfill = await self.async_backfill(now)
-        await db.async_set_model_state(ds.BACKFILL_MARKER, {
-            "completed": not self.backfill.get("reason"), "checked_ts": now, **self.backfill,
-        })
+        prior_receipt = {}
+        if receipt_status is False and not self.backfill.get("reason") and not self.backfill["rows"]:
+            # INSERT OR IGNORE preserved a previous probe's rows. Zero new
+            # observations cannot establish a different source's completion.
+            self.backfill = {**self.backfill, "reason": "history_already_bound"}
+            if isinstance(marker.get("binding"), Mapping):
+                prior_receipt = {"binding": marker["binding"]}
+            else:
+                # A failed empty legacy receipt has no binding. Preserve its
+                # old identity so repeated zero-insert retries cannot bless B.
+                prior_receipt = {k: marker[k] for k in ("entity", "attribute") if k in marker}
+
+        def current() -> bool:
+            return (self.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and history_binding(self) == binding)
+
+        state = await persist_history_marker(db, ds.BACKFILL_MARKER, {
+            "completed": not self.backfill.get("reason"), "checked_ts": now, **self.backfill, **prior_receipt,
+        }, binding, current)
+        if state.get("reason") == "source_changed":
+            self.backfill = {**self.backfill, "rows": 0, "reason": "source_changed"}
         return bool(self.backfill["rows"])
 
     async def async_backfill(self, now: float) -> dict[str, Any]:
-        found = history_entity(self.hass, self.coordinator)
+        db = self.coordinator.db
+        binding = history_binding(self)
+        found = binding[0]
         if found is None:
             return {"rows": 0, "reason": "no_tank_entity"}
         entity, attr = found
         start = now - BACKFILL_DAYS * 86400
         pts = await _recorder_points(self.hass, entity, attr, start)
+        def current() -> bool:
+            return (self.coordinator.db is db and getattr(db, "is_open", True) is not False
+                    and history_binding(self) == binding)
+
+        if not current():
+            return {"rows": 0, "reason": "source_changed"}
         if not any(value is not None for _, value in pts):
             return {"rows": 0, "entity": entity, "reason": "no_history"}
         conn = self._conn()
@@ -402,8 +574,10 @@ class DhwUsage:
         rows = resample(pts, runs, max(start, pts[0][0]), now)
         if not rows:
             return {"rows": 0, "entity": entity, "reason": "no_history"}
-        n = await ds.insert(conn, rows, preserve_existing=True)
-        return {"rows": n, "entity": entity, "attribute": attr}
+        inserted = await ds.insert_history(db.path, rows, [], current, owner=self.history_owner(binding))
+        if inserted is None:
+            return {"rows": 0, "reason": "source_changed"}
+        return {"rows": inserted[0], "entity": entity, "attribute": attr}
 
     async def async_sample(self, now: float | None = None) -> bool:
         now = time.time() if now is None else now
@@ -605,7 +779,10 @@ class DhwUsage:
         ids = getattr(snap, "source_entity_ids", ()) or ()
         mapped = (getattr(c, "_source_resolution", None) or {}).get("mapping") or {}
         source = getattr(c, "source_entity", None)
-        if mapped.get("dhw_tank") in ids:
+        if getattr(c, "source_type", None) in (SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_P1P2):
+            bound = history_entity(self.hass, c)
+            tank_entity = bound[0] if bound and bound[0] in ids else None
+        elif mapped.get("dhw_tank") in ids:
             tank_entity = mapped["dhw_tank"]
         elif source in ids and (len(ids) == 1 or (getattr(c, "_source_resolution", None) or {}).get("chosen") == "monolithic"):
             tank_entity = source
@@ -615,7 +792,7 @@ class DhwUsage:
         temp = dhw_tank_temp_from_attrs(dict(attrs))
         state = self.hass.states.get(tank_entity) if tank_entity else None
         report = (latest_source_report(self.hass.states, (tank_entity,))
-                  if state is not None and state.state not in ("unknown", "unavailable")
+                  if tank_entity is not None and state is not None and state.state not in ("unknown", "unavailable")
                   and state.attributes.get("restored") is not True else 0.0)
         live_temp = (dhw_tank_temp_from_attrs(dict(state.attributes)) if tank_entity == source and state is not None
                      else temperature_to_celsius(getattr(state, "state", None), state.attributes.get("unit_of_measurement") if state is not None else None))
@@ -906,6 +1083,11 @@ class DhwUsage:
         # transition during learning must not masquerade as an unchanged source.
         if not await self._observe_forecast_source(time.time(), entity_at_cutoff) and source_at_cutoff is not None:
             return self._invalidate_source_learning()
+        training_source = (self.forecast_evidence.state or {}).get("training_source")
+        if source_at_cutoff is None and training_source:
+            selected = history_binding(self)[0]
+            if selected is None or self._probe(selected[0]) != training_source:
+                return self._invalidate_source_learning()
         epoch_at_cutoff = (self.forecast_evidence.state or {}).get("generation")
         # A clock rollback or a queued future-dated sample must not make a
         # later refill/calibration available at this learning cutoff.
@@ -1182,7 +1364,11 @@ class DhwUsage:
         instead of at the next relearn (6 h)."""
         if self.advice is None or self._advised_with == self._advice_inputs():
             return
-        self.advice = await self.async_advise(now, await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S))
+        since = now - dprof.WEEKS * WEEK_S
+        source_since = (self.forecast_evidence.state or {}).get("source_since")
+        if isinstance(source_since, (int, float)) and math.isfinite(source_since):
+            since = max(since, math.ceil(source_since))
+        self.advice = await self.async_advise(now, await ds.fetch(self._conn(), since, until=now))
         self.refresh(now)
 
     async def _on_interval(self, _now: Any = None) -> None:

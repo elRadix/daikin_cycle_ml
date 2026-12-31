@@ -23,7 +23,7 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..ml.features import VECTOR_LEN, extract_feature_vector
-from . import clock_days, quality_now, run_lengths
+from . import clock_days, dhw_history_journal, quality_now, run_lengths, write_admission
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
 from .safe_connection import SafeConnection
@@ -283,6 +283,8 @@ class CycleDB:
         schema = await asyncio.to_thread(_SCHEMA_PATH.read_text)
         await conn.executescript(schema)
         await conn.commit()
+        # Recover an interrupted tank history import before any planner or DHW reader.
+        await dhw_history_journal.recover_pending(conn, path=self._path)
 
         # v1.12.0 (#105, #107): schema v16 migration. Idempotent.
         # - is_transient: adds column + backfills historical transients
@@ -482,16 +484,17 @@ class CycleDB:
         # v1.4.2: prune cop_hourly older than retention_days.
         conn = self._require()
         cutoff = int((time.time() - float(retention_days) * 86400.0) // 3600)
-        cur = await conn.execute(
-            "DELETE FROM cop_hourly WHERE ts_hour < ?",
-            (cutoff,),
-        )
-        try:
-            deleted = int(cur.rowcount or 0)
-        finally:
-            await cur.close()
-        await conn.commit()
-        return deleted
+        async def prune(writer: aiosqlite.Connection) -> int:
+            async with writer.execute("DELETE FROM cop_hourly WHERE ts_hour < ?", (cutoff,)) as cur:
+                deleted = int(cur.rowcount or 0)
+            await writer.commit()
+            return deleted
+
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                return await prune(writer)
+        return await prune(conn)
 
     async def async_insert_cycle(self, record: dict[str, Any]) -> int | None:
         conn = self._require()
@@ -663,9 +666,9 @@ class CycleDB:
         await conn.commit()
         return True
 
-    async def async_create_cop_hourly_v14(self) -> bool:
+    async def async_create_cop_hourly_v14(self, *, _writer: aiosqlite.Connection | None = None) -> bool:
         """Create cop_hourly rollup table for long-horizon stooklijn (T3)."""
-        conn = self._require()
+        conn = self._require() if _writer is None else _writer
         await conn.execute(
             """
             CREATE TABLE IF NOT EXISTS cop_hourly (
@@ -690,7 +693,8 @@ class CycleDB:
         await conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_cop_hourly_ts ON cop_hourly(ts_hour)"
         )
-        await conn.commit()
+        if _writer is None:
+            await conn.commit()
         return True
 
     async def async_migrate_to_v14(self) -> tuple[int, bool, bool]:
@@ -3169,12 +3173,13 @@ class CycleDB:
             # it would wait for itself.
             if self._journal_mode == "wal" and self._path != ":memory:" and (
                     not conn.in_transaction or key.startswith(("runtime_acc.", "energy_acc."))):
-                async with aiosqlite.connect(self._path, timeout=10.0) as writer:
-                    # #1557: as the main WAL connection. Without it every
-                    # save holds the write lock during a full disk flush.
-                    await writer.execute("PRAGMA synchronous = NORMAL")
-                    await writer.execute(sql, args)
-                    await writer.commit()
+                async with write_admission.for_path(self._path):
+                    async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                        # #1557: as the main WAL connection. Without it every
+                        # save holds the write lock during a full disk flush.
+                        await writer.execute("PRAGMA synchronous = NORMAL")
+                        await writer.execute(sql, args)
+                        await writer.commit()
                 return
             try:
                 await conn.execute(sql, args)
@@ -3310,6 +3315,7 @@ class CycleDB:
         self, day: str, *, modes: tuple[str, ...] | None = None,
         open_cycle: dict[str, Any] | None = None,
         preserve_history: bool = False,
+        _writer: aiosqlite.Connection | None = None,
     ) -> int:
         """Full-recompute daily_summary for one local day (idempotent).
 
@@ -3323,7 +3329,16 @@ class CycleDB:
         counts can account for the original summary. Never replace a
         finalized or partially retained day using an incomplete raw set.
         """
-        conn = self._require()
+        conn = self._require() if _writer is None else _writer
+        if (_writer is None and self._journal_mode == "wal" and self._path != ":memory:"
+                and not conn.in_transaction):
+            # A live DHW history cursor can leave the primary connection on
+            # an obsolete snapshot. Reserve a fresh independent writer;
+            # explicit caller/maintenance transactions retain ownership.
+            async with write_admission.for_path(self._path):
+                async with self._cycle_learning_transaction() as writer:
+                    return await self.async_rollup_day(day, modes=modes, open_cycle=open_cycle,
+                                                       preserve_history=preserve_history, _writer=writer)
         try:
             start_ts = report_dates.day_start_ts(day, self.report_tz)
         except (ValueError, TypeError):
@@ -3483,7 +3498,8 @@ class CycleDB:
                 await conn.execute("RELEASE rebuild_daily_summary")
         else:
             await _write()
-        await conn.commit()
+        if _writer is None:
+            await conn.commit()
         return len(agg)
 
 
@@ -3576,50 +3592,58 @@ class CycleDB:
         conn = self._require()
         local_today = _dt.date.fromisoformat(report_dates.local_day(time.time(), self.report_tz))
         cutoff_day = (local_today - _dt.timedelta(days=retention_days)).isoformat()
-        cur = await conn.execute(
-            "DELETE FROM model_state "
-            "WHERE (key LIKE 'energy_acc.%' "
-            "       AND substr(key, 12) < ?) "
-            "   OR (key LIKE 'runtime_acc.%' "
-            "       AND substr(key, 13) < ?)",
-            (cutoff_day, cutoff_day),
-        )
-        try:
-            n = cur.rowcount or 0
-        finally:
-            await cur.close()
-        return n
+        async def prune(writer: aiosqlite.Connection) -> int:
+            cur = await writer.execute(
+                "DELETE FROM model_state "
+                "WHERE (key LIKE 'energy_acc.%' "
+                "       AND substr(key, 12) < ?) "
+                "   OR (key LIKE 'runtime_acc.%' "
+                "       AND substr(key, 13) < ?)",
+                (cutoff_day, cutoff_day),
+            )
+            try:
+                return int(cur.rowcount or 0)
+            finally:
+                await cur.close()
 
-    async def async_run_maintenance(
-        self,
-        *,
-        cycle_retention_days: int = 90,
-        alert_retention_days: int = 90,  # matches const.DEFAULT_ALERT_RETENTION_DAYS
-        cop_retention_days: int = 365,
-        model_state_retention_days: int = 400,
-        vacuum: bool = True,
-        vacuum_min_free_ratio: float = 0.0,
-        open_cycle_start: float | None = None,
-    ) -> dict[str, int]:
-        """Finalize complete local days, prune, optionally vacuum.
+        # #1975: a reader on the shared WAL connection can keep an old
+        # snapshot even after the preceding prune commits. Never upgrade it
+        # to a writer for an independent retention operation. Preserve a
+        # caller's existing transaction; do not commit/retry it implicitly.
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with self._model_write_lock, aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                n = await prune(writer)
+                await writer.commit()
+                return n
+        return await prune(conn)
 
-        #353 A3c: with ``vacuum_min_free_ratio`` > 0 the VACUUM runs only
-        when that share of pages is free (nothing to reclaim -> no lock).
-        """
-        await self.async_flush_pending_cop_samples()
+    async def _async_prune_cop_samples(self, cutoff: float) -> int:
+        """Prune samples and meter gaps together, without upgrading a WAL reader."""
         conn = self._require()
-        now = time.time()
-        zone = self.report_tz
-        eligible_day = _dt.date.fromisoformat(report_dates.local_day(now, zone)) - _dt.timedelta(
-            days=max(0, cycle_retention_days)
-        )
-        if open_cycle_start is not None:
-            # The live detector may not have written a cycle row yet.
-            open_day = _dt.date.fromisoformat(report_dates.local_day(open_cycle_start, zone))
-            eligible_day = min(eligible_day, open_day)
-        cutoff = report_dates.day_start_ts(eligible_day.isoformat(), zone)
-        alert_cutoff = now - float(alert_retention_days) * 86400.0
 
+        async def prune(writer: aiosqlite.Connection) -> int:
+            async with writer.execute("DELETE FROM cop_samples WHERE ts < ?", (cutoff,)) as cur:
+                deleted = int(cur.rowcount or 0)
+            async with writer.execute("DELETE FROM dhw_cop_meter_gaps WHERE ts < ?", (cutoff,)):
+                pass
+            return deleted
+
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                await self.async_ensure_cop_samples_table(_writer=writer)
+                deleted = await prune(writer)
+                await writer.commit()
+                return deleted
+        await self.async_ensure_cop_samples_table()
+        return await prune(conn)
+
+    async def _maintenance_cycle_alerts(
+        self, conn: aiosqlite.Connection, *, now: float, zone: _dt.tzinfo | None,
+        cutoff: float, alert_cutoff: float, isolated: bool,
+    ) -> tuple[int, int, int, int, int]:
+        """Roll up and remove only finalized raw history, in the caller's transaction."""
         # Open cycles can still change archived daily totals; closed pending
         # learner observations cannot. Roll up complete days as usual and
         # protect only the pending cycle IDs from deletion below.
@@ -3653,21 +3677,27 @@ class CycleDB:
         if rows:
             for day_str in sorted(affected_days):
                 try:
-                    days_rolled_up += await self.async_rollup_day(day_str)
+                    if isolated:
+                        days_rolled_up += await self.async_rollup_day(day_str, _writer=conn)
+                    else:
+                        days_rolled_up += await self.async_rollup_day(day_str)
                 except Exception:
+                    if isolated:
+                        raise
                     _LOGGER.exception("rollup failed for day=%s; retaining raw cycles", day_str)
                     break
             else:
-                # The rollups commit internally. Make the finalization markers
-                # durable before any deletion; an interrupted prune can then
-                # retry without replacing complete totals from partial rows.
+                # In the independent transaction, summaries, finalization
+                # markers and raw row deletions commit together. The legacy
+                # shared-connection path keeps the earlier durable markers.
                 if affected_days:
                     await conn.executemany(
                         "INSERT OR IGNORE INTO model_state(key, value_json, updated_ts) "
                         "VALUES (?, 'true', ?)",
                         [(_FINALIZED_DAY_PREFIX + day, now) for day in sorted(affected_days)],
                     )
-                    await conn.commit()
+                    if not isolated:
+                        await conn.commit()
 
                 # Exclude records inserted after taking the rollup snapshot.
                 params = (cutoff, max(row["id"] for row in rows))
@@ -3702,37 +3732,98 @@ class CycleDB:
         alerts_deleted = cur.rowcount or 0
         await cur.close()
 
+        return days_rolled_up, cycles_rolled_up, features_deleted, cycles_deleted, alerts_deleted
+
+    async def async_run_maintenance(
+        self,
+        *,
+        cycle_retention_days: int = 90,
+        alert_retention_days: int = 90,  # matches const.DEFAULT_ALERT_RETENTION_DAYS
+        cop_retention_days: int = 365,
+        model_state_retention_days: int = 400,
+        vacuum: bool = True,
+        vacuum_min_free_ratio: float = 0.0,
+        open_cycle_start: float | None = None,
+    ) -> dict[str, int]:
+        """Finalize complete local days, prune, optionally vacuum.
+
+        #353 A3c: with ``vacuum_min_free_ratio`` > 0 the VACUUM runs only
+        when that share of pages is free (nothing to reclaim -> no lock).
+        """
+        conn = self._require()
+        isolated = self._journal_mode == "wal" and self._path != ":memory:"
+
+        def idle_primary() -> None:
+            if isolated and conn.in_transaction:
+                raise sqlite3.OperationalError("maintenance deferred: primary connection has an active transaction")
+
+        idle_primary()
+        await self.async_flush_pending_cop_samples(_isolated=isolated)
+        idle_primary()
+        now = time.time()
+        zone = self.report_tz
+        eligible_day = _dt.date.fromisoformat(report_dates.local_day(now, zone)) - _dt.timedelta(
+            days=max(0, cycle_retention_days)
+        )
+        if open_cycle_start is not None:
+            # The live detector may not have written a cycle row yet.
+            open_day = _dt.date.fromisoformat(report_dates.local_day(open_cycle_start, zone))
+            eligible_day = min(eligible_day, open_day)
+        cutoff = report_dates.day_start_ts(eligible_day.isoformat(), zone)
+        alert_cutoff = now - float(alert_retention_days) * 86400.0
+
+        if isolated:
+            idle_primary()
+            # BEGIN IMMEDIATE gets a fresh snapshot on a private connection,
+            # without committing an unrelated task's shared transaction.
+            async with write_admission.for_path(self._path):
+                idle_primary()
+                async with self._cycle_learning_transaction() as writer:
+                    counts = await self._maintenance_cycle_alerts(
+                        writer, now=now, zone=zone, cutoff=cutoff, alert_cutoff=alert_cutoff, isolated=True,
+                    )
+        else:
+            counts = await self._maintenance_cycle_alerts(
+                conn, now=now, zone=zone, cutoff=cutoff, alert_cutoff=alert_cutoff, isolated=False,
+            )
+            await conn.commit()
+        days_rolled_up, cycles_rolled_up, features_deleted, cycles_deleted, alerts_deleted = counts
+
         cop_cutoff = time.time() - float(cop_retention_days) * 86400.0
         cop_deleted = 0
         try:
-            await self.async_ensure_cop_samples_table()
-            cur = await conn.execute(
-                "DELETE FROM cop_samples WHERE ts < ?", (cop_cutoff,)
-            )
-            cop_deleted = cur.rowcount or 0
-            await cur.close()
-            await conn.execute("DELETE FROM dhw_cop_meter_gaps WHERE ts < ?", (cop_cutoff,))
+            idle_primary()
+            cop_deleted = await self._async_prune_cop_samples(cop_cutoff)
         except Exception:
+            if isolated:
+                raise
             _LOGGER.exception("cop_samples prune failed")
 
         try:
+            idle_primary()
             await self.async_prune_cop_hourly(
                 retention_days=int(cop_retention_days),
             )
         except Exception:
+            if isolated:
+                raise
             _LOGGER.exception("cop_hourly prune failed")
 
         # v1.12.0 (#106): prune old energy/runtime accumulator keys.
         # model_state table otherwise grows ~2 keys/day forever.
         model_state_deleted = 0
         try:
+            idle_primary()
             model_state_deleted = await self.async_prune_model_state(
                 retention_days=int(model_state_retention_days),
             )
         except Exception:
+            if isolated:
+                raise
             _LOGGER.exception("model_state prune failed")
 
-        await conn.commit()
+        if not isolated:
+            await conn.commit()
 
         # 5. VACUUM outside any transaction
         if vacuum:
@@ -4109,8 +4200,22 @@ class CycleDB:
             row = await cur.fetchone()
         return int(row[0]) if row else 0
 
-    async def async_ensure_cop_samples_table(self) -> None:
-        conn = self._require()
+    async def async_ensure_cop_samples_table(self, *, _writer: aiosqlite.Connection | None = None) -> None:
+        conn = self._require() if _writer is None else _writer
+        # The normal path is read-only. Check the actual schema so explicit
+        # repairs of old databases still work without unnecessary DDL/COMMIT.
+        async with conn.execute("PRAGMA table_info(cop_samples)") as cur:
+            columns = {row[1] for row in await cur.fetchall()}
+        required = {"boiler_active", "boiler_mode", "thermal_kw", "power_w", "rps",
+                    "is_reconstructed", "cop_source", "buh_active", "power_basis", "power_stability"}
+        if required <= columns:
+            async with conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name IN "
+                "('dhw_cop_meter_gaps', 'idx_cop_samples_ts', 'idx_cop_samples_outdoor')"
+            ) as cur:
+                row = await cur.fetchone()
+            if row is not None and row[0] == 3:
+                return
         # R549 (v112.7): this CREATE TABLE MUST match schema.sql column-for-column.
         # Only fires when async_ensure runs before async_initialize (tests, edge
         # paths). Production path has schema.sql run first, then this is a no-op.
@@ -4174,7 +4279,8 @@ class CycleDB:
             "CREATE INDEX IF NOT EXISTS idx_cop_samples_outdoor "
             "ON cop_samples(outdoor)"
         )
-        await conn.commit()
+        if _writer is None:
+            await conn.commit()
 
     @staticmethod
     def _percentile(sorted_values: list[float], q: float) -> float:
@@ -4206,10 +4312,32 @@ class CycleDB:
 
     async def async_rollup_cop_hourly(self, window_hours: int = 6) -> int:
         """Roll up cop_samples into cop_hourly. Idempotent UPSERT."""
+        conn = self._require()
+        if self._journal_mode == "wal" and self._path != ":memory:":
+            # Scheduled rollup is not the owner of an existing primary
+            # transaction. Defer rather than commit another task's work.
+            if conn.in_transaction:
+                return 0
+            await self.async_flush_pending_cop_samples(_isolated=True)
+            async with write_admission.for_path(self._path):
+                if conn.in_transaction:
+                    return 0
+                # A primary reader may retain an obsolete WAL snapshot even
+                # when in_transaction is false. Read and aggregate on a fresh
+                # reserved writer, with one atomic commit for the full rollup.
+                async with self._cycle_learning_transaction() as writer:
+                    await self.async_ensure_cop_samples_table(_writer=writer)
+                    await self.async_create_cop_hourly_v14(_writer=writer)
+                    return await self._rollup_cop_hourly_on(writer, window_hours)
         await self.async_flush_pending_cop_samples()
         await self.async_ensure_cop_samples_table()
         await self.async_create_cop_hourly_v14()
-        conn = self._require()
+        result = await self._rollup_cop_hourly_on(conn, window_hours)
+        if result:
+            await conn.commit()
+        return result
+
+    async def _rollup_cop_hourly_on(self, conn: Any, window_hours: int) -> int:
         now = time.time()
         # #605: start at a whole hour. A cutoff inside the oldest hour
         # re-rolled that hour from its newest samples only (prod-1: 68 of
@@ -4298,7 +4426,6 @@ class CycleDB:
                 "updated_ts=excluded.updated_ts",
                 updates[offset:offset + 128],
             )
-        await conn.commit()
         return len(updates)
 
     async def _drain_pending_cop_samples(self, conn: Any) -> None:
@@ -4317,7 +4444,7 @@ class CycleDB:
             _LOGGER.info("cop_samples writable again; queue flushed")
             self._cop_locked_logged = False
 
-    async def async_flush_pending_cop_samples(self) -> int:
+    async def async_flush_pending_cop_samples(self, *, _isolated: bool = False) -> int:
         """Best-effort retry without waiting for another compressor sample.
 
         Return the number still queued; a single SQLite lock failure ends
@@ -4327,8 +4454,23 @@ class CycleDB:
             return 0
         async with self._cop_write_lock:
             try:
-                await self.async_ensure_cop_samples_table()
-                await self._drain_pending_cop_samples(self._require())
+                if _isolated:
+                    # Maintenance may have waited for the COP lock while
+                    # another task opened a primary transaction. Never flush
+                    # or commit it through that shared connection.
+                    if self._require().in_transaction:
+                        return len(self._pending_cop_samples)
+                    async with write_admission.for_path(self._path):
+                        if self._require().in_transaction:
+                            return len(self._pending_cop_samples)
+                        async with aiosqlite.connect(self._path, timeout=1.0) as writer:
+                            await writer.execute("PRAGMA synchronous = NORMAL")
+                            await self.async_ensure_cop_samples_table(_writer=writer)
+                            await writer.commit()
+                            await self._drain_pending_cop_samples(writer)
+                else:
+                    await self.async_ensure_cop_samples_table()
+                    await self._drain_pending_cop_samples(self._require())
             except Exception as err:
                 if not _is_locked(err):
                     _LOGGER.exception("Pending COP flush failed")

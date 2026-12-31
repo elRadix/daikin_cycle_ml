@@ -32,10 +32,13 @@ async def exists(conn: Any) -> bool:
 async def migrate_v37(conn: Any) -> bool:
     """Create the table on a database from before #652; True when it was
     missing. Idempotent (CREATE ... IF NOT EXISTS)."""
-    had = await exists(conn)
+    # Already migrated: do not upgrade a shared WAL read snapshot into a
+    # schema writer on every savings calculation (#1975).
+    if await exists(conn):
+        return False
     await conn.execute(DDL)
     await conn.commit()
-    return not had
+    return True
 
 
 async def upsert(conn: Any, rows: Iterable[Mapping[str, Any]]) -> int:
