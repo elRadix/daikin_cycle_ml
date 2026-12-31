@@ -630,6 +630,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         return "ask:" + intent
     if not state.returning and now < starts(c, name):
         return APPROVED if live.mode == "ask" else "idle"
+    if name == SUN and not state.returning and c.sun_missing:
+        return "waiting_for_sun"
     # The user may have changed the schedule in the Onecta app since the last read.
     require(live.proven, "cloud_check")
     if name == CURVE and not state.returning:

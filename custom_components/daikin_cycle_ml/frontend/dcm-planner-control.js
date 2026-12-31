@@ -1971,7 +1971,7 @@
       : night && !byDay ? [night, ` data-pc-room-night="${esc(state.roomNight.phase)}"`]
       : learningLine ? [learningLine, " data-pc-learning-progress"]
       : effective !== "off" && Number.isFinite(stop?.on_below_c) && Number.isFinite(stop.stop_c) ? [fill(L.room_range,{on:deg(stop.on_below_c), off:deg(stop.stop_c)}), ""]
-      : [get({act:id === "smart_hot_water" ? L.works_water : L.works, ask:L.asks, advise:id === "solar_boost" && result === "no_opportunity" ? L.waits_sun : L.only_tells, off:L.is_off},effective) || n.unknown, ""];
+      : [get({sun:L.waits_sun, act:id === "smart_hot_water" ? L.works_water : L.works, ask:L.asks, advise:id === "solar_boost" && result === "no_opportunity" ? L.waits_sun : L.only_tells, off:L.is_off},result === "waiting_for_sun" ? "sun" : effective) || n.unknown, ""];
     const compared = effective === "off" ? "" : targetsCompared(m, stop);
     const small = (text, extra = "") => text ? `<small${extra}>${esc(text)}</small>` : "";
     return {id, name, mode:effective, chip:t.mode[effective] || n.unknown, line, attrs, after:paused ? `<div class="dp-pw">${paused}</div>` : compared ? `<small class="dp-cmp" data-pc-compared>${esc(compared)}</small>` : "", paused:paused !== "",

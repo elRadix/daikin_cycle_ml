@@ -7,66 +7,13 @@ from types import SimpleNamespace as NS
 import pytest
 
 from custom_components.daikin_cycle_ml import native_observation as obs
-from custom_components.daikin_cycle_ml.engine import solar_boost as sb
-from custom_components.daikin_cycle_ml.engine import solar_plan as sp
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import Frame, _fresh
 from custom_components.daikin_cycle_ml.native_profiles import MILD, PRICE, ROOM, SUN
 from tests.test_1086_live_provider import blueprint, pilot, real_reload  # noqa: F401
 from tests.test_1537_observation_days import installed  # noqa: F401
 from tests.test_1553_offset_by_p1p2 import authorize, unit  # noqa: F401
 
-H = 3600.0
-T0 = 1_700_000_000 - 1_700_000_000 % H
 OFF = dict(heating=False, running=False, run_min=None, safe_to_adjust=False)
-
-
-def advised(kwh=2.0, battery=1.0):
-    plan = dict(ok=True, start=T0 + H, end=T0 + 3 * H, boost_kwh=kwh,
-                rows=[dict(ts=T0, battery=9.0), dict(ts=T0 + H, battery=battery), dict(ts=T0 + 2 * H, battery=0.0)])
-    state = sp.new_state()
-    assert sb.follow_advice(state, plan, T0 + 60)
-    return state, plan
-
-
-@pytest.mark.parametrize("export,charge,right", [
-    ((0, 0), (1.0, 1.2), True),         # all of it went into the battery
-    ((1.0, 1.0), (0, 0), True),
-    ((0, .2), (1.0, 0), False),         # only what the plan kept for the battery
-    ((0, 0), (0, 0), False),
-])
-def test_a_solar_window_is_judged_on_the_measured_surplus(export, charge, right):
-    state, _ = advised()
-    series = {"export": {T0 + H: export[0], T0 + 2 * H: export[1]}, "b_in": {T0 + H: charge[0], T0 + 2 * H: charge[1]}}
-    assert not sb.check_advice(state, {"export": {T0 + H: .1}}, T0 + 2 * H) and "advice" in state      # too little yet, not over yet
-    assert sb.check_advice(state, series, T0 + 3 * H + 60) is right and "advice" not in state
-    assert sb.check_advice(sp.restore(state), {}, T0 + 9 * H) is right                   # kept over a restart
-
-
-def test_the_first_advice_counts_and_an_unmeasured_one_is_dropped():
-    state, plan = advised()
-    assert not sb.follow_advice(state, dict(plan, boost_kwh=.1), T0 + 120) and state["advice"]["expected"]["kwh"] == 3.0
-    assert not sb.check_advice(state, {}, T0 + 28 * H) and "advice" not in state
-    for now in (T0 - 60, T0 + 2 * H):       # far ahead, or over
-        assert not sb.follow_advice(state, plan, now)
-    assert not sb.follow_advice(state, {"ok": False}, T0)
-
-
-def test_a_window_that_starts_now_counts_and_is_judged_while_the_sun_still_shines():
-    """27 December: at 11:09 the advice was 12:44, at 12:11 it was 12:08-14:00. It was never kept, so nothing was judged."""
-    start = T0 + 480
-    plan = dict(ok=True, start=start, end=T0 + 2 * H, boost_kwh=1.3, rows=[dict(ts=T0, battery=1.0), dict(ts=T0 + H, battery=.5)])
-    early = dict(plan, start=T0 + 2640, end=T0 + 3 * H)
-    state = sp.new_state()
-    assert not sb.follow_advice(state, early, T0 - 3060) and sb.follow_advice(state, plan, start)
-    assert not sb.check_advice(state, {"export": {T0 - H: 0.0}, "b_in": {T0 - H: 3.6}}, start + 60)        # sun of before the window
-    assert sb.check_advice(state, {"export": {T0: 0.0}, "b_in": {T0: 2.1}}, T0 + H + 60) and "advice" not in state
-
-
-def test_the_part_of_the_hour_before_the_window_does_not_count():
-    plan = dict(ok=True, start=T0 + H / 2, end=T0 + H, boost_kwh=2.0, rows=[dict(ts=T0, battery=0.0)])
-    state = sp.new_state()
-    assert sb.follow_advice(state, plan, T0 + H / 2)
-    assert not sb.check_advice(state, {"export": {T0: 1.8}}, T0 + H) and "advice" not in state             # 0.9 of the 2.0 kWh
 
 
 def test_rest_never_hides_a_protection():
@@ -95,9 +42,8 @@ def test_comfort_trim_is_judged_without_a_run_but_not_at_its_start():
     assert obs.trim_sample(tracker, dict(ready, defrost=True), values) == (0, False)
 
 
-def test_measured_surplus_proves_solar_boost_only():
-    home = NS(solar_plan={"learning": {"advice_right": True}})
-    assert obs.past(home, SUN, {}) == (0, True) and obs.past(home, PRICE, {}) == (0, False)
+def test_solar_boost_needs_no_judged_forecast():
+    assert obs.past(NS(), SUN, {}) == (0, True) and obs.past(NS(), PRICE, {}) == (0, False)     # #1982
 
 
 @blueprint.HASS

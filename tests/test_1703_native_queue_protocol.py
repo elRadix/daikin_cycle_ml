@@ -150,7 +150,7 @@ async def test_native_admin_one_off_claim_readback_return(hass, tmp_path, hass_a
     site.now = r.start
     r.advance(site.now)
     schedule = dict(source="schedule", current={"enabled": True}, ts=site.now,
-                    legionella={"status":"off"}, reheats=[])
+                    legionella={"status":"off", "scheduled":{"enabled":0}}, reheats=[])
     r.coord.dhw_schedule = schedule
     r.usage.setpoint = lambda: (55, "espaltherma")
     r.usage.fresh_setpoint = lambda _now: (55, "espaltherma")
@@ -423,3 +423,9 @@ async def test_admitted_native_mode_candidate_carries_the_exact_signed_limit(has
     assert runtime.native_water_candidate == dict(source="native", automation=site.item.instance,
         entity=conditions.targets[0], method=role, route_binding=route.binding, scope=site.live.scope,
         profile_revision=3, mode="ask", boost_limit_c=54.)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)

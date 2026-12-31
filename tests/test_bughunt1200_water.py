@@ -173,3 +173,9 @@ def test_unavailable_same_device_restore_not_offered(heat_pump):  # noqa: F811
     heat_pump.add("number", "espaltherma_hot_water_target", "55", **SET)
     heat_pump.add("button", "espaltherma_hot_water_target_restore", "unavailable")
     assert heat_pump.facts(55.0)["restore"] is None
+
+
+@pytest.fixture(autouse=True)
+def _fresh_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)

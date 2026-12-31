@@ -254,11 +254,6 @@ async def test_planner_in_home_assistant(hass: HomeAssistant, monkeypatch: pytes
     assert res["base_load"]["workday"] or res["base_load"]["weekend"]
     assert res["learning"]["pending"] > 0 and res["learning"]["skill"] is None and res["bias_used"] is False
     assert res["plan"]["rows"] and res["cop"] > 0
-    # #1766: the advice of the next hour is stored, so a restart cannot lose what will be scored
-    with monkeypatch.context() as patch:
-        patch.setattr(sp, "plan", lambda **_: dict(res["plan"], ok=True, start=now + 600, end=now + H, boost_kwh=1.0))
-        assert (await spl.async_refresh(hass, c, now=now))["learning"]["advice_right"] is False
-    assert sp.restore(await c.db.async_get_model_state(spl.STATE_KEY))["advice"]["slot_ts"] == now + 600
     # a day later the remembered noon hours are over: the slot learns (forecast 4, meter 2)
     res2 = await spl.async_refresh(hass, c, now=now + 86400.0)
     assert res2["learning"]["learned"] >= 6

@@ -325,7 +325,8 @@ A day with only small use, such as washing hands, now counts as a quiet day and 
 **What is new:**
 
 - The heating does not have to run before a function can get **Automatic**. Days that DCM already stored count.
-- **Solar boost** can get **Automatic** on the same sunny day. DCM first judges one of its own suggestions.
+- **Solar boost** can get **Automatic** at any time of the year. DCM no longer has to judge one of its own suggestions first.
+  Right before each start it measures that the sun is really there. Until then it shows *Waiting for a sunny moment*.
 - A power limit no longer blocks *Smart hot water*, *Solar boost* and *Heating at the right hour*. They may run
   while the heat pump and your usual house load together stay below the limit.
 
@@ -902,7 +903,7 @@ fallback available.
 |---|---|---|
 | **Comfort trim** | Check the main or own room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
 | **Hot water** (Smart hot water) | It moves the run to a better hour, for the sun only when the sun carries at least a third of it. Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts can use a fresh verified native plan, without EMHASS, with an independent equipment-enforced limit and readback. The EMHASS path still needs its verified tank interval. Verify the original schedule or target. |
-| **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has judged one of its own suggestions, which can happen on the same sunny day. | Compare available power with the forecast. Verify the original target when the window ends. |
+| **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It starts only when your energy meters show enough spare solar power in the last 10 minutes, counted after the battery. | Compare available power with the forecast. Verify the original target when the window ends. |
 | **Heating at the right hour** (Cheap-hours preheat, Efficient Heating Timing) | With changing prices it looks for cheap hours. With a fixed price, also from a price sensor, it looks for hours with a better COP. It shares the heating target with Solar boost and Comfort trim: allow one of the three. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
 | **Room** (Room start/stop) | Check the room sensor, the *Space heating on/off* connection, minimum run and rest times and the frost limit. It works through Onecta or P1/P2 and needs no signed reports. With both, P1/P2 can be the [reserve](#y-p1p2-as-reserve). | Check local heating demand and the original state before changing owner. |
 | **Mild-weather guard** | A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on, with the limits of Room start/stop. Use one of the two. With Onecta and P1/P2, P1/P2 can be the reserve. | Confirm that heating or the original quiet option is back. |
