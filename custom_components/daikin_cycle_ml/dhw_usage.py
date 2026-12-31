@@ -1205,6 +1205,13 @@ class DhwUsage:
             except Exception as err:  # pylint: disable=broad-exception-caught
                 _LOGGER.debug("DHW shadow research unavailable: %s", type(err).__name__)
                 research = {"mode": "comparison_only", "status": "unavailable"}
+            try:
+                research["midnight"] = await self.hass.async_add_executor_job(
+                    learning.midnight_shadow, tuple(samples), tuple(dict(draw) for draw in draws),
+                    {day: list(events) for day, events in observations.items()}, today_d, zone, now)
+            except Exception as err:  # pylint: disable=broad-exception-caught
+                _LOGGER.debug("DHW midnight research unavailable: %s", type(err).__name__)
+                research["midnight"] = {"mode": "comparison_only", "status": "unavailable"}
             if self.profile is not target_profile:
                 return self.profile
             if source_since != (self.forecast_evidence.state or {}).get("source_since"):
