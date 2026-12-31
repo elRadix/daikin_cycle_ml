@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: compare adjusted routine times against the existing ordered forecast on identical days. Freeze the separate comparison before the day starts, with no change to dispatch or reserve (#1987, #1996).
+
 - Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).
 
 - Hot water: compare comfort, balanced and economy schedules offline with source-bound paired probe, recovery, COP, PV, export and battery evidence (#1996, #1519, #1522).

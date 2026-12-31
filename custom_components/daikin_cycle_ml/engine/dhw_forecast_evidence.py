@@ -90,6 +90,40 @@ def eligible_labels(observations: learning.History, draws: Sequence[Mapping[str,
     return sorted(day.isoformat() for day in eligible)
 
 
+def _valid_timing_forecast(rows: Any) -> bool:
+    return (_valid_prediction(rows) and len(rows) <= learning.SHADOW_MAX_DAY_EVENTS
+            and all(a[0] < b[0] for a, b in zip(rows, rows[1:], strict=False)))
+
+
+def _timing_forecast(row: dict[str, Any], observations: learning.History, today: dt.date,
+                     zone: dt.tzinfo, candidate: learning.Forecast) -> None:
+    """Optional diagnostics must never prevent an incumbent journal write."""
+    try:
+        prior = {d: list(events) for d, events in observations.items() if d < today}
+        if (not prior or len(candidate) > learning.SHADOW_MAX_DAY_EVENTS
+                or sum(map(len, prior.values())) > learning.SHADOW_MAX_INPUT_EVENTS
+                or any(len(events) > learning.SHADOW_MAX_DAY_EVENTS for events in prior.values())):
+            return
+        tomorrow = today + learning.ONE
+        refined = learning.aligned(tomorrow, prior, learning.civil_forecast(candidate, tomorrow, zone))
+        if _valid_timing_forecast(refined):
+            row["aligned_forecast"] = [list(event) for event in learning.civil_forecast(refined, tomorrow, zone)]
+    except Exception:  # pylint: disable=broad-exception-caught
+        return
+
+
+def _aligned_valid(row: Mapping[str, Any]) -> bool:
+    score = row.get("aligned_score")
+    return bool(row.get("pair_status") == "scored" and row.get("status") == "scored"
+                and isinstance(score, list) and len(score) == 4
+                and all(type(n) is int for n in score[:3]) and score[0] <= learning.SHADOW_MAX_DAY_EVENTS
+                and dhw_risk.finite(score[3]) and _valid_score(score)
+                and score[1] == row["pair_scores"]["candidate"][1]
+                and dhw_risk.cutoff_valid(row) and dhw_risk.finite(row.get("pair_scored_cutoff"))
+                and dhw_risk.finite(row.get("pair_scored_at"))
+                and row["end"] + balance.MAX_PERIOD_S <= row["pair_scored_cutoff"] <= row["pair_scored_at"])
+
+
 def restore(raw: Any) -> dict[str, Any]:
     """A corrupted journal is not evidence; do not score partially decoded data."""
     empty: dict[str, Any] = dict(version=VERSION, source=None, generation=0, rows=[])
@@ -140,6 +174,11 @@ def restore(raw: Any) -> dict[str, Any]:
             dict(row) if _paired_calibration(row) else {k: v for k, v in row.items() if k != "pair_calibration"}
             for row in rows])
         for row in result["rows"]:
+            if "aligned_forecast" in row and not ("pair_forecasts" in row
+                    and _valid_timing_forecast(row["aligned_forecast"])):
+                row.pop("aligned_forecast")
+            if "aligned_score" in row and not _aligned_valid(row):
+                row.pop("aligned_score")
             if dhw_risk.KEY in row and not dhw_risk.valid(row):
                 row.pop(dhw_risk.KEY)
         if "source_since" in raw:
@@ -175,7 +214,7 @@ def observe(
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", dhw_risk.KEY)}
+            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", dhw_risk.KEY)}
             if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
@@ -185,7 +224,7 @@ def observe(
 def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """An unconfirmed write that crossed its horizon is not prospective evidence."""
     return {**state, "rows": [
-        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", dhw_risk.KEY)}
+        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", "aligned_forecast", dhw_risk.KEY)}
         if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
 
 
@@ -220,6 +259,7 @@ def update(
         else:
             row["score"] = list(learning.match([tuple(r) for r in row["forecast"]], actual)[0])
             row["status"] = "scored"
+        aligned = row.pop("aligned_forecast", None)
         if (pair := row.pop("pair_forecasts", None)) is not None:
             if actual is None:
                 row["pair_status"] = "missing"
@@ -228,6 +268,8 @@ def update(
             else:
                 row["pair_scores"] = {key: list(learning.match([tuple(r) for r in pair[key]], actual)[0]) for key in PAIR_MODELS}
                 row["pair_status"] = "scored"
+                if aligned is not None:
+                    row["aligned_score"] = list(learning.match([tuple(r) for r in aligned], actual)[0])
                 row["pair_scored_at"] = now
                 row["pair_scored_cutoff"] = observed_until
                 row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
@@ -263,6 +305,9 @@ def update(
             bounded = {key: [list(event) for event in learning.civil_forecast(pair[key], tomorrow, zone)] for key in PAIR_MODELS}
             if _valid_pair(bounded, _valid_prediction) and bounded["incumbent"] == row["forecast"]:
                 row["pair_forecasts"] = bounded
+                # A separate, non-promotable forecast on the same issue date.
+                # Never backfill old pairs or replace the ordered comparator.
+                _timing_forecast(row, observations, today, zone, pair["candidate"])
                 # The candidate is frozen with the exact incumbent forecast,
                 # and uses only prior already-mature reconciled labels.
                 # A restored journal can include outcomes scored after a
@@ -316,9 +361,15 @@ def summarize(state: Mapping[str, Any], *, as_of: float | None = None) -> dict[s
     cutoff = time.time() if as_of is None else as_of
     adaptive = [r["adaptive_scores"] for r in sorted(current, key=lambda row: row["day"])
                 if _eligible(r, cutoff) and r["observation_cutoff"] >= state.get("source_since", 0)][-14:]
+    timing = [r for r in current if _aligned_valid(r) and r["pair_scored_at"] <= cutoff
+              and r["observation_cutoff"] >= state.get("source_since", 0) and r.get("policy_outcome") != "confounded"]
     ready = learning.better([tuple(row["baseline"]) for row in adaptive], [tuple(row["adaptive"]) for row in adaptive])
     return dict(
         adaptive_promotion_ready=ready,
+        timing_shadow={"mode": "comparison_only", "basis": "prospective_reconciled_inferred_draws",
+                       "days": len(timing),
+                       "ordered": learning.metrics([tuple(r["pair_scores"]["candidate"]) for r in timing]),
+                       "aligned": learning.metrics([tuple(r["aligned_score"]) for r in timing])},
         adaptive_days=len(adaptive),
         policy_confounded=sum(r.get("policy_outcome") == "confounded" for r in current),
         policy_unattributed=sum(r.get("policy_outcome") == "unattributed" for r in current),
