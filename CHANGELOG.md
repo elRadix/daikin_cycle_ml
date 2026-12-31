@@ -50,6 +50,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Beta CI rebalances the six pytest shards using median per-file durations from four verified matching-runtime runs. The
+  exactly-once test inventory, full statement and branch coverage, and all required safety and migration checks are unchanged.
 - Beta CI uses a matched supported HA/Python runtime, six measured balanced pytest shards, parallel isolated upgrade replays and a lightweight exact-revision coverage combiner. Required coverage, native simulation and migration checks are unchanged.
 - Cards: every time shows 24 hours, also in English and in the time fields of the settings (#1912).
 - Control functions on Automatic or Ask: change ordinary values, such as a temperature or a time, while the function runs. The
