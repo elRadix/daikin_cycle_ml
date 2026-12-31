@@ -173,12 +173,20 @@ def _assign_draws(centers: Sequence[float], daily: Sequence[Event]) -> dict[int,
     return dict(previous[-1][2])
 
 
-def adaptive(day: Day, history: History, *, ordered_matching: bool = False) -> tuple[Forecast, bool]:
+def _fresh_shift_context(day: Day, group: Sequence[Day]) -> bool:
+    return len(group) >= 3 and day - group[-3] <= (7 if day.weekday() < 5 else 14) * ONE
+
+
+def adaptive(day: Day, history: History, *, ordered_matching: bool = False,
+             require_recent_context: bool = False) -> tuple[Forecast, bool]:
     """Separate weekday/weekend routines. Never combine two draws on the same day."""
     group = [d for d in sorted(history) if (d.weekday() < 5) == (day.weekday() < 5)]
     peers = [d for d in group if d.weekday() == day.weekday()]
     if len(group) < 3:
         return [], False
+    # Research candidate only: three comparable observations must also be
+    # recent in calendar time. Missing/holiday days never become no-use labels.
+    allow_shift = not require_recent_context or _fresh_shift_context(day, group)
     clusters: list[dict[Day, Event]] = []
     for date in group:
         daily = history[date]
@@ -230,14 +238,14 @@ def adaptive(day: Day, history: History, *, ordered_matching: bool = False) -> t
         while cut > 4 and (group[cut - 1] in cluster) == present:
             cut -= 1
         old = sum(d in cluster for d in group[:cut])
-        shift = len(group) - cut >= 3 and (old <= 0.25 * cut if present else old >= 0.75 * cut)
+        shift = allow_shift and len(group) - cut >= 3 and (old <= 0.25 * cut if present else old >= 0.75 * cut)
         pool = group[cut:] if shift else peers if len(peers) >= 4 else group
         # A smaller change may still fall inside the original cluster.
         # Require a tight new time and a distinct earlier routine.
         recent = [cluster[d][0] for d in group[-3:] if d in cluster]
         earlier = [cluster[d][0] for d in group[:-3] if d in cluster]
         if (
-            len(recent) == 3
+            allow_shift and len(recent) == 3
             and len(earlier) >= 4
             and max(recent) - min(recent) <= 20
             and abs(median(recent) - median(earlier)) > 30
@@ -391,10 +399,10 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
         result["status"] = "bounded_input"
         return result
     scores: dict[str, list[Score]] = {
-        "baseline": [], "baseline_no_use": [],
+        "baseline": [], "baseline_no_use": [], "ordered_fresh_context": [],
         **{f"ordered_{days}d": [] for days in windows},
     }
-    insufficient = {f"ordered_{days}d": 0 for days in windows}
+    insufficient = {**{f"ordered_{days}d": 0 for days in windows}, "ordered_fresh_context": 0}
     available: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
     calendar: dict[str, list[int]] = {f"ordered_{days}d": [] for days in windows}
     for day in dates[-14:]:
@@ -402,9 +410,13 @@ def window_shadow(history: History, today: Day, zone: dt.tzinfo) -> dict[str, An
         if sum(bool(rows) for rows in prefix.values()) < profile.MIN_DAYS:
             continue
         actual = history[day]
+        group = [d for d in prefix if (d.weekday() < 5) == (day.weekday() < 5)]
+        if not _fresh_shift_context(day, group):
+            insufficient["ordered_fresh_context"] += 1
         predictions = {
             "baseline": baseline(day, prefix),
             "baseline_no_use": baseline(day, prefix, include_no_use=True),
+            "ordered_fresh_context": adaptive(day, prefix, ordered_matching=True, require_recent_context=True)[0],
         }
         for days in windows:
             recent = {d: rows for d, rows in prefix.items() if d >= day - days * ONE}
