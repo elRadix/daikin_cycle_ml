@@ -94,7 +94,10 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     hass.config_entries.async_update_entry(entry, data={k: v for k, v in entry.data.items() if k != 'p1p2_map'})
     sources = coordinator.data.source_entity_ids
     today = dt_util.start_of_local_day().timestamp()
-    freezer.move_to(dt_util.utc_from_timestamp(today + 12 * 3600 + 1800))
+    empty = mode == "empty"
+    if empty:
+        mode = "act"
+    freezer.move_to(dt_util.utc_from_timestamp(today + (7 if empty else 12) * 3600 + 1800))
     boost = {**_boost(today, 13), "reheat_ts": today + 11 * 3600}
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.best.plan", lambda *_, **k: {
         "boost": boost if s.plan else None, "reason": None, "next_reheat": None, "compare": None})
@@ -111,12 +114,24 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True)
     s = NS(entry=entry, runtime=runtime, onecta=onecta, tank=tank, select=select, today=today, plan=True,
-           hygiene="ok", boost=boost, coordinator=coordinator, day={})
+           hygiene="ok", boost=boost, coordinator=coordinator, day={}, empty_tank=empty)
 
     async def scan(tick=2, poll=True):
         freezer.tick(tick)
         coordinator.day_plan = {"now": time.time(), **s.day}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=50, tank_sample_ts=time.time())}
+        if getattr(s, "empty_tank", False):
+            now = time.time()
+            sched = coordinator.dhw_schedule
+            usual = today + 11 * 3600
+            sched["move_plan"] = {"reason": "no_gain", "next_reheat": {"ts": usual},
+                                  "compare": {"weekday": "monday", "ts": sched["ts"], "usual_ts": usual,
+                                              "starts": [{"ts": today + 9 * 3600, "why": None}]}}
+            coordinator.dhw_usage = {"extra_boost": {"state": "idle"}, "comfort_plan": {
+                "status": "low", "reason": "reserve_low", "next": {"reason": "reserve"}, "heating": False,
+                "reserve_kwh": 0.0, "tank_c": 14, "tank_sample_ts": now, "as_of": now,
+                "tank_layout_r8t_upper": True, "second_probe_display": {"temp_c": 18, "reported_ts": now},
+                "scheduled_reheat": {"as_of": sched["ts"], "start_ts": usual}}}
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         if poll:
             onecta.report()
@@ -629,3 +644,22 @@ async def test_a_schedule_locked_by_daikin_is_named(hass, unit):
 def current_installer_fields(monkeypatch):
     from tests.test_1614_tank_target import simulated_installer_fields
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("unit", ["empty"], indirect=True)
+async def test_empty_tank_reuses_only_the_authorized_move_and_restores(hass, unit, freezer):
+    s, o = unit, unit.onecta
+    assert not o.writes
+    await s.allow()
+    await until(s, ("sending",))
+    assert o.monday() == ["00:00:00", "09:00:00", "13:00:00"]
+    assert s.sent() == 1 and o.presses == 1
+    await until(s, ("holding", "confirmed"))
+    assert o.presses == 2
+    s.plan = s.empty_tank = False
+    jump(freezer, s, 15.01)
+    await until(s, ("returning",))
+    await until(s, ("confirmed", "idle"))
+    assert o.cloud == ORIGINAL and s.sent() == 2 and o.presses == 4

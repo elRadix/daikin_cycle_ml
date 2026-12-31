@@ -968,8 +968,8 @@ class DhwUsage:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
-                "extra_boost": self.one_off.public(now),
             }
+            self.coordinator.dhw_usage["extra_boost"] = self.one_off.public(now)
             return
         volume = known_tank_litres(self.coordinator) or 0.0
 
@@ -1001,8 +1001,8 @@ class DhwUsage:
                                       "standing_loss_learning": self.standing_loss.public(),
                                       "solar_runs": self.sources.result,                            # #1616
                                       "tank_target": self.target(),                                # #1614
-                                      "week_plan": self.week.public(),                             # #1619
-                                      "extra_boost": self.one_off.public(now)}
+                                      "week_plan": self.week.public()}                            # #1619
+        self.coordinator.dhw_usage["extra_boost"] = self.one_off.public(now)
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
             self.coordinator.dhw_usage["volume_training"] = self.volume_training
