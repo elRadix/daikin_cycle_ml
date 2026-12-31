@@ -88,42 +88,49 @@ class QuietWindow:
         self.ready_at = 0.0
         self.last_report = 0.0
         self.last_tick = 0.0
+        self.reason = "settling"
 
-    def reset(self, now: float) -> None:
+    def reset(self, now: float, reason: str = "settling") -> None:
         self.points = []
         self.ready_at = now + SETTLE_S
         self.last_report = self.last_tick = 0.0
+        self.reason = reason
 
     def observe(self, now: float, report: float | None, temp: float | None,
                 quiet: bool) -> dict[str, float] | None:
         if (not quiet or not valid_temperature(temp) or report is None
                 or not math.isfinite(report) or not 0 <= now - report <= MAX_GAP_S):
-            self.reset(now)
+            self.reset(now, "not_quiet" if not quiet else "invalid_or_stale")
             return None
         if (not self.last_tick or now <= self.last_tick or now - self.last_tick > MAX_GAP_S
                 or (self.last_report and report < self.last_report)):
-            self.reset(now)
+            self.reset(now, "gap")
         self.last_tick = now
         if report <= self.last_report:
             # Never count the same source report a second time.
+            self.reason = "duplicate_report"
             return None
         self.last_report = report
         # A regular poll cadence is not proof of regular observations. Use
         # the source timestamp for settling, gap detection and the fitted
         # cooling rate; never turn delayed telemetry into a fresh sample.
         if report < self.ready_at:
+            self.reason = "settling"
             return None
         if self.points and report - self.points[-1][0] > MAX_GAP_S:
-            self.reset(now)
+            self.reset(now, "gap")
             return None
         assert temp is not None
         self.points.append((report, float(temp)))
         if report - self.points[0][0] < WINDOW_S:
+            self.reason = "collecting"
             return None
         points, self.points = self.points, []
         result = estimate(points)
         if result is None:
-            self.reset(now)
+            self.reset(now, "mixed_or_unstable")
+        else:
+            self.reason = "accepted"
         return result
 
 
