@@ -79,8 +79,21 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
     from . import dhw_usage as du
     registry = er.async_get(hass)
     source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
+    # A same-device template may expose the very same probe under a
+    # conventional tank-temperature name instead of the R5T catalog name.
+    # Do not widen discovery to similarly named unbound or foreign sensors.
+    named = set(du.tank_sensors(hass))
+    aliases = set()
+    if source and source.device_id:
+        for state in hass.states.async_all("sensor"):
+            entity = state.entity_id
+            if (entity not in named and not entity.startswith("sensor.daikin_cycle_ml")
+                    and entity.endswith(("_tank_temp", "_tank_temperature", "_watertanktemperature"))):
+                entry = registry.async_get(entity)
+                if entry and entry.device_id == source.device_id and not entry.disabled_by:
+                    aliases.add(entity)
     candidates = []
-    for entity in du.tank_sensors(hass):
+    for entity in sorted(named | aliases):
         entry = registry.async_get(entity)
         if entry and entry.disabled_by:
             continue
@@ -97,9 +110,9 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
         if entry and entry.disabled_by:
             continue
         proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
-        if entry and entry.device_id and not proven_device:
+        if (entry and entry.device_id and not proven_device) or (entity in aliases and not proven_device):
             continue
-        if _same(rows, series, require_variation=not proven_device):
+        if _same(rows, series, require_variation=not proven_device or entity in aliases):
             matches.append(rows)
     return matches[0] if len(matches) == 1 else []
 
@@ -128,7 +141,7 @@ class HistoryPrefill:
                 self.retry_at = float("inf")
                 self.result = saved
                 return False
-        if now < saved.get("retry_after", 0):
+        if saved.get("checked_v3") and now < saved.get("retry_after", 0):
             self.retry_at = saved["retry_after"]
             self.result = saved
             return False
@@ -182,7 +195,7 @@ class HistoryPrefill:
         # needs no import, and successful historical reads remain one-shot.
         complete_hours = range(int(start // hourly.HOUR) + 1, int(now // hourly.HOUR))
         complete = bool(added or (complete_hours and all(h in stored for h in complete_hours)))
-        result = {"completed": complete, "checked_v2": True, "entity": entity,
+        result = {"completed": complete, "checked_v2": True, "checked_v3": True, "entity": entity,
                   "readings": readings, "hours": added // 60,
                   "first_ts": rebuilt[0][0] if rebuilt else None}
         if not complete:
