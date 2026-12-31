@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from statistics import median
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -19,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .dhw_history_repair import MARKER as REPAIR_MARKER
 from .engine import dhw_hourly as hourly
 from .engine import dhw_profile as dprof
+from .engine import dhw_tank as tank
 from .storage import dhw_samples as ds
 
 if TYPE_CHECKING:
@@ -28,6 +28,8 @@ _LOGGER = logging.getLogger(__name__)
 MARKER = "dhw_tank_history_prefill_v1"
 SPAN_S = dprof.WEEKS * 7 * 86400
 RETRY_S = 600
+EMPTY_RETRY_S = 86400
+MAX_CANDIDATES = 8
 PROOF_H, PROOF_K = 24, 1.0        # another sensor counts as the tank when a day of hours agrees
 
 
@@ -49,16 +51,57 @@ async def _statistics(hass: HomeAssistant, entity: str, start: float, end: float
     return out
 
 
-def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample]) -> bool:
+def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample], *, require_variation: bool = False) -> bool:
     """Do the hourly means of another sensor follow the stored tank temperature?"""
     seen: dict[int, list[float]] = {}
-    for ts, temp, _ in stored:
+    for ts, temp, flags in stored:
+        if flags & tank.HOURLY:
+            continue
         seen.setdefault(int(ts // hourly.HOUR), []).append(temp)
     # Repeated statistics for the same hour are not independent proof.
     unique = {int(row.start // hourly.HOUR): row for row in hours if hourly.valid(row)}
-    off = [abs(row.mean - sum(v) / len(v)) for hour, row in unique.items()
-           if len(v := seen.get(hour, [])) >= 50]
-    return len(off) >= PROOF_H and median(off) <= PROOF_K
+    paired = [(row.mean, sum(v) / len(v)) for hour, row in unique.items()
+              if len(v := seen.get(hour, [])) >= 50]
+    if len(paired) < PROOF_H:
+        return False
+    if require_variation and (max(v for _, v in paired) - min(v for _, v in paired) < 3.0
+                              or max(v for v, _ in paired) - min(v for v, _ in paired) < 3.0):
+        return False
+    errors = [abs(a - b) for a, b in paired]
+    return max(errors) <= 3.0 and sum(error <= PROOF_K for error in errors) >= 0.9 * len(paired)
+
+
+
+async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: float, end: float,
+                               series: Sequence[ds.Sample]) -> list[hourly.Row]:
+    """Only a uniquely corroborated source; never borrow from another known device."""
+    from homeassistant.helpers import entity_registry as er
+    from . import dhw_usage as du
+    registry = er.async_get(hass)
+    source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
+    candidates = []
+    for entity in du.tank_sensors(hass):
+        entry = registry.async_get(entity)
+        if entry and entry.disabled_by:
+            continue
+        if not (entry and entry.device_id) or (source and source.device_id
+                and entry and entry.device_id == source.device_id):
+            candidates.append(entity)
+    if len(candidates) > MAX_CANDIDATES:
+        return []
+    matches = []
+    for entity in candidates:
+        rows = await _statistics(hass, entity, start, end)
+        entry = registry.async_get(entity)
+        source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
+        if entry and entry.disabled_by:
+            continue
+        proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
+        if entry and entry.device_id and not proven_device:
+            continue
+        if _same(rows, series, require_variation=not proven_device):
+            matches.append(rows)
+    return matches[0] if len(matches) == 1 else []
 
 
 class HistoryPrefill:
@@ -77,8 +120,12 @@ class HistoryPrefill:
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
         db = self.usage.coordinator.db
         saved = await db.async_get_model_state(MARKER) or {}
-        if saved.get("completed"):
+        if saved.get("completed") and (saved.get("hours", 0) > 0 or saved.get("checked_v2")):
             self.retry_at = float("inf")
+            self.result = saved
+            return False
+        if now < saved.get("retry_after", 0):
+            self.retry_at = saved["retry_after"]
             self.result = saved
             return False
         repaired = await db.async_get_model_state(REPAIR_MARKER) or {}
@@ -93,26 +140,36 @@ class HistoryPrefill:
         entity, attr = found
         conn = self.usage._conn()
         options = getattr(coordinator, "options", None) or {}
-        start = now - min(SPAN_S, int(options.get("cycle_retention_days") or 90) * 86400)
+        start = max(dprof.history_start(dt_util.as_local(dt_util.utc_from_timestamp(now)).date(),
+                                        dt_util.get_default_time_zone()),
+                    now - int(options.get("cycle_retention_days") or 90) * 86400)
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
         readings = 0
         if points:
             rows = du.resample(points, runs, max(start, points[0][0]), now)
             readings = await ds.insert(conn, rows, preserve_existing=True)
-        # An attribute has no statistics of its own. A separate sensor of the same probe may have them.
-        sensor = du._bound_entity(self.usage.hass, coordinator, du.tank_sensors(self.usage.hass)) if attr else entity
-        hours = await _statistics(self.usage.hass, sensor, start, now) if sensor else []
+        # An attribute has no statistics of its own. Corroborate candidates against
+        # non-hourly history; a previously rebuilt series cannot prove its own source.
         series = await ds.fetch(conn, start)
-        if attr and not _same(hours, series):
-            hours = []
+        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, series)
+                 if attr else await _statistics(self.usage.hass, entity, start, now))
         stored = {int(ts // hourly.HOUR) for ts, _, _ in series}
-        rebuilt = [s for s in hourly.minutes(hours, runs) if int(s[0] // hourly.HOUR) not in stored]
-        await ds.insert(conn, rebuilt, preserve_existing=True)
-        result = {"completed": True, "entity": entity, "readings": readings,
-                  "hours": len(rebuilt) * 60 // hourly.HOUR, "first_ts": rebuilt[0][0] if rebuilt else None}
+        rebuilt = [s for s in hourly.minutes(hours, runs)
+                   if start <= s[0] < now and int(s[0] // hourly.HOUR) not in stored]
+        added = await ds.insert(conn, rebuilt, preserve_existing=True)
+        # Missing stats (or insufficient overlap proof) is not a successful import.
+        # Retry at most daily, persisted across restarts. A fully covered window
+        # needs no import, and successful historical reads remain one-shot.
+        complete_hours = range(int(start // hourly.HOUR) + 1, int(now // hourly.HOUR))
+        complete = bool(added or (complete_hours and all(h in stored for h in complete_hours)))
+        result = {"completed": complete, "checked_v2": True, "entity": entity,
+                  "readings": readings, "hours": added // 60,
+                  "first_ts": rebuilt[0][0] if rebuilt else None}
+        if not complete:
+            result["retry_after"] = now + EMPTY_RETRY_S
         await db.async_set_model_state(MARKER, result)
         self.result = result
-        self.retry_at = float("inf")
-        _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, self.result["hours"])
-        return True
+        self.retry_at = float("inf") if complete else now + EMPTY_RETRY_S
+        _LOGGER.info("Hot-water history filled: %s minutes and %s hours added", readings, result["hours"])
+        return bool(readings or added)

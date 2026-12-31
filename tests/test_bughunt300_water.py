@@ -86,5 +86,9 @@ async def test_history_prefill_retries_when_completion_marker_write_fails(monkey
     assert worker.result is None and worker.retry_at == NOW + prefill.RETRY_S
     db.async_set_model_state.side_effect = None
     db.async_get_model_state.side_effect = [{}, {"completed": True}, {}]
-    assert await worker.async_run(NOW + prefill.RETRY_S)
-    assert worker.result["completed"] is True
+    # The marker write is retried, but an empty import must not become complete.
+    assert not await worker.async_run(NOW + prefill.RETRY_S)
+    assert worker.result["completed"] is False
+    assert worker.result["retry_after"] == NOW + prefill.RETRY_S + prefill.EMPTY_RETRY_S
+    assert worker.retry_at == worker.result["retry_after"]
+    db.async_set_model_state.assert_awaited_with(prefill.MARKER, worker.result)

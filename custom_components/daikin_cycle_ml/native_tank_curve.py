@@ -100,7 +100,9 @@ def hygiene(coordinator: Any, state: State | None, now: float) -> bool:
     """A new target stays away from the disinfection. The unit's own curve may always come back."""
     if _values(state)["held"] >= 0:
         return True
-    return hygiene_clear(getattr(coordinator, "dhw_schedule", None) or {}, now, now + 3600, dt_util.get_default_time_zone())
+    from .dhw_target import hygiene_schedule  # noqa: PLC0415
+    hass = getattr(coordinator, "hass", None)
+    return hass is not None and hygiene_clear(hygiene_schedule(hass, coordinator, now), now, now + 3600, dt_util.get_default_time_zone())
 
 
 def restore_call(hass: HomeAssistant, target: str) -> dict[str, Any]:

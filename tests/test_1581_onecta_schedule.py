@@ -77,6 +77,10 @@ class Onecta:
 
 @pytest.fixture
 async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
+    # This fixture is imported by other modules; explicitly supply the
+    # simulated installer fields there as well as in this module.
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
     mode = getattr(request, "param", "act")
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
@@ -99,7 +103,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     coordinator.dhw_tank._onecta_entity = lambda: tank
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.dsch.cop_model", lambda *_: {"a": 3.7, "b": .01})
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.dsch.legionella",
-                        lambda *_: {"status": s.hygiene, "scheduled": None, "last_hot_ts": time.time() - 86400})
+                        lambda *_: {"status": s.hygiene, "scheduled": {"enabled": 1, "interval": 7, "start_hour": 3, "duration_min": 30}, "last_hot_ts": time.time() - 86400 if s.hygiene == "ok" else None})
     monkeypatch.setattr("custom_components.daikin_cycle_ml.native_enrollment.verdict", lambda *_, **k: dict(
         allowed=True, reasons=[], advise_days=14, need_days=7, gated=True))
     cycle = hass.states.get(registry.async_get_entity_id("sensor", "daikin_cycle_ml",
@@ -468,8 +472,8 @@ async def test_a_long_block_that_runs_into_the_disinfection_does_not_move(hass, 
 
     def why(hour):
         timer = {"enabled": 1, "start_hour": hour, "duration_min": 60} if hour is not None else None
-        return ns.refusal(hass, s.tank, NS(dhw_schedule={"legionella": {"status": "ok", "scheduled": timer}}), move, time.time())
-    assert why(17.5) == why(12) == "disinfection_unverified" and why(18.5) == why(1) == why(None) == ""
+        return ns.refusal(hass, s.tank, NS(dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": time.time() - 86400, "scheduled": timer}}), move, time.time())
+    assert why(17.5) == why(12) == why(None) == "disinfection_unverified" and why(18.5) == why(1) == ""
     assert ns.refusal(hass, s.tank, NS(dhw_schedule={}), move, time.time()) == "disinfection_unverified"
     assert ns.refusal(hass, s.tank, s.coordinator, {**move, "boost": None}, time.time()) == ""
     s.coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 1, "start_hour": 17.5, "duration_min": 60}
@@ -587,7 +591,7 @@ async def test_no_tank_or_a_damaged_journal_changes_nothing(hass, monkeypatch):
 def test_a_later_block_of_the_learned_plan_also_counts(hass):
     hass.data[ns.KEY] = {"water_heater.x": ns.Cloud(None)}
     now = time.time()
-    coordinator = NS(dhw_schedule={"legionella": {"status": "ok", "scheduled": None}},
+    coordinator = NS(dhw_schedule={"legionella": {"status": "off", "last_hot_ts": now - 60, "scheduled": {"enabled": 0}}},
                      dhw_usage={"comfort_plan": {"learned_window": {"later_block": {"reheat_ts": now + 900}}}})
     assert ns.hygiene(hass, "water_heater.x", coordinator, now)
     assert not ns.hygiene(hass, "water_heater.x", NS(), now)
@@ -620,3 +624,8 @@ async def test_a_schedule_locked_by_daikin_is_named(hass, unit):
         await s.coordinator.dhw_tank.async_judge_schedule()
         seen = await until(s, (wanted,))
         assert bool(o.writes) is settable, seen
+
+@pytest.fixture(autouse=True)
+def current_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)

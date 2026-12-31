@@ -15,6 +15,7 @@ from tests.test_1355_routes import HOT, route_conditions, standalone_site
 
 def week_inputs():
     data = inputs()
+    data["schedule"]["legionella"]["scheduled"] = dict(enabled=1, interval=7, start_hour=12, duration_min=40)
     data["schedule"]["reheats"] = data["schedule"]["reheats"][:1]
     data["water"]["standing_loss_k_per_h"] = 0.02
     for i, day in enumerate(learned.schedule_model.WEEKDAYS):
@@ -70,6 +71,9 @@ def test_week_tracks_local_time_and_rejects_nonexistent_starts(month, day, hours
 @pytest.mark.parametrize("role,backend", [("target", "espaltherma_v2"), ("performance", "onecta"), ("switch", "p1p2")])
 async def test_seven_automatic_starts_and_verified_returns(hass, tmp_path, role, backend):
     d = week_inputs()
+    # This seven-start journal scenario has a verified disabled timer and recent independent heat.
+    # The enabled weekly timer and its conflict are exercised separately.
+    d["schedule"]["legionella"] = dict(status="off", scheduled={"enabled": 0}, last_hot_ts=MON-H)
     site = await standalone_site(hass, tmp_path, HOT, role, "act", strategy="learned")
     base = route_conditions(site, HOT, backend, role)
     target = State(base.targets[0], "51", {"min": 30, "max": 60, "step": 1})

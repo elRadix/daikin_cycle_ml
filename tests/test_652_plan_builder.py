@@ -195,7 +195,7 @@ async def test_joint_advice_withholds_unverified_handoff_in_real_planner(hass, m
                "scheduled_reheat": {"start_ts": now+H},
                "coverage": {"source": "weekday_observed_draws"}}
     schedule = {**base_schedule, "ts": now, "source": "schedule", "current": {"enabled": True},
-                "legionella": {"status": "ok"}}
+                "legionella": {"status": "off", "last_hot_ts": now - H, "scheduled": {"enabled": 0}}}
     for reason, changes in (
         ("telemetry_stale", {"data": SimpleNamespace(last_success_ts=now-301, last_sample_ts=now)}),
         ("heating_protection_active", {"data": SimpleNamespace(**(vars(c.data) | {"attrs": {ATTR_DEFROST_OPERATION: "ON"}}))}),

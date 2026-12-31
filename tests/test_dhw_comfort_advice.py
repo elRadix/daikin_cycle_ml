@@ -24,7 +24,7 @@ def _inputs(now=NOW):
                     {"slot": 22, "kwh_draw": 4.0, "p": 0.25},
                 ]}}}, schedule={"ts": now, "source": "schedule",
                                 "reheats": [{"weekday": "daily", "time_s": 12*H}],
-                                "legionella": {"status": "ok"}})
+                                "legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}})
 
 
 def test_two_draws_before_native_reheat_and_uncertainty():
@@ -299,3 +299,13 @@ def test_stale_observation_can_be_shown_without_making_reserve_or_advice_live():
     for litres, max_c in ((None, 53), (230, None), (230, 41)):
         plan = engine.plan(**{**args, "litres": litres, "hp_max_c": max_c})
         assert plan["last_observation"]["reserve_level"] is None
+
+
+def test_recent_hot_sample_does_not_clear_unknown_disinfection():
+    zone = ZoneInfo("Europe/Brussels")
+    start = dt.datetime(2027, 1, 3, 10, tzinfo=zone).timestamp()
+    leg = {"status": "ok", "last_hot_ts": start - 7 * 86400, "scheduled": None}
+    assert not engine.hygiene_clear({"legionella": leg}, start, start + H, zone)
+    leg["scheduled"] = {"interval": 7, "enabled": 1, "start_hour": 11, "duration_min": 40}
+    assert not engine.hygiene_clear({"legionella": leg}, start, start + H, zone)
+    assert engine.hygiene_clear({"legionella": leg}, start + 24 * H, start + 25 * H, zone)

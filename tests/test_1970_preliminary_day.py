@@ -56,11 +56,17 @@ async def test_the_savings_follow_the_nightly_reports(hass: HomeAssistant, monke
     monkeypatch.setattr(st, "_price_ready", lambda *_: True)
     midnight = dt_util.start_of_local_day()
     freezer.move_to(midnight + timedelta(hours=22))
-    assert await st.async_setup_savings(hass, c) is not None
-    for hours in (25, 27, 27.2, 27.3, 40, 51.3):
-        freezer.move_to(midnight + timedelta(hours=hours))
-        await ticks[1]()
-    assert [r[3:] for r in runs] == ["22:00", "03:12", "03:18"]        # once a night, after the reports of 03:00
+    stop = await st.async_setup_savings(hass, c)
+    assert stop is not None
+    try:
+        for hours in (25, 27, 27.2, 27.3, 40, 51.3):
+            freezer.move_to(midnight + timedelta(hours=hours))
+            await ticks[1]()
+        assert [r[3:] for r in runs] == ["22:00", "03:12", "03:18"]        # once a night, after the reports of 03:00
+    finally:
+        stop()
+        await hass.config_entries.async_unload(c.entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
 
 
 CARD = r"""

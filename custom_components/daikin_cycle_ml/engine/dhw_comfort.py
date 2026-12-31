@@ -66,7 +66,8 @@ def hygiene_clear(schedule: Mapping[str, Any], start: float, end: float, zone: d
     if info.get("status") != "ok":
         return False
     if not recurring:
-        return True
+        # A recent hot reading does not identify the next disinfection window.
+        return False
     hour = _num(recurring.get("start_hour"))
     minutes = _num(recurring.get("duration_min"))
     if (enabled not in (1, "1", "on") or hour is None or not 0 <= hour < 24

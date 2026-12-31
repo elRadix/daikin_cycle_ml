@@ -28,7 +28,7 @@ class Tank:
                                                  target_c=51.0, min=45.0, max=60.0, step=1.0)
         self.coordinator = NS(db=NS(async_get_model_state=AsyncMock(side_effect=self.store.get),
                                     async_set_model_state=AsyncMock(side_effect=self.store.__setitem__)),
-                              dhw_schedule={"legionella": {"status": "ok"}}, dhw_usage={})
+                              dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}, dhw_usage={})
         self.target_change = TargetChange(hass)
         self.publish_target = MagicMock()
         self.next(RUN)
@@ -50,7 +50,9 @@ class Tank:
 
 
 @pytest.fixture
-async def tank(hass: Any) -> Tank:
+async def tank(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Tank:
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
     await hass.config.async_set_time_zone("UTC")
     return Tank(hass)
 
@@ -214,6 +216,7 @@ async def test_the_real_limit_is_found_step_by_step(tank: Tank) -> None:
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"}, "function_modes": {"solar_boost": "act"}}))
 
     async def run(start: float, reach: float, heater: bool, attrs: dict[str, Any]) -> float:
+        c.dhw_schedule["legionella"]["last_hot_ts"] = start - DAY
         tank.next(start)
         c.dhw_usage |= {"litres": 230, "hp_max_tank_c": reach}
         c.data = NS(attrs=attrs)
@@ -261,10 +264,11 @@ async def test_disinfection(tank: Tank) -> None:
     await tank.follow.turn(True, tank.found)
     tank.hold(45)
     tank.follow.state["last"] = 45.0
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
     await tank.follow.async_tick(RUN - 600)
     assert not calls                                                    # a disinfection is near: nothing changes
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "overdue"}}
+    tank.coordinator.dhw_schedule = {"legionella": {"status": "overdue", "scheduled": {
+        "enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
     await tank.follow.async_tick(RUN - 500)
     assert calls[0].data["value"] == 51.0                               # too long without: back to the user's own setting
 
@@ -354,13 +358,13 @@ async def test_manual_choice_reassertion_waits_for_safe_tank(tank: Tank, monkeyp
     tank.found["by"] = "curve"
     tank.next(RUN, heating=True if blocked == "heating" else None if blocked == "unknown_heating" else False)
     if blocked == "disinfection":
-        tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+        tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
         assert tank.follow._hygiene(now, RUN) == "wait"
     await tank.follow.async_tick(now)
     assert tank.follow.state["mine"] == 54.0
     assert not calls, f"background reassertion issued {calls[0].data} during {blocked}"
     tank.next(RUN, heating=False)
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok"}}
+    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
     await tank.follow.async_tick(now + 60)
     assert [c.data for c in calls] == [{"value": 54.0, "entity_id": NUMBER}]
 
@@ -409,3 +413,38 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
 async def test_solar_status_reports_blocked_tank_control(tank: Tank) -> None:
     await tank.follow.turn(True, tank.found)
     assert tank.follow.public(None, RUN)["solar_status"] == "blocked"
+
+async def test_heater_probe_cannot_lower_target_inside_disinfection(tank: Tank):
+    calls = async_mock_service(tank.hass, "number", "set_value")
+    await tank.follow.turn(True, tank.found)
+    await tank.follow._save(safe=48., asked=50., last=50.)
+    tank.hold(50)
+    now = RUN
+    tank.cache = [(now - 60, 50., 3)]
+    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY,
+        "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+    await tank.follow.async_tick(now)
+    assert not calls and tank.follow.state["safe"] == 48.
+    # Unknown current installer timer also cannot lower the target.
+    tank.coordinator.dhw_schedule["legionella"]["scheduled"] = None
+    await tank.follow.async_tick(now + 60)
+    assert not calls and tank.follow.state["safe"] == 48.
+
+
+async def test_stale_heat_still_reserves_timer_and_send_rechecks_under_lock(tank: Tank):
+    now = RUN - 600
+    f = tank.follow
+    calls = async_mock_service(tank.hass, "number", "set_value")
+    assert tank.found is not None
+    await f.turn(True, tank.found)
+    tank.coordinator.dhw_schedule = {"legionella": {"last_hot_ts": None, "scheduled":
+        {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+    assert f._hygiene(now, RUN) == "wait"
+    assert not await f._send(tank.found, 45., run=RUN, now=now)
+    # A disabled timer is not evidence that the water was hot enough.
+    tank.coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 0}
+    assert f._hygiene(now, RUN) == "due"
+    assert not await f._send(tank.found, 45., run=RUN, now=now)
+    assert not calls
+    assert await f._send(tank.found, 51., run=RUN, now=now)
+    assert [c.data["value"] for c in calls] == [51.]

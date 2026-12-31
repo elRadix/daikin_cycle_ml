@@ -65,7 +65,7 @@ async def test_native_mode_boost_without_emhass(hass, tmp_path, backend, role, m
     block.update(weekday="sunday", reheat="23:00")
     auto["dhw_boost"]["boost"] = dict(block)
     reheats = [{"weekday": "sunday", "time_s": 82800}]
-    schedule.update(reheats=reheats, legionella={"status": "ok"})
+    schedule.update(reheats=reheats, legionella={"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}})
     event = dict(reheat_day="sunday", reheat="23:00", needed_c=52, p=.8)
     usage.update(profile={"ready": True, "weekdays": {"monday": {"days": 4}}}, standing_loss_k_per_h=0,
                  setpoint_advice=dict(as_of=now, reheats=reheats, days=[dict(weekday="monday", events=[event])]))

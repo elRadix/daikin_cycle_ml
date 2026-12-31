@@ -118,16 +118,29 @@ def test_onecta_and_p1p2_count_once_the_user_linked_them(heat_pump: Any, monkeyp
     hass.states.async_set(tank, "performance", dict(min_temp=-127, max_temp=127, temperature=58))
     assert heat_pump.facts()["entity"] is None          # weather dependent: the unit decides
     hass.states.async_set(tank, "heat_pump", dict(min_temp=30, max_temp=60, temperature=52))
-    dhw, heating = (heat_pump.another(name) for name in ("bridge_DHW", "bridge_LWT"))
-    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", dhw, min_temp=30, max_temp=60, temperature=50)
-    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_LWT_Deviation_0", "heat", heating)
+    owner = registry.async_get(TANK).config_entry_id
+    mqtt = hass.config_entries.async_get_entry(owner)
+    assert mqtt is not None
+    def device(name: str) -> str:
+        return dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name)}, model="P1P2MQTT_bridge").id
+    dhw, heating = device("bridge0_house_DHW"), device("bridge0_house_LWT")
+    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_house_S0_DHW_Setpoint_0", "heat", dhw,
+                           min_temp=30, max_temp=60, temperature=50)
+    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_house_LWT_Heating", "heat", heating)
+    foreign = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", device("bridge0_DHW"),
+                            min_temp=30, max_temp=60, temperature=49)
     curve = [True]
     monkeypatch.setattr(native_p1p2, "tank_on_curve", lambda *_: curve[0])
-    assert heat_pump.facts()["route"] == "onecta"       # a bridge alone in the house is not proof
+    assert heat_pump.facts()["route"] == "onecta"
     linked.append(offset)
     assert heat_pump.facts()["route"] == "onecta"
     curve[0] = False
     assert heat_pump.facts()["entity"] == bridge
+    hass.states.async_set(bridge, "unavailable")
+    assert heat_pump.facts()["entity"] != foreign
+    assert heat_pump.facts()["entity"] == tank
+
 
 
 def test_only_an_unchanged_link_counts(hass: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -158,3 +171,155 @@ def test_the_upper_probe_counts_only_when_its_place_is_known(monkeypatch: pytest
     monkeypatch.setattr(du, "companion", lambda *_: reading)
     usage = du.DhwUsage(None, NS())             # type: ignore[arg-type]
     assert usage._upper_probe(1000.0, TANK) == expected and usage._upper_probe(1000.0, None) is None
+
+
+
+def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    hass = heat_pump.hass
+    registry = er.async_get(hass)
+    owner = registry.async_get(TANK).config_entry_id
+    mqtt = hass.config_entries.async_get_entry(owner)
+    assert mqtt is not None
+    paired = []
+    monkeypatch.setattr(dhw_target, "paired_targets", lambda *_: paired)
+
+    def bridge(name: str, day: int) -> tuple[str, str]:
+        lwt = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name + "_LWT")}, model="P1P2MQTT_bridge")
+        ff = dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name + "_FieldSettings")}, model="P1P2MQTT_bridge")
+        target = registry.async_get_or_create(
+            "climate", "mqtt", f"P1P2MQTT_{name}_LWT_Heating",
+            device_id=lwt.id, config_entry=mqtt).entity_id
+        for code, value in zip(dhw_target.DISINFECTION_FIELDS, (day, 1, 11, 60, 40), strict=True):
+            suffix = dhw_target.DISINFECTION_FIELDS[code]
+            field = registry.async_get_or_create(
+                "sensor", "mqtt", f"P1P2MQTT_{name}_FF_{code.replace('-', '_')}_{suffix}_F",
+                device_id=ff.id, config_entry=mqtt).entity_id
+            hass.states.async_set(field, str(value))
+            if code == "2-04":
+                duration = field
+        return target, duration
+
+    mine, duration = bridge("bridge0_house", 7)
+    other, _ = bridge("bridge0", 3)
+    def read() -> dict[str, dict[str, Any]]:
+        return dhw_target.hygiene_fields(hass, heat_pump.coordinator, TANK)
+    assert dhw_target.hygiene_fields(hass, NS(), TANK) == {}
+    assert read() == {}
+    paired.append(mine)
+    fields = read()
+    expected = {"2-00": 7, "2-01": 1, "2-02": 11, "2-03": 60, "2-04": 40}
+    assert {k: v["value"] for k, v in fields.items()} == expected
+
+    # A bridge target with no verified MQTT owner cannot identify its fields.
+    registry.async_update_entity(mine, disabled_by=er.RegistryEntryDisabler.USER)
+    assert read() == {}
+    registry.async_update_entity(mine, disabled_by=None)
+    assert read() == fields
+
+    # A sibling field may be missing, disabled, stale, on the wrong device,
+    # owned by another MQTT account, or non-finite. Never use its value.
+    field_device = registry.async_get(duration).device_id
+    assert field_device is not None
+    without_duration = {k: v for k, v in fields.items() if k != "2-04"}
+    for raw in ("unavailable", "NaN", "inf"):
+        hass.states.async_set(duration, raw)
+        assert read() == without_duration
+    hass.states.async_remove(duration)
+    assert read() == without_duration
+    hass.states.async_set(duration, "40")
+    registry.async_update_entity(duration, disabled_by=er.RegistryEntryDisabler.USER)
+    assert read() == without_duration
+    registry.async_update_entity(duration, disabled_by=None)
+    registry.async_update_entity(duration, device_id=heat_pump.another("wrong_field_device"))
+    assert read() == without_duration
+    registry.async_update_entity(duration, device_id=field_device)
+    foreign = MockConfigEntry(domain="mqtt")
+    foreign.add_to_hass(hass)
+    foreign_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=foreign.entry_id, identifiers={("mqtt", "foreign_FieldSettings")},
+        model="P1P2MQTT_bridge")
+    registry.async_update_entity(duration, device_id=foreign_device.id, config_entry_id=foreign.entry_id)
+    assert read() == without_duration
+    registry.async_update_entity(duration, device_id=field_device, config_entry_id=owner)
+    hass.states.async_set(duration, "40")
+    assert read() == fields
+    # Fresh static installer fields: Sunday 11:00, 60°C, 40 min.
+    # A previous natural hot observation is thermal evidence, not a command.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from custom_components.daikin_cycle_ml.engine import dhw_schedule as dsch
+    from custom_components.daikin_cycle_ml import native_tank_curve as tc
+    from homeassistant.util import dt as dt_util
+    zone = ZoneInfo("Europe/Brussels")
+    dt_util.set_default_time_zone(zone)
+    def stamp(day: str, clock: str) -> float:
+        return datetime.fromisoformat(day + "T" + clock).replace(tzinfo=zone).timestamp()
+    last_hot = stamp("2026-12-27", "12:51")
+    now = stamp("2027-01-03", "08:00")
+    first = stamp("2026-12-01", "00:00")
+    tank_target = heat_pump.add("number", "espaltherma_hot_water_target", "58", **OWN)
+    state = hass.states.get(tank_target)
+    # Freeze the previously valid cache; mutate the actual registry states.
+    coordinator = heat_pump.coordinator
+    coordinator.hass = hass
+    coordinator.dhw_tank = NS(tank_entity=lambda: TANK)
+    coordinator.dhw_schedule = {"legionella": dsch.legionella(last_hot, first, now, read())}
+    def gate(at: float) -> bool:
+        return tc.hygiene(coordinator, state, at)
+    # Otherwise-valid target is admitted outside, not inside, the actual
+    # Sunday 10:00–13:40 protective window (one-hour candidate horizon).
+    from dataclasses import replace
+    from custom_components.daikin_cycle_ml.engine.native_control_admission_policy import GuardKind, GuardState, DecisionStatus
+    from tests.test_1087_native_control_admission_policy import GUARDS, FACTS, ACT_FACTS, ACT_PROPOSAL, _decision
+    def admission(at: float, permitted: bool) -> None:
+        clear = gate(at)
+        assert clear is permitted
+        guards = tuple(replace(g, state=GuardState.PASS if clear else GuardState.BLOCK)
+                       if g.kind is GuardKind.OEM_SAFETY else g for g in GUARDS)
+        assert _decision(replace(FACTS, guards=guards)).status is (
+            DecisionStatus.ASK_ELIGIBLE if permitted else DecisionStatus.DENIED)
+        assert _decision(replace(ACT_FACTS, guards=guards), ACT_PROPOSAL, ACT_PROPOSAL).status is (
+            DecisionStatus.ACT_ELIGIBLE if permitted else DecisionStatus.DENIED)
+    admission(now, True)
+    admission(stamp("2027-01-03", "10:00"), False)
+    admission(stamp("2027-01-03", "13:40"), False)
+    admission(stamp("2027-01-03", "13:41"), True)
+    # HA-restored value is not a report by the actual bridge. It must not
+    # authorize even the outside-window candidate until current facts arrive.
+    hass.states.async_set(duration, "40", {"restored": True})
+    admission(now, False)
+    assert read() == without_duration
+    for raw in ("unknown", "unavailable"):
+        hass.states.async_set(duration, raw)
+        assert not gate(now)
+    hass.states.async_set(duration, "40")
+    assert gate(now) and read() == fields
+    registry.async_remove(duration)
+    assert read() == without_duration
+    assert not gate(now)
+    paired.append(other)
+    assert read() == {}
+    paired.clear()
+    assert read() == {}
+
+
+def simulated_installer_fields(_hass, coordinator, _tank):
+    from custom_components.daikin_cycle_ml.engine.dhw_schedule import LEGIONELLA_FIELDS
+    timer = ((getattr(coordinator, "dhw_schedule", None) or {}).get("legionella") or {}).get("scheduled") or {}
+    return {code: {"value": timer[name]} for code, name in LEGIONELLA_FIELDS.items() if name in timer}
+
+
+def test_bridge_binding_rejects_non_stock_identifiers_and_foreign_rows(hass):
+    owner = MockConfigEntry(domain="mqtt")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("other", "foreign_LWT"), ("mqtt", "not-a-stock-role"), ("mqtt", "house_LWT")},
+        model="P1P2MQTT_bridge")
+    registry = er.async_get(hass)
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_foreign_LWT", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, {device.id}) == set()
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_house_LWT", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, {device.id}) == {("house", owner.entry_id)}

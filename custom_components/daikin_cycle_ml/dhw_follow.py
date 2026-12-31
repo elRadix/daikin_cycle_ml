@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
+from .dhw_target import hygiene_schedule
 from .dhw_target_set import NEAR_K, _number, _sources, _trusted, _value
 from .engine import dhw_comfort as comfort
 from .engine import dhw_fixed
@@ -162,10 +163,20 @@ class Follow:
 
     def _hygiene(self, now: float, start: float) -> str:
         """clear; wait: a disinfection is near; due: not hot enough for too long, so DCM may not keep the tank cooler."""
-        schedule = getattr(self.usage.coordinator, "dhw_schedule", None) or {}
+        schedule = hygiene_schedule(self.usage.hass, self.usage.coordinator, now, self.usage.tank_entity())
         if comfort.hygiene_clear(schedule, now, start + 2 * 3600, dt_util.get_default_time_zone()):
             return "clear"
-        return "wait" if (schedule.get("legionella") or {}).get("status") == "ok" else "due"
+        info = schedule.get("legionella") or {}
+        if info.get("status") in ("ok", "unknown"):
+            return "wait"
+        recurring = info.get("scheduled") or {}
+        if recurring.get("enabled") == 1:
+            # Assess the timer independently of heat-evidence age. Overdue
+            # heat evidence may never clear an overlapping disinfection.
+            timer_only = {**schedule, "legionella": {**info, "status": "ok"}}
+            if not comfort.hygiene_clear(timer_only, now, start + 2 * 3600, dt_util.get_default_time_zone()):
+                return "wait"
+        return "due"
 
     def _held(self, found: Mapping[str, Any]) -> float | None:
         """What the control holds now."""
@@ -232,9 +243,14 @@ class Follow:
             await self._save(ended=ended)
         return True
 
-    async def _send(self, found: Mapping[str, Any], goal: float) -> bool:
+    async def _send(self, found: Mapping[str, Any], goal: float, *, run: float, now: float, manual: bool = False) -> bool:
         usage, change = self.usage, self.usage.target_change
         async with change.lock:
+            gate = self._hygiene(now, run)
+            base = _number(self.state.get("base"))
+            if gate == "wait" or (gate == "due" and not manual
+                                  and (base is None or goal != self._goal(found, None, base))):
+                return False
             change.begin(found, goal, usage.tank_entity(), time.time())
             try:
                 domain = found["entity"].split(".")[0]
@@ -260,8 +276,12 @@ class Follow:
             await self._confirm_pending(found, held, now)
             safe = self.state.get("safe")
             if safe is not None and self.usage.cache and self.usage.cache[-1][2] & HEATER:
+                hygiene = self._hygiene(now, now)
+                base = _number(self.state.get("base"))
+                if hygiene == "wait" or (hygiene == "due" and (base is None or safe != self._goal(found, None, base))):
+                    return
                 await self._save(safe=None, heater=now, asked=safe, pending=None)
-                await self._send(found, safe)
+                await self._send(found, safe, run=now, now=now)
                 return
             await self._next_run(found, held, now)
         elif mine is not None and found["by"] == "curve" and now - self._tried >= CHANGED_S:
@@ -269,7 +289,7 @@ class Follow:
             if plan.get("heating") is not False or self._hygiene(now, now) == "wait":
                 return
             self._tried = now
-            await self._send(found, float(mine))
+            await self._send(found, float(mine), run=now, now=now, manual=True)
 
     async def _confirm_pending(self, found: Mapping[str, Any], held: float, now: float) -> None:
         """A command receipt is not a measured gain. Only a fresh held target can establish its estimate."""
@@ -332,8 +352,8 @@ class Follow:
         if hygiene == "wait" or self.usage.coordinator.dhw_usage["comfort_plan"].get("heating") is not False:
             return                      # a run or a disinfection first
         need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
-        safe = self._sun(found, need, after[0], now, 0.0)
-        goal = self._sun(found, need, after[0], now, self._probe_k(now))
+        safe = need if hygiene == "due" else self._sun(found, need, after[0], now, 0.0)
+        goal = need if hygiene == "due" else self._sun(found, need, after[0], now, self._probe_k(now))
         state = self.usage.hass.states.get(found["entity"])
         await self._save(run=after[0], safe=safe if goal > safe else None, pending=None)
         if found["by"] == "set" and abs(held - goal) <= NEAR_K:
@@ -344,7 +364,7 @@ class Follow:
                    "route": found["route"], "entity": found["entity"], "at": now,
                    "before": state.last_reported.timestamp() if state else 0.0, "sent": False}
         await self._save(asked=goal, pending=pending)
-        sent = await self._send(found, goal)
+        sent = await self._send(found, goal, run=after[0], now=now)
         if self.state.get("pending") == pending:
             receipt = self.usage.target_change.request
             await self._save(pending={**pending, "sent": True, "receipt": dict(receipt)} if sent and receipt else None)
