@@ -30,6 +30,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
@@ -1059,6 +1060,14 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         elif entity_category == "config":
             self._attr_entity_category = EntityCategory.CONFIG
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._key == "control":
+            from .native_runtime import ROOM_NIGHT_PROOF_SIGNAL
+
+            self.async_on_remove(async_dispatcher_connect(
+                self.hass, ROOM_NIGHT_PROOF_SIGNAL.format(self.coordinator.entry.entry_id), self.async_write_ha_state))
 
     @property
     def native_value(self) -> Any:

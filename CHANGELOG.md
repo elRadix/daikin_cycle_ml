@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Hot water: compare adjusted routine times against the existing ordered forecast on identical days. Freeze the separate comparison before the day starts, with no change to dispatch or reserve (#1987, #1996).
 
+- Room control reports an explicitly disabled night schedule and its actual successful-review timestamp on the existing Control sensor, withdrawing stale or recovery evidence so external automations can avoid polling the database (#2006).
+
 - Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).
 
 - Hot water: compare comfort, balanced and economy schedules offline with source-bound paired probe, recovery, COP, PV, export and battery evidence (#1996, #1519, #1522).
@@ -87,6 +89,8 @@ All notable changes to this project are documented here. The format is based on
   automations you linked yourself stay (#1893).
 
 ### Fixed
+
+- Retry a legacy Comfort Trim shadow capture when a valid cycle changes during inventory, and wait for the entry to be loaded; bounded event-driven recovery preserves identity checks and the original backup (#2009).
 
 - Hot water: exclude future-dated cycle ends and tank readings from reheat timing, recovery power, COP and temperature advice after clock corrections (#547, #1522).
 

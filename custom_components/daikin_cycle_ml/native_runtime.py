@@ -16,6 +16,7 @@ from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
@@ -65,6 +66,23 @@ from .storage.migration import _per_entry_db_path
 
 _LOGGER = logging.getLogger(__name__)
 LOCK_RETRY_S = 2.0
+ROOM_NIGHT_PROOF_SIGNAL = "daikin_cycle_ml_room_night_proof_{}"
+
+
+def _night_disabled(archive: dict[str, Any], rows: dict[str, Any], night: Any, status: dict[str, Any]) -> bool:
+    """Only an explicitly disabled schedule under current room authority qualifies."""
+    key = profiles.ROOM
+    room = rows[key]
+    current = (archive.get(key) or {}).get("current") or {}
+    return (
+        night is None and room.get("enrolled") is True and not room.get("reason")
+        and room.get("effective") in ("advise", "act") and not room.get("stopping")
+        and current.get("mode") == "act" and status["function_modes"].get(key) == "act"
+        and key not in status["paused_functions"] and key not in status["stopping_functions"]
+        and status.get("recovery_pending") is False
+        and (current.get("values") or {}).get("night_hours") == "off"
+        and room["values"].get("night_hours") == "off"
+    )
 
 
 def locked(error: BaseException) -> bool:
@@ -176,6 +194,7 @@ class NativeRuntime:
         self.migration: str | None = None
         self.ownership = "unclaimed"
         self.stopped = self.dirty = self.inhibit = False
+        self._night_revision = 0
         self.notifications = NotificationCenter(self)
         # The advice log lacks a durable profile binding. Do not recover a hold
         # from a previous HA load or another installation/clock generation.
@@ -257,7 +276,22 @@ class NativeRuntime:
                 and self.tracker is getattr(self.entry.runtime_data, "control", None))
 
     @callback
+    def _publish_night_proof(self) -> None:
+        """Update only this entry's existing Control sensor on proof transitions."""
+        async_dispatcher_send(self.hass, ROOM_NIGHT_PROOF_SIGNAL.format(self.entry.entry_id))
+
+    @callback
+    def invalidate_night_disabled(self, *, publish: bool = True) -> None:
+        """A changed authority cannot retain the previous scan's confirmation."""
+        self._night_revision += 1
+        if self.status.get("room_night_disabled") is True:
+            self.status = {**self.status, "room_night_disabled": False, "room_night_confirmed_at": None}
+            if publish:
+                self._publish_night_proof()
+
+    @callback
     def stop(self) -> None:
+        self.invalidate_night_disabled()
         self.stopped = True
         self.native_water_candidate = None
         from .native_p1p2_receipts import close
@@ -271,8 +305,17 @@ class NativeRuntime:
         self.detach()
 
     @callback
-    def schedule(self, _: Any = None) -> None:
+    def schedule(self, event: Any = None) -> None:
         if self.current():
+            data = getattr(event, "data", None)
+            if data is not None:
+                before, after = data.get("old_state"), data.get("new_state")
+                if (before is None or after is None or after.state in ("unknown", "unavailable")
+                        or any(before.attributes.get(k) != after.attributes.get(k)
+                               for k in ("configured_entry_id", "entity_map", "controls"))):
+                    self.invalidate_night_disabled()
+            if profiles.ROOM in self.notifications.pauses.active(time.time()) or self.inhibit:
+                self.invalidate_night_disabled()
             self.dirty = True
             if self.task is None or self.task.done():
                 self.task = self.entry.async_create_background_task(self.hass, self.refresh(), "Native control review")
@@ -283,10 +326,12 @@ class NativeRuntime:
             while self.dirty and self.current():
                 self.dirty = False
                 error_name, busy = None, False
+                night_revision = self._night_revision
                 try:
                     await self.notifications.load()         # a pause must hold in the first scan after a restart
                     status = await self.scan()
                 except Exception as error:
+                    self.invalidate_night_disabled()
                     busy = locked(error)
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
@@ -333,7 +378,14 @@ class NativeRuntime:
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 if not lost and status.get("settings_status") != "recovery":
                     self._trim_advice = self._trim_advice_pending
+                if status.get("room_night_disabled") is True and (
+                        night_revision != self._night_revision or status.get("settings_status") != "ready"):
+                    status.update(room_night_disabled=False, room_night_confirmed_at=None)
+                night_changed = ((self.status.get("room_night_disabled") is True)
+                                 != (status.get("room_night_disabled") is True))
                 self.status = status
+                if night_changed:
+                    self._publish_night_proof()
                 self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
                 # The logbook keeps every action. The settings only decide what is delivered.
                 day = getattr(self.tracker.coordinator, "day_plan", None) or {}
@@ -359,6 +411,8 @@ class NativeRuntime:
     async def preferences(self, request: dict[str, Any]) -> dict[str, Any]:
         from .planner_automation import _cycle_states
 
+        if request.get("action") != "read_profiles":
+            self.invalidate_night_disabled()
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
         if not cycle or not self.current():
@@ -433,6 +487,7 @@ class NativeRuntime:
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
+        night_source = profiles.installation(self.hass, self.entry, cycle)
         await native_schedule.prepare(self)
         await native_autoconnect.connect(self)
         items, instances = await self.inventory(cycle)
@@ -487,6 +542,7 @@ class NativeRuntime:
             # A routine sensor update during this scan proves nothing about
             # ownership. Keep the published status and scan the newer state.
             self.dirty = True
+            self.invalidate_night_disabled()
             return dict(self.status)
         status["phase"] = "monitoring"
         if row:
@@ -520,6 +576,8 @@ class NativeRuntime:
         if items:
             status.update(self.evaluate(cycles, cycle, items))
         # Run the advisory pass after equipment obligations. It cannot grant or revoke a handoff.
+        night_revision = self._night_revision
+        status.update(room_night_disabled=False, room_night_confirmed_at=None)
         try:
             archive: dict[str, Any] = {}
             view, enabled = await profiles.update(self.journal, cycle, items, instances, {}, archive=archive)
@@ -611,10 +669,20 @@ class NativeRuntime:
                         result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
                         and result["priority"] in ("keep_native", profiles.PRICE))
             await native_observation.record(self, cycle, rows, status)
+            # The flag is evidence from the entire successful current pass,
+            # never from a partial/reused scan or an unrelated sensor report.
+            if (self.hass.states.get(cycle.entity_id) is not cycle
+                    or profiles.installation(self.hass, self.entry, cycle) != night_source):
+                self.dirty = True
+                self.invalidate_night_disabled()
+            elif (state == "ready" and self.current() and night_revision == self._night_revision
+                    and _night_disabled(archive, rows, night, status)):
+                status.update(room_night_disabled=True, room_night_confirmed_at=time.time())
         except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as error:
             if locked(error):
                 raise                           # refresh() tries once more
             state = "recovery"
+            self.invalidate_night_disabled()
             if state != self.migration:
                 _LOGGER.warning("Native settings paused for recovery (%s)", type(error).__name__)
         profiles.notice(self.hass, self.entry.entry_id, self.migration, state)
