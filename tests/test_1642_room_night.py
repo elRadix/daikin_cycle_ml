@@ -172,8 +172,7 @@ def test_no_night_below_the_turnover_limit(monkeypatch):
     assert house.coordinator.room_night["advice"] is None
     assert at("02:10", 5.9, "heat") == ("cold", None) == at("02:20", 6, "off")      # no switching around the limit
     house.restart()
-    assert at("03:00", 6.1, "heat") == ("waiting", 20.5)                            # no valve closes during the run
-    assert at("03:30", 6.1, "off") == ("night", 20.5)
+    assert at("03:00", 6.1, "heat") == ("cold", None) == at("03:30", 9, "off")      # #1977: a cold night stays cold
     assert at("06:00", 3, "heat") == ("day", None)
 
 
@@ -454,8 +453,7 @@ def test_cold_night_latch_survives_recovery_band(monkeypatch, transition):
     elif transition == "missing":
         at("02:05", None, "heat")
     assert at("02:10", 5.9, "off") == ("cold", None, False)
-    assert at("03:00", 6.1, "heat") == ("waiting", 20.5, False)
-    assert at("03:30", 6.1, "off") == ("night", 20.5, True)
+    assert at("03:00", 6.1, "heat") == ("cold", None, False) == at("03:30", 6.1, "off")        # #1977: until the morning
 
 
 @pytest.mark.usefixtures("brussels")

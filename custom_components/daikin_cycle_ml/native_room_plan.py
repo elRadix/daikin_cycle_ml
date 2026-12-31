@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
+from math import inf
 from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
@@ -153,6 +154,22 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, now: float, civ
     def base_for(rules: Mapping[str, Any]) -> float | None:
         return house.get("target_c") if rules.get("follow_room_setpoint") else rules["setpoint"]
 
+    cold_from: dict[str, float] = {}
+
+    def cold_at(rules: Mapping[str, Any], at: float) -> bool:
+        """A night that was or will be too cold stays so until the morning, as in the live control (#1977)."""
+        from .native_room_night import cold_scope, cold_since  # pylint: disable=import-outside-toplevel
+        scope = cold_scope(dict(rules), at)
+        window = room_night.civil_night(rules, at, dt_util.get_default_time_zone())
+        if scope is None or window is None:
+            return False
+        if scope not in cold_from:
+            tracker, first = getattr(coordinator, "control", None), max(now, window.start)
+            steps = (first + k * room_plan.STEP_S for k in range(int((window.end - first) // room_plan.STEP_S) + 1))
+            cold_from[scope] = now if tracker is not None and cold_since(tracker, scope) == 0 else next(
+                (step for step in steps if room_night.cold(rules, forecast(step, step + room_plan.STEP_S))), inf)
+        return at >= cold_from[scope]
+
     def target_for(rules: Mapping[str, Any], at: float, outdoor: float) -> float | None:
         minute = local_minute(at)
         wanted = base_for(rules) if room_day.at(rules, minute) is None else 0.0
@@ -165,7 +182,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, now: float, civ
             window = room_night.civil_night(rules, at, dt_util.get_default_time_zone())
             active = window is not None and (rules.get(room_night.READY.name) is not True or at < window.release(lead))
         return None if wanted is None else room_night.lowered(
-            rules, float(wanted), minute, outdoor, lead=lead, active=active)
+            rules, float(wanted), minute, outdoor, lead=lead, active=active and not cold_at(rules, at))
 
     def cop(outdoor: float) -> float:
         found = measured(outdoor) if measured else 0.0
