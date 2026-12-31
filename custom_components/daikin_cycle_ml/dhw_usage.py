@@ -950,6 +950,10 @@ class DhwUsage:
         # SQL data is preserved, but never use a future snapshot as evidence.
         if self.profile_ts > now:
             self._invalidate_source_learning()
+        # Schedule responses can refit advice after the last profile update.
+        if (_num((self.advice or {}).get("as_of")) or 0.) > now:
+            self.advice = {}
+            self._advised_with = None
         if self.schedule_ts > now:
             self.schedule_ts = 0.0  # force a fresh schedule read; retain ownership context
             self.coordinator.dhw_schedule = {}

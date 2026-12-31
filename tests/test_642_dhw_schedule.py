@@ -352,3 +352,22 @@ async def test_interval_requeries_after_wall_clock_rollback(hass: HomeAssistant,
     assert usage._runs_ts == now and usage._runs == []
     judge.assert_awaited_once()
     learn.assert_awaited_once()
+
+
+async def test_rollback_after_schedule_refit_preserves_earlier_profile(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    usage = c.dhw_tank
+    now = time.time()
+    usage.cache = [(now - 120, 48., du.dt_.OBSERVED)]
+    usage.profile_ts = now - 60
+    profile = usage.profile
+    usage.schedule_ts = now + 60
+    usage.advice = await usage.async_advise(now + 60, usage.cache)
+    assert usage.advice["as_of"] > now
+    usage.refresh(now)
+    assert usage.profile is profile and usage.profile_ts == now - 60
+    assert usage.advice == {} and usage._advised_with is None
+    assert usage.schedule_ts == 0.
+    await usage._readvise(now)
+    assert usage.advice["as_of"] == now
