@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: research fully reconciled, continuously observed midnight-spanning draws once on their onset day; separate comparison-only results, no extra prospective labels or control authority (#1987).
+
 - Hot water: compare advisory-only 7-, 14-, 28- and up-to-56-day learning windows and genuine no-use days on the same historical holdouts. Diagnostics report available context and insufficient-context days; the incumbent forecast, reserve, control authority and safety gates are unchanged (#1996, #1987).
 
 - Planner, Savings: yesterday is visible the next morning as a lighter, preliminary bar, and today says that the day is still
