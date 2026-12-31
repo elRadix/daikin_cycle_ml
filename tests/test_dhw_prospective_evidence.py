@@ -723,3 +723,38 @@ async def test_optional_shadow_failure_keeps_incumbent_and_durable_pair(hass, mo
     assert json.loads(json.dumps(tank.learner.report)) == before
     assert json.loads(json.dumps(tank.learner.replay.next_pair)) == pair
     assert await c.db.async_get_model_state(v.KEY) == durable
+
+@pytest.mark.parametrize("change", ["source_since", "route", "epoch"])
+async def test_shadow_only_snapshot_fence(hass, monkeypatch, change):
+    """Late research cannot overwrite a new probe or route's diagnostics."""
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    monkeypatch.setattr(c, "_source_resolution", {"mode": "auto", "chosen": "individual"})
+    now = time.time()
+    midnight = stamp(dt.datetime.fromtimestamp(now, UTC).date(), 0)
+    await ds.insert(tank._conn(), [(ts, temp, f | v.learning.tank.OBSERVED) for i in range(14, 0, -1)
+                                   for ts, temp, f in _day(midnight - i * 86400, [(7., 4.), (19., 3.)])])
+    original_executor = hass.async_add_executor_job
+
+    async def change_during_research(func, *args):
+        result = await original_executor(func, *args)
+        if func is v.learning.window_shadow:
+            if change == "source_since":
+                # Journal state may advance before the separate profile fence.
+                tank.forecast_evidence.state["source_since"] = time.time()
+            elif change == "route":
+                c._source_resolution = {"mode": "auto", "chosen": "monolithic"}
+            else:
+                tank.forecast_evidence.state["generation"] += 1
+        return result
+
+    monkeypatch.setattr(hass, "async_add_executor_job", change_during_research)
+    result = await tank.async_learn(now)
+    assert "research_shadow" not in result
+    if change == "source_since":
+        assert not result and not tank.learner.report and not tank.advice
+    else:
+        assert result["days"] and tank.learner.report
