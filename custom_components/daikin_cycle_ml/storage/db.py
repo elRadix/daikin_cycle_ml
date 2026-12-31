@@ -3576,19 +3576,31 @@ class CycleDB:
         conn = self._require()
         local_today = _dt.date.fromisoformat(report_dates.local_day(time.time(), self.report_tz))
         cutoff_day = (local_today - _dt.timedelta(days=retention_days)).isoformat()
-        cur = await conn.execute(
-            "DELETE FROM model_state "
-            "WHERE (key LIKE 'energy_acc.%' "
-            "       AND substr(key, 12) < ?) "
-            "   OR (key LIKE 'runtime_acc.%' "
-            "       AND substr(key, 13) < ?)",
-            (cutoff_day, cutoff_day),
-        )
-        try:
-            n = cur.rowcount or 0
-        finally:
-            await cur.close()
-        return n
+        async def prune(writer: aiosqlite.Connection) -> int:
+            cur = await writer.execute(
+                "DELETE FROM model_state "
+                "WHERE (key LIKE 'energy_acc.%' "
+                "       AND substr(key, 12) < ?) "
+                "   OR (key LIKE 'runtime_acc.%' "
+                "       AND substr(key, 13) < ?)",
+                (cutoff_day, cutoff_day),
+            )
+            try:
+                return int(cur.rowcount or 0)
+            finally:
+                await cur.close()
+
+        # #1975: a reader on the shared WAL connection can keep an old
+        # snapshot even after the preceding prune commits. Never upgrade it
+        # to a writer for an independent retention operation. Preserve a
+        # caller's existing transaction; do not commit/retry it implicitly.
+        if self._journal_mode == "wal" and self._path != ":memory:" and not conn.in_transaction:
+            async with self._model_write_lock, aiosqlite.connect(self._path, timeout=10.0) as writer:
+                await writer.execute("PRAGMA synchronous = NORMAL")
+                n = await prune(writer)
+                await writer.commit()
+                return n
+        return await prune(conn)
 
     async def async_run_maintenance(
         self,
