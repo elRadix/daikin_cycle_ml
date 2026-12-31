@@ -109,6 +109,7 @@ async def test_setup_retry_releases_only_this_entries_database(
             "async_setup_maintenance", "async_setup_baseline_persistence",
             "async_setup_kmeans", "async_setup_kmeans_backfill", "async_setup_status_updates",
             "async_setup_stooklijn", "_async_flush_accumulators", "_async_persist_last_alert_sent",
+            "_async_stop_bounded_refreshes",
         ):
             setattr(coordinator, hook, AsyncMock())
         coordinator.async_config_entry_first_refresh = first_refresh
@@ -265,6 +266,7 @@ async def test_first_refresh_failure_without_database_keeps_original_error(
         async_reload_user_datasheets=AsyncMock(),
         async_setup_alert_persistence=AsyncMock(),
         async_config_entry_first_refresh=AsyncMock(side_effect=error),
+        _async_stop_bounded_refreshes=AsyncMock(),
     )
     monkeypatch.setattr(component, "DaikinCycleMLCoordinator", lambda *_: coordinator)
     monkeypatch.setattr(component, "_async_setup_database", AsyncMock())

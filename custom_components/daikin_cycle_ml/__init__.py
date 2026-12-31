@@ -398,6 +398,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
 async def _async_rollback_entry_setup(coordinator: DaikinCycleMLCoordinator) -> None:
     """Stop jobs owned by a failed setup and release only its open database."""
     _cancel_coordinator_timers(coordinator)
+    await coordinator._async_stop_bounded_refreshes()
     tracker = tracker_of(coordinator)
     if tracker is not None:
         try:
@@ -565,6 +566,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntr
         return False
     coordinator = getattr(entry, "runtime_data", None)
     if coordinator is not None:
+        await coordinator._async_stop_bounded_refreshes()
         try:
             await coordinator._async_flush_accumulators()
         except Exception:  # pragma: no cover
