@@ -262,6 +262,28 @@ Tweakers feedback "alerts not shown in any card" is now #425.
                  💡 Before and after · ✅ Acceptance and verification ·
                  🚦 Limits and safety · 🔗 Related issues
           Tick a box only for what was really checked; leave the rest open.
+          Beta automation (#1999): the independent DCM / R404 policy
+          status validates current PR metadata, local issue links and the
+          relevant changelog/card requirements without rerunning heavy CI
+          for description or label changes. It executes only trusted base
+          code and publishes status for the exact validated PR head. Ordinary
+          public bug/feature forms are unchanged; the seven headings apply
+          to maintainer-authored project issues created since 2026-12-26,
+          plus older issues with the R404 marker or canonical [type][Beta]
+          maintainer title. If only a linked issue is edited,
+          rerun the PR policy check or trigger a PR metadata edit: issue-only
+          edits do not themselves trigger this beta workflow. Manual dispatch
+          requires the beta ref and an open beta PR number (available when
+          GitHub exposes the workflow on the default branch); rerun or edit
+          PR metadata while beta-only. Docs/test/CI-
+          only changes and version-only manifest edits do not imply product
+          code changelog entries. Release PRs follow the exact version-only
+          six-file procedure below; the gate checks matched increasing
+          versions and a dated Unreleased transition preserving history.
+          Only such verified version-only releases may link already merged
+          local PRs in Related issues instead of a real local tracking issue.
+          Release authorization is still required separately.
+          Existing full CI, coverage, HACS and Hassfest gates are unchanged.
     R405  Always use the SpannerCG MCP connector first for source research,
           debugging, bug hunts, architecture, implementation and reviews.
           Name the ref (@main, @beta, @pr:N), use short exact queries, and
