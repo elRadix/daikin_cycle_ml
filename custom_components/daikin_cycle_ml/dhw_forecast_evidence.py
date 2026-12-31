@@ -26,6 +26,8 @@ class ForecastEvidence:
         self.clock = clock
         self.state: dict[str, Any] | None = None
         self.dirty = False
+        self.startup_unresolved = False
+        self._resolved = False
         self.lock = asyncio.Lock()
 
     async def record(
@@ -49,6 +51,12 @@ class ForecastEvidence:
             try:
                 if self.state is None:
                     self.state = evidence.restore(await load(evidence.KEY))
+                # No selected route during startup is not evidence that the
+                # persisted route was replaced. Do not publish, score, or
+                # mutate persisted evidence until a definite route resolves.
+                if not self._resolved and source is None and self.state["source"] is not None:
+                    self.startup_unresolved = True
+                    return False
                 if not self.state.get("training_source"):
                     owner = await load(OWNER_KEY)
                     owned_probe = owner.get("probe") if isinstance(owner, dict) else None
@@ -71,6 +79,15 @@ class ForecastEvidence:
                         or expected_binding[0] != source):
                     return False
                 self.state = evidence.expire_drafts(old, current())
+                if source is not None:
+                    # Even an identical selected route cannot prove continuity
+                    # if the configured training probe has changed since boot.
+                    known = old.get("training_source")
+                    if (not self._resolved and source == old["source"]
+                            and known is not None and (probe or source) != known):
+                        self.state = evidence.observe(self.state, None, now)
+                    self._resolved = True
+                    self.startup_unresolved = False
                 self.state = (evidence.observe(self.state, source, now, establish_training=establish_training, probe=probe) if report is None or observations is None
                               else evidence.update(self.state, now=now, zone=zone, source=source,
                                                    report=report, observations=observations, probe=probe))
@@ -100,4 +117,4 @@ class ForecastEvidence:
                 return False
 
     def summary(self) -> dict[str, Any]:
-        return {} if self.state is None or self.dirty else evidence.summarize(self.state)
+        return {} if self.state is None or self.dirty or self.startup_unresolved else evidence.summarize(self.state)
