@@ -634,14 +634,6 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_model()
         return self._show_user_form({})
 
-    def _suggested_source(self) -> str:
-        """#512: a bridge and no ESPAltherma -> suggest the bridge."""
-        if self.hass.states.get(SOURCE_SENSOR_ENTITY) is not None:
-            return SOURCE_TYPE_MONOLITHIC
-        if len(_p1.detect(self.hass).mapping) >= len(_p1.CRITICAL_ROLES):
-            return SOURCE_TYPE_P1P2
-        return SOURCE_TYPE_MONOLITHIC
-
     async def async_step_p1p2_map(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -685,13 +677,6 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             family_key = vol.Optional("family", default=unit_code)
         else:
             family_key = vol.Optional("family")
-        schema = vol.Schema({
-            family_key: _FAMILY_SELECTOR,
-            vol.Optional(
-                "source_type",
-                default=self._data.get(CONF_SOURCE_TYPE) or self._suggested_source(),
-            ): _SOURCE_TYPE_SELECTOR,
-        }, extra=vol.ALLOW_EXTRA)
         # v1.20.0 #281 GAP-7: show what ESPAltherma sources are detected.
         _mono = self.hass.states.get(SOURCE_SENSOR_ENTITY)
         _mono_found = "yes" if _mono is not None else "no"
@@ -718,6 +703,13 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 SOURCE_TYPE_P1P2 if _p1p2_count >= len(_p1.CRITICAL_ROLES) else "auto"
             )
         )
+        schema = vol.Schema({
+            family_key: _FAMILY_SELECTOR,
+            vol.Optional(
+                "source_type",
+                default=self._data.get(CONF_SOURCE_TYPE) or _suggest,
+            ): _SOURCE_TYPE_SELECTOR,
+        }, extra=vol.ALLOW_EXTRA)
         return self.async_show_form(
             step_id="user",
             data_schema=schema,
