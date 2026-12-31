@@ -310,3 +310,44 @@ async def test_alias_registry_changes_fail_closed(hass, monkeypatch, change):
     monkeypatch.setattr(hp, "_statistics", reader)
     assert await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed) == []
     assert reader.await_count == (0 if change == "disabled_before" else 1)
+
+
+@pytest.mark.parametrize("kind", ["own", "foreign", "unbound", "steady", "changed"])
+async def test_same_device_conventional_tank_alias(hass, monkeypatch, kind):
+    """#1985: recognize the same-device tank template without weakening identity."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    devices, registry = dr.async_get(hass), er.async_get(hass)
+    own, foreign = (devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", name)})
+                    for name in ("own", "foreign"))
+    source = registry.async_get_or_create("sensor", "mqtt", "own_combined",
+                                         config_entry=mqtt, device_id=own.id).entity_id
+    alias = registry.async_get_or_create("sensor", "mqtt", "template_tank_temp",
+                                         suggested_object_id="template_tank_temp", config_entry=mqtt,
+                                         device_id=None if kind == "unbound" else
+                                         foreign.id if kind == "foreign" else own.id).entity_id
+    hass.states.async_set(alias, "45")
+    values = [45. if kind == "steady" else 40. + h % 8 for h in range(hp.PROOF_H)]
+    hours = [hp.hourly.Row(T0 + h * 3600, temp, temp - .1, temp + .1) for h, temp in enumerate(values)]
+    observed = [(row.start + m * 60, row.mean, tank.OBSERVED) for row in hours for m in range(60)]
+    async def statistics(*_):
+        if kind == "changed":
+            registry.async_update_entity(alias, device_id=None)
+        return hours
+    reader = AsyncMock(side_effect=statistics)
+    monkeypatch.setattr(hp, "_statistics", reader)
+    assert await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed) == (
+        hours if kind == "own" else [])
+    assert reader.await_count == (0 if kind in ("foreign", "unbound") else 1)
+
+
+async def test_prefill_upgrade_retries_old_incomplete_receipt(usage, recorder):
+    db = usage.coordinator.db
+    await db.async_set_model_state(hp.MARKER, {"completed": False, "checked_v2": True,
+                                              "retry_after": NOW + hp.EMPTY_RETRY_S})
+    assert await usage.prefill.async_run(NOW)
+    receipt = await db.async_get_model_state(hp.MARKER)
+    assert receipt["completed"] and receipt["checked_v3"] and receipt["hours"] > 1000
