@@ -351,3 +351,204 @@ async def test_retirement_does_not_capture_a_sibling_as_trim(monkeypatch):
     monkeypatch.setattr(pa, "_trim_status", snapshot)
     await native_retirement._capture(None, {}, None, "automation.room", ROOM)
     snapshot.assert_not_awaited()
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("replacements", [1, 2])
+async def test_trim_capture_retries_after_valid_cycle_replaced_during_inventory(hass, tmp_path, monkeypatch, replacements):
+    """Reject obsolete inventory, then recover with bounded fresh work."""
+    import asyncio
+    from types import SimpleNamespace
+
+    entry, cycle, row = await prepare(hass, tmp_path)
+    original_status = pa._trim_status
+    original_inventory = pa.async_trim_inventory
+    now = [1000.0]
+    forced = 0
+    calls = 0
+    monkeypatch.setattr(pa, "time", SimpleNamespace(monotonic=lambda: now[0]))
+
+    async def captured_status(hass_arg, cycles, current, automation, *, capture=None):
+        nonlocal forced, calls
+        if capture is not entry:
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+        calls += 1
+        owner = asyncio.current_task()
+
+        async def change_once(*args, **kwargs):
+            nonlocal forced
+            result = await original_inventory(*args, **kwargs)
+            if asyncio.current_task() is owner and forced < replacements and not isinstance(result, pa.PreviewBlock):
+                present = hass.states.get(current.entity_id)
+                assert present is current
+                forced += 1
+                hass.states.async_set(current.entity_id, current.state,
+                                      dict(current.attributes, diagnostic_new_sample=forced))
+            return result
+
+        with monkeypatch.context() as m:
+            m.setattr(pa, "async_trim_inventory", change_once)
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+
+    def report(marker):
+        present = hass.states.get(cycle.entity_id)
+        assert present.state not in ("unknown", "unavailable")
+        hass.states.async_set(cycle.entity_id, present.state, dict(present.attributes, diagnostic_new_sample=marker))
+
+    try:
+        assert not await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+        with monkeypatch.context() as m:
+            m.setattr(pa, "_trim_status", captured_status)
+            hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert forced == replacements
+            assert calls == 2  # one initial inventory and at most one immediate retry
+            if replacements == 2:
+                assert not await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+                report(3)
+                await hass.async_block_till_done(wait_background_tasks=True)
+                assert calls == 2  # no polling or repeated inventory in the cooldown
+                now[0] += 30.0
+                report(4)
+                await hass.async_block_till_done(wait_background_tasks=True)
+                assert calls == 3  # existing real report wakes a fresh capture
+            ((raw, stamp),) = await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+            assert json.loads(raw)["record"]["original"] == row
+            report(5)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert calls == 2 + (replacements == 2)  # state listener detached after success
+            assert await hass.async_add_executor_job(read_row, entry.runtime_data.db.path) == [(raw, stamp)]
+    finally:
+        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_trim_reload_capture_waits_until_ha_entry_loaded(hass, tmp_path, monkeypatch):
+    from homeassistant.config_entries import ConfigEntryState
+
+    entry, _, row = await prepare(hass, tmp_path)
+    original = pa._trim_status
+    states = []
+
+    async def record_state(*args, **kwargs):
+        if kwargs.get("capture") is entry:
+            states.append(entry.state)
+        return await original(*args, **kwargs)
+
+    try:
+        monkeypatch.setattr(pa, "_trim_status", record_state)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert states and all(state is ConfigEntryState.LOADED for state in states)
+        ((raw, _),) = await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+        assert json.loads(raw)["record"]["original"] == row
+    finally:
+        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_trim_inventory_source_replaced_by_wrong_entry_stays_closed(hass, tmp_path, monkeypatch):
+    import asyncio
+
+    entry, cycle, row = await prepare(hass, tmp_path)
+    original_status = pa._trim_status
+    original_inventory = pa.async_trim_inventory
+    calls = []
+    original_attrs = dict(cycle.attributes)
+
+    async def captured_status(hass_arg, cycles, current, automation, *, capture=None):
+        if capture is not entry:
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+        calls.append(current)
+        owner = asyncio.current_task()
+
+        async def change_source(*args, **kwargs):
+            result = await original_inventory(*args, **kwargs)
+            if asyncio.current_task() is owner and not isinstance(result, pa.PreviewBlock):
+                hass.states.async_set(current.entity_id, current.state,
+                                      dict(current.attributes, configured_entry_id="another_entry"))
+            return result
+
+        with monkeypatch.context() as m:
+            m.setattr(pa, "async_trim_inventory", change_source)
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(pa, "_trim_status", captured_status)
+            hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert len(calls) == 1  # no retry for an invalid/different entry
+            assert not await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+            hass.states.async_set(cycle.entity_id, cycle.state, original_attrs)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert len(calls) == 1
+            assert not await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+        # A genuine source recovery is still an existing valid wake-up, even
+        # after a wrong-entry snapshot has been rejected.
+        hass.states.async_set(cycle.entity_id, "unavailable", original_attrs)
+        hass.states.async_set(cycle.entity_id, cycle.state, original_attrs)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        ((raw, _),) = await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+        assert json.loads(raw)["record"]["original"] == row
+    finally:
+        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_trim_inventory_unload_does_not_save_replaced_cycle(hass, tmp_path, monkeypatch):
+    import asyncio
+
+    entry, cycle, _ = await prepare(hass, tmp_path)
+    path = entry.runtime_data.db.path
+    original_status = pa._trim_status
+    original_inventory = pa.async_trim_inventory
+    entered, release = asyncio.Event(), asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def blocked_status(hass_arg, cycles, current, automation, *, capture=None):
+        if capture is not entry:
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+        owner = asyncio.current_task()
+
+        async def hold_inventory(*args, **kwargs):
+            result = await original_inventory(*args, **kwargs)
+            if asyncio.current_task() is owner and not isinstance(result, pa.PreviewBlock):
+                entered.set()
+                try:
+                    await release.wait()
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    raise
+            return result
+
+        with monkeypatch.context() as m:
+            m.setattr(pa, "async_trim_inventory", hold_inventory)
+            return await original_status(hass_arg, cycles, current, automation, capture=capture)
+
+    unloading = None
+    try:
+        monkeypatch.setattr(pa, "_trim_status", blocked_status)
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await asyncio.wait_for(entered.wait(), 2)
+        unloading = asyncio.create_task(hass.config_entries.async_unload(entry.entry_id))
+        await asyncio.wait_for(asyncio.shield(unloading), 5)
+        assert cancelled.is_set()
+        assert not await hass.async_add_executor_job(read_row, path)
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert not await hass.async_add_executor_job(read_row, path)
+    finally:
+        release.set()
+        if unloading is not None:
+            await unloading
+        else:
+            await hass.config_entries.async_unload(entry.entry_id)
+        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)

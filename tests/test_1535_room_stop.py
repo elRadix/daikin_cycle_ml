@@ -419,6 +419,9 @@ async def test_reviewed_stop_and_frost_release_through_the_integration(hass, tmp
         await command("authorize_function", feature=ROOM, scope=row["scope"], revision=view["revision"],
                       ticket=row["function"]["ticket"])
         assert await scan() == "waiting_readback"
+        # Standalone monitoring has no confirmed recovery status. Do not infer daytime.
+        assert "recovery_pending" not in runtime.status
+        assert runtime.status["room_night_disabled"] is False
         assert calls[0].data == {"entity_id": climate, "hvac_mode": "off"}
         assert await report("off") == "holding"
         # Colder than the frost limit, with a warm room: heating comes back at once.
@@ -431,3 +434,260 @@ async def test_reviewed_stop_and_frost_release_through_the_integration(hass, tmp
         assert len(calls) == 2 and not trim
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_night_disable_public_proof_fails_closed_after_late_error(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    """Real saved room authority, no pending trim command, and a late review failure."""
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
+    entry, runtime, _, _, trim, _ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
+    coordinator, user, now = entry.runtime_data, hass_admin_user.id, time.time()
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    esp = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "esp-unit")})
+    bit = er.async_get(hass).async_get_or_create("binary_sensor", "mqtt", BIT, config_entry=mqtt, device_id=esp.id,
+                                                 suggested_object_id="heating").entity_id
+    climate = _role(hass, _device(hass, "daikin_onecta", "cloud"), "climate",
+                    "gw_climateControlMainZone_leavingWaterTemperature", "leaving_water_temperature", state="heat")
+    coordinator._heat_loss = {"published": True}
+    coordinator.indoor_temp_entity = "sensor.indoor"
+    coordinator.backtest = {"history_days": 15, "blueprints": {ROOM: {"days": 15}}}
+    coordinator.day_plan = {"now": now}
+    cycle = hass.states.get(er.async_get(hass).async_get_entity_id("sensor", "daikin_cycle_ml",
+                                                                   f"daikin_cycle_ml_{entry.entry_id}_cycle_state"))
+    auto = dict(cycle.attributes["automation"], room_c=22, outdoor_c=12, running=True, run_min=90, defrost=False,
+                curve_learning=False, safe_to_adjust=True)
+
+    def publish(value):
+        coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+        hass.states.async_set(climate, value, force_update=True)
+        hass.states.async_set(bit, {"heat": "on", "off": "off"}[value], force_update=True)
+        hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes, controls={}, automation=dict(auto)))
+
+    async def command(action, **kw):
+        return await call(hass, entry, action, user=user, **kw)
+
+    async def scan():
+        runtime.schedule()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return runtime.status["functions"][ROOM]
+
+    try:
+        publish("heat")
+        pick = dict(backend="onecta", operation="space_heating", target=climate, feedback=bit)
+        offered = await np.administer(hass, entry, user, {"action": "review", **pick})
+        await np.administer(hass, entry, user, {"action": "confirm", **pick, "same_physical_pump": True,
+                                                "review_token": offered["review_token"]})
+        await command("save_profile", **dict(edit(await command("read_profiles"), ROOM), mode="act"))
+        assert await scan() == "waiting_for_independent_report" or ROOM in runtime.live.routes
+        assert runtime.live.routes[ROOM].reviewed and runtime.live.routes[ROOM].targets == (climate,)
+        s = await wire(hass, tmp_path, NS(), ROOM, entry.entry_id)
+        s.pin.update(split_hybrid=False, expires=now + 3600)
+        s.save()
+        sequence = 0
+
+        async def report(value):
+            nonlocal sequence
+            sequence += 1
+            freezer.tick(2)
+            publish(value)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            await s.call(dict(channel=await s.call(), sequence=sequence, measured=time.time(), cached=False,
+                              rows=[["state", value]], exclusive=True, permitted=True, reserve=100,
+                              disinfection_clear=True, settled=False, release=False, rollback=False,
+                              curve_request="", last_sync=now))
+            return await scan()
+
+        await report("heat")
+        assert await report("heat") == "readiness_required"
+        for n in range(31):
+            ts = now - 15 * 86400 + n * 43200
+            for stamp in (ts - 1801, ts):
+                await hass.async_add_executor_job(native_observation.observe, runtime.journal, native_observation.source(runtime, cycle), stamp,
+                                                  stamp, 1, 0, True, "native.observation." + ROOM)
+        assert await scan() == "awaiting_consent", runtime.function_reviews
+        view = await command("read_profiles")
+        row = view["profiles"][ROOM]
+        calls = async_mock_service(hass, "climate", "set_hvac_mode")
+        await command("authorize_function", feature=ROOM, scope=row["scope"], revision=view["revision"],
+                      ticket=row["function"]["ticket"])
+        assert await scan() == "waiting_readback"
+        # Standalone monitoring has no confirmed recovery status. Do not infer daytime.
+        assert "recovery_pending" not in runtime.status
+        assert runtime.status["room_night_disabled"] is False
+        assert calls[0].data == {"entity_id": climate, "hvac_mode": "off"}
+        assert await report("off") == "holding"
+        from custom_components.daikin_cycle_ml import native_standalone, sensor
+        from custom_components.daikin_cycle_ml.native_journal import Record, encode
+
+        # A dormant native trim journal can coexist with the enrolled room
+        # controller. Pin that existing, idle migration record for this test;
+        # do not activate trim or change equipment authority.
+        fixture_summary = runtime.tracker.summary
+        full_summary = type(runtime.tracker).summary.__get__(runtime.tracker)
+        monkeypatch.setattr(runtime.tracker, "summary", lambda: {**full_summary(), **fixture_summary()})
+        control_entity = er.async_get(hass).async_get_entity_id("sensor", "daikin_cycle_ml",
+                                                               f"daikin_cycle_ml_{entry.entry_id}_control")
+        assert control_entity is not None
+        original = encode({"anchor": "native_trim_v1"})
+        await runtime.journal.advance(Record(entry.entry_id, original), "shadow")
+        monkeypatch.setattr(native_standalone, "retired", lambda *_: False)
+        await scan()
+        assert runtime.status["recovery_pending"] is False, runtime.status
+        assert runtime.status["room_night_disabled"] is True, runtime.status
+
+        def public():
+            state = hass.states.get(control_entity)
+            assert state is not None
+            return state.attributes["native_control"]
+
+        def rendered():
+            return sensor._attrs_control(coordinator.data, coordinator)["native_control"]
+
+        assert public()["room_night_disabled"] is True
+        assert public()["settings_status"] == "ready"
+        first_stamp = rendered()["room_night_confirmed_at"]
+        assert first_stamp == time.time()
+        freezer.tick(-1)
+        assert rendered()["room_night_disabled"] is False
+        assert rendered()["room_night_confirmed_at"] is None
+        freezer.tick(1)
+        assert rendered()["room_night_disabled"] is False  # no revival when the clock catches up
+        assert await report("off") == "holding"
+        first_stamp = rendered()["room_night_confirmed_at"]
+        for malformed in (None, "old", float("inf"), True):
+            runtime.status = {**runtime.status, "room_night_confirmed_at": malformed}
+            assert rendered()["room_night_disabled"] is False
+            await scan()
+            assert rendered()["room_night_disabled"] is True
+        with monkeypatch.context() as m:
+            m.setattr(runtime, "current", lambda: False)
+            assert rendered()["room_night_disabled"] is False
+        await scan()
+        first_stamp = rendered()["room_night_confirmed_at"]
+        freezer.tick(2)
+        publish("off")
+        # An unrelated new report cannot renew the authority confirmation.
+        assert rendered()["room_night_confirmed_at"] == first_stamp
+        assert await report("off") == "holding"
+        assert rendered()["room_night_confirmed_at"] > first_stamp
+
+        # A globally incomplete settings review is deliberately conservative,
+        # even if the actual saved ROOM profile is still authorized.
+        original_update = profiles.update
+        for incomplete in ("deferred", "imported"):
+            async def incomplete_review(*args, **kwargs):
+                view, enabled = await original_update(*args, **kwargs)
+                other = view["profiles"][profiles.PRICE]
+                if incomplete == "deferred":
+                    other["reason"] = "binding_changed"
+                else:
+                    other["source"] = "imported"
+                return view, enabled
+            with monkeypatch.context() as m:
+                m.setattr(profiles, "update", incomplete_review)
+                await scan()
+                assert rendered()["settings_status"] == incomplete
+                assert public()["room_night_disabled"] is False
+            await scan()
+            assert public()["room_night_disabled"] is True
+
+        async def late_failure(*_):
+            raise OSError("synthetic late observation failure")
+        with monkeypatch.context() as m:
+            m.setattr(native_observation, "record", late_failure)
+            await scan()
+            assert rendered()["settings_status"] == "recovery"
+            assert public()["room_night_disabled"] is False
+            assert public()["room_night_confirmed_at"] is None
+        await scan()
+        assert public()["room_night_disabled"] is True
+
+        # A newer normal cycle during inventory cannot republish the old
+        # confirmation. The new scan may establish proof again.
+        original_inventory = runtime.inventory
+        async def newer_cycle(*args):
+            result = await original_inventory(*args)
+            present = hass.states.get(cycle.entity_id)
+            hass.states.async_set(cycle.entity_id, present.state, dict(present.attributes, new_sample=1))
+            return result
+        with monkeypatch.context() as m:
+            m.setattr(runtime, "inventory", newer_cycle)
+            async with runtime.lock:
+                invalid = await runtime.scan()
+                assert invalid["room_night_disabled"] is False
+                assert public()["room_night_disabled"] is False
+        await scan()
+        assert public()["room_night_disabled"] is True
+
+        # Revocation in an awaited post-scan rescue must not publish the
+        # already-computed successful status of the earlier generation.
+        from custom_components.daikin_cycle_ml import native_trim_self
+        original_rescue = native_trim_self.rescue
+        async def revoke_after_review(*args):
+            result = await original_rescue(*args)
+            runtime.invalidate_night_disabled()
+            return result
+        with monkeypatch.context() as m:
+            m.setattr(native_trim_self, "rescue", revoke_after_review)
+            await scan()
+            assert public()["room_night_disabled"] is False
+        await scan()
+        assert public()["room_night_disabled"] is True
+
+        # A late source replacement invalidates the scan, not just its age.
+        original_record = native_observation.record
+        async def replace_source(*args):
+            await original_record(*args)
+            present = hass.states.get(cycle.entity_id)
+            hass.states.async_set(cycle.entity_id, present.state,
+                                  dict(present.attributes, configured_entry_id="another_entry"))
+        with monkeypatch.context() as m:
+            m.setattr(native_observation, "record", replace_source)
+            async with runtime.lock:
+                invalid = await runtime.scan()
+                assert invalid["room_night_disabled"] is False
+                assert invalid["room_night_confirmed_at"] is None
+                assert public()["room_night_disabled"] is False
+        publish("off")
+        await scan()
+        assert public()["room_night_disabled"] is True
+
+        # A save takes effect before the queued scan can finish. No DB poll or
+        # transition in the separate night binary sensor is required.
+        import asyncio
+        change = edit(await command("read_profiles"), ROOM)
+        await scan()
+        change["values"] = {**change["values"], "night_hours": "22:00-06:00"}
+        entered, release = asyncio.Event(), asyncio.Event()
+        original_scan = runtime.scan
+        async def wait_scan():
+            entered.set()
+            await release.wait()
+            return await original_scan()
+        with monkeypatch.context() as m:
+            m.setattr(runtime, "scan", wait_scan)
+            try:
+                from custom_components.daikin_cycle_ml.native_commission import administer
+                # The websocket test helper drains all background tasks; call
+                # the same production administrator entry point directly here.
+                await administer(runtime, user, dict(change, mode="act", action="save_profile"))
+                await asyncio.wait_for(entered.wait(), 2)
+                assert public()["room_night_disabled"] is False
+                assert public()["room_night_confirmed_at"] is None
+            finally:
+                release.set()
+                await hass.async_block_till_done(wait_background_tasks=True)
+        assert public()["room_night_disabled"] is False
+        assert public()["room_night_confirmed_at"] is None
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+    from custom_components.daikin_cycle_ml.native_runtime import ROOM_NIGHT_PROOF_SIGNAL
+    from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+    unloaded = hass.states.get(control_entity)
+    assert unloaded is None or (unloaded.state == "unavailable" and "native_control" not in unloaded.attributes)
+    async_dispatcher_send(hass, ROOM_NIGHT_PROOF_SIGNAL.format(entry.entry_id))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(control_entity) is unloaded  # unloaded listener cannot republish
