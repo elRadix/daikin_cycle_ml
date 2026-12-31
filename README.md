@@ -94,6 +94,13 @@ Unattended operation and automatic blueprint removal remain outside public testi
 <!-- ha-marketplace:exclude-end -->
 ## Native control
 
+Room automations can read `native_control.room_night_disabled` on the DCM
+Control sensor. Only an explicit `true` confirms a disabled night schedule
+under active room control. If the night target is unknown, keep existing
+targets unless that confirmation is fresh, from the same entry, and all
+local safety checks pass. Older versions omit the field. A missing or
+false value does not establish a night phase. See #2006.
+
 **Beta field checks.** The simulated checks cover P1/P2 MQTT, ESPAltherma
 v2 and Onecta. ESPAltherma v1 remains read-only. Check each main-zone
 actuator and its separate feedback in [Control readiness](docs/CONTROL.md#what-are-the-nine-safety-checks).

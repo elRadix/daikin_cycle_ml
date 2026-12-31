@@ -419,6 +419,9 @@ async def test_reviewed_stop_and_frost_release_through_the_integration(hass, tmp
         await command("authorize_function", feature=ROOM, scope=row["scope"], revision=view["revision"],
                       ticket=row["function"]["ticket"])
         assert await scan() == "waiting_readback"
+        # Standalone monitoring has no confirmed recovery status. Do not infer daytime.
+        assert "recovery_pending" not in runtime.status
+        assert runtime.status["room_night_disabled"] is False
         assert calls[0].data == {"entity_id": climate, "hvac_mode": "off"}
         assert await report("off") == "holding"
         # Colder than the frost limit, with a warm room: heating comes back at once.

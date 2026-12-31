@@ -67,6 +67,22 @@ _LOGGER = logging.getLogger(__name__)
 LOCK_RETRY_S = 2.0
 
 
+def _night_disabled(archive: dict[str, Any], rows: dict[str, Any], night: Any, status: dict[str, Any]) -> bool:
+    """Only an explicitly disabled schedule under current room authority qualifies."""
+    key = profiles.ROOM
+    room = rows[key]
+    current = (archive.get(key) or {}).get("current") or {}
+    return (
+        night is None and room.get("enrolled") is True and not room.get("reason")
+        and room.get("effective") in ("advise", "act") and not room.get("stopping")
+        and current.get("mode") == "act" and status["function_modes"].get(key) == "act"
+        and key not in status["paused_functions"] and key not in status["stopping_functions"]
+        and status.get("recovery_pending") is False
+        and (current.get("values") or {}).get("night_hours") == "off"
+        and room["values"].get("night_hours") == "off"
+    )
+
+
 def locked(error: BaseException) -> bool:
     """Another connection is writing the DCM database. That passes in moments."""
     return isinstance(error, sqlite3.OperationalError) and (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF in (
@@ -592,6 +608,7 @@ class NativeRuntime:
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"
             status["preferences"] = {"revision": view["revision"], "imported": imported, "deferred": deferred}
+            status["room_night_disabled"] = _night_disabled(archive, rows, night, status)
             trim_scope = trim_advice_cooldown.advice_scope(rows[FEATURE])
             if not trim_scope:
                 self._trim_advice_pending = None

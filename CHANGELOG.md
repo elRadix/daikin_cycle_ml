@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Room control reports an explicitly disabled night schedule on the existing Control sensor so external automations can avoid polling the database (#2006).
+
 - Hot water: compare comfort, balanced and economy schedules offline with source-bound paired probe, recovery, COP, PV, export and battery evidence (#1996, #1519, #1522).
 
 - Hot water: compare a retrospective routine-change candidate that requires three calendar-recent comparable observed days before recognizing a shift; no live selection, reserve or control change (#1996).

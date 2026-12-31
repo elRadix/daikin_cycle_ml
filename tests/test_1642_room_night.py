@@ -88,6 +88,27 @@ async def test_saved_settings_and_permits_stay_as_they_were(hass):
     assert row["fields"]["night_setpoint"]["grid"] == (15, 26, 0.5)
 
 
+def test_explicit_night_disable_requires_current_authority():
+    from custom_components.daikin_cycle_ml.native_runtime import _night_disabled
+
+    status = dict(function_modes={ROOM: "act"}, paused_functions={}, stopping_functions=[], recovery_pending=False)
+    current = dict(mode="act", values={"night_hours": "off"})
+    saved = {ROOM: dict(current=current)}
+    room = dict(enrolled=True, effective="advise", values={"night_hours": "off"})
+    rows = {ROOM: room}
+    assert _night_disabled(saved, rows, None, status)
+    assert not _night_disabled(saved, rows, {"phase": "waiting"}, status)
+    for invalid in ({}, {ROOM: {"previous": current}}, {ROOM: {"current": dict(mode="act", values={})}},
+                    {ROOM: {"current": dict(current, values=SET)}}, {ROOM: {"current": dict(current, mode="ask")}}):
+        assert not _night_disabled(invalid, rows, None, status)
+    for change in (dict(enrolled=False), dict(reason="binding_changed"), dict(effective="off"),
+                   dict(stopping=True), dict(values=SET)):
+        assert not _night_disabled(saved, {ROOM: dict(room, **change)}, None, status)
+    for change in (dict(function_modes={ROOM: "advise"}), dict(paused_functions={ROOM: 1}),
+                   dict(stopping_functions=[ROOM]), dict(recovery_pending=True)):
+        assert not _night_disabled(saved, rows, None, dict(status, **change))
+
+
 class Home:
     """One installation: its state survives a restart of DCM, its routes do not."""
 
@@ -424,6 +445,7 @@ async def test_through_the_integration(hass, tmp_path, monkeypatch, freezer, has
         runtime.schedule()
         await hass.async_block_till_done(wait_background_tasks=True)
         wanted = {"phase": "waiting", "night_c": 19.5, "from": clock[0], "until": clock[1], "acts": False, "advice": None}
+        assert runtime.status["room_night_disabled"] is False
         assert runtime.status["native_advice"]["room_night"] == wanted == entry.runtime_data.room_night
         stored = (await call(hass, entry, "read_profiles", user=user))["profiles"][ROOM]["values"]
         assert (stored["night_hours"], stored["night_setpoint"]) == ("-".join(clock), 19.5)
