@@ -413,9 +413,10 @@ The Planner shows the step under *Room start/stop*: the time at which the night
 target starts, that it waits until heating is off, or that it counts.
 
 In cold weather the night target does not count. From 0.5 °C below the turnover limit
-heating runs on, so DCM keeps the day target and **Night target active** turns off. When it is
-milder than the limit again, the night target counts again, and the rooms of the other system first
-wait until heating is off. With **Only stop in mild weather** off, the night target
+heating runs on, so DCM keeps the day target and **Night target active** turns off. That holds
+until the morning, also when it gets milder again: the outdoor sensor sits on the heat pump, so it drops
+at each start and recovers after it. A value that is back above the limit within two minutes does not
+count. The next night, or other night settings, start afresh. The day plan does the same with the forecast. With **Only stop in mild weather** off, the night target
 always counts.
 
 In mild weather the heat pump may turn its own compressor off before the minimum run is
