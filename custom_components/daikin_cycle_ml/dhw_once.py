@@ -92,6 +92,21 @@ class ExtraRun:
                 break
         return None, {}, why
 
+    def reserve_ready(self, row: dict[str, Any], now: float) -> bool:
+        """For an explicitly reserve-dependent request, recheck after all awaited work."""
+        from . import dhw_reserve
+        from .dhw_week import CALLS
+
+        usage = self.week.usage
+        current = getattr(usage.coordinator, "dhw_usage", None) or {}
+        queue = usage.one_off
+        left = cloud_schedule.left(usage.hass, row["entity"], now)
+        return (left is not None and left >= 2 * CALLS and not current.get("pause_reason")
+                and queue._loaded and not queue.row and not queue._own_hold()
+                and dhw_reserve.cold(current.get("comfort_plan") or {}, now)
+                and dhw_reserve.cold(usage._comfort(now, current), now)
+                and dhw_reserve.available(usage.hass, usage.coordinator, now, row["end_ts"]))
+
     async def start(self, week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:
         from .dhw_week import current_request, fresh, send  # pylint: disable=import-outside-toplevel,cyclic-import
 
@@ -108,6 +123,11 @@ class ExtraRun:
             why = "unauthorized"
         if why is None and time.time() + LEAD_S > row["start_ts"]:
             why = "changed"  # the durable write can stall until the planned time is too close
+        if why is None and msg.get("require_empty"):
+            now, hass, entity = time.time(), week.usage.hass, msg["entity"]
+            if (not self.reserve_ready(row, now) or not cloud_schedule.proven(hass, entity, now)
+                    or cloud_schedule.reserve(hass, entity, now) < 2):
+                why = "reserve_unverified"
         if why is not None:
             await self._save({})
             return why
@@ -167,6 +187,7 @@ class ExtraRun:
     vol.Required("entity"): vol.All(str, vol.Length(min=1, max=255)),
     vol.Required("seen"): vol.All(str, vol.Length(min=1, max=128)),
     vol.Optional("level"): vol.In(("comfort", "eco")),
+    vol.Optional("require_empty"): bool,
 })
 @async_response
 async def hot_water_once(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:

@@ -222,6 +222,23 @@ class DhwOneOff:
             return None, "ambiguous_actuator" if eligible else reason
         return eligible[0], ""
 
+    def _schedule_preview(self, now: float) -> dict[str, Any] | None:
+        """A separate user request in the week editor. Never authorize the queue from it."""
+        from .dhw_week import current_request
+
+        usage = getattr(self.coordinator, "dhw_usage", None) or {}
+        plan = usage.get("week_plan") or {}
+        week = getattr(self.usage, "week", None)
+        if (not week or not plan.get("entity") or not plan.get("seen") or plan.get("reason")
+                or usage.get("pause_reason") or week.once.row or (plan.get("request") or {}).get("state") == "wait"
+                or current_request(week, plan)):
+            return None
+        payload, row, _ = week.once._plan(now, "comfort" if plan.get("eco") else None)
+        if payload is None or not week.once.reserve_ready(row, now):
+            return None
+        return {"mode": "preview", "requires_confirmation": True, "require_empty": True,
+                **{k: row[k] for k in ("entity", "level", "start_ts", "end_ts")}}
+
     def public(self, now: float) -> dict[str, Any]:
         row = self.row
         live = row.get("state") in PENDING
@@ -234,9 +251,12 @@ class DhwOneOff:
         if row.get("source") == "native" and state == "scheduled" and functions.get("smart_hot_water") == "ask_pending":
             state = "ask_pending"
         allowed = candidate is not None and not live and not self._own_hold()
-        status = {"state": state, "can_preview": True, "can_request": allowed, "can_cancel": live and self._loaded}
+        status: dict[str, Any] = {"state": state, "can_preview": True, "can_request": allowed, "can_cancel": live and self._loaded}
         if blocker:
             status["act_blocked"] = blocker
+            if blocker == "native_queue_unavailable" and not live and not self._own_hold():
+                if preview := self._schedule_preview(now):
+                    status["schedule_request"] = preview
         for key in ("request_id", "reason", "start_ts", "ready_by_ts", "target_c"):
             if key in row:
                 status[key] = row[key]

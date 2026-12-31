@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop, native_schedule, native_space, native_tank_curve, solar_now
+from . import dhw_reserve, emhass_loop, native_schedule, native_space, native_tank_curve, solar_now
 from .const import DOMAIN
 from .engine import dhw_advice, dhw_boost, dhw_comfort, dhw_move
 from .engine.native_feature_advice import Opportunity
@@ -853,7 +853,13 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         if c.role == "schedule":
             sched = coordinator.dhw_schedule
             boost = (sched.get("move_plan") or {}).get("boost")
-            if dict(item.inputs).get("learned_timing"):
+            inputs = dict(item.inputs)
+            if (not boost and item.instance == "native." + HOT and c.backend == "onecta"
+                    and inputs.get("strategy") == "move" and not inputs.get("learned_timing")
+                    and peak and not (c.day.get("house") or {}).get("cap") and not inputs.get("peak_limit_kw")
+                    and c.disinfection_clear and not (auto.get("dhw_move") or {}).get("active")):
+                boost = dhw_reserve.earlier(coordinator, now, MOVE_AHEAD_S)
+            if inputs.get("learned_timing"):
                 learned = water.get("learned_window") or {}
                 boost = learned.get("later_block")
                 if (not boost or not finite(learned.get("as_of")) or not 0 <= now - learned["as_of"] <= 120

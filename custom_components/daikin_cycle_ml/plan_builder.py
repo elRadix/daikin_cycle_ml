@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import (
     defrost_learning_view,
+    dhw_reserve,
     emhass_energy,
     onecta_heating,
     plan_input_watch,
@@ -466,7 +467,14 @@ def _joint_heat_reason(coordinator: Any, now: float) -> str:
     schedule = getattr(coordinator, "dhw_schedule", None) or {}
     schedule_ts = _num(schedule.get("ts"))
     legionella = schedule.get("legionella") or {}
-    if legionella.get("status") not in {"ok", "off"} or tolerant_on((legionella.get("scheduled") or {}).get("enabled")):
+    if legionella.get("status") not in {"ok", "off"}:
+        return "disinfection_not_cleared"
+    # Only explain the immediate reserve priority. This never approves a joint handoff.
+    timer = (legionella.get("scheduled") or {}).get("enabled")
+    if timer not in (0, "0", "off") and not (
+            legionella.get("status") == "ok" and comfort.get("status") == "low"
+            and (comfort.get("next") or {}).get("reason") == "reserve"
+            and dhw_reserve.clear(schedule, now, now + dc.HOUR_S)):
         return "disinfection_not_cleared"
     if (schedule.get("source") != "schedule" or schedule_ts is None
             or not 0 <= now - schedule_ts <= dc.SCHEDULE_FRESH_S

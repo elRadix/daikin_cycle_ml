@@ -92,6 +92,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: distinguish an enabled disinfection timer from an imminent cycle in low-reserve advice. Let native Onecta Move consider an earlier fitting block for a measured empty tank and show a separate, confirmation-only week editor preview when the boost queue is unavailable (#1519, #1903).
+
 - Retry a legacy Comfort Trim shadow capture when a valid cycle changes during inventory, and wait for the entry to be loaded; bounded event-driven recovery preserves identity checks and the original backup (#2009).
 
 - Hot water: exclude future-dated cycle ends and tank readings from reheat timing, recovery power, COP and temperature advice after clock corrections (#547, #1522).
