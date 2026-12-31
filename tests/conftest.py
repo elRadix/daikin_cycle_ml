@@ -93,7 +93,10 @@ def _db_retry_waits_on_a_frozen_clock(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def _the_sun_shines(monkeypatch):
     """#1982: Solar boost measures the energy meters before it starts. Only its own tests have such meters."""
-    monkeypatch.setattr("custom_components.daikin_cycle_ml.solar_now.shines", lambda *_: True)
+    from importlib.util import find_spec
+
+    if find_spec("custom_components.daikin_cycle_ml.solar_now"):       # the upgrade tests start with an older version
+        monkeypatch.setattr("custom_components.daikin_cycle_ml.solar_now.shines", lambda *_: True)
 
 
 @pytest.fixture(autouse=True)
