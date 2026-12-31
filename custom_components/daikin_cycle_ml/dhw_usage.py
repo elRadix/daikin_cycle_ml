@@ -40,8 +40,13 @@ from .const import (
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
+    ATTR_DHW_TANK_TEMP,
     DOMAIN,
     MODE_DHW,
+    SOURCE_TYPE_AUTO,
+    SOURCE_TYPE_INDIVIDUAL,
+    SOURCE_TYPE_MONOLITHIC,
+    SOURCE_TYPE_P1P2,
     tolerant_on,
 )
 from .control_ledger import price_source, tariff
@@ -197,14 +202,47 @@ def tank_sensors(hass: HomeAssistant) -> list[str]:
 def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | None:
     """The entity whose history holds the tank temperature: (entity, in an
     attribute of the monolithic sensor) or None."""
+    mode = getattr(coordinator, "source_type", None)
     src = getattr(coordinator, "source_entity", None)
+    if mode == SOURCE_TYPE_AUTO:
+        # The coordinator's actual AUTO choice, not a second heuristic.
+        mode = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+        if mode not in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_INDIVIDUAL):
+            choose = getattr(coordinator, "_resolve_auto_source", None)
+            mode = choose().chosen if callable(choose) else SOURCE_TYPE_AUTO
+    if mode == SOURCE_TYPE_INDIVIDUAL:
+        from .engine.espaltherma_v2.resolver import resolve_attrs
+        resolved = resolve_attrs(hass, prefix=coordinator.individual_prefix)
+        entity = resolved.entity_ids.get(ATTR_DHW_TANK_TEMP)
+        state = hass.states.get(entity) if entity else None
+        if entity and entity.startswith("sensor.") and state is not None and state.attributes.get("restored") is not True:
+            return entity, False
+        return None
+    if mode == SOURCE_TYPE_P1P2:
+        # The saved role map or the coordinator's selected bridge detection.
+        mapping = coordinator._p1p2_mapping(time.time())
+        entity = mapping.get("dhw_tank")
+        state = hass.states.get(entity) if entity else None
+        temp = temperature_to_celsius(state.state, state.attributes.get("unit_of_measurement")) if state else None
+        if (entity and entity.startswith("sensor.") and state is not None
+                and state.attributes.get("restored") is not True and temp is not None and 0 <= temp <= 90):
+            return entity, False
+        return None
+    if mode not in (None, SOURCE_TYPE_MONOLITHIC):
+        return None
     st = hass.states.get(src) if src else None
     if st is not None and dhw_tank_temp_from_attrs(dict(st.attributes)) is not None:
+        if mode == SOURCE_TYPE_MONOLITHIC and (st.state in ("unavailable", "unknown")
+                                               or st.attributes.get("restored") is True):
+            return None
         return str(src), True
+    if mode is not None:
+        # No local telemetry on the selected source: wait, never borrow a tank.
+        return None
     candidates = tank_sensors(hass)
     prefix = getattr(coordinator, "individual_prefix", None)
     if isinstance(prefix, str) and prefix:
-        selected = [e for e in candidates if e.startswith(f"sensor.{prefix}")]
+        selected = [e for e in candidates if e.startswith(prefix if "." in prefix else f"sensor.{prefix}")]
         if len(selected) == 1:
             return selected[0], False
         if selected:
@@ -395,6 +433,8 @@ class DhwUsage:
         entity, attr = found
         start = now - BACKFILL_DAYS * 86400
         pts = await _recorder_points(self.hass, entity, attr, start)
+        if history_entity(self.hass, self.coordinator) != found:
+            return {"rows": 0, "reason": "source_changed"}
         if not any(value is not None for _, value in pts):
             return {"rows": 0, "entity": entity, "reason": "no_history"}
         conn = self._conn()
@@ -605,7 +645,10 @@ class DhwUsage:
         ids = getattr(snap, "source_entity_ids", ()) or ()
         mapped = (getattr(c, "_source_resolution", None) or {}).get("mapping") or {}
         source = getattr(c, "source_entity", None)
-        if mapped.get("dhw_tank") in ids:
+        if getattr(c, "source_type", None) in (SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_P1P2):
+            bound = history_entity(self.hass, c)
+            tank_entity = bound[0] if bound and bound[0] in ids else None
+        elif mapped.get("dhw_tank") in ids:
             tank_entity = mapped["dhw_tank"]
         elif source in ids and (len(ids) == 1 or (getattr(c, "_source_resolution", None) or {}).get("chosen") == "monolithic"):
             tank_entity = source
@@ -615,7 +658,7 @@ class DhwUsage:
         temp = dhw_tank_temp_from_attrs(dict(attrs))
         state = self.hass.states.get(tank_entity) if tank_entity else None
         report = (latest_source_report(self.hass.states, (tank_entity,))
-                  if state is not None and state.state not in ("unknown", "unavailable")
+                  if tank_entity is not None and state is not None and state.state not in ("unknown", "unavailable")
                   and state.attributes.get("restored") is not True else 0.0)
         live_temp = (dhw_tank_temp_from_attrs(dict(state.attributes)) if tank_entity == source and state is not None
                      else temperature_to_celsius(getattr(state, "state", None), state.attributes.get("unit_of_measurement") if state is not None else None))
