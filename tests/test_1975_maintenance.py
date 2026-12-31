@@ -319,3 +319,42 @@ async def test_scheduled_cop_rollup_never_commits_primary_transaction(tmp_path, 
         assert await db.async_rollup_cop_hourly() == 0
     finally:
         await db.async_close()
+
+
+async def test_isolated_pending_flush_rechecks_primary_after_write_admission(tmp_path, monkeypatch):
+    import aiosqlite
+    from custom_components.daikin_cycle_ml.storage import write_admission
+
+    db = CycleDB(str(tmp_path / "pending-admission.db"), journal_mode="wal")
+    await db.async_initialize()
+    try:
+        conn = db._require()
+        assert not conn.in_transaction
+        opens = []
+        original_connect = aiosqlite.connect
+
+        def track_connect(*args, **kwargs):
+            opens.append(args)
+            return original_connect(*args, **kwargs)
+
+        monkeypatch.setattr(aiosqlite, "connect", track_connect)
+        db._queue_pending_cop_sample({"ts": time.time(), "cop": 3.0})
+        async with write_admission.for_path(db.path):
+            task = asyncio.create_task(db.async_flush_pending_cop_samples(_isolated=True))
+            await asyncio.sleep(0)
+            assert db._cop_write_lock.locked() and not task.done()
+            await conn.execute("INSERT INTO model_state VALUES ('uncommitted','1',1)")
+        assert await task == 1
+        assert opens == []
+        assert conn.in_transaction
+        with sqlite3.connect(db.path) as reader:
+            assert reader.execute("SELECT COUNT(*) FROM model_state WHERE key='uncommitted'").fetchone()[0] == 0
+            assert reader.execute("SELECT COUNT(*) FROM cop_samples").fetchone()[0] == 0
+        await conn.rollback()
+        assert await db.async_flush_pending_cop_samples(_isolated=True) == 0
+        assert len(opens) == 1
+        with sqlite3.connect(db.path) as reader:
+            assert reader.execute("SELECT COUNT(*) FROM cop_samples").fetchone()[0] == 1
+            assert reader.execute("SELECT COUNT(*) FROM model_state WHERE key='uncommitted'").fetchone()[0] == 0
+    finally:
+        await db.async_close()
