@@ -69,6 +69,12 @@ class HistoryRepair:
             return False
         conn = self.usage._conn()
         imported = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
+        from . import dhw_usage as du
+        current = du.history_entity(self.usage.hass, self.usage.coordinator)
+        if (getattr(self.usage.coordinator, "source_type", None) is not None
+                and current and imported.get("completed") and imported.get("entity") and current != (
+                imported["entity"], bool(imported.get("attribute")))):
+            return False
         span = await ds.unobserved_span(conn)
         if not saved:
             # Remember the period first: removing the stretches shortens it.
@@ -103,8 +109,12 @@ class HistoryRepair:
         coordinator = self.usage.coordinator
         # At startup the combined sensor can be unavailable, and history_entity would
         # then name another one: the import already says which sensor it read.
-        found = ((entity, True) if entity == getattr(coordinator, "source_entity", None)
-                 else du.history_entity(self.usage.hass, coordinator))
+        found = du.history_entity(self.usage.hass, coordinator)
+        if entity == getattr(coordinator, "source_entity", None):
+            mode = getattr(coordinator, "source_type", None)
+            chosen = (getattr(coordinator, "_source_resolution", None) or {}).get("chosen")
+            if mode in (None, "monolithic") or (mode == "auto" and chosen == "monolithic"):
+                found = (entity, True)
         if found is None:
             return None
         if found[0] != entity:      # another tank sensor by now: never mix two series
