@@ -452,7 +452,7 @@ def test_paired_dst_forecasts_use_same_civil_horizon(day, length):
     assert all(len(value) == length for value in state["rows"][0]["pair_forecasts"].values())
 
 
-@pytest.mark.parametrize("stage", ["bind", "week", "facts", "journal", "advice"])
+@pytest.mark.parametrize("stage", ["bind", "week", "facts", "coverage", "journal", "advice"])
 async def test_learning_discards_pair_after_observed_source_round_trip(hass, monkeypatch, stage):
     await hass.config.async_set_time_zone("UTC")
     entry = await _setup(hass, options={"energy_tank": 230})
@@ -486,11 +486,12 @@ async def test_learning_discards_pair_after_observed_source_round_trip(hass, mon
             await switched()
             await original_week(*args)
         monkeypatch.setattr(tank.week, "async_learn", change_during_week)
-    elif stage == "facts":
+    elif stage in ("facts", "coverage"):
+        target = v.learning.facts if stage == "facts" else v.learning.coverage_diagnostics
         original_executor = hass.async_add_executor_job
         async def change_during_facts(func, *args):
             result = await original_executor(func, *args)
-            if func is v.learning.facts:
+            if func is target:
                 await switched()
             return result
         monkeypatch.setattr(hass, "async_add_executor_job", change_during_facts)
