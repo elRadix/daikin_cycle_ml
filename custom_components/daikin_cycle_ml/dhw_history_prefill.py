@@ -9,7 +9,7 @@ whole series, so days learned with an older version are worked out again too.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -73,35 +73,58 @@ def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample], *, require_v
 
 
 async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: float, end: float,
-                               series: Sequence[ds.Sample]) -> list[hourly.Row]:
+                               series: Sequence[ds.Sample], *,
+                               proof: list[Callable[[], bool]] | None = None) -> list[hourly.Row]:
     """Only a uniquely corroborated source; never borrow from another known device."""
     from homeassistant.helpers import entity_registry as er
     from . import dhw_usage as du
     registry = er.async_get(hass)
-    source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
-    candidates = []
-    for entity in du.tank_sensors(hass):
+    source_entity = getattr(coordinator, "source_entity", "") or ""
+    source = registry.async_get(source_entity)
+    # A same-device template may expose the very same probe under a
+    # conventional tank-temperature name instead of the R5T catalog name.
+    # Do not widen discovery to similarly named unbound or foreign sensors.
+    named = set(du.tank_sensors(hass))
+    aliases = set()
+    if source and source.device_id:
+        for state in hass.states.async_all("sensor"):
+            entity = state.entity_id
+            if (entity not in named and not entity.startswith("sensor.daikin_cycle_ml")
+                    and entity.endswith(("_tank_temp", "_tank_temperature", "_watertanktemperature"))):
+                entry = registry.async_get(entity)
+                if entry and entry.device_id == source.device_id and not entry.disabled_by:
+                    aliases.add(entity)
+    entries = {}
+    for entity in sorted(named | aliases):
         entry = registry.async_get(entity)
         if entry and entry.disabled_by:
             continue
         if not (entry and entry.device_id) or (source and source.device_id
                 and entry and entry.device_id == source.device_id):
-            candidates.append(entity)
-    if len(candidates) > MAX_CANDIDATES:
+            entries[entity] = entry
+    if len(entries) > MAX_CANDIDATES:
         return []
+
+    def current() -> bool:
+        # RegistryEntry is immutable; identity changes on an update, including
+        # a reassignment followed by restoration to the same values.
+        return ((getattr(coordinator, "source_entity", "") or "") == source_entity
+                and registry.async_get(source_entity) is source
+                and all(registry.async_get(entity) is entry for entity, entry in entries.items()))
+
     matches = []
-    for entity in candidates:
+    for entity, entry in entries.items():
         rows = await _statistics(hass, entity, start, end)
-        entry = registry.async_get(entity)
-        source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
-        if entry and entry.disabled_by:
-            continue
+        if not current():
+            return []
         proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
-        if entry and entry.device_id and not proven_device:
-            continue
-        if _same(rows, series, require_variation=not proven_device):
+        if _same(rows, series, require_variation=not proven_device or entity in aliases):
             matches.append(rows)
-    return matches[0] if len(matches) == 1 else []
+    if len(matches) != 1 or not current():
+        return []
+    if proof is not None:
+        proof.append(current)
+    return matches[0]
 
 
 class HistoryPrefill:
@@ -128,7 +151,7 @@ class HistoryPrefill:
                 self.retry_at = float("inf")
                 self.result = saved
                 return False
-        if now < saved.get("retry_after", 0):
+        if saved.get("checked_v3") and now < saved.get("retry_after", 0):
             self.retry_at = saved["retry_after"]
             self.result = saved
             return False
@@ -156,8 +179,11 @@ class HistoryPrefill:
                     now - int(options.get("cycle_retention_days") or 90) * 86400)
         runs = await ds.dhw_runs(conn, start)
         points = await du._recorder_points(self.usage.hass, entity, attr, start)
+        proofs: list[Callable[[], bool]] = []
+
         def current() -> bool:
-            return (self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
+            return (all(check() for check in proofs)
+                    and self.usage.coordinator.db is db and getattr(db, "is_open", True) is not False
                     and du.history_binding(self.usage, imported) == binding)
 
         if not current():
@@ -168,7 +194,7 @@ class HistoryPrefill:
         series = {int(row[0]): row for row in await ds.fetch(conn, start)}
         for row in rows:
             series.setdefault(int(row[0]), row)
-        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()))
+        hours = (await _matching_statistics(self.usage.hass, coordinator, start, now, list(series.values()), proof=proofs)
                  if attr else await _statistics(self.usage.hass, entity, start, now))
         stored = {int(ts // hourly.HOUR) for ts, _, _ in series.values()}
         rebuilt = [s for s in hourly.minutes(hours, runs)
@@ -182,7 +208,7 @@ class HistoryPrefill:
         # needs no import, and successful historical reads remain one-shot.
         complete_hours = range(int(start // hourly.HOUR) + 1, int(now // hourly.HOUR))
         complete = bool(added or (complete_hours and all(h in stored for h in complete_hours)))
-        result = {"completed": complete, "checked_v2": True, "entity": entity,
+        result = {"completed": complete, "checked_v2": True, "checked_v3": True, "entity": entity,
                   "readings": readings, "hours": added // 60,
                   "first_ts": rebuilt[0][0] if rebuilt else None}
         if not complete:

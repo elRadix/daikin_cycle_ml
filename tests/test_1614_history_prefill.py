@@ -310,3 +310,114 @@ async def test_alias_registry_changes_fail_closed(hass, monkeypatch, change):
     monkeypatch.setattr(hp, "_statistics", reader)
     assert await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed) == []
     assert reader.await_count == (0 if change == "disabled_before" else 1)
+
+
+@pytest.mark.parametrize("kind", ["own", "foreign", "unbound", "steady", "changed"])
+async def test_same_device_conventional_tank_alias(hass, monkeypatch, kind):
+    """#1985: recognize the same-device tank template without weakening identity."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    devices, registry = dr.async_get(hass), er.async_get(hass)
+    own, foreign = (devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", name)})
+                    for name in ("own", "foreign"))
+    source = registry.async_get_or_create("sensor", "mqtt", "own_combined",
+                                         config_entry=mqtt, device_id=own.id).entity_id
+    alias = registry.async_get_or_create("sensor", "mqtt", "template_tank_temp",
+                                         suggested_object_id="template_tank_temp", config_entry=mqtt,
+                                         device_id=None if kind == "unbound" else
+                                         foreign.id if kind == "foreign" else own.id).entity_id
+    hass.states.async_set(alias, "45")
+    values = [45. if kind == "steady" else 40. + h % 8 for h in range(hp.PROOF_H)]
+    hours = [hp.hourly.Row(T0 + h * 3600, temp, temp - .1, temp + .1) for h, temp in enumerate(values)]
+    observed = [(row.start + m * 60, row.mean, tank.OBSERVED) for row in hours for m in range(60)]
+    async def statistics(*_):
+        if kind == "changed":
+            registry.async_update_entity(alias, device_id=None)
+        return hours
+    reader = AsyncMock(side_effect=statistics)
+    monkeypatch.setattr(hp, "_statistics", reader)
+    assert await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed) == (
+        hours if kind == "own" else [])
+    assert reader.await_count == (0 if kind in ("foreign", "unbound") else 1)
+
+
+async def test_prefill_upgrade_retries_old_incomplete_receipt(usage, recorder):
+    db = usage.coordinator.db
+    await db.async_set_model_state(hp.MARKER, {"completed": False, "checked_v2": True,
+                                              "retry_after": NOW + hp.EMPTY_RETRY_S})
+    assert await usage.prefill.async_run(NOW)
+    receipt = await db.async_get_model_state(hp.MARKER)
+    assert receipt["completed"] and receipt["checked_v3"] and receipt["hours"] > 1000
+
+
+@pytest.mark.parametrize("stage", ["later_candidate", "after_read"])
+async def test_same_device_alias_proof_fences_later_changes(hass, monkeypatch, stage):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "own")})
+    registry = er.async_get(hass)
+    source = registry.async_get_or_create("sensor", "mqtt", "source", config_entry=mqtt, device_id=device.id).entity_id
+    aliases = [registry.async_get_or_create("sensor", "mqtt", name, suggested_object_id=name,
+                                           config_entry=mqtt, device_id=device.id).entity_id
+               for name in ("a_tank_temp", "b_tank_temp")]
+    for alias in aliases:
+        hass.states.async_set(alias, "45")
+    hours = [hp.hourly.Row(T0 + h * 3600, 40 + h % 8, 39 + h % 8, 41 + h % 8) for h in range(hp.PROOF_H)]
+    observed = [(row.start + m * 60, row.mean, tank.OBSERVED) for row in hours for m in range(60)]
+    def reassign():
+        registry.async_update_entity(aliases[0], device_id=None)
+    async def statistics(_hass, entity, *_a):
+        if entity == aliases[0]:
+            return hours
+        if stage == "later_candidate":
+            reassign()
+        return []
+    monkeypatch.setattr(hp, "_statistics", statistics)
+    proof = []
+    result = await hp._matching_statistics(hass, NS(source_entity=source), T0, NOW, observed, proof=proof)
+    if stage == "later_candidate":
+        assert result == [] and not proof
+    else:
+        assert result == hours and len(proof) == 1 and proof[0]()
+        reassign()
+        assert not proof[0]()
+
+
+async def test_prefill_alias_change_during_insert_rolls_back(usage, hass, recorder, monkeypatch):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "own")})
+    registry = er.async_get(hass)
+    source = registry.async_get_or_create("sensor", "mqtt", "mono", suggested_object_id="mono",
+                                         config_entry=mqtt, device_id=device.id).entity_id
+    alias = registry.async_get_or_create("sensor", "mqtt", "template_tank_temp",
+                                        suggested_object_id="template_tank_temp", config_entry=mqtt,
+                                        device_id=device.id).entity_id
+    usage.coordinator.source_entity = source
+    hass.states.async_set(alias, "57")
+    hass.states.async_remove(SENSOR)
+    db = usage.coordinator.db
+    await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": True, "entity": source, "attribute": True})
+    async def points(*_a):
+        return [(T0 + m * 60, t) for m, t, _ in DATA["points"] if T0 + m * 60 >= LIVE_FROM]
+    monkeypatch.setattr(du, "_recorder_points", points)
+    before = await ds.fetch(usage._conn(), 0)
+    insert = ds.insert_history
+    async def change(path, rows, rebuilt, current, *, owner=None):
+        assert rebuilt and current()
+        registry.async_update_entity(alias, device_id=None)
+        assert not current()
+        return await insert(path, rows, rebuilt, current, owner=owner)
+    monkeypatch.setattr(ds, "insert_history", change)
+    assert not await usage.prefill.async_run(NOW)
+    assert await ds.fetch(usage._conn(), 0) == before
+    assert not (await db.async_get_model_state(hp.MARKER) or {}).get("completed")
