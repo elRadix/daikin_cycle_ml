@@ -167,8 +167,8 @@ def past(coordinator: Any, name: str, values: dict[str, Any], setpoint: Any = No
     days = {day for day, count in per_day.items() if count >= MIN_HOURS}
     if name in (HOT, SUN):
         days = set(history.get("water_days", ())) | (days if name == SUN else set())
-    if name == SUN and ((getattr(coordinator, "solar_plan", None) or {}).get("learning") or {}).get("advice_right"):
-        return len(days), True      # the measured solar surplus of an advised window
+    if name == SUN:
+        return len(days), True      # #1982: every start measures the solar surplus itself
     if name == HOT:     # the runs themselves: predicted and measured COP
         check = (getattr(coordinator, "dhw_schedule", None) or {}).get("cop_check") or {}
         return len(days), check.get("ok") is True

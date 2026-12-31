@@ -93,7 +93,8 @@ the card has no confirmed route to show.
    | Comfort Trim, Cheap-hours preheat | 14 |
 
    A completed window still needs a scored outcome, a backtest, current
-   checks and permission. Building heating days and finalized history
+   checks and permission. Solar boost needs no scored outcome: it measures the
+   sun before each start. Building heating days and finalized history
    are separate.
 4. **How do I stop?** An administrator can use **Stop automatic control**
    for an enrolled automatic adjustment. In Ask, review the return
@@ -217,7 +218,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves the Onecta hot-water block to the best hour of the day, or runs a bounded boost | **Move** needs Daikin Onecta 6.2 or newer with its refresh button enabled ([how it works](#hot-water-at-the-best-hour)). Choose **Extra** for a boost. P1/P2 and Onecta mode boosts can use a fresh verified native plan with an independent equipment-enforced limit and readback; the optional EMHASS path still needs an authorized tank interval. Check reserve and disinfection clearance. |
-| Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
+| Solar boost | Raises the selected heating target during verified surplus. Right before the start, your meters must show it: export plus battery charging, minus import and battery discharging, over at least 10 minutes | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window (also a price sensor that lists one rate for a whole day), measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
 

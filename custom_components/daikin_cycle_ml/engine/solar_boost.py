@@ -24,6 +24,8 @@ from collections.abc import Callable, Mapping, Sequence
 from statistics import median
 from typing import Any
 
+from .solar_plan import MIN_SPARE_KW
+
 H = 3600.0
 AFTER_H = 6                  # evening payback: the hours after a boost
 KEEP_BOOSTS = 30
@@ -146,31 +148,12 @@ def advice_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str
     return {"right": got >= ADVICE_RIGHT_SHARE * kwh, "export_kwh": round(got, 2)}
 
 
-def follow_advice(state: dict[str, Any], plan: Mapping[str, Any], now: float) -> bool:
-    """#1766: freeze the advice of the next hour, or of a window that starts now. A later plan cannot change it.
+def start_kw(plan: Mapping[str, Any]) -> float | None:
+    """#1982: the spare solar power that has to be there before a boost may start.
 
-    The solar the plan kept for the battery in that window has to be there as well."""
-    if state.get("advice") or not plan.get("ok") or not now <= plan["start"] <= now + H:
-        return False
-    battery = sum(r["battery"] for r in plan["rows"] if plan["start"] - H < r["ts"] < plan["end"])
-    state["advice"] = {"slot_ts": plan["start"], "check_ts": plan["end"], "expected": {"kwh": plan["boost_kwh"] + battery}}
-    return True
-
-
-def check_advice(state: dict[str, Any], series: Mapping[str, Mapping[float, float]], now: float) -> bool:
-    """Was one advice borne out by measured solar the house did not use: exported or charged. No heating run needed.
-
-    Right as soon as enough was measured, so the rest of the sun is still of use; wrong only after the last hour."""
-    rec = state.get("advice")
-    if rec:
-        export, charge = series.get("export") or {}, series.get("b_in") or {}
-        # Of the hour in which the window starts, only the part inside it counts.
-        rows = [(h, (v + charge.get(h, 0.0)) * min(1.0, (h + H - rec["slot_ts"]) / H)) for h, v in export.items()]
-        measured = min(rec["check_ts"], max(export, default=0.0) + H)
-        out = advice_outcome({**rec, "check_ts": measured}, {"solar_export": rows})
-        right = bool(out and out["right"])
-        if right:
-            state["advice_right"] = True
-        if right or (out and measured == rec["check_ts"]) or now - rec["check_ts"] > 24 * H:
-            del state["advice"]
-    return state.get("advice_right") is True
+    The solar the plan keeps for the battery in that window has to be there as well."""
+    if not plan.get("ok"):
+        return None
+    start, end = plan["start"], plan["end"]
+    battery = sum(r["battery"] * max(0.0, min(end, r["ts"] + H) - max(start, r["ts"])) / H for r in plan["rows"])
+    return float(max(MIN_SPARE_KW, ADVICE_RIGHT_SHARE * (plan["boost_kwh"] + battery) * H / (end - start)))
