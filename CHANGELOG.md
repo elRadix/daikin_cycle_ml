@@ -73,6 +73,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: exclude future-dated cycle ends and tank readings from reheat timing, recovery power, COP and temperature advice after clock corrections (#547, #1522).
+
 - Cancel and await entry-owned background refreshes before unloading the integration or rolling back failed setup; no refresh may outlive its SQLite database (#1988).
 
 - Configure and hot water: suggest a viable detected telemetry source, bind history to its exact selected probe through Recorder and SQLite awaits, and retain prior history on a source change. Quarantine history until the selected probe survives SQLite commit, bind completion to its source and learning epoch, and recover interrupted imports before readers start. Avoid WAL read-snapshot upgrades for retention, atomically finalize and prune cycle/alert history without committing unrelated writes, and avoid repeated savings schema writes (#1975).

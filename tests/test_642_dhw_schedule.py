@@ -244,3 +244,111 @@ async def test_legionella_from_the_tank_series(hass: HomeAssistant) -> None:
     assert await du.ds.last_at_or_above(usage._conn(), 60.0) == float(int(now - 2 * 86400))
     leg = (await usage.async_judge_schedule(now))["legionella"]
     assert leg["status"] == "ok" and leg["days_since"] == 2.0
+
+
+async def test_cycle_cutoff_keeps_recovery_and_cop_advice_as_of_now(hass: HomeAssistant) -> None:
+    """Both recorded and calculated ends must be at/before the learning cutoff."""
+    entry = await _setup(hass, options={"energy_tank":230})
+    c = entry.runtime_data
+    usage = c.dhw_tank
+    conn = c.db._require()
+    now = time.time()
+    sql = ("INSERT INTO cycles (start_ts,end_ts,duration_s,mode,thermal_kw_avg,cop_avg,outdoor_temp) "
+           "VALUES (?,?,?,'dhw',?,?,?)")
+    past = [(now-(i+1)*86400, now-(i+1)*86400+3600, 3600, 3., 3., 5.) for i in range(7)]
+    await conn.executemany(sql, past)
+    await conn.commit()
+    await usage._load_runs(now)
+    cached = usage._runs.copy()
+    schedule = await usage.async_judge_schedule(now)
+    advice = await usage.async_advise(now, [])
+    assert len(cached) == 7 and advice["cop"] == 3.
+    assert schedule["learned_kw"] == 3. and schedule["cop_model"]["runs"] == 7
+    # One future start, one future recorded end, one future calculated end.
+    future = [(now+60, now+3660, 3600, 8., 7., 15.),
+              (now-3600, now+60, 1800, 8., 7., 15.),
+              (now-1800, now-60, 3600, 8., 7., 15.)]
+    await conn.executemany(sql, future)
+    await conn.commit()
+    await usage._load_runs(now)
+    assert usage._runs == cached
+    updated = await usage.async_judge_schedule(now)
+    assert await usage.async_advise(now, [(now+60, 61., du.dt_.HEATING)]) == advice
+    for key in ("reheats", "cop_model", "cop_check", "learned_kw", "heat_kwh", "learned_cop"):
+        assert updated[key] == schedule[key]
+    # Positive witness — after the cutoff advances, these real rows become available.
+    await usage._load_runs(now+7200)
+    assert len(usage._runs) > len(cached)
+    assert (await usage.async_advise(now+7200, []))["cop"] > advice["cop"]
+
+
+async def test_cached_future_learning_discarded_on_clock_rollback(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    entry = await _setup(hass, options={"energy_tank":230})
+    c = entry.runtime_data
+    usage = c.dhw_tank
+    now = time.time()
+    future = now + 3600
+    usage.cache = [(now-120, 48., du.dt_.OBSERVED), (future, 60., du.dt_.OBSERVED | du.dt_.HEATING)]
+    usage.profile_ts = future
+    usage.profile = {"ready":True}
+    usage.advice = {"advice":{"setpoint_c":55.}}
+    usage.schedule_ts = future
+    c.dhw_schedule = {"learned_kw":8.}
+    usage._runs_ts = future
+    usage._runs = [{"start_ts":now-1800,"end_ts":now-60,"kwh":9.,"compressor_only":True}]
+    observed_sizes = []
+    real_usage = du.dt_.usage
+
+    def capture(*args, **kwargs):
+        observed_sizes.append(kwargs.get("size"))
+        return real_usage(*args, **kwargs)
+
+    monkeypatch.setattr(du.dt_, "usage", capture)
+    usage.refresh(now)
+    assert observed_sizes == [None]  # stale run cannot size even an otherwise valid draw
+    assert usage.profile == {} and usage.advice == {} and c.dhw_schedule == {}
+    assert usage.profile_ts == usage.schedule_ts == 0.
+    assert c.dhw_usage["observed_reheats"] == []
+    assert len(usage.cache) == 2 and len(usage._runs) == 1  # raw data is not deleted
+    # The cache will not reconcile before the exact cycle cutoff is queried again.
+    await usage._load_runs(now)
+    assert usage._runs_ts == now and not usage._runs
+
+
+@pytest.mark.parametrize("future_runs", [True, False])
+async def test_interval_requeries_after_wall_clock_rollback(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, future_runs: bool) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    entry = await _setup(hass, options={"energy_tank":230})
+    c = entry.runtime_data
+    usage = c.dhw_tank
+    now = time.time()
+    future = now + 3600
+    conn = c.db._require()
+    await conn.execute("INSERT INTO cycles (start_ts,end_ts,duration_s,mode,thermal_kw_avg,cop_avg,outdoor_temp) VALUES (?,?,?,'dhw',?,?,?)",
+                       (now-600, future-60, 1200, 3., 3., 5.))
+    await conn.commit()
+    await usage._load_runs(future)
+    assert len(usage._runs) == 1
+    if not future_runs:
+        await usage._load_runs(now)
+    usage.cache = [(now-120, 48., du.dt_.OBSERVED)]
+    usage.profile_ts = usage.schedule_ts = future
+    usage.profile = {"ready":True}
+    c.dhw_schedule = {"learned_kw":8.}
+    monkeypatch.setattr(du, "time", SimpleNamespace(time=lambda: now))
+    for obj, attr in [(usage, "async_sample"), (usage.room, "async_update"),
+                      (usage.one_off, "async_tick"), (usage.week.once, "async_tick"),
+                      (usage.follow, "async_tick"), (usage.sources, "async_update"),
+                      (usage.repair, "async_run"), (usage, "_maybe_backfill"), (usage.prefill, "async_run")]:
+        monkeypatch.setattr(obj, attr, AsyncMock(return_value=False))
+    judge = AsyncMock()
+    learn = AsyncMock()
+    monkeypatch.setattr(usage, "async_judge_schedule", judge)
+    monkeypatch.setattr(usage, "async_learn", learn)
+    monkeypatch.setattr(usage, "_readvise", AsyncMock())
+    await usage._on_interval()
+    assert usage._runs_ts == now and usage._runs == []
+    judge.assert_awaited_once()
+    learn.assert_awaited_once()
