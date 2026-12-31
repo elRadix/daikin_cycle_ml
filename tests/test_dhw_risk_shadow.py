@@ -61,7 +61,7 @@ def test_cold_start_and_missing_or_unreconciled_are_not_training():
     state, _ = _mature_history(10)
     assert all(risk.KEY not in row for row in state["rows"])
     report = v.summarize(state)["risk_shadow"]
-    assert report["training_days"] < report["minimum_training_days"]
+    assert report["historical_paired_days"] < report["minimum_training_days"]
     assert report["evaluated_days"] == 0 and report["mean_extra_reserve_kwh"] is None
     # Unqualified incumbent-only and missing scores never train the candidate.
     assert risk.candidate([{"generation":1,"pair_status":"unreconciled", "status":"scored"}] * 30, 1, 1.) is None
@@ -99,7 +99,7 @@ def test_same_route_probe_replacement_fences_previous_mature_risk_evidence():
     assert changed["source_since"] == stamp()
     assert risk.candidate(changed["rows"], old_generation, 1., changed["source_since"]) is None
     report = v.summarize(changed)["risk_shadow"]
-    assert report["training_days"] == report["evaluated_days"] == 0
+    assert report["historical_paired_days"] == report["evaluated_days"] == 0
 
 
 def test_unpaired_optional_value_is_removed_without_discarding_incumbent():

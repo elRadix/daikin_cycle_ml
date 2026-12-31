@@ -70,7 +70,7 @@ def summarize(rows: Sequence[Mapping[str, Any]], generation: int, source_since: 
     qualified = [row for row in rows if eligible(row, generation, source_since)]
     tested = [row for row in qualified if valid(row)]
     return {"mode": "comparison_only", "basis": "prospective_reconciled_daily_energy_shortfall",
-            "training_days": len(qualified), "minimum_training_days": MIN_DAYS,
+            "historical_paired_days": len(qualified), "minimum_training_days": MIN_DAYS,
             "percentile": PERCENTILE, "evaluated_days": len(tested),
             "incumbent_shortfall_days": sum(row["pair_scores"]["incumbent"][3] > row["reserve_kwh"] for row in tested),
             "candidate_shortfall_days": sum(row["pair_scores"]["incumbent"][3] > row[KEY] for row in tested),
