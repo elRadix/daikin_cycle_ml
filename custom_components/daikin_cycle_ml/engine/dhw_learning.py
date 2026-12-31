@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from statistics import median
 from typing import Any
@@ -60,6 +60,62 @@ def facts(
     for events in out.values():
         events.sort()
     return out
+
+
+def coverage_diagnostics(
+    samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]], observations: History,
+    today: Day, zone: dt.tzinfo,
+) -> dict[str, Any]:
+    """Aggregate the same closed-day evidence and exclusions, never make a control label."""
+    counts: dict[Day, list[int]] = defaultdict(lambda: [0, 0])
+    observed: dict[Day, list[float]] = defaultdict(list)
+    holiday: set[Day] = set()
+    oldest = today - dt.timedelta(weeks=profile.WEEKS)
+    for stamp, _, flags in samples:
+        day = dt.datetime.fromtimestamp(stamp, zone).date()
+        if not oldest <= day < today:
+            continue
+        counts[day][0] += 1
+        counts[day][1] += bool(flags & tank.HOURLY)
+        if flags & tank.HOLIDAY:
+            holiday.add(day)
+        if tank.observed(flags):
+            observed[day].append(stamp)
+    crossing: set[Day] = set()
+    for draw in draws:
+        first = dt.datetime.fromtimestamp(draw["onset_ts"], zone).date()
+        last = dt.datetime.fromtimestamp(draw["end_ts"], zone).date()
+        if first != last:
+            crossing.update(day for day in counts if first <= day <= last)
+    excluded = dict(missing=0, holiday=0, retrospective_only=0, insufficient=0, gaps=0, midnight=0, other=0)
+    full_days = 0
+    for i in range(profile.WEEKS * 7):
+        day = oldest + dt.timedelta(days=i)
+        first_ts, end_ts = profile._day_bounds(day, zone)
+        total, reconstructed = counts.get(day, [0, 0])
+        times = observed.get(day, [])
+        full_days += total * tank.STEP_S >= profile.MIN_COVER * (end_ts - first_ts)
+        if day in observations:
+            continue
+        if not total:
+            excluded["missing"] += 1
+        elif day in holiday:
+            excluded["holiday"] += 1
+        elif not times and reconstructed:
+            excluded["retrospective_only"] += 1
+        elif len(times) * tank.STEP_S < profile.MIN_COVER * (end_ts - first_ts):
+            excluded["insufficient"] += 1
+        elif max(b - a for a, b in zip([first_ts, *times], [*times, end_ts])) > tank.GAP_S:
+            excluded["gaps"] += 1
+        elif day in crossing:
+            excluded["midnight"] += 1
+        else:
+            excluded["other"] += 1
+    qualified = [events for day, events in observations.items() if oldest <= day < today]
+    return {"window_days": profile.WEEKS * 7, "span_days": (max(counts) - min(counts)).days + 1 if counts else 0,
+            "covered_days": full_days, "hourly_days": sum(bool(v[1]) for v in counts.values()),
+            "observed_event_days": sum(bool(v) for v in qualified),
+            "observed_no_event_days": sum(not v for v in qualified), "excluded": excluded}
 
 
 def baseline(day: Day, history: History) -> Forecast:
@@ -225,6 +281,23 @@ def match(predicted: Forecast, actual: list[Event]) -> tuple[Score, Forecast]:
     return (len(predicted), len(actual), hits, round(diff, 3)), unmatched
 
 
+def calibration_bins(predicted: Forecast, actual: list[Event]) -> list[list[int]]:
+    """Three fixed confidence bins. Count one-to-one inferred hits, not tap truth."""
+    _, unmatched = match(predicted, actual)
+    missed = Counter(unmatched)
+    result = [[0, 0, 0] for _ in range(3)]
+    for event in predicted:
+        probability = event[2]
+        index = 0 if probability < .5 else 1 if probability < .75 else 2
+        hit = not missed[event]
+        if not hit:
+            missed[event] -= 1
+        result[index][0] += 1
+        result[index][1] += int(hit)
+        result[index][2] += round(probability * 1000)
+    return result
+
+
 def metrics(scores: list[Score]) -> dict[str, Any]:
     n, m, hits = (sum(row[i] for row in scores) for i in range(3))
     return dict(
@@ -268,6 +341,7 @@ class Replay:
         self.old: list[Score] = []
         self.new: list[Score] = []
         self.scores: dict[Day, Score] = {}
+        self.ordered_pairs: list[tuple[Score, Score]] = []
         self.next_pair: dict[str, Forecast] | None = None
 
     def extend(self, history: History, today: Day) -> None:
@@ -279,6 +353,7 @@ class Replay:
             self.old.clear()
             self.new.clear()
             self.scores.clear()
+            self.ordered_pairs.clear()
         for date in dates[len(self.prior) :]:
             events = sorted(history[date])
             if sum(bool(rows) for rows in self.prior.values()) >= profile.MIN_DAYS:
@@ -287,7 +362,13 @@ class Replay:
                 self.old.append(match(weekly, events)[0])
                 candidate = civil_forecast(adaptive(date, self.prior)[0], date, self.zone)
                 self.new.append(match(candidate, events)[0])
-                self.scores[date] = self.new[-1] if use else self.old[-1]
+                incumbent = self.new[-1] if use else self.old[-1]
+                self.scores[date] = incumbent
+                if (sum(map(len, self.prior.values())) <= SHADOW_MAX_INPUT_EVENTS
+                        and len(events) <= SHADOW_MAX_DAY_EVENTS
+                        and all(len(rows) <= SHADOW_MAX_DAY_EVENTS for rows in self.prior.values())):
+                    ordered = civil_forecast(adaptive(date, self.prior, ordered_matching=True)[0], date, self.zone)
+                    self.ordered_pairs.append((incumbent, match(ordered, events)[0]))
             self.prior[date] = events
 
 
@@ -342,6 +423,9 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
         thirty=metrics(last),
         baseline=metrics(old[-14:]),
         candidate=metrics(new[-14:]),
+        ordered_shadow={"basis": "retrospective_held_out_inferred_draws",
+                        "incumbent": metrics([pair[0] for pair in state.ordered_pairs[-14:]]),
+                        "candidate": metrics([pair[1] for pair in state.ordered_pairs[-14:]])},
     )
 
 
