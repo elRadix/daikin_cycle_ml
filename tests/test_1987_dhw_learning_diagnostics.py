@@ -87,3 +87,36 @@ def test_standing_loss_reason_does_not_change_qualification():
     assert window.observe(stamp()+120, stamp()+120, 50., True) is None and window.reason == "settling"
     assert window.observe(stamp()+180, stamp()+120, 50., True) is None and window.reason == "duplicate_report"
     assert not window.points
+
+
+def test_coverage_fallback_and_insufficient_observations_are_read_only():
+    today = dt.date(2026, 12, 31)
+    day = today - dt.timedelta(days=1)
+    start = dt.datetime.combine(day, dt.time(), UTC).timestamp()
+    samples = [(start + i * 60, 45., tank.OBSERVED) for i in range(1440)]
+    samples += [(start + 86400, 45., tank.OBSERVED)]
+    # A caller withholding an otherwise complete day must not qualify it.
+    cov = learning.coverage_diagnostics(samples, [], {}, today, UTC)
+    assert cov["excluded"]["other"] == 1
+    assert cov["observed_no_event_days"] == 0
+    assert cov["covered_days"] == 1
+    sparse = learning.coverage_diagnostics(samples[:1], [], {}, today, UTC)
+    assert sparse["excluded"]["insufficient"] == 1
+    assert sparse["covered_days"] == 0
+
+
+def test_malformed_calibration_shapes_are_discarded_without_losing_scores():
+    state = save(fitted=_paired_report())
+    row = state["rows"][0]
+    day = dt.date.fromisoformat(row["day"])
+    mature = save(state, now=row["end"] + evidence.balance.MAX_PERIOD_S,
+                  actual={day: [(420, 3.)]}, fitted={"pair_labels": [day.isoformat()]})
+    for invalid in (None, [], [None, [0, 0, 0], [0, 0, 0]],
+                    [[False, 0, 0], [0, 0, 0], [0, 0, 0]],
+                    [[0, 0, 0], [0, 0, 0], [0, 0, 0]]):
+        corrupt = json.loads(json.dumps(mature))
+        corrupt["rows"][0]["pair_calibration"]["candidate"] = invalid
+        restored = evidence.restore(corrupt)
+        paired = evidence.summarize(restored)["paired"]
+        assert paired["days"] == 1
+        assert paired["calibration"]["days"] == 0
