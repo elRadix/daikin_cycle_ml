@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Room control reports an explicitly disabled night schedule and its actual successful-review timestamp on the existing Control sensor, withdrawing stale or recovery evidence so external automations can avoid polling the database (#2006).
 
+- Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).
+
 - Hot water: compare comfort, balanced and economy schedules offline with source-bound paired probe, recovery, COP, PV, export and battery evidence (#1996, #1519, #1522).
 
 - Hot water: compare a retrospective routine-change candidate that requires three calendar-recent comparable observed days before recognizing a shift; no live selection, reserve or control change (#1996).
@@ -60,6 +62,10 @@ All notable changes to this project are documented here. The format is based on
 - Guides: the new options with pictures in CONTROL, EMHASS and BETA, and what comes after beta.18 (#1912).
 
 ### Changed
+
+- Planner, Hot water: Automatic ESPAltherma tank targets are temporary for the verified run; return the original curve or previously held setting when independently verified and safe, and never override manual or competing control or disinfection (#1984).
+- Hot water: distinguish physical heating observations from independently confirmed automatic policy outcomes; prospective clean baseline/adaptive comparisons must mature before adaptive reserve steering. Historical replay remains advice (#1984).
+- Planner, Hot water: a separate measured room-recovery comfort-window timing recommendation is advisory only and leaves the existing schedule and control plan untouched (#1984).
 
 - Beta pull requests have a lightweight R404 metadata policy check for issue links, classification and priority labels, core/card changelogs, and trusted exact-head validation; metadata edits do not rerun the heavy CI matrix (#1999).
 

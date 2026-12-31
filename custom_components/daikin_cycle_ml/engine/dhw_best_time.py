@@ -136,7 +136,8 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          setpoint_c: float | None = None, loss_k_per_h: float | None = None, max_c: float | None = None,
          lang: str = "en", currency: str = "", window: tuple[int, int] = WINDOW, zone: tzinfo | None = None,
          moved: tuple[float, float] | None = None, priced: bool = False,
-         wish: Callable[[float, float], float | None] = lambda *_: None) -> dict[str, Any]:
+         wish: Callable[[float, float], float | None] = lambda *_: None,
+         room_advice: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
     """The next reheat worth moving, and every start of that day for the card.
 
     ``moved`` is a run that already moved: (its start now, its usual time). ``stay`` then tells
@@ -210,6 +211,8 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
                    "best_ts": (best or usual)["ts"], "minutes": round(hours * 60), "heat_kwh": round(need, 1), "starts": shown,
                    "solar_known": any(midnight <= h < day_end for h in solar),
                    "price_known": usual["cost"] is not None, "ts": now, **({"by": "emhass"} if follow else {})}
+        if room_advice is not None:
+            compare["room_advice"] = room_advice(rows, usual, best, hours)
         first = first or compare
         if best is None:
             continue

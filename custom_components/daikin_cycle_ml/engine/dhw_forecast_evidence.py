@@ -1,10 +1,11 @@
-"""Prospective next-day DHW demand evidence. Never a dispatch or reserve input."""
+"""Prospective next-day DHW demand evidence. A comparison can veto adaptive reserve use, never authorize dispatch."""
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
 import math
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -17,6 +18,7 @@ KEY = "dhw_prospective_forecasts_v1"
 KEEP_DAYS = 56
 VERSION = 1
 PAIR_MODELS = ("incumbent", "candidate")
+ADAPTIVE_MODELS = ("baseline", "adaptive")
 MAX_PAIR_EVENTS = 256  # bounded shadow storage; never truncate a comparison
 
 
@@ -47,8 +49,8 @@ def _valid_score(raw: Any) -> bool:
     return 0 <= hit <= min(n, m) and math.isfinite(error)
 
 
-def _valid_pair(raw: Any, validator: Any) -> bool:
-    return isinstance(raw, Mapping) and set(raw) == set(PAIR_MODELS) and all(validator(raw[k]) for k in PAIR_MODELS)
+def _valid_pair(raw: Any, validator: Any, keys: tuple[str, str] = PAIR_MODELS) -> bool:
+    return isinstance(raw, Mapping) and set(raw) == set(keys) and all(validator(raw[k]) for k in keys)
 
 
 def _valid_calibration(raw: Any, score: Any) -> bool:
@@ -117,6 +119,15 @@ def restore(raw: Any) -> dict[str, Any]:
             if "pair_forecasts" in row and not (row["status"] in ("pending", "draft")
                     and "observation_cutoff" in row and _valid_pair(row["pair_forecasts"], _valid_prediction)):
                 return empty
+            if "adaptive_forecasts" in row and not (row["status"] in ("pending", "draft") and
+                    "observation_cutoff" in row and _valid_pair(row["adaptive_forecasts"], _valid_prediction, ADAPTIVE_MODELS)):
+                return empty
+            if "policy_outcome" in row and row["policy_outcome"] not in ("clean", "confounded", "unattributed"):
+                return empty
+            if "adaptive_scores" in row and not (row["status"] == "scored" and row.get("policy_outcome") == "clean"
+                    and _valid_pair(row["adaptive_scores"], _valid_score, ADAPTIVE_MODELS)
+                    and row["adaptive_scores"]["baseline"][1] == row["adaptive_scores"]["adaptive"][1] == row["score"][1]):
+                return empty
             if ("pair_scores" in row) != (row.get("pair_status") == "scored"):
                 return empty
             if "pair_scores" in row and not (row["status"] == "scored"
@@ -164,7 +175,7 @@ def observe(
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", dhw_risk.KEY)}
+            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", dhw_risk.KEY)}
             if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
@@ -174,7 +185,7 @@ def observe(
 def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """An unconfirmed write that crossed its horizon is not prospective evidence."""
     return {**state, "rows": [
-        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", dhw_risk.KEY)}
+        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k not in ("pair_forecasts", "adaptive_forecasts", dhw_risk.KEY)}
         if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
 
 
@@ -221,6 +232,18 @@ def update(
                 row["pair_scored_cutoff"] = observed_until
                 row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
                                            for key in PAIR_MODELS}
+        # Draw forecasts are physical evidence. Only a prospectively issued
+        # baseline/adaptive comparison from a separately attributed clean run
+        # can qualify adaptive steering.
+        policy = report.get("policy_outcomes") or {}
+        outcome = policy.get(row["day"]) if isinstance(policy, Mapping) else None
+        row["policy_outcome"] = outcome if outcome in ("clean", "confounded") else "unattributed"
+        if (pair := row.pop("adaptive_forecasts", None)) is not None and actual is not None and row["policy_outcome"] == "clean" and (
+                isinstance(report.get("pair_labels"), list) and row["day"] in report["pair_labels"]):
+            row["adaptive_scored_at"] = now
+            row["adaptive_cutoff"] = observed_until
+            row["adaptive_scores"] = {key: list(learning.match([tuple(r) for r in pair[key]], actual)[0])
+                                      for key in ADAPTIVE_MODELS}
         row["forecast"] = []  # Mature evidence needs only the aggregate score.
         if dhw_risk.KEY in row and not dhw_risk.valid(row):
             row.pop(dhw_risk.KEY)
@@ -251,13 +274,30 @@ def update(
                 risk = dhw_risk.candidate(known, out["generation"], row["reserve_kwh"], out.get("source_since"))
                 if risk is not None:
                     row[dhw_risk.KEY] = risk
+        if "observation_cutoff" in report and (pair := report.get("prospective_adaptive_pair")) is not None and _valid_pair(pair, _valid_prediction, ADAPTIVE_MODELS):
+            adaptive_pair = {key: [list(event) for event in learning.civil_forecast(pair[key], tomorrow, zone)]
+                             for key in ADAPTIVE_MODELS}
+            incumbent = "adaptive" if row["adaptive"] else "baseline"
+            if _valid_pair(adaptive_pair, _valid_prediction, ADAPTIVE_MODELS) and adaptive_pair[incumbent] == row["forecast"]:
+                row["adaptive_forecasts"] = adaptive_pair
         rows.append(row)
         out["training_source"] = probe or source      # a forecast proves which probe it learned from
     out["rows"] = rows
     return out
 
 
-def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
+def _eligible(row: Mapping[str, Any], now: float) -> bool:
+    """Only paired scores actually known at the decision cutoff may qualify."""
+    cutoff, scored = row.get("adaptive_cutoff"), row.get("adaptive_scored_at")
+    key = "adaptive" if row.get("adaptive") else "baseline"
+    return bool(row.get("policy_outcome") == "clean" and "adaptive_scores" in row
+                and row["adaptive_scores"][key] == row["score"] and dhw_risk.cutoff_valid(row)
+                and dhw_risk.finite(cutoff) and dhw_risk.finite(scored)
+                and row["end"] + balance.MAX_PERIOD_S <= cutoff <= scored <= now
+                and now - row["end"] <= KEEP_DAYS * 86400)
+
+
+def summarize(state: Mapping[str, Any], *, as_of: float | None = None) -> dict[str, Any]:
     """Expose aggregate score and counts only; never export source/forecast timestamps."""
     rows = state["rows"]
     current = [r for r in rows if r["generation"] == state["generation"]]
@@ -273,7 +313,15 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
                          "expected": round(prob / (1000 * n), 3) if n else None,
                          "observed": round(hits / n, 3) if n else None})
         calibration[key] = bins
+    cutoff = time.time() if as_of is None else as_of
+    adaptive = [r["adaptive_scores"] for r in sorted(current, key=lambda row: row["day"])
+                if _eligible(r, cutoff) and r["observation_cutoff"] >= state.get("source_since", 0)][-14:]
+    ready = learning.better([tuple(row["baseline"]) for row in adaptive], [tuple(row["adaptive"]) for row in adaptive])
     return dict(
+        adaptive_promotion_ready=ready,
+        adaptive_days=len(adaptive),
+        policy_confounded=sum(r.get("policy_outcome") == "confounded" for r in current),
+        policy_unattributed=sum(r.get("policy_outcome") == "unattributed" for r in current),
         paired={"basis": "prospective_reconciled_inferred_draws", "days": len(paired),
                 "calibration": {"days": len(calibrated), **calibration},
                 **{key: learning.metrics([tuple(row[key]) for row in paired]) for key in PAIR_MODELS},
