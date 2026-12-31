@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: compare advisory-only 7-, 14-, 28- and up-to-56-day learning windows and genuine no-use days on the same historical holdouts. Diagnostics report available context and insufficient-context days; the incumbent forecast, reserve, control authority and safety gates are unchanged (#1996, #1987).
+
 - Planner, Savings: yesterday is visible the next morning as a lighter, preliminary bar, and today says that the day is still
   running. Totals and running counters still wait for the final day (#1970).
 - Planner, Hot water: **Tank target** can be **Automatic**. DCM then sets the temperature that your use needs, per hot-water
