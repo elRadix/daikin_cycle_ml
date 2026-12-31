@@ -188,8 +188,8 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
                 duration = field
         return target, duration
 
-    mine, duration = bridge("bridge0", 7)
-    other, _ = bridge("bridge1", 3)
+    mine, duration = bridge("bridge0_house", 7)
+    other, _ = bridge("bridge0", 3)
     def read() -> dict[str, dict[str, Any]]:
         return dhw_target.hygiene_fields(hass, heat_pump.coordinator, TANK)
     assert dhw_target.hygiene_fields(hass, NS(), TANK) == {}
@@ -248,8 +248,13 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     first = stamp("2026-12-01", "00:00")
     tank_target = heat_pump.add("number", "espaltherma_hot_water_target", "58", **OWN)
     state = hass.states.get(tank_target)
+    # Freeze the previously valid cache; mutate the actual registry states.
+    coordinator = heat_pump.coordinator
+    coordinator.hass = hass
+    coordinator.dhw_tank = NS(tank_entity=lambda: TANK)
+    coordinator.dhw_schedule = {"legionella": dsch.legionella(last_hot, first, now, read())}
     def gate(at: float) -> bool:
-        return tc.hygiene(NS(dhw_schedule={"legionella": dsch.legionella(last_hot, first, now, read())}), state, at)
+        return tc.hygiene(coordinator, state, at)
     # Otherwise-valid target is admitted outside, not inside, the actual
     # Sunday 10:00–13:40 protective window (one-hour candidate horizon).
     from dataclasses import replace
@@ -280,7 +285,14 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     assert gate(now) and read() == fields
     registry.async_remove(duration)
     assert read() == without_duration
+    assert not gate(now)
     paired.append(other)
     assert read() == {}
     paired.clear()
     assert read() == {}
+
+
+def simulated_installer_fields(_hass, coordinator, _tank):
+    from custom_components.daikin_cycle_ml.engine.dhw_schedule import LEGIONELLA_FIELDS
+    timer = ((getattr(coordinator, "dhw_schedule", None) or {}).get("legionella") or {}).get("scheduled") or {}
+    return {code: {"value": timer[name]} for code, name in LEGIONELLA_FIELDS.items() if name in timer}

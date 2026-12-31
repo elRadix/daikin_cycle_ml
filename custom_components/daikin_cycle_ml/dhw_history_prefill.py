@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from statistics import median
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -52,7 +51,7 @@ async def _statistics(hass: HomeAssistant, entity: str, start: float, end: float
     return out
 
 
-def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample]) -> bool:
+def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample], *, require_variation: bool = False) -> bool:
     """Do the hourly means of another sensor follow the stored tank temperature?"""
     seen: dict[int, list[float]] = {}
     for ts, temp, flags in stored:
@@ -61,9 +60,16 @@ def _same(hours: Sequence[hourly.Row], stored: Sequence[ds.Sample]) -> bool:
         seen.setdefault(int(ts // hourly.HOUR), []).append(temp)
     # Repeated statistics for the same hour are not independent proof.
     unique = {int(row.start // hourly.HOUR): row for row in hours if hourly.valid(row)}
-    off = [abs(row.mean - sum(v) / len(v)) for hour, row in unique.items()
-           if len(v := seen.get(hour, [])) >= 50]
-    return len(off) >= PROOF_H and median(off) <= PROOF_K
+    paired = [(row.mean, sum(v) / len(v)) for hour, row in unique.items()
+              if len(v := seen.get(hour, [])) >= 50]
+    if len(paired) < PROOF_H:
+        return False
+    if require_variation and (max(v for _, v in paired) - min(v for _, v in paired) < 3.0
+                              or max(v for v, _ in paired) - min(v for v, _ in paired) < 3.0):
+        return False
+    errors = [abs(a - b) for a, b in paired]
+    return max(errors) <= 3.0 and sum(error <= PROOF_K for error in errors) >= 0.9 * len(paired)
+
 
 
 async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: float, end: float,
@@ -73,11 +79,12 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
     from . import dhw_usage as du
     registry = er.async_get(hass)
     source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
-    bound = du._bound_entity(hass, coordinator, du.tank_sensors(hass))
     candidates = []
     for entity in du.tank_sensors(hass):
         entry = registry.async_get(entity)
-        if entity == bound or not (entry and entry.device_id) or (source and source.device_id
+        if entry and entry.disabled_by:
+            continue
+        if not (entry and entry.device_id) or (source and source.device_id
                 and entry and entry.device_id == source.device_id):
             candidates.append(entity)
     if len(candidates) > MAX_CANDIDATES:
@@ -85,7 +92,14 @@ async def _matching_statistics(hass: HomeAssistant, coordinator: Any, start: flo
     matches = []
     for entity in candidates:
         rows = await _statistics(hass, entity, start, end)
-        if _same(rows, series):
+        entry = registry.async_get(entity)
+        source = registry.async_get(getattr(coordinator, "source_entity", "") or "")
+        if entry and entry.disabled_by:
+            continue
+        proven_device = bool(source and source.device_id and entry and source.device_id == entry.device_id)
+        if entry and entry.device_id and not proven_device:
+            continue
+        if _same(rows, series, require_variation=not proven_device):
             matches.append(rows)
     return matches[0] if len(matches) == 1 else []
 

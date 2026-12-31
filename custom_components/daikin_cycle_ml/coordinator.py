@@ -4932,10 +4932,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         snap = getattr(self, "data", None)
         live = live_flags(snap, self) if snap is not None else {}
         target = live.get("room_setpoint_c")
+        target_source = live.get("room_setpoint_source")
         tracker = tracker_of(self)
         for ctrl in (tracker.state.get("controllers") or {}).values() if tracker is not None else ():
             if ctrl.get("role") == "lwt_offset" and _safe_float_opt(ctrl.get("target")) is not None:
                 target = ctrl["target"]
+                target_source = "trim_controller"
                 break
         opts = getattr(self, "options", None) or {}
         cfg = getattr(getattr(self, "hass", None), "config", None)
@@ -4953,7 +4955,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "defrost": live.get("defrost"),
             "source_stale": bool(_is_source_stale(snap, self)) if snap is not None else True,
             "curve_advice": live.get("curve_advice"),
-            "room_c": live.get("room_c"), "target_c": target,
+            "room_c": live.get("room_c"), "target_c": target, "target_source": target_source,
             "lwt_c": live.get("lw_setpoint_c"), "outdoor_c": outdoor,
             "heating_system": opts.get(CONF_HEATING_SYSTEM), "screed_cm": opts.get(CONF_SCREED_CM),
             "lat": getattr(cfg, "latitude", None), "lon": getattr(cfg, "longitude", None),
@@ -7207,7 +7209,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _room = _stooklijn_room(_attrs)
             # the user's own room setpoint, else the controller's RT setpoint,
             # else the home profile's reference indoor temperature (#613)
-            rt_setpoint, _ = resolve_room_setpoint(
+            rt_setpoint, rt_source = resolve_room_setpoint(
                 getattr(self, 'hass', None), getattr(self, 'options', None), _room.get('room_setpoint_c'))
             # #623: the room over the last hour; one reading (a door, the
             # sun on the sensor) only guards, it never moves the curve alone
@@ -7248,6 +7250,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 'tracking_hold': getattr(self, '_tracking_hold', None),
                 'tracking_window': getattr(self, '_tracking_window', None),
                 'room_window': getattr(self, '_room_window', None),
+                'room_target_c': rt_setpoint,
+                'room_target_source': rt_source,
                 'err_indoor': advies.err_indoor,
                 'urgency': advies.urgency,
                 'comfort_cap': advies.comfort_cap,

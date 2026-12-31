@@ -50,7 +50,7 @@ class _Rig:
         self.coord = SimpleNamespace(
             entry=entry, db=_DB(), dhw_present=True, dhw_usage={},
             control=SimpleNamespace(state={"held": {}}),
-            dhw_schedule={"legionella": {"status": "off"}},
+            dhw_schedule={"legionella": {"status": "off", "scheduled": {"enabled": 0}}},
             data=SimpleNamespace(attrs={}, state="idle", mode="unknown", last_success_ts=self.now),
         )
         entry.runtime_data = self.coord
@@ -306,7 +306,7 @@ async def test_queue_hold_checks_keep_native_heating_and_temperature_limits(hass
             for key, value in patch.items():
                 m.setattr(r.coord.data, key, value)
             assert q._may_start(r.now, row) == expected
-    r.coord.dhw_schedule = {"source": "schedule", "legionella": {"status": "off"}}
+    r.coord.dhw_schedule = {"source": "schedule", "legionella": {"status": "off", "scheduled": {"enabled": 0}}}
     with monkeypatch.context() as m:
         m.setattr(mod.comfort, "_schedule", lambda *_: r.now + 5)
         assert q._may_start(r.now, row) == "native_reheat"
@@ -318,9 +318,9 @@ async def test_queue_hold_checks_keep_native_heating_and_temperature_limits(hass
         ({"start_hour": (hour - .1) % 24, "duration_min": 30}, "disinfection_guard"),
         ({"start_hour": (hour + 12) % 24, "duration_min": 30}, None),
     ]:
-        r.coord.dhw_schedule = {"legionella": {"status": "scheduled", "scheduled": guard}}
+        r.coord.dhw_schedule = {"legionella": {"status": "scheduled", "scheduled": {"enabled": 1, **guard}}}
         assert q._may_start(r.now, row) == expected
-    r.coord.dhw_schedule = {"legionella": {"status": "off"}}
+    r.coord.dhw_schedule = {"legionella": {"status": "off", "scheduled": {"enabled": 0}}}
     hass.states.async_set(SWITCH, "on")
     assert q._may_start(r.now, row) == "equipment_busy"
     row.update(entity="number.dhw", method="target")
@@ -529,3 +529,8 @@ async def test_cancel_without_a_tank_never_guesses_a_request(hass, tmp_path, has
                       "can_request": False, "can_cancel": False}
     assert not r.writes
     await _stop(hass)
+
+@pytest.fixture(autouse=True)
+def current_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)

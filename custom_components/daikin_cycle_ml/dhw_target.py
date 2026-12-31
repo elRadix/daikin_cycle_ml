@@ -14,9 +14,11 @@ from typing import Any
 from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import native_p1p2
+from .engine.dhw_schedule import legionella as current_legionella
 from .blueprint_support import installation_entity_identity, installation_source_identity
 from .native_pairing import paired_targets
 from .native_profiles import HOT
@@ -59,21 +61,29 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
     entry = getattr(coordinator, "entry", None)
     if entry is None:
         return {}
-    devices, bridges = _devices(hass, entry, tank)
-    if len(bridges) != 1:
-        return {}
-    bridge = next(iter(bridges))
+    devices, _bridges = _devices(hass, entry, tank)
     registry = er.async_get(hass)
-    owners = {
-        scope[1]
-        for device in devices
-        for row in er.async_entries_for_device(registry, device)
-        if row.platform == "mqtt" and (match := BRIDGE.match(row.unique_id)) and match[1] == bridge
-        and (scope := installation_entity_identity(hass, row.entity_id, "mqtt"))
-    }
-    if len(owners) != 1:
+    device_registry = dr.async_get(hass)
+    bindings: set[tuple[str, str]] = set()
+    for device in devices:
+        record = device_registry.async_get(device)
+        if record is None or getattr(record, "model", None) != "P1P2MQTT_bridge":
+            continue
+        for platform, identity in record.identifiers:
+            if platform != "mqtt":
+                continue
+            match = re.fullmatch(r"([A-Za-z0-9_-]+)_(LWT|DHW|Mode|FieldSettings)", identity)
+            if match is None:
+                continue
+            bridge = match[1]
+            for row in er.async_entries_for_device(registry, device):
+                if (row.platform == "mqtt" and row.unique_id.startswith(f"P1P2MQTT_{bridge}_")
+                        and (scope := installation_entity_identity(hass, row.entity_id, "mqtt"))
+                        and scope[0] == device):
+                    bindings.add((bridge, scope[1]))
+    if len(bindings) != 1:
         return {}
-    owner = next(iter(owners))
+    bridge, owner = next(iter(bindings))
     fields: dict[str, dict[str, Any]] = {}
     for code, name in DISINFECTION_FIELDS.items():
         uid = f"P1P2MQTT_{bridge}_FF_{code.replace('-', '_')}_{name}_F"
@@ -96,6 +106,26 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
         if math.isfinite(value):
             fields[code] = {"value": value}
     return fields
+
+
+def hygiene_schedule(hass: HomeAssistant, coordinator: Any, now: float, tank: str | None = None) -> dict[str, Any]:
+    """Qualify current installer fields at the decision, not an earlier schedule read."""
+    from .engine.dhw_comfort import _num as finite_number
+    schedule = getattr(coordinator, "dhw_schedule", None) or {}
+    cached = schedule.get("legionella") or {}
+    if tank is None:
+        selected = getattr(getattr(coordinator, "dhw_tank", None), "tank_entity", None)
+        tank = selected() if callable(selected) else None
+    fields = hygiene_fields(hass, coordinator, tank)
+    info = current_legionella(finite_number(cached.get("last_hot_ts")), None, now, fields)
+    # A missing enabled/time/duration field cannot authorize a different
+    # target. A missing operation day is conservatively reserved every day.
+    recurring = info.get("scheduled") or {}
+    hour, duration = _num(recurring.get("start_hour")), _num(recurring.get("duration_min"))
+    if recurring.get("enabled") not in (0, 1) or (recurring.get("enabled") == 1 and
+            (hour is None or not 0 <= hour < 24 or duration is None or not 0 < duration <= 360)):
+        info["status"] = "unknown"
+    return {**schedule, "legionella": info}
 
 
 def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tuple[list[tuple[str, str, State]], bool]:

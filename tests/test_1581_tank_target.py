@@ -72,6 +72,8 @@ class Esp:
 
 @pytest.fixture
 async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, V2, "act", standalone=True)
     coordinator, user, registry = entry.runtime_data, hass_admin_user.id, er.async_get(hass)
@@ -102,6 +104,8 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
         coordinator.dhw_schedule = {"legionella": {"status": s.hygiene, "scheduled": {"enabled": 1, "start_hour": (dt_util.as_local(dt_util.utc_from_timestamp(time.time())).hour + 12) % 24, "duration_min": 30}}}
         if hasattr(s, "hygiene_override"):
             coordinator.dhw_schedule["legionella"] = s.hygiene_override
+        if coordinator.dhw_schedule["legionella"]["status"] == "ok":
+            coordinator.dhw_schedule["legionella"]["last_hot_ts"] = time.time() - 86400
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=s.tank, tank_sample_ts=time.time())}
         if s.manual_queue:
             wall = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))

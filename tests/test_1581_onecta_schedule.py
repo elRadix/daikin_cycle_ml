@@ -99,7 +99,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     coordinator.dhw_tank._onecta_entity = lambda: tank
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.dsch.cop_model", lambda *_: {"a": 3.7, "b": .01})
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_usage.dsch.legionella",
-                        lambda *_: {"status": s.hygiene, "scheduled": {"enabled": 1, "interval": 7, "start_hour": 3, "duration_min": 30}, "last_hot_ts": time.time() - 86400})
+                        lambda *_: {"status": s.hygiene, "scheduled": {"enabled": 1, "interval": 7, "start_hour": 3, "duration_min": 30}, "last_hot_ts": time.time() - 86400 if s.hygiene == "ok" else None})
     monkeypatch.setattr("custom_components.daikin_cycle_ml.native_enrollment.verdict", lambda *_, **k: dict(
         allowed=True, reasons=[], advise_days=14, need_days=7, gated=True))
     cycle = hass.states.get(registry.async_get_entity_id("sensor", "daikin_cycle_ml",
@@ -468,7 +468,7 @@ async def test_a_long_block_that_runs_into_the_disinfection_does_not_move(hass, 
 
     def why(hour):
         timer = {"enabled": 1, "start_hour": hour, "duration_min": 60} if hour is not None else None
-        return ns.refusal(hass, s.tank, NS(dhw_schedule={"legionella": {"status": "ok", "scheduled": timer}}), move, time.time())
+        return ns.refusal(hass, s.tank, NS(dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": time.time() - 86400, "scheduled": timer}}), move, time.time())
     assert why(17.5) == why(12) == why(None) == "disinfection_unverified" and why(18.5) == why(1) == ""
     assert ns.refusal(hass, s.tank, NS(dhw_schedule={}), move, time.time()) == "disinfection_unverified"
     assert ns.refusal(hass, s.tank, s.coordinator, {**move, "boost": None}, time.time()) == ""
@@ -620,3 +620,8 @@ async def test_a_schedule_locked_by_daikin_is_named(hass, unit):
         await s.coordinator.dhw_tank.async_judge_schedule()
         seen = await until(s, (wanted,))
         assert bool(o.writes) is settable, seen
+
+@pytest.fixture(autouse=True)
+def current_installer_fields(monkeypatch):
+    from tests.test_1614_tank_target import simulated_installer_fields
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)

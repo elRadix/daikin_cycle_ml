@@ -27,6 +27,8 @@ card itself: nothing to install, no YAML to paste.
 [Live on a phone](preview.png). The table and this image come from a real installation (EPRA12EAV3).
 
 The two linked phone overviews use synthetic data. Live keeps its existing charts.
+The Curve tab distinguishes a fitted model estimate from a live recommendation. Extrapolated or conflicting advice is not an instruction to change the unit. The displayed RMS fit error describes water, not room temperature.
+
 The Curve tab keeps measured COP points, fitted and suggested curves, the
 24-hour defrost and backup-heat strip, readings and unit specifications.
 The six tabs share the same header, navigation and visual hierarchy as
