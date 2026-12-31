@@ -352,6 +352,7 @@ class Replay:
         self.scores: dict[Day, Score] = {}
         self.ordered_pairs: list[tuple[Score, Score]] = []
         self.next_pair: dict[str, Forecast] | None = None
+        self.next_adaptive_pair: dict[str, Forecast] | None = None
 
     def extend(self, history: History, today: Day) -> None:
         dates = sorted(d for d in history if d < today)
@@ -546,6 +547,7 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
     week = []
     changed = False
     state.next_pair = None
+    state.next_adaptive_pair = None
     if days >= profile.MIN_DAYS:
         for i in range(7):
             day = today + ONE * i
@@ -557,6 +559,8 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
                     and all(len(rows) <= SHADOW_MAX_DAY_EVENTS for rows in prior.values())):
                 # Freeze both predictors from the identical current prefix.
                 shadow, _ = adaptive(day, prior, ordered_matching=True)
+                state.next_adaptive_pair = {"baseline": civil_forecast(baseline(day, prior), day, state.zone),
+                                            "adaptive": civil_forecast(candidate, day, state.zone)}
                 state.next_pair = {"incumbent": selected, "candidate": civil_forecast(shadow, day, state.zone)}
             week.append(selected)
     last = [v for d, v in scores.items() if (today - d).days <= 30]

@@ -179,7 +179,8 @@ async def test_live_observations_only_and_ha_rebuild(hass, monkeypatch):
     await tank.async_learn(now)
     r = tank.learner.report
     assert r["days"] == 35
-    assert r["adaptive"] and tank.profile["adaptive_reserve_kwh"] >= 1
+    assert r["adaptive"] and r["reserve_kwh"] >= 1
+    assert "adaptive_reserve_kwh" not in tank.profile  # replay alone is not prospective proof
     tank.cache = samples[-7 * 1440 :]
     tank.refresh(now)
     assert c.dhw_usage["learning_v2"]["days"] == 35

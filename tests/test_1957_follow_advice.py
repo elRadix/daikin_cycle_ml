@@ -14,8 +14,11 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 from custom_components.daikin_cycle_ml import dhw_follow as df
 from custom_components.daikin_cycle_ml.dhw_target_set import TargetChange, tank_target
 from custom_components.daikin_cycle_ml.engine import dhw_advice as advice
+from custom_components.daikin_cycle_ml.engine.dhw_tank import HEATING, HEATER, OBSERVED
+from tests.test_1614_tank_target import heat_pump  # noqa: F401
 
 NUMBER = "number.tank"
+READING = "sensor.follow_dhw_setpoint"
 DAY = 86400.0
 RUN = dt.datetime(2026, 1, 12, 12, tzinfo=dt.UTC).timestamp()       # a Monday
 WEEK = [{"reheat_ts": RUN + i * DAY, "target_c": c} for i, c in enumerate([45.0, 53, None, 57])]
@@ -31,6 +34,10 @@ class Tank:
                               dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}, dhw_usage={})
         self.target_change = TargetChange(hass)
         self.publish_target = MagicMock()
+        self._pair = None
+        self._clock = None
+        self._echo = False
+        self.cache = []
         self.next(RUN)
         self.hold(51)
         self.follow = df.Follow(self)
@@ -39,60 +46,126 @@ class Tank:
     def next(self, start: float | None, heating: Any = False) -> None:
         self.coordinator.dhw_usage = {"comfort_plan": {"heating": heating, **({"scheduled_reheat": {"start_ts": start}} if start else {})}}
 
+    def bind_v2(self, pump: Any, freezer: Any, *, echo: bool = False) -> None:
+        """A real HA registry pair, although the heat pump itself is simulated."""
+        self._pair, self._clock, self._echo = pump, freezer, echo
+        self.schedule_current = lambda: True
+        self.coordinator.dhw_schedule.update(source="schedule", ts=RUN - 3600, current={
+            "id": "1", "mode": "tank", "enabled": True,
+            "days": {day: [{"time": "10:00", "action": "comfort"}, {"time": "12:00", "action": "comfort"},
+                           {"time": "15:00", "action": "turn_off"}]
+                     for day in ("monday", "tuesday", "wednesday", "thursday")}})
+        # The minimal constructor initially has only an unregistered simulated
+        # state. Release that name before installing the actual registry pair.
+        self.hass.states.async_remove(NUMBER)
+        assert pump.add("number", "tank", "51") == NUMBER
+        assert pump.add("sensor", "follow_dhw_setpoint", "51", unit_of_measurement="°C") == READING
+        self.hold(51.0)
+        self.readback(51.0)
+
+    def readback(self, value: Any, **attrs: Any) -> None:
+        self.hass.states.async_set(READING, str(value), {"unit_of_measurement": "°C", **attrs})
+
     def hold(self, value: Any, **attrs: Any) -> None:
+        if self._pair is not None:
+            curve = (self.found or {}).get("by") == "curve"
+            attrs = {"ram_only": True, "restoring": False, "held": -1 if curve else float(value),
+                     "effective": float(value), "ceiling": 65., "curve_low": 60.,
+                     "curve_orig_hi": -1 if curve else 58., "curve_orig_lo": -1 if curve else 60., **attrs}
         self.hass.states.async_set(NUMBER, str(value), attrs)
+        if self._echo:
+            self.readback(value)
+
+    def live(self, now: float, *, publish: bool = False) -> None:
+        """Report live activity at the actual synthetic clock; no freshness bypass."""
+        if self._clock is not None:
+            self._clock.move_to(dt.datetime.fromtimestamp(now, dt.UTC))
+        self.hass.states.async_set(self.tank_entity(), "50", getattr(self, "tank_attrs", {}))
+        plan = self.coordinator.dhw_usage["comfort_plan"]
+        self.coordinator.dhw_schedule["ts"] = now
+        plan.update(as_of=now, tank_sample_ts=now)
+        flags = HEATING if plan.get("heating") is True else 0
+        if self.cache and self.cache[-1][2] & HEATER:
+            flags |= HEATER
+        self.cache[:] = [(now, 50., OBSERVED | flags)]
+        if publish and self._pair is not None:
+            state = self.hass.states.get(NUMBER)
+            if state is not None:
+                self.hold(float(state.state))
+
+    async def tick(self, follow: Any, now: float) -> None:
+        self.live(now, publish=True)
+        await follow.async_tick(now)
 
     def target(self) -> Any:
         return self.found
 
-    def tank_entity(self) -> None:
-        return None
+    def tank_entity(self) -> str:
+        return "sensor.espaltherma_dhw_tank_temp_r5t"
 
 
 @pytest.fixture
-async def tank(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Tank:
+async def tank(hass: Any, monkeypatch: pytest.MonkeyPatch, freezer: Any, heat_pump: Any) -> Tank:  # noqa: F811
     from tests.test_1614_tank_target import simulated_installer_fields
     monkeypatch.setattr("custom_components.daikin_cycle_ml.dhw_target.hygiene_fields", simulated_installer_fields)
     await hass.config.async_set_time_zone("UTC")
-    return Tank(hass)
+    freezer.move_to(dt.datetime.fromtimestamp(RUN - 600, dt.UTC))
+    result = Tank(hass)
+    result.bind_v2(heat_pump, freezer, echo=True)
+    return result
 
 
 async def test_each_run_gets_its_own_temperature_once(tank: Tank) -> None:
     calls = async_mock_service(tank.hass, "number", "set_value")
     f = tank.follow
-    await f.async_tick(RUN - 1800)
+    await tank.tick(f, RUN - 1800)
     assert f.public(tank.found, RUN - DAY)["solar_status"] == "manual"
     assert not calls and f.public(tank.found, RUN - DAY)["next"] == {"ts": RUN, "c": 45.0, "learned": True, "sun_k": 0.0}      # off: only shown
     assert await f.turn(True, tank.found)
-    await f.async_tick(RUN - 3700)
+    await tank.tick(f, RUN - 3700)
     assert not calls                                                    # not hours before: a higher target can start a run at once
     tank.next(RUN, heating=None)
-    await f.async_tick(RUN - 3000)
+    await tank.tick(f, RUN - 3000)
     assert not calls                                                    # unknown whether hot water runs now
     tank.next(RUN)
-    await f.async_tick(RUN - 2900)
-    await f.async_tick(RUN - 2800)
+    await tank.tick(f, RUN - 2900)
+    await tank.tick(f, RUN - 2800)
     assert [c.data for c in calls] == [{"value": 45.0, "entity_id": NUMBER}]
     tank.hold(45)
-    await f.async_tick(RUN - 2700)
-    assert f.state["last"] == 45.0
-    # after a restart the switch and the temperature are still known
+    await tank.tick(f, RUN - 2700)
+    assert f.state["override"]["goal"] == 45.0 and f.state["override"]["phase"] == "held"
+    # The temporary target lives for the observed run, not the next day.
+    tank.next(RUN + DAY, heating=True)
+    await tank.tick(f, RUN + 60)
+    tank.next(RUN + DAY, heating=False)
+    await tank.tick(f, RUN + 180)
+    assert [c.data["value"] for c in calls] == [45., 51.]
+    tank.hold(51)
+    await tank.tick(f, RUN + 240)
+    assert f.state["override"] is None
+    # After restart the switch and the learned target still apply to the next run.
+    f.close()
     f = tank.follow = df.Follow(tank)
     await f.async_load()
     f.learn(WEEK, RUN + 3600)
     tank.next(RUN + DAY)
-    await f.async_tick(RUN + DAY - 600)
+    await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     tank.hold(53)
-    tank.next(RUN + 2 * DAY)                                            # nothing learned for this run: the user's own setting
-    assert f.public(tank.found, RUN + DAY)["next"] == {"ts": RUN + 2 * DAY, "c": 51.0, "learned": False, "sun_k": 0.0}
-    await f.async_tick(RUN + 2 * DAY - 600)
-    assert calls[-1].data["value"] == 51.0 and len(calls) == 3
+    tank.next(RUN + 2 * DAY, heating=True)
+    await tank.tick(f, RUN + DAY + 60)
+    tank.next(RUN + 2 * DAY, heating=False)
+    await tank.tick(f, RUN + DAY + 180)
+    assert [c.data["value"] for c in calls] == [45., 51., 53., 51.]
     tank.hold(51)
-    await f.async_tick(RUN + 2 * DAY - 500)
+    await tank.tick(f, RUN + DAY + 240)
+    # No learned temperature on this run: the original human target is already present.
+    assert f.public(tank.found, RUN + DAY)["next"] == {"ts": RUN + 2 * DAY, "c": 51.0, "learned": False, "sun_k": 0.0}
+    await tank.tick(f, RUN + 2 * DAY - 600)
+    assert len(calls) == 4
     tank.next(None)
-    await f.async_tick(RUN + 2 * DAY)
-    assert f.public(tank.found, RUN)["next"] is None and len(calls) == 3
+    await tank.tick(f, RUN + 2 * DAY)
+    assert f.public(tank.found, RUN)["next"] is None and len(calls) == 4
 
 
 async def test_a_run_moved_to_the_sun_keeps_the_temperature_of_its_day(tank: Tank) -> None:
@@ -102,7 +175,7 @@ async def test_a_run_moved_to_the_sun_keeps_the_temperature_of_its_day(tank: Tan
     f.learn(WEEK, RUN - 4 * 3600)
     f.learn([{"reheat_ts": RUN - 7200, "target_c": None}, *WEEK[1:]], RUN - 3 * 3600)      # moved: too long until the next run
     tank.next(RUN - 7200)
-    await f.async_tick(RUN - 7800)
+    await tank.tick(f, RUN - 7800)
     assert calls[0].data["value"] == 45.0
     f.learn([], RUN - 3 * 3600 + df.KEEP_S)
     assert [r["c"] for r in f.runs()] == [53, 57]                       # an old one is not kept forever
@@ -112,7 +185,7 @@ async def test_an_equal_temperature_is_not_sent(tank: Tank) -> None:
     calls = async_mock_service(tank.hass, "number", "set_value")
     tank.hold(45)
     await tank.follow.turn(True, tank.found)
-    await tank.follow.async_tick(RUN - 600)
+    await tank.tick(tank.follow, RUN - 600)
     assert not calls and tank.follow.state["run"] == RUN
 
 
@@ -121,13 +194,13 @@ async def test_the_user_and_the_unit_come_first(tank: Tank) -> None:
     f = tank.follow
     await f.turn(True, tank.found)
     tank.hold(56)                                                       # set elsewhere
-    await f.async_tick(RUN - 1800)
+    await tank.tick(f, RUN - 1800)
     tank.hold(51)
-    await f.async_tick(RUN - 1700)                                      # only a control that restarted
+    await tank.tick(f, RUN - 1700)                                      # only a control that restarted
     assert f.state["on"] and len(calls) == 1
     tank.hold(56)
-    await f.async_tick(RUN + 60)
-    await f.async_tick(RUN + 60 + df.CHANGED_S)
+    await tank.tick(f, RUN + 60)
+    await tank.tick(f, RUN + 60 + df.CHANGED_S)
     assert f.state["on"] is False and f.public(tank.found, RUN)["ended"] == "changed"
     assert f.state["mine"] == 56.0                                      # and DCM keeps what the user set
     assert await f.turn(False, None) and f.state["ended"] is None and f.state["mine"] is None
@@ -135,12 +208,12 @@ async def test_the_user_and_the_unit_come_first(tank: Tank) -> None:
     assert tank.found is not None
     tank.found["by"] = "curve"                                          # the unit went back to its curve: set it again
     tank.next(RUN + DAY)
-    await f.async_tick(RUN + DAY - 600)
+    await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     for wrong in (None, {**tank.found, "reason": "smart"}, {**tank.found, "saved": True}):
         tank.found = wrong
         assert not await f.turn(True, wrong)
-        await f.async_tick(RUN + DAY - 500)
+        await tank.tick(f, RUN + DAY - 500)
     assert len(calls) == 2
     assert [df.Follow.blocked(x) for x in (None, {"entity": "a", "reason": "smart"}, {"entity": "a", "reason": None, "route": "espaltherma"})] == [
         "no_control", "smart", "memory"]
@@ -205,7 +278,7 @@ async def test_spare_sun_heats_the_tank_further(tank: Tank) -> None:
     c.dhw_usage["hp_max_tank_c"] = None
     assert goal() == (45.0, 0.0)
     c.dhw_usage["hp_max_tank_c"] = 55.4
-    await f.async_tick(now)
+    await tank.tick(f, now)
     assert [x.data["value"] for x in calls] == [55.0]
 
 
@@ -221,12 +294,27 @@ async def test_the_real_limit_is_found_step_by_step(tank: Tank) -> None:
         c.dhw_usage |= {"litres": 230, "hp_max_tank_c": reach}
         c.data = NS(attrs=attrs)
         c.solar_plan = {"ts": start - 700, "plan": {"base_src": "learned", "rows": [{"ts": start, "spare": 5.0}]}}
-        cache[:] = [(start - 660, 45.0, 0)]
-        await f.async_tick(start - 600)
-        tank.hold(calls[-1].data["value"])
-        cache[:] = [(start + 3600, 50.0, 3 if heater else 1)]
-        await f.async_tick(start + 3600)
-        return calls[-1].data["value"]
+        cache[:] = [(start - 660, 45.0, OBSERVED)]
+        await tank.tick(f, start - 600)
+        goal = calls[-1].data["value"]
+        tank.hold(goal)
+        tank.next(start + DAY, heating=True)
+        cache[:] = [(start + 60, 50.0, OBSERVED | HEATING | (HEATER if heater else 0))]
+        await tank.tick(f, start + 60)
+        chosen = calls[-1].data["value"]
+        if heater:
+            assert [x.data["value"] for x in calls[-2:]] == [goal, chosen]
+            tank.hold(chosen)
+            cache[:] = [(start + 120, 50., OBSERVED | HEATING)]
+            await tank.tick(f, start + 120)
+        tank.next(start + DAY, heating=False)
+        cache[:] = [(start + 240, 50., OBSERVED)]
+        await tank.tick(f, start + 240)
+        assert calls[-1].data["value"] == 45.0
+        tank.hold(45)
+        await tank.tick(f, start + 300)
+        assert f.state["override"] is None
+        return chosen
 
     assert tank.found is not None
     tank.found["target_c"], f.days = 45.0, {}                           # no learned temperatures: only the sun counts
@@ -237,14 +325,14 @@ async def test_the_real_limit_is_found_step_by_step(tank: Tank) -> None:
         assert await run(RUN, 48.0, False, attrs) == 48.0               # the heater cannot be seen: no try
     assert await run(RUN + DAY, 48.0, False, {"BUH Step1": "OFF"}) == 49.0
     assert await run(RUN + 2 * DAY, 49.0, True, {"BSH": 0}) == 49.0     # tried 50, the heater came on: back at once
-    assert [x.data["value"] for x in calls[-2:]] == [50.0, 49.0] and f.state["safe"] is None
+    assert [x.data["value"] for x in calls[-3:]] == [50.0, 49.0, 45.0] and f.state["safe"] is None
     tank.follow = f = df.Follow(tank)                                   # a restart does not forget it
     await f.async_load()
-    tank.hold(48)
-    await f._save(last=48.0)
+    tank.hold(45)
+    await f._save(last=45.0)
     assert await run(RUN + 9 * DAY, 49.0, False, {"BSH": 0}) == 49.0
-    tank.hold(48)
-    await f._save(last=48.0)
+    tank.hold(45)
+    await f._save(last=45.0)
     assert await run(RUN + 17 * DAY, 49.0, False, {"BSH": 0}) == 50.0
 
 
@@ -264,12 +352,12 @@ async def test_disinfection(tank: Tank) -> None:
     await tank.follow.turn(True, tank.found)
     tank.hold(45)
     tank.follow.state["last"] = 45.0
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
-    await tank.follow.async_tick(RUN - 600)
+    tank.coordinator.dhw_schedule |= {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+    await tank.tick(tank.follow, RUN - 600)
     assert not calls                                                    # a disinfection is near: nothing changes
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "overdue", "scheduled": {
+    tank.coordinator.dhw_schedule |= {"legionella": {"status": "overdue", "scheduled": {
         "enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
-    await tank.follow.async_tick(RUN - 500)
+    await tank.tick(tank.follow, RUN - 500)
     assert calls[0].data["value"] == 51.0                               # too long without: back to the user's own setting
 
 
@@ -358,13 +446,13 @@ async def test_manual_choice_reassertion_waits_for_safe_tank(tank: Tank, monkeyp
     tank.found["by"] = "curve"
     tank.next(RUN, heating=True if blocked == "heating" else None if blocked == "unknown_heating" else False)
     if blocked == "disinfection":
-        tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
+        tank.coordinator.dhw_schedule |= {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
         assert tank.follow._hygiene(now, RUN) == "wait"
     await tank.follow.async_tick(now)
     assert tank.follow.state["mine"] == 54.0
     assert not calls, f"background reassertion issued {calls[0].data} during {blocked}"
     tank.next(RUN, heating=False)
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
+    tank.coordinator.dhw_schedule |= {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}
     await tank.follow.async_tick(now + 60)
     assert [c.data for c in calls] == [{"value": 54.0, "entity_id": NUMBER}]
 
@@ -404,7 +492,7 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
     view = tank.follow.public(tank.found, now)
     assert view["solar_status"] == ("paused" if block else "not_automatic")
     uplift = view["next"]["sun_k"]
-    await tank.follow.async_tick(now)
+    await tank.tick(tank.follow, now)
     assert (uplift, [x.data["value"] for x in calls]) == (0.0, [45.0])
     assert tank.follow.state["safe"] is None
     assert tank.follow.public(tank.found, now)["sun"] == {"runs": 0, "solar_kwh": 0.0}
@@ -421,7 +509,7 @@ async def test_heater_probe_cannot_lower_target_inside_disinfection(tank: Tank):
     tank.hold(50)
     now = RUN
     tank.cache = [(now - 60, 50., 3)]
-    tank.coordinator.dhw_schedule = {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY,
+    tank.coordinator.dhw_schedule |= {"legionella": {"status": "ok", "last_hot_ts": RUN - DAY,
         "scheduled": {"enabled": 1, "start_hour": 12, "duration_min": 60}}}
     await tank.follow.async_tick(now)
     assert not calls and tank.follow.state["safe"] == 48.

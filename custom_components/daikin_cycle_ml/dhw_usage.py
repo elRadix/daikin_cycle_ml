@@ -76,7 +76,7 @@ from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
 from .engine import dhw_forecast_evidence as forecast_evidence
-from .engine import dhw_learned, dhw_stock
+from .engine import dhw_learned, dhw_room_advice, dhw_stock
 from .engine import dhw_learning as learning
 from .engine import dhw_move as dmove
 from .engine import dhw_move_log as move_log
@@ -673,6 +673,7 @@ class DhwUsage:
     def _invalidate_source_learning(self) -> dict[str, Any]:
         """Do not publish old-probe learned advice while a binding is changing."""
         self.profile = {}
+        self.follow.days.clear()
         self.advice = {}
         self.volume_training = None
         self.stock = None
@@ -691,10 +692,14 @@ class DhwUsage:
         zone = dt_util.get_default_time_zone()
         source = self._forecast_source(tank_entity)
         before = (self.forecast_evidence.state or {}).get("source_since")
+        generation = (self.forecast_evidence.state or {}).get("generation")
         ok = await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations,
                                                   expected_binding=expected_binding, establish_training=establish_training,
                                                   probe=self._probe(tank_entity))
         after = (self.forecast_evidence.state or {}).get("source_since")
+        if self.profile is not None and (not ok or generation != (self.forecast_evidence.state or {}).get("generation")):
+            self.profile.pop("adaptive_reserve_kwh", None)
+            self.follow.days.clear()
         if (before != after or self.forecast_evidence.startup_unresolved
                 or (not ok and report is None and source is not None)):
             self._invalidate_source_learning()
@@ -990,7 +995,7 @@ class DhwUsage:
         prior_reheat = dt_.last_observed_reheat(samples, now - WEEK_S, day_start)
         self.coordinator.dhw_usage = {"state": counter, **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
-                                      "observed_reheats": dt_.observed_reheats(samples, day_start, now),
+                                      "observed_reheats": self.follow.label_reheats(dt_.observed_reheats(samples, day_start, now)),
                                       "last_observed_reheat": prior_reheat,
                                       "room_recovery": self.room.result,                            # #1570
                                       "standing_loss_learning": self.standing_loss.public(),
@@ -1018,8 +1023,10 @@ class DhwUsage:
         if self.learner.key[1:3] == (zone, volume):
             summary = learning.live(self.learner.report, usage, usage["comfort_plan"], now,
                                     zone, volume, _num(schedule.get("learned_kw")))
+            prospective = self.forecast_evidence.summary()
             usage["learning_v2"] = {**summary, "meter_change": self.meter_change,
-                                    "prospective": self.forecast_evidence.summary()} if summary else {}
+                                    "control_adaptive": "adaptive_reserve_kwh" in (self.profile or {}),
+                                    "prospective": prospective} if summary else {}
         else:
             usage.pop("learning_v2", None)
 
@@ -1142,6 +1149,8 @@ class DhwUsage:
             return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
                                  today=today, week_of=lambda d: dprof.week_age(today_d, d), home=home)
 
+        if "adaptive_reserve_kwh" in (self.profile or {}):
+            self.follow.days.clear()
         self.profile = learn(draws)
         self.volume_training = None
         if (volume := self._v2_learning_litres()) is not None:
@@ -1173,17 +1182,25 @@ class DhwUsage:
             entity = self.tank_entity()
             source_now = self._forecast_source(entity)
             epoch_now = (self.forecast_evidence.state or {}).get("generation")
+            recorded = False
             if source_at_cutoff == source_now and epoch_at_cutoff is not None and epoch_at_cutoff == epoch_now:
                 evidence_report = {**report, "observation_cutoff": now,
                                    "prospective_pair": self.learner.replay.next_pair,
+                                   "prospective_adaptive_pair": self.learner.replay.next_adaptive_pair,
+                                   "policy_outcomes": self.follow.policy_outcomes(dt_.observed_reheats(samples, since, now, all_events=True)),
                                    "pair_labels": forecast_evidence.eligible_labels(observations, draws, now, zone)}
-                await self._observe_forecast_source(time.time(), entity, evidence_report, observations,
-                                                    expected_binding=(source_at_cutoff, epoch_at_cutoff))
+                recorded = await self._observe_forecast_source(time.time(), entity, evidence_report, observations,
+                                                           expected_binding=(source_at_cutoff, epoch_at_cutoff))
             else:
                 await self._observe_forecast_source(time.time(), entity)
             if source_since != (self.forecast_evidence.state or {}).get("source_since"):
                 return self._invalidate_source_learning()
-            if report["adaptive"]:
+            proof = self.forecast_evidence.state or {}
+            if (recorded and report["adaptive"] and source_at_cutoff is not None
+                    and proof.get("source") == source_at_cutoff and proof.get("generation") == epoch_at_cutoff
+                    and self._forecast_source(self.tank_entity()) == source_at_cutoff
+                    and not self.forecast_evidence.dirty and not self.forecast_evidence.startup_unresolved
+                    and forecast_evidence.summarize(proof, as_of=now)["adaptive_promotion_ready"] is True):
                 self.profile["adaptive_reserve_kwh"] = report["reserve_kwh"]
             bounds = [dprof._day_bounds(today_d - timedelta(days=i), zone)[0] for i in (14, 7, 0)]
             continuous = all(today_d - timedelta(days=i) in observations for i in range(1, 15))
@@ -1200,6 +1217,10 @@ class DhwUsage:
         advice = await self.async_advise(now, samples)
         if source_since != (self.forecast_evidence.state or {}).get("source_since"):
             return self._invalidate_source_learning()
+        if ("adaptive_reserve_kwh" in self.profile and (self._forecast_source(self.tank_entity()) != source_at_cutoff
+                or (self.forecast_evidence.state or {}).get("generation") != epoch_at_cutoff)):
+            self.profile.pop("adaptive_reserve_kwh", None)
+            self.follow.days.clear()
         self.advice = advice
         self.profile_ts = now
         if volume_known:
@@ -1534,18 +1555,25 @@ class DhwUsage:
         selection = self._selected_schedule()
         modes = [mode for mode in (parsed or {}).values() if mode["schedules"]]
         if len(modes) > 1:
-            # There is no verified active mode. Never fall back to dictionary order.
+            # Unknown selection blocks moves but does not prove a cancellation.
             for mode in modes:
-                mode["enabled"] = False
+                mode.update(enabled=False, selection_unverified=True)
         elif modes:
             mode = modes[0]
             matches = [s for s in mode["schedules"] if s["name"] == selection]
-            if (selection and len(matches) == 1 and mode["enabled"] is not False
-                    and mode["current"] in (None, matches[0]["id"])):
-                mode.update(current=matches[0]["id"], enabled=True)
+            if selection and len(matches) == 1 and mode["current"] in (None, matches[0]["id"]):
+                mode.update(current=matches[0]["id"], enabled=mode["enabled"] is not False)
             elif selection is not None or not any(s["id"] == mode["current"] for s in mode["schedules"]):
-                mode["enabled"] = False
+                mode.update(enabled=False, selection_unverified=True)
         return selection
+
+    def _current_schedule(self, actual: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Preserve the distinction between an explicit off and an ambiguous selector."""
+        self._active_schedule(actual)
+        active = dsch.current(actual)
+        if active and any(row.get("selection_unverified") for row in (actual or {}).values()):
+            active["selection_unverified"] = True
+        return active
 
     async def _read_onecta(self) -> Any:
         """#642: the Onecta schedules of the hot-water tank, or None."""
@@ -1564,6 +1592,8 @@ class DhwUsage:
             return None
         # Never pass another tank through to the parser, planner or move target.
         body = raw.get(ent) if isinstance(raw, Mapping) else None
+        if isinstance(body, Mapping):
+            self.schedule_error = None
         return {ent: body} if isinstance(body, Mapping) else None
 
     async def _schedule_changed(self) -> bool:
@@ -1652,7 +1682,11 @@ class DhwUsage:
                 loss_kw=kwh_k * (loss or 0.0), setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, lang=lang,
                 currency=str(self.hass.config.currency or ""), zone=zone, moved=self.moved,
                 priced=price_source(self.coordinator) is not None,
-                wish=partial(emhass_loop.tank_start, self.coordinator, now))
+                wish=partial(emhass_loop.tank_start, self.coordinator, now),
+                room_advice=partial(dhw_room_advice.recommend, room=self.room.result,
+                                    night=getattr(self.coordinator, "room_night", None), zone=zone,
+                                    hygiene=dhw_target.hygiene_schedule(self.hass, self.coordinator, now, self.tank_entity()),
+                                    pick=best._pick))
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
         if (span := _later(move)) is not None:
@@ -1662,12 +1696,12 @@ class DhwUsage:
                 move["wait"] = "no_use" if move["quiet"] else "tank_low"      # #1610: what Smart hot water will do
         moves = await self._log_move(move, now)
         actual = dsch.parse_onecta(raw)
-        self._active_schedule(actual)
+        actual_current = self._current_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
                "reheats": items, "next_day": judged, "cop_model": model, "cop_check": dsch.cop_check(runs), "learned_kw": learned_kw,
                "heat_kwh": round(kwh_heat, 2) if heat else None,
                "learned_cop": dsch.cop_model([r for r in runs if r.get("compressor_only")]),
-               "current": dsch.current(actual),   # beta.2: as Onecta has it now
+               "current": actual_current,   # beta.2: as Onecta has it now
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
@@ -1754,6 +1788,7 @@ async def async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any) -> Callab
     def stop() -> None:
         stop_interval()
         usage.target_change.close()
+        usage.follow.close()
 
     return stop
 
