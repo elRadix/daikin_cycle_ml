@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).
+
 - Hot water: compare comfort, balanced and economy schedules offline with source-bound paired probe, recovery, COP, PV, export and battery evidence (#1996, #1519, #1522).
 
 - Hot water: compare a retrospective routine-change candidate that requires three calendar-recent comparable observed days before recognizing a shift; no live selection, reserve or control change (#1996).
