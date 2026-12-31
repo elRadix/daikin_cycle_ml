@@ -758,3 +758,38 @@ async def test_shadow_only_snapshot_fence(hass, monkeypatch, change):
         assert not result and not tank.learner.report and not tank.advice
     else:
         assert result["days"] and tank.learner.report
+
+
+@pytest.mark.parametrize("change", ["route", "epoch"])
+async def test_shadow_original_cutoff_fence(hass, monkeypatch, change):
+    """A pre-worker route/epoch transition must not relabel old data."""
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    monkeypatch.setattr(c, "_source_resolution", {"mode": "auto", "chosen": "individual"})
+    now = time.time()
+    midnight = stamp(dt.datetime.fromtimestamp(now, UTC).date(), 0)
+    await ds.insert(tank._conn(), [(ts, temp, f | v.learning.tank.OBSERVED) for i in range(14, 0, -1)
+                                   for ts, temp, f in _day(midnight - i * 86400, [(7., 4.), (19., 3.)])])
+    original_advice = tank.async_advise
+    original_executor = hass.async_add_executor_job
+
+    async def change_before_research(*args):
+        advice = await original_advice(*args)
+        if change == "route":
+            c._source_resolution = {"mode": "auto", "chosen": "monolithic"}
+        else:
+            tank.forecast_evidence.state["generation"] += 1
+        return advice
+
+    async def guard_research(func, *args):
+        assert func is not v.learning.window_shadow
+        return await original_executor(func, *args)
+
+    monkeypatch.setattr(tank, "async_advise", change_before_research)
+    monkeypatch.setattr(hass, "async_add_executor_job", guard_research)
+    result = await tank.async_learn(now)
+    assert "research_shadow" not in result
+    assert result["days"] and tank.learner.report

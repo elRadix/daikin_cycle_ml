@@ -1194,6 +1194,10 @@ class DhwUsage:
             target_profile = self.profile
             research_source = self._forecast_source(self.tank_entity())
             research_epoch = (self.forecast_evidence.state or {}).get("generation")
+            # The worker must describe the original snapshot, not a route or
+            # journal generation that changed during incumbent advice/evidence.
+            if research_source != source_at_cutoff or research_epoch != epoch_at_cutoff:
+                return self.profile
             try:
                 research = await self.hass.async_add_executor_job(
                     learning.window_shadow, {day: list(events) for day, events in observations.items()},
