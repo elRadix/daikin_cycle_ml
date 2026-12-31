@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: estimate the probability of use and the number of draws tomorrow. Compare the resulting times and daily totals separately, without changing reserves or automatic control (#1987, #1996).
+
 - Hot water: compare adjusted routine times against the existing ordered forecast on identical days. Freeze the separate comparison before the day starts, with no change to dispatch or reserve (#1987, #1996).
 
 - Hot water: compare cumulative median and peak demand by temporary context offline, with separate compressor, auxiliary and post-heating probe diagnostics (#1996, #1519).
