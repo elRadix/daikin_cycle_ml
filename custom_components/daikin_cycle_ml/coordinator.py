@@ -4433,9 +4433,32 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._bounded_refresh(phase, fn(now))
             self._tick_mark(phase)
 
+    async def _async_stop_bounded_refreshes(self) -> None:
+        """Retire only this entry's refreshes before its database is closed.
+
+        A refresh may have left its calling tick after the time budget. Stop
+        admission first and wait for cancellation cleanup, not just cancel().
+        """
+        self._refresh_stopping = True
+        tasks: dict[str, asyncio.Future[None]] = getattr(self, "_refresh_tasks", {})
+        drain: asyncio.Future[list[None | BaseException]] | None = getattr(self, "_refresh_stop_task", None)
+        if drain is None:
+            pending = [task for task in tasks.values() if not task.done()]
+            for task in pending:
+                task.cancel()
+            # Retain this drain across caller cancellation. A retried unload
+            # must not cancel the same child a second time during its cleanup.
+            drain = asyncio.gather(*pending, return_exceptions=True)
+            self._refresh_stop_task = drain
+        await asyncio.shield(drain)
+        tasks.clear()
+
     async def _bounded_refresh(self, name: str, coro: Coroutine[Any, Any, None]) -> None:
         """Run one refresh; past the budget it goes on in the background and
         the same refresh is not started again until it is done."""
+        if getattr(self, "_refresh_stopping", False):
+            coro.close()
+            return
         tasks: dict[str, asyncio.Future[None]] | None = getattr(self, "_refresh_tasks", None)
         if tasks is None:
             tasks = {}
@@ -4453,6 +4476,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # our warning). asyncio.wait never cancels nor wraps the task.
         done, _ = await asyncio.wait({task}, timeout=REFRESH_TICK_BUDGET_S)
         if done:
+            if task.cancelled() and getattr(self, "_refresh_stopping", False):
+                return              # only the entry's intentional retirement
             task.result()           # a failure inside the budget raises here, as before
             return
         task.add_done_callback(_log_late_refresh)

@@ -41,6 +41,7 @@ async def test_unload_db_close_error_caught():
     db.async_close = AsyncMock(side_effect=RuntimeError("boom"))
     coord = MagicMock()
     coord.db = db
+    coord._async_stop_bounded_refreshes = AsyncMock()
     entry = MagicMock()
     entry.runtime_data = coord
     # must not raise
@@ -62,6 +63,7 @@ async def test_unload_db_none_ok():
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
     coord = MagicMock()
     coord.db = None
+    coord._async_stop_bounded_refreshes = AsyncMock()
     entry = MagicMock()
     entry.runtime_data = coord
     out = await async_unload_entry(hass, entry)

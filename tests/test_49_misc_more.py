@@ -57,6 +57,7 @@ async def test_setup_entry_missing_source():
         coord.async_setup_status_updates = AsyncMock()
         coord.async_setup_stooklijn = AsyncMock()
         coord.async_shutdown = AsyncMock()
+        coord._async_stop_bounded_refreshes = AsyncMock()
         mkcoord.return_value = coord
         try:
             await asyncio.wait_for(
@@ -76,6 +77,7 @@ async def test_unload_entry_full():
     entry.entry_id = "x"
     coord = MagicMock()
     coord.async_shutdown = AsyncMock()
+    coord._async_stop_bounded_refreshes = AsyncMock()
     entry.runtime_data = coord
     ok = await mod.async_unload_entry(hass, entry)
     assert ok is True
