@@ -30,9 +30,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-          sparse-checkout: scripts/check_r404.py
+          sparse-checkout: |
+            scripts/check_r404.py
+            scripts/r404_release.py
           sparse-checkout-cone-mode: false
       - name: Validate current PR metadata and post exact-head status
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check_r404.py
+        run: python3 -m scripts.check_r404

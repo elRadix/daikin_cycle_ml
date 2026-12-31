@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import json
 import os
 import re
@@ -12,6 +13,11 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
+
+if __package__:
+    from . import r404_release
+else:
+    import r404_release
 
 PR_HEADINGS = (
     "🎯 Goal", "🔧 What changed and why", "💡 Before and after",
@@ -122,17 +128,26 @@ def label_errors(obj: dict[str, Any]) -> list[str]:
     return errors
 
 
-def local_issue_numbers(text: str, repo: str) -> set[int]:
+def local_issue_numbers(text: str, repo: str, allow_pull: bool = False) -> set[int]:
     plain = re.findall(r"(?<![\w/#])#([1-9]\d{0,8})\b", text)
-    urls = re.findall(r"https://github\.com/" + re.escape(repo) + r"/issues/([1-9]\d{0,8})\b", text, re.I)
+    kind = r"(?:issues|pull)" if allow_pull else "issues"
+    urls = re.findall(r"https://github\.com/" + re.escape(repo) + r"/" + kind + r"/([1-9]\d{0,8})\b", text, re.I)
     return {int(n) for n in plain + urls}
 
 
 def managed_issue(issue: dict[str, Any]) -> bool:
     if issue.get("author_association") not in MAINTAINERS:
         return False
-    return MANAGED in (issue.get("body") or "") or bool(re.match(
-        r"^\[(bug|enhancement|chore|investigation|documentation)\]\[beta\]", issue.get("title", ""), re.I))
+    if MANAGED in (issue.get("body") or "") or re.match(
+            r"^\[(bug|enhancement|chore|investigation|documentation)\]\[beta\]", issue.get("title", ""), re.I):
+        return True
+    try:
+        created = dt.datetime.fromisoformat(issue["created_at"])
+        if created.tzinfo is None:
+            return True
+        return created.astimezone(dt.UTC).date() >= dt.date(2026, 12, 26)
+    except (KeyError, TypeError, ValueError):
+        return True  # missing maintainer creation date cannot bypass policy
 
 
 def retained(old: list[str], new: list[str]) -> list[str] | None:
@@ -239,7 +254,7 @@ def check_files(files: list[dict[str, Any]], read: Callable[[str, str], str | No
     paths = changed_paths(files)
     live = {row["filename"] for row in files if row["status"] != "removed"}
     product = any(product_path(p) and not version_only_manifest(p, read) for p in paths)
-    if product:
+    if product or "CHANGELOG.md" in paths:
         if "CHANGELOG.md" not in live:
             errors.append("Product code changed: add a core CHANGELOG.md Unreleased entry.")
         else:
@@ -281,6 +296,9 @@ def check_pr(pr: dict[str, Any], files: list[dict[str, Any]], repo: str,
              issue: Callable[[int], dict[str, Any] | None],
              read: Callable[[str, str], str | None]) -> tuple[list[str], dict[int, tuple[Any, ...]]]:
     errors = label_errors(pr)
+    release = r404_release.validate_release(pr.get("title", ""), labels(pr), changed_paths(files),
+                                           {row["filename"] for row in files if row["status"] != "removed"}, read)
+    verified_release = release == []
     body = pr.get("body") or ""
     parsed = sections(body, PR_HEADINGS)
     snapshots = {}
@@ -290,13 +308,18 @@ def check_pr(pr: dict[str, Any], files: list[dict[str, Any]], repo: str,
     else:
         if not has_table(parsed[PR_HEADINGS[1]]):
             errors.append("Use the Problem / Cause / Solution / Expected result table with a completed row.")
-        numbers = local_issue_numbers(parsed[PR_HEADINGS[-1]], repo)
+        numbers = local_issue_numbers(parsed[PR_HEADINGS[-1]], repo, verified_release)
         if len(numbers) > MAX_LINKS:
             errors.append("Too many linked references to validate safely.")
         else:
             for number in sorted(numbers):
                 linked = issue(number)
-                if linked is None or "pull_request" in linked:
+                if linked is None:
+                    continue
+                if "pull_request" in linked:
+                    if verified_release and number != pr["number"] and linked["pull_request"].get("merged_at"):
+                        valid += 1
+                        snapshots[number] = issue_fingerprint(linked)
                     continue
                 valid += 1
                 snapshots[number] = issue_fingerprint(linked)
@@ -311,13 +334,14 @@ def check_pr(pr: dict[str, Any], files: list[dict[str, Any]], repo: str,
                                  + str(number) + r"\b", visible(body), re.I):
                         errors.append(f"User-reported issue #{number}: use Part of, not an auto-closing keyword.")
             if not valid:
-                errors.append("Related issues must link at least one real issue in this repository.")
-    errors.extend(check_files(files, read))
+                errors.append("Related issues must link a real local issue or, for verified releases only, a merged local PR.")
+    errors.extend(check_files(files, read) if release is None else release)
     return errors, snapshots
 
 
 def issue_fingerprint(issue: dict[str, Any]) -> tuple[Any, ...]:
-    return issue.get("title"), issue.get("body"), tuple(sorted(labels(issue))), issue.get("author_association")
+    return (issue.get("title"), issue.get("body"), tuple(sorted(labels(issue))),
+            issue.get("author_association"), issue.get("created_at"), (issue.get("pull_request") or {}).get("merged_at"))
 
 
 def fingerprint(pr: dict[str, Any]) -> tuple[Any, ...]:

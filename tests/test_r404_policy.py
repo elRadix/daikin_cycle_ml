@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import check_r404 as policy
+from scripts import check_r404 as policy, r404_release as release
 
 REPO = "example/dcm"
 HEAD = "a" * 40
@@ -365,13 +365,112 @@ class TestR404Policy(unittest.TestCase):
         self.assertIn("edited, labeled, unlabeled", workflow)
         self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
         self.assertIn("persist-credentials: false", workflow)
-        self.assertIn("sparse-checkout: scripts/check_r404.py", workflow)
+        self.assertIn("scripts/check_r404.py", workflow)
+        self.assertIn("scripts/r404_release.py", workflow)
+        self.assertIn("python3 -m scripts.check_r404", workflow)
         self.assertIn("statuses: write", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("pull-requests: write", workflow)
         self.assertNotIn("github.event.pull_request.head.sha", workflow)
         self.assertNotIn("pytest", workflow)
         self.assertNotIn("github.event.pull_request.body", workflow)
+
+
+    def test_new_maintainer_issue_without_prefix_cannot_bypass(self):
+        api = FakeAPI()
+        issue = api.issues[42]
+        issue.update(title="Unstructured maintainer issue", body="Wrong headings.",
+                     created_at="2026-12-26T00:00:00Z")
+        self.assertEqual(api.check(), 1)
+        issue["created_at"] = "2026-12-25T23:59:59Z"
+        self.assertEqual(api.check(), 0)  # legacy without a managed marker/prefix
+        issue["body"] = policy.MANAGED + "\nWrong headings."
+        self.assertEqual(api.check(), 1)  # explicit managed marker retained
+        issue.update(author_association="NONE", created_at="2026-12-31T12:00:00Z")
+        self.assertEqual(api.check(), 0)  # ordinary public reports stay compatible
+        issue.update(author_association="OWNER", created_at="2026-12-31T12:00:00Z",
+                     body=body(policy.ISSUE_HEADINGS))
+        self.assertEqual(api.check(), 0)
+
+    def release_api(self):
+        api = FakeAPI()
+        api.row.update(title="chore: release v2.0.0-beta.19", labels=[{"name": "chore"}, {"name": "priority:p2"}])
+        api.set_files(*(file(path) for path in sorted(release.RELEASE_FILES)))
+        old, new = "2.0.0-beta.18", "2.0.0-beta.19"
+        values = {
+            release.CONST: 'VERSION = "' + old + '"\nOTHER = 1\n',
+            release.MANIFEST: '{\n  "version": "' + old + '",\n  "requirements": ["a"]\n}\n',
+            release.PYPROJECT: '[project]\nversion = "' + old + '"\nrequires-python = ">=3.12"\n',
+            release.README: 'Badge https://img.shields.io/badge/version-2.0.0--beta.18-orange.svg\nTests https://img.shields.io/badge/tests-100-brightgreen.svg\n',
+        }
+        for path, text in values.items():
+            api.contents[(path, "base")] = text
+            api.contents[(path, "head")] = text.replace(old, new).replace("2.0.0--beta.18", "2.0.0--beta.19").replace("tests-100-", "tests-101-")
+        api.contents[(release.CHANGELOG, "base")] = CORE_OLD
+        next_changelog = CORE_OLD.replace("## [Unreleased]\n", "## [Unreleased]\n\n## [2.0.0-beta.19] - 2027-01-01\n", 1)
+        api.contents[(release.CHANGELOG, "head")] = next_changelog
+        for side, version in (("base", old), ("head", new)):
+            api.contents[(release.FORM, side)] = ("form\n" + release.BEGIN + f'        - "{version} (latest)"\n'
+                + '        - "1.0.0"\n' + f'        - "{release.OLDER}"\n' + release.END + "footer\n")
+        return api
+
+    def test_strict_release_version_only_and_tests_notes(self):
+        api = self.release_api()
+        self.assertEqual(api.check(), 0)
+        api.contents[(release.CHANGELOG, "head")] = api.contents[(release.CHANGELOG, "head")].replace(
+            "## [1.0.0]", "### Tests\n\n- Added regression coverage.\n\n## [1.0.0]")
+        self.assertEqual(api.check(), 0)
+
+    def test_release_cannot_bypass_mixed_or_rewritten_content(self):
+        api = self.release_api()
+        api.inventory.append(file(PRODUCT))
+        self.assertEqual(api.check(), 1)
+        for path, before, after in (
+            (release.CONST, "OTHER = 1", "OTHER = 2"),
+            (release.MANIFEST, '["a"]', '["b"]'),
+            (release.PYPROJECT, ">=3.12", ">=3.14"),
+            (release.PYPROJECT, "beta.19", "beta.20"),
+            (release.README, "Badge", "Rewritten badge prose"),
+            (release.FORM, "footer", "Changed public form"),
+            (release.CHANGELOG, "History.", "Altered history."),
+            (release.CHANGELOG, "Prior work.", "Rewritten prior note."),
+            (release.CHANGELOG, "2027-01-01", "2027-99-99"),
+        ):
+            with self.subTest(path=path, before=before):
+                api = self.release_api()
+                api.contents[(path, "head")] = api.contents[(path, "head")].replace(before, after)
+                self.assertEqual(api.check(), 1)
+        api = self.release_api()
+        api.row["labels"] = [{"name": "enhancement"}, {"name": "priority:p2"}]
+        self.assertEqual(api.check(), 1)
+
+    def test_ordinary_pr_cannot_rewrite_or_release_core_changelog(self):
+        api = self.release_api()
+        api.row["title"] = "[Bug][Beta] Ordinary fix"
+        api.row["labels"] = [{"name": "bug"}, {"name": "priority:p2"}]
+        self.assertEqual(api.check(), 1)
+        api.set_files(file("CHANGELOG.md"))
+        self.assertEqual(api.check(), 1)  # even docs-only cannot rewrite history
+
+    def test_release_version_order(self):
+        self.assertLess(release.version_key("2.0.0-beta.18"), release.version_key("2.0.0-beta.19"))
+        self.assertLess(release.version_key("2.0.0-beta.19"), release.version_key("2.0.0-rc.1"))
+        self.assertLess(release.version_key("2.0.0-rc.1"), release.version_key("2.0.0"))
+
+
+    def test_only_verified_release_may_link_previously_merged_pr(self):
+        api = self.release_api()
+        api.issues[42]["pull_request"] = {"merged_at": "2026-12-30T12:00:00Z"}
+        api.row["body"] = body(policy.PR_HEADINGS, "https://github.com/example/dcm/pull/42")
+        self.assertEqual(api.check(), 0)
+        api.issues[42]["pull_request"]["merged_at"] = None
+        self.assertEqual(api.check(), 1)
+        api.issues[42]["pull_request"]["merged_at"] = "2026-12-30T12:00:00Z"
+        api.inventory.append(file(PRODUCT))
+        self.assertEqual(api.check(), 1)
+        api = FakeAPI()
+        api.issues[42]["pull_request"] = {"merged_at": "2026-12-30T12:00:00Z"}
+        self.assertEqual(api.check(), 1)
 
 
 if __name__ == "__main__":
