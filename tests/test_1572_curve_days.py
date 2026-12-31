@@ -334,10 +334,14 @@ def test_controller_graph(two: dict[str, Any]) -> None:
             assert v in text, (lang, v)
         assert "{" not in text and "undefined" not in text and "NaN" not in html
     en = _text(out["en"])
-    assert "2° cooler" in en and "1° cooler" in en and "The advice follows those days" in en
+    assert "2° cooler" in en and "1° cooler" in en
+    # #1980: count real comfort days, rather than implying all fitted days held the target.
+    ok_days = sum(p["room"] == "ok" for p in two["points"])
+    assert f"On {ok_days} of {len(two['points'])} days the room was within 0.5° of" in en
+    assert "The advice follows those days" not in en
     assert "Outside the graph: Max 60° · Backup heater 55°" in en            # named, no longer squeezing the graph
     assert "0.5° below the curve in the unit" in en
-    assert "Checked against your 52 days: usually within 0.9°." in en
+    assert "Fit RMS water-temperature error on 52 days: 0.9°; not a room-temperature forecast." in en
     bare = _text(out["no_unit"])
     assert "is not read" in bare and 'data-mmi="unit"' not in out["no_unit"] and "In the unit now" not in bare
     wait = out["waiting"]

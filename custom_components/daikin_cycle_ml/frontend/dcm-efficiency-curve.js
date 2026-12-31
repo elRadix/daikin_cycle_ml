@@ -8,7 +8,7 @@
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
-    en: { title: "Your curve on the Daikin", note: "Laid out like the controller: outdoor temperature along the bottom, water temperature on the left.",
+    en: { estimate: "Model estimate — not an instruction to change the curve", extrapolation: "Outside measured weather; physical confirmation is missing.", hold: "The live advice and the learned curve are not aligned or live evidence is missing. Keep the current setting until checked.", observed: "On {k} of {n} days the room was within 0.5° of {t}; on those days water was {a} to {b}.", fitError: "Fit RMS water-temperature error on {n} days: {e}; not a room-temperature forecast.", title: "Your curve on the Daikin", note: "Laid out like the controller: outdoor temperature along the bottom, water temperature on the left.",
       unit: "In the unit now", adv: "Advice", now: "Now {o} outside → {w} water", set: "What to set", cold: "Cold point", mild: "Mild point",
       out: "Outdoor", water: "Water", same: "keep", up: "{n}° warmer", down: "{n}° cooler", field: "Setting",
       how: ["Too cold indoors when it freezes: raise the cold point.", "Too cold indoors in mild weather: raise the mild point.", "Too warm: lower that same point. Change 1° at a time and wait two days."],
@@ -20,7 +20,7 @@
       pair: "A P1/P2 bridge was found, but it is not confirmed for this heat pump. Choose a P1/P2 connection in the Planner card to read the curve from the unit.",
       unread: "The curve in the unit is not read. Compare the advice with the curve on your controller.", off: "Outside the graph", acc: "Checked against your {n} days: usually within {e}.",
       f_open: "Fill in the curve from your controller", f_edit: "Change the curve you filled in", f_note: "Take the space heating curve, not the one with the tank (hot water). Only kept for this graph and the advice; nothing is sent to the heat pump.", f_save: "Save", f_del: "Remove", f_ok: "Saved. The advice is updated.", f_gone: "Removed.", f_busy: "Saving…", f_bad: "Fill in all four numbers. The cold point has the lower outdoor temperature and the warmer water.", f_err: "Not saved: {msg}" },
-    pl: { title: "Twoja krzywa w sterowniku Daikin", note: "Układ jak w sterowniku: na dole temperatura zewnętrzna, po lewej temperatura wody.",
+    pl: { estimate: "Szacunek modelu — nie polecenie zmiany", extrapolation: "Poza zmierzoną pogodą; brak potwierdzenia fizycznego.", hold: "Bieżące zalecenie i wyuczona krzywa są niespójne lub brakuje danych. Zachowaj ustawienie do weryfikacji.", observed: "Przez {k} z {n} dni pokój był w granicach 0,5° od {t}; woda miała {a}–{b}.", fitError: "Błąd RMS dopasowania temperatury wody dla {n} dni: {e}; nie prognoza temperatury pokoju.", title: "Twoja krzywa w sterowniku Daikin", note: "Układ jak w sterowniku: na dole temperatura zewnętrzna, po lewej temperatura wody.",
       unit: "Teraz w urządzeniu", adv: "Zalecenie", now: "Teraz {o} na zewnątrz → woda {w}", set: "Co ustawić", cold: "Punkt zimny", mild: "Punkt łagodny",
       out: "Na zewnątrz", water: "Woda", same: "bez zmian", up: "o {n}° cieplej", down: "o {n}° chłodniej", field: "Ustawienie",
       how: ["Za zimno w domu podczas mrozu: podnieś punkt zimny.", "Za zimno w domu przy łagodnej pogodzie: podnieś punkt łagodny.", "Za ciepło: obniż ten sam punkt. Zmieniaj po 1° i odczekaj dwa dni."],
@@ -32,7 +32,7 @@
       pair: "Znaleziono mostek P1/P2, ale nie potwierdzono, że należy do tej pompy ciepła. Wybierz połączenie P1/P2 w karcie Planner, aby odczytać krzywą z urządzenia.",
       unread: "Krzywa w urządzeniu nie jest odczytywana. Porównaj zalecenie z krzywą w swoim sterowniku.", off: "Poza wykresem", acc: "Sprawdzone na Twoich {n} dniach: zwykle z dokładnością do {e}.",
       f_open: "Wpisz krzywą ze swojego sterownika", f_edit: "Zmień wpisaną krzywą", f_note: "Użyj krzywej ogrzewania pomieszczeń, a nie krzywej z zasobnikiem (CWU). Służy tylko do tego wykresu i zalecenia; nic nie jest wysyłane do pompy ciepła.", f_save: "Zapisz", f_del: "Usuń", f_ok: "Zapisano. Zalecenie zostało zaktualizowane.", f_gone: "Usunięto.", f_busy: "Zapisywanie…", f_bad: "Wypełnij wszystkie cztery pola. Punkt zimny ma niższą temperaturę zewnętrzną i cieplejszą wodę.", f_err: "Nie zapisano: {msg}" },
-    nl: { title: "Je stooklijn op de Daikin", note: "Ingedeeld zoals op de bediening: buitentemperatuur onderaan, watertemperatuur links.",
+    nl: { estimate: "Modelindicatie — geen wijzigingsadvies", extrapolation: "Buiten het gemeten weer; fysieke bevestiging ontbreekt.", hold: "Het actuele advies en de geleerde stooklijn stemmen niet overeen of actuele gegevens ontbreken. Behoud de instelling tot dit is gecontroleerd.", observed: "Op {k} van {n} dagen lag de kamer binnen 0,5° van {t}; op die dagen was het water {a} tot {b}.", fitError: "RMS-fitfout van de watertemperatuur op {n} dagen: {e}; geen voorspelling van de kamertemperatuur.", title: "Je stooklijn op de Daikin", note: "Ingedeeld zoals op de bediening: buitentemperatuur onderaan, watertemperatuur links.",
       unit: "Nu in de unit", adv: "Advies", now: "Nu {o} buiten → {w} water", set: "Wat stel je in", cold: "Koude punt", mild: "Zachte punt",
       out: "Buiten", water: "Water", same: "zo laten", up: "{n}° warmer", down: "{n}° koeler", field: "Instelling",
       how: ["Binnen te koud als het vriest: verhoog het koude punt.", "Binnen te koud bij zacht weer: verhoog het zachte punt.", "Te warm: verlaag datzelfde punt. Wijzig 1° per keer en wacht twee dagen."],
@@ -44,7 +44,7 @@
       pair: "Er is een P1/P2-bridge gevonden, maar die is niet bevestigd voor deze warmtepomp. Kies een P1/P2-verbinding in de Planner-kaart om de lijn uit de unit te lezen.",
       unread: "De stooklijn in de unit is niet uitgelezen. Vergelijk het advies met de lijn op je bediening.", off: "Buiten de grafiek", acc: "Nagerekend op jouw {n} dagen: meestal binnen {e}.",
       f_open: "Vul de lijn van je bediening in", f_edit: "Ingevulde lijn wijzigen", f_note: "Neem de lijn van de verwarming, niet die met de tank (warm water). Alleen bewaard voor deze grafiek en het advies; er gaat niets naar de warmtepomp.", f_save: "Opslaan", f_del: "Verwijderen", f_ok: "Opgeslagen. Het advies is bijgewerkt.", f_gone: "Verwijderd.", f_busy: "Opslaan…", f_bad: "Vul alle vier de getallen in. Het koude punt heeft de laagste buitentemperatuur en het warmste water.", f_err: "Niet opgeslagen: {msg}" },
-    fr: { title: "Votre loi d'eau sur le Daikin", note: "Disposée comme sur la commande : température extérieure en bas, température de l'eau à gauche.",
+    fr: { estimate: "Estimation du modèle — pas une instruction de réglage", extrapolation: "Hors des conditions mesurées ; confirmation physique manquante.", hold: "Le conseil actuel et la courbe apprise divergent ou les données actuelles manquent. Gardez le réglage avant vérification.", observed: "Sur {k} jours parmi {n}, la pièce était à 0,5° de {t} ; l'eau était entre {a} et {b}.", fitError: "Erreur RMS d'ajustement de la température d'eau sur {n} jours : {e} ; pas une prévision de la température ambiante.", title: "Votre loi d'eau sur le Daikin", note: "Disposée comme sur la commande : température extérieure en bas, température de l'eau à gauche.",
       unit: "Dans l'unité", adv: "Conseil", now: "{o} dehors → eau à {w}", set: "Que régler", cold: "Point froid", mild: "Point doux",
       out: "Extérieur", water: "Eau", same: "garder", up: "{n}° de plus", down: "{n}° de moins", field: "Réglage",
       how: ["Trop froid à l'intérieur quand il gèle : augmentez le point froid.", "Trop froid à l'intérieur par temps doux : augmentez le point doux.", "Trop chaud : baissez ce même point. Changez de 1° à la fois et attendez deux jours."],
@@ -56,7 +56,7 @@
       pair: "Une passerelle P1/P2 a été trouvée, mais elle n'est pas confirmée pour cette pompe à chaleur. Choisissez une connexion P1/P2 dans la carte Planner pour lire la courbe.",
       unread: "La loi d'eau de l'unité n'est pas lue. Comparez le conseil avec la courbe de votre commande.", off: "Hors du graphique", acc: "Vérifié sur vos {n} jours : généralement à {e} près.",
       f_open: "Saisir la courbe de votre commande", f_edit: "Modifier la courbe saisie", f_note: "Prenez la courbe du chauffage, pas celle avec le ballon (eau chaude). Conservée seulement pour ce graphique et le conseil ; rien n'est envoyé à la pompe à chaleur.", f_save: "Enregistrer", f_del: "Supprimer", f_ok: "Enregistré. Le conseil est à jour.", f_gone: "Supprimé.", f_busy: "Enregistrement…", f_bad: "Remplissez les quatre valeurs. Le point froid a la température extérieure la plus basse et l'eau la plus chaude.", f_err: "Non enregistré : {msg}" },
-    it: { title: "La tua curva sul Daikin", note: "Disposta come sul comando: temperatura esterna in basso, temperatura dell'acqua a sinistra.",
+    it: { estimate: "Stima del modello — non un'istruzione di modifica", extrapolation: "Oltre il meteo misurato; manca la conferma fisica.", hold: "Il consiglio attuale e la curva appresa non concordano o mancano dati. Mantieni l'impostazione fino alla verifica.", observed: "In {k} giorni su {n} la stanza era entro 0,5° da {t}; l'acqua era tra {a} e {b}.", fitError: "Errore RMS di adattamento della temperatura dell'acqua su {n} giorni: {e}; non una previsione della temperatura ambiente.", title: "La tua curva sul Daikin", note: "Disposta come sul comando: temperatura esterna in basso, temperatura dell'acqua a sinistra.",
       unit: "Ora nell'unità", adv: "Consiglio", now: "Ora {o} fuori → acqua a {w}", set: "Cosa impostare", cold: "Punto freddo", mild: "Punto mite",
       out: "Esterno", water: "Acqua", same: "lasciare", up: "{n}° in più", down: "{n}° in meno", field: "Impostazione",
       how: ["Troppo freddo in casa quando gela: alza il punto freddo.", "Troppo freddo in casa con clima mite: alza il punto mite.", "Troppo caldo: abbassa lo stesso punto. Cambia 1° alla volta e aspetta due giorni."],
@@ -68,7 +68,7 @@
       pair: "È stato trovato un bridge P1/P2, ma non è confermato per questa pompa di calore. Scegli una connessione P1/P2 nella scheda Planner per leggere la curva.",
       unread: "La curva dell'unità non viene letta. Confronta il consiglio con la curva sul tuo comando.", off: "Fuori dal grafico", acc: "Verificato sui tuoi {n} giorni: di solito entro {e}.",
       f_open: "Inserisci la curva del tuo comando", f_edit: "Modifica la curva inserita", f_note: "Prendi la curva del riscaldamento, non quella con il serbatoio (acqua calda). Conservata solo per questo grafico e il consiglio; nulla viene inviato alla pompa di calore.", f_save: "Salva", f_del: "Rimuovi", f_ok: "Salvato. Il consiglio è aggiornato.", f_gone: "Rimosso.", f_busy: "Salvataggio…", f_bad: "Compila tutti e quattro i valori. Il punto freddo ha la temperatura esterna più bassa e l'acqua più calda.", f_err: "Non salvato: {msg}" },
-    de: { title: "Deine Heizkurve am Daikin", note: "Aufgebaut wie am Bediengerät: Außentemperatur unten, Wassertemperatur links.",
+    de: { estimate: "Modellschätzung — keine Änderungsanweisung", extrapolation: "Außerhalb des gemessenen Wetters; physische Bestätigung fehlt.", hold: "Aktuelle Empfehlung und gelernte Kurve widersprechen sich oder aktuelle Daten fehlen. Einstellung bis zur Prüfung beibehalten.", observed: "An {k} von {n} Tagen lag der Raum innerhalb 0,5° von {t}; das Wasser hatte {a} bis {b}.", fitError: "RMS-Anpassungsfehler der Wassertemperatur an {n} Tagen: {e}; keine Raumtemperaturprognose.", title: "Deine Heizkurve am Daikin", note: "Aufgebaut wie am Bediengerät: Außentemperatur unten, Wassertemperatur links.",
       unit: "Jetzt im Gerät", adv: "Empfehlung", now: "Jetzt {o} außen → {w} Wasser", set: "Was du einstellst", cold: "Kalter Punkt", mild: "Milder Punkt",
       out: "Außen", water: "Wasser", same: "so lassen", up: "{n}° wärmer", down: "{n}° kühler", field: "Einstellung",
       how: ["Bei Frost zu kalt im Haus: kalten Punkt erhöhen.", "Bei mildem Wetter zu kalt im Haus: milden Punkt erhöhen.", "Zu warm: denselben Punkt senken. Immer nur 1° ändern und zwei Tage warten."],
@@ -96,6 +96,7 @@
     : c.low_lwt_c + (c.high_lwt_c - c.low_lwt_c) * (o - c.low_ambient_c) / (c.high_ambient_c - c.low_ambient_c);
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : String(v[k])));
   const tx = (lang) => T[lang] || T.en;
+  const held = (two) => !!two.qualification && two.qualification !== "consistent";
   const deg = (f) => (v) => (Number.isInteger(v) ? f.n0(v) : f.n1(v)) + "°";
 
   /* the measured graph: one square per day, coloured by the room */
@@ -145,9 +146,9 @@
         + `<circle cx="${n(x(o))}" cy="${n(y(w))}" r="5.5" fill="${P.charts.C.out}" stroke="var(--card-background-color, #fff)" stroke-width="2" data-mmi="now"/>`;
       now = fill(L.now, { o: f.n1(o) + "°", w: f.n1(w) + "°" });
     }
-    const label = lines.map(({ c, k }) => `${k === "adv" ? L.adv : L.unit}: ${d(c.low_ambient_c)} → ${d(c.low_lwt_c)}, ${d(c.high_ambient_c)} → ${d(c.high_lwt_c)}`).join(". ");
+    const label = lines.map(({ c, k }) => `${k === "adv" ? (held(two) ? L.estimate : L.adv) : L.unit}: ${d(c.low_ambient_c)} → ${d(c.low_lwt_c)}, ${d(c.high_ambient_c)} → ${d(c.high_lwt_c)}`).join(". ");
     return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img" aria-label="${esc(L.title + ". " + label)}">${s}</svg>`
-      + `<div class="mmi-key">` + lines.map(({ col, k }) => `<span><i style="border-top:3px ${k === "adv" ? "dashed" : "solid"} ${col}"></i>${esc(k === "adv" ? L.adv : L.unit)}</span>`).join("")
+      + `<div class="mmi-key">` + lines.map(({ col, k }) => `<span><i style="border-top:3px ${k === "adv" ? "dashed" : "solid"} ${col}"></i>${esc(k === "adv" ? (held(two) ? L.estimate : L.adv) : L.unit)}</span>`).join("")
       + (now ? `<span><i class="dot" style="background:${P.charts.C.out}"></i>${esc(now)}</span>` : "") + `</div>`;
   }
 
@@ -158,14 +159,14 @@
     const cell = (v) => (v === null ? "—" : esc(d(v)));
     const side = (key, name, oc, wc) => {
       const step = adv && cur ? Math.round((adv[key + "_lwt_c"] - cur[key + "_lwt_c"]) * 10) / 10 : null;
-      const word = step === null ? "" : step === 0 ? L.same : fill(step > 0 ? L.up : L.down, { n: Number.isInteger(step) ? f.n0(Math.abs(step)) : f.n1(Math.abs(step)) });
+      const word = held(two) || step === null ? "" : step === 0 ? L.same : fill(step > 0 ? L.up : L.down, { n: Number.isInteger(step) ? f.n0(Math.abs(step)) : f.n1(Math.abs(step)) });
       const sure = adv && (L.conf[(adv.confidence || {})[key]] || "");
       const row = (code, label, k, extra) => `<tr><th scope="row">${esc(label)} <small>[${code}]</small></th>`
         + (cur ? `<td>${cell(cur[k])}</td>` : "") + (adv ? `<td><b>${cell(adv[k])}</b>${extra ? `<small>${esc(extra)}</small>` : ""}</td>` : "") + `</tr>`;
       return `<tbody><tr class="grp"><th colspan="3">${esc(name)}${sure ? `<small> · ${esc(sure)}</small>` : ""}</th></tr>`
         + row(oc, L.out, key + "_ambient_c", "") + row(wc, L.water, key + "_lwt_c", word) + `</tbody>`;
     };
-    return `<table class="mmi-t" data-c2-big="1"><thead><tr><th scope="col">${esc(L.set)}</th>${cur ? `<th scope="col">${esc(L.unit)}</th>` : ""}${adv ? `<th scope="col">${esc(L.adv)}</th>` : ""}</tr></thead>`
+    return `<table class="mmi-t" data-c2-big="1"><thead><tr><th scope="col">${esc(held(two) ? L.field : L.set)}</th>${cur ? `<th scope="col">${esc(L.unit)}</th>` : ""}${adv ? `<th scope="col">${esc(held(two) ? L.estimate : L.adv)}</th>` : ""}</tr></thead>`
       + side("low", L.cold, "1-00", "1-02") + side("high", L.mild, "1-01", "1-03") + `</table>`;
   }
 
@@ -173,12 +174,13 @@
     const L = tx(lang), out = [], g = two.delivered_gap_k, state = two.current_state;
     if (usable(two.current_curve) && (state === "fixed" || state === "last_read")) out.push(L[state]);
     if (usable(two)) {
+      if (held(two)) out.push(two.qualification === "extrapolated" ? L.extrapolation : L.hold);
       const ok = (two.points || []).filter((p) => p && p.room === "ok" && Number.isFinite(p.lwt)).map((p) => p.lwt).sort((a, b) => a - b);
       const basis = two.basis === "days" && ok.length < 3 ? "measured" : two.basis;
       const goal = Number.isFinite(two.target_c) ? f.n1(two.target_c) + "°" : "";
-      if (L.why[basis] && goal) out.push(fill(L.why[basis], { t: goal, a: f.n0(ok[Math.floor(ok.length * 0.1)]) + "°", b: f.n0(ok[Math.ceil(ok.length * 0.9) - 1]) + "°" }));
+      if (L.why[basis] && goal) out.push(fill(basis === "days" ? L.observed : L.why[basis], { k: ok.length, n: (two.points || []).length, t: goal, a: f.n0(ok[Math.floor(ok.length * 0.1)]) + "°", b: f.n0(ok[Math.ceil(ok.length * 0.9) - 1]) + "°" }));
       const e = two.fit && (two.basis === "days" ? two.fit.days_error_k : two.fit.error_k);
-      if (Number.isFinite(e) && two.fit_days) out.push(fill(L.acc, { n: two.fit_days, e: f.n1(Math.max(0.5, e)) + "°" }));
+      if (Number.isFinite(e) && two.fit_days) out.push(fill(L.fitError, { n: two.fit_days, e: f.n1(e) + "°" }));
       if (Number.isFinite(g) && g >= 0.3) out.push(fill(L.gap, { g: f.n1(g) + "°" }));
       for (const [k, s] of Object.entries(two.limited || {})) if (L[s]) out.push(fill(L[s], { v: deg(f)(two[k + "_lwt_c"]) }));
       if (!usable(two.current_curve)) out.push(L.unread);
@@ -235,7 +237,7 @@
     const esc = P.data.esc, L = tx(lang), some = usable(two) || usable(two.current_curve), ask = form(two, lang, st, writable);
     if (!some && !ask) return "";
     return P.ui.frame(L.title, L.note, (some ? graph(two, live, f, lang) + table(two, f, lang) : "") + why(two, f, lang).map((s) => `<p>${esc(s)}</p>`).join("")
-      + ask + (some ? `<ul class="mmi-l">${L.how.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""));
+      + ask + (some && !held(two) ? `<ul class="mmi-l">${L.how.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""));
   }
 
   /* the sentence with the advice (heating settings row) */
@@ -243,6 +245,7 @@
     if (!two) return "";
     const cur = usable(two.current_curve) ? two.current_curve : null;
     const same = cur && ["low_lwt_c", "low_ambient_c", "high_lwt_c", "high_ambient_c"].every((k) => cur[k] === two[k]);
+    if (usable(two) && held(two)) return "";
     const txt = usable(two) ? fill(same ? t.c2_same : t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,
       d: two.fit_days ?? two.days, now: cur ? fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" }) : fill(t.c2_wait, { d: two.days || 0 });
     return `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>`;
