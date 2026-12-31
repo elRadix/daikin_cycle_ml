@@ -282,6 +282,9 @@ async def test_adaptive_reserve_is_revoked_on_rebind_during_advice(hass, monkeyp
             selected[0] = "sensor.replacement"
         return advice
     monkeypatch.setattr(tank, "async_advise", delayed)
+    # Establish the journal before seeding last cycle's reserve. The first
+    # source observation also clears the cache and would mask a stale plan.
+    assert await tank._observe_forecast_source(now, selected[0])
     tank.profile = {"adaptive_reserve_kwh": 2.}
     tank.follow.days["prior"] = (now, [])
     await tank.async_learn(now)
