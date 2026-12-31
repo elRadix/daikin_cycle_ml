@@ -48,7 +48,6 @@ MAX_BODY = 65536
 MAX_LINKS = 30
 MAX_RESPONSE = 16 * 1024 * 1024
 
-
 class PolicyError(Exception):
     """Fixed diagnostic only; never log API response/body/token."""
 
@@ -484,8 +483,16 @@ def main() -> int:
     if not run_id.isdecimal():
         raise PolicyError("Invalid workflow run identity.")
     url = f"https://github.com/{repo}/actions/runs/{run_id}"
-    return run(API(os.environ["GITHUB_API_URL"], os.environ["GH_TOKEN"], repo), event, url)
-
+    api = API(os.environ["GITHUB_API_URL"], os.environ["GH_TOKEN"], repo)
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        number = event.get("inputs", {}).get("pr_number", "")
+        if os.environ.get("GITHUB_REF") != "refs/heads/beta" or not re.fullmatch(r"[1-9]\d{0,8}", number):
+            raise PolicyError("Manual dispatch requires beta and a numeric PR number.")
+        pr = api.pr(int(number))
+        # The selected beta commit is the trusted validator, not a PR head.
+        pr["base"]["sha"] = os.environ["GITHUB_SHA"]
+        event = {"number": int(number), "pull_request": pr}
+    return run(api, event, url)
 
 if __name__ == "__main__":
     sys.exit(main())

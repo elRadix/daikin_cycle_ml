@@ -272,7 +272,10 @@ Tweakers feedback "alerts not shown in any card" is now #425.
           plus older issues with the R404 marker or canonical [type][Beta]
           maintainer title. If only a linked issue is edited,
           rerun the PR policy check or trigger a PR metadata edit: issue-only
-          edits do not themselves trigger this beta workflow. Docs/test/CI-
+          edits do not themselves trigger this beta workflow. Manual dispatch
+          requires the beta ref and an open beta PR number (available when
+          GitHub exposes the workflow on the default branch); rerun or edit
+          PR metadata while beta-only. Docs/test/CI-
           only changes and version-only manifest edits do not imply product
           code changelog entries. Release PRs follow the exact version-only
           six-file procedure below; the gate checks matched increasing

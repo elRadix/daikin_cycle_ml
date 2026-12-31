@@ -363,7 +363,9 @@ class TestR404Policy(unittest.TestCase):
         self.assertIn("pull_request_target:", workflow)
         self.assertIn("branches: [beta]", workflow)
         self.assertIn("edited, labeled, unlabeled", workflow)
-        self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.base.sha || github.sha }}", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("github.ref == 'refs/heads/beta'", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("scripts/check_r404.py", workflow)
         self.assertIn("scripts/r404_release.py", workflow)
@@ -471,6 +473,47 @@ class TestR404Policy(unittest.TestCase):
         api = FakeAPI()
         api.issues[42]["pull_request"] = {"merged_at": "2026-12-30T12:00:00Z"}
         self.assertEqual(api.check(), 1)
+
+
+    def test_manual_dispatch_uses_current_beta_and_exact_pr_head(self):
+        api = FakeAPI()
+        with tempfile.TemporaryDirectory() as temp:
+            event = Path(temp) / "event.json"
+            event.write_text(json.dumps({"inputs": {"pr_number": "7"}}), encoding="utf-8")
+            env = {"GITHUB_REPOSITORY": REPO, "GITHUB_EVENT_PATH": str(event),
+                   "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/beta",
+                   "GITHUB_SHA": BASE, "GITHUB_RUN_ID": "123", "GITHUB_API_URL": "https://api.github.com",
+                   "GH_TOKEN": "fixture"}
+            with patch.dict(os.environ, env), patch.object(policy, "API", return_value=api):
+                self.assertEqual(policy.main(), 0)
+        self.assert_status(api, ["pending", "success"])
+
+    def test_manual_dispatch_rejects_nonbeta_invalid_number_and_stale_base(self):
+        for branch, number in (("refs/heads/main", "7"), ("refs/heads/beta", "7;echo nope")):
+            api = FakeAPI()
+            with tempfile.TemporaryDirectory() as temp:
+                event = Path(temp) / "event.json"
+                event.write_text(json.dumps({"inputs": {"pr_number": number}}), encoding="utf-8")
+                env = {"GITHUB_REPOSITORY": REPO, "GITHUB_EVENT_PATH": str(event),
+                       "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": branch,
+                       "GITHUB_SHA": BASE, "GITHUB_RUN_ID": "123", "GITHUB_API_URL": "https://api.github.com",
+                       "GH_TOKEN": "fixture"}
+                with patch.dict(os.environ, env), patch.object(policy, "API", return_value=api):
+                    with self.assertRaises(policy.PolicyError):
+                        policy.main()
+                self.assertEqual(api.pr_reads, 0)
+                self.assertEqual(api.statuses, [])
+        api = FakeAPI()
+        with tempfile.TemporaryDirectory() as temp:
+            event = Path(temp) / "event.json"
+            event.write_text(json.dumps({"inputs": {"pr_number": "7"}}), encoding="utf-8")
+            env = {"GITHUB_REPOSITORY": REPO, "GITHUB_EVENT_PATH": str(event),
+                   "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/beta",
+                   "GITHUB_SHA": "c" * 40, "GITHUB_RUN_ID": "123", "GITHUB_API_URL": "https://api.github.com",
+                   "GH_TOKEN": "fixture"}
+            with patch.dict(os.environ, env), patch.object(policy, "API", return_value=api):
+                self.assertEqual(policy.main(), 1)
+        self.assert_status(api, ["failure"])
 
 
 if __name__ == "__main__":
