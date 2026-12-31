@@ -263,3 +263,17 @@ async def test_history_refuses_unbounded_sensor_candidates(hass, monkeypatch):
     monkeypatch.setattr(hp, "_statistics", statistics)
     assert await hp._matching_statistics(hass, NS(), T0, NOW, []) == []
     statistics.assert_not_awaited()
+
+def test_unregistered_alias_needs_dynamic_agreement_not_just_a_median():
+    def series(values):
+        return [(T0 + h * 3600 + m * 60, temp, tank.OBSERVED)
+                for h, temp in enumerate(values) for m in range(60)]
+    def hourly(values):
+        return [hp.hourly.Row(T0 + h * 3600, temp, temp - .1, temp + .1)
+                for h, temp in enumerate(values)]
+    steady = [45.] * 24
+    assert not hp._same(hourly(steady), series(steady), require_variation=True)
+    pattern = [40. + h % 8 for h in range(24)]
+    assert hp._same(hourly(pattern), series(pattern), require_variation=True)
+    wrong = pattern[:12] + [v + 6. for v in pattern[12:]]
+    assert not hp._same(hourly(wrong), series(pattern), require_variation=True)

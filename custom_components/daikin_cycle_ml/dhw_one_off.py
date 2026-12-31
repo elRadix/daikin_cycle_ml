@@ -18,6 +18,7 @@ from homeassistant.helpers.script_variables import ScriptVariables
 from homeassistant.util import dt as dt_util
 
 from . import native_dhw_queue
+from .dhw_target import hygiene_schedule
 from .const import (
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
@@ -275,7 +276,7 @@ class DhwOneOff:
             return "backup_heat"
         if getattr(snap, "state", None) == "running":
             return "equipment_busy"
-        schedule = getattr(self.coordinator, "dhw_schedule", None) or {}
+        schedule = hygiene_schedule(self.hass, self.coordinator, now, self.usage.tank_entity())
         native = (comfort._schedule(now, dt_util.get_default_time_zone(), schedule)
                   if schedule.get("source") == "schedule" and (schedule.get("current") or {}).get("enabled") is not False
                   else None)
@@ -283,6 +284,8 @@ class DhwOneOff:
             return "native_reheat"
         legionella = schedule.get("legionella") or {}
         recurring = legionella.get("scheduled") or {}
+        if legionella.get("status") == "unknown":
+            return "disinfection_guard"
         if legionella.get("status") != "off":
             hour = comfort._num(recurring.get("start_hour"))
             length = comfort._num(recurring.get("duration_min"))

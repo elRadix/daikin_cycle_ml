@@ -520,13 +520,13 @@ async def test_actual_marker_commit_is_bound_to_source_and_epoch(hass,tmp_path,m
             async def new_points(*_):
                 return [(NOW-120,48),(NOW-60,48),(NOW+60,48)]
             monkeypatch.setattr(du,"_recorder_points",new_points)
-            assert await u2._maybe_backfill(NOW+interval+1)
+            # Partial gaps are not a license to import a different probe into
+            # the untagged history table. New live observations still train.
+            assert not await u2._maybe_backfill(NOW+interval+1)
             marker=await newdb.async_get_model_state(ds.BACKFILL_MARKER)
-            assert marker["completed"] and marker["rows"]>0
-            assert marker["binding"]=={"entity":V2,"attribute":False,"generation":2}
-            retained=await ds.fetch(newdb._require(),0)
-            assert all(row in retained for row in prior)
-            assert any(row[1]==48 for row in retained)
+            assert not marker["completed"] and marker["reason"] == "history_already_bound"
+            assert marker["binding"]=={"entity":"sensor.althermasensors","attribute":True,"generation":1}
+            assert await ds.fetch(newdb._require(),0)==prior
         finally:
             await newdb.async_close()
     finally:
@@ -849,5 +849,73 @@ async def test_maintenance_rechecks_primary_ownership_after_writer_admission(tmp
         await shared.rollback()
         assert not shared.in_transaction
         assert (await db.async_run_maintenance(vacuum=False))["cycles_deleted"]==0
+    finally:
+        await db.async_close()
+
+
+async def test_publication_receipt_survives_crash_before_backfill_marker(hass, tmp_path, monkeypatch):
+    from datetime import UTC
+    from custom_components.daikin_cycle_ml.dhw_forecast_evidence import ForecastEvidence
+    from custom_components.daikin_cycle_ml.engine.dhw_forecast_evidence import probe_id
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    original_save = db.async_set_model_state
+
+    async def crash_before_marker(key, value):
+        if key == ds.BACKFILL_MARKER:
+            raise asyncio.CancelledError
+        await original_save(key, value)
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_set_model_state", crash_before_marker)
+            with pytest.raises(asyncio.CancelledError):
+                await u._maybe_backfill(NOW)
+        prior = await ds.fetch(db._require(), 0)
+        assert len(prior) == 2 and all(row[1] == 65 for row in prior)
+        assert await db.async_get_model_state(ds.BACKFILL_MARKER) is None
+        owner = await db.async_get_model_state(ds.HISTORY_OWNER_KEY)
+        assert owner["entity"] == "sensor.althermasensors"
+        assert owner["probe"] == probe_id("sensor.althermasensors")
+        await db.async_close()
+        c._source_resolution = {"chosen": "individual"}
+        db2 = CycleDB(db.path, journal_mode="wal")
+        await db2.async_initialize()
+        c.db = db2
+        try:
+            u2 = du.DhwUsage(hass, c)
+            assert not await u2._maybe_backfill(NOW + 3600)
+            assert await ds.fetch(db2._require(), 0) == prior
+            assert await db2.async_get_model_state(ds.HISTORY_OWNER_KEY) == owner
+            proof = ForecastEvidence()
+            second_probe = probe_id(V2)
+            assert await proof.record(db2, "b" * 64, NOW + 3600, UTC, probe=second_probe)
+            assert proof.state["source_since"] == NOW + 3600
+            assert proof.state["training_source"] == second_probe
+            # A different probe cannot publish even partially non-overlapping rows.
+            assert await ds.insert_history(db2.path, [(NOW + 60, 48, 0)], [], lambda: True,
+                                           owner={"entity": V2, "attribute": False, "probe": second_probe}) is None
+            assert await ds.fetch(db2._require(), 0) == prior
+        finally:
+            await db2.async_close()
+    finally:
+        await db.async_close()
+
+
+async def test_empty_failed_import_does_not_bind_replacement_probe(hass, tmp_path, monkeypatch):
+    c, db, u = await setup(hass, tmp_path, monkeypatch)
+    try:
+        async def empty(*_):
+            return []
+        with monkeypatch.context() as m:
+            m.setattr(du, "_recorder_points", empty)
+            assert not await u._maybe_backfill(NOW)
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+        assert not marker["completed"] and marker["reason"] == "no_history"
+        assert await db.async_get_model_state(ds.HISTORY_OWNER_KEY) is None
+        c._source_resolution = {"chosen": "individual"}
+        assert await u._maybe_backfill(NOW + du.BACKFILL_RETRY_S + 1)
+        owner = await db.async_get_model_state(ds.HISTORY_OWNER_KEY)
+        assert owner["entity"] == V2
+        assert all(row[1] == 48 for row in await ds.fetch(db._require(), 0))
     finally:
         await db.async_close()

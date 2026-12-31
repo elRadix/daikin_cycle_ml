@@ -209,7 +209,8 @@ def hygiene(hass: HomeAssistant, target: str, coordinator: Any, now: float) -> b
     """A moved reheat stays away from the disinfection. The user's own schedule may always come back."""
     if _cloud(hass, target).held:
         return True
-    schedule = getattr(coordinator, "dhw_schedule", None) or {}
+    from .dhw_target import hygiene_schedule  # noqa: PLC0415
+    schedule = hygiene_schedule(hass, coordinator, now)
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     ends = [now]
     for plan in ((schedule.get("move_plan") or {}).get("boost"), (water.get("learned_window") or {}).get("later_block")):
@@ -227,7 +228,8 @@ def refusal(hass: HomeAssistant, target: str, coordinator: Any, move: dict[str, 
     if reserve(hass, target, now) < 2:
         return "write_reserve"
     plan = result["move"]
-    clear = hygiene_clear(coordinator.dhw_schedule, min(plan["start_ts"], plan["reheat_ts"]), plan["until_ts"],
+    from .dhw_target import hygiene_schedule  # noqa: PLC0415
+    clear = hygiene_clear(hygiene_schedule(hass, coordinator, now), min(plan["start_ts"], plan["reheat_ts"]), plan["until_ts"],
                           dt_util.get_default_time_zone())
     return "" if clear else "disinfection_unverified"
 

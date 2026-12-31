@@ -230,6 +230,8 @@ def compute(inp: Mapping[str, Any], now: float) -> dict[str, Any]:
         "effective_outdoor_c": round(eff, 1),
         "required_lwt_c": round(lwt + total, 1),
         "room_error_k": round(err, 2),
+        "room_target_c": target,
+        "room_target_source": inp.get("target_source"),
         "sun_ahead": round(sun_ahead, 3) if sun_ahead is not None else None,
         "cloud_pct": round(win["cloud_pct"], 0) if win.get("cloud_pct") is not None else None,
         # #596: the forecast is shifted by this to match the local outdoor sensor
@@ -347,6 +349,8 @@ def view(state: Mapping[str, Any]) -> dict[str, Any]:
         "required_lwt_c": d.get("required_lwt_c"),
         "curve_lwt_c": d.get("curve_lwt_c"),
         "room_error_k": d.get("room_error_k"),
+        "room_target_c": d.get("room_target_c"),
+        "room_target_source": d.get("room_target_source"),
         "comfort_override": d.get("comfort_override"),
         "cloud_pct": d.get("cloud_pct"),
         "heating_system": d.get("heating_system"),

@@ -8,9 +8,11 @@ ownership. An unresolved batch is recovered before restart exposes readers.
 from __future__ import annotations
 
 import asyncio
+import json
 import sqlite3
-from collections.abc import Awaitable, Callable, Sequence
-from typing import TypeVar
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, TypeVar
 from uuid import uuid4
 
 import aiosqlite
@@ -18,6 +20,7 @@ import aiosqlite
 Sample = tuple[float, float, int]
 _T = TypeVar("_T")
 _ACTIVE: dict[str, asyncio.Event] = {}
+OWNER_KEY = "dhw_history_owner_v1"
 
 JOURNAL = (
     "CREATE TABLE IF NOT EXISTS dhw_history_pending ("
@@ -89,10 +92,25 @@ async def recover_pending(conn: aiosqlite.Connection, *, path: str | None = None
     await _finish(conn, None, accept=False)
 
 
-async def _finish(conn: aiosqlite.Connection, batch: str | None, *, accept: bool) -> None:
+async def _finish(conn: aiosqlite.Connection, batch: str | None, *, accept: bool,
+                  owner: Mapping[str, Any] | None = None) -> bool:
     """Publish or restore only this batch's still-owned rows atomically."""
     await conn.execute("BEGIN IMMEDIATE")
     try:
+        if accept and owner is not None:
+            async with conn.execute("SELECT value_json FROM model_state WHERE key=?", (OWNER_KEY,)) as cur:
+                old = await cur.fetchone()
+            if old is not None:
+                saved = json.loads(old[0])
+                accept = (isinstance(saved, dict) and saved.get("probe") == owner.get("probe")
+                          and saved.get("entity") == owner.get("entity")
+                          and saved.get("attribute") == owner.get("attribute"))
+            if accept:
+                # The receipt and visibility transition are one durable COMMIT.
+                await conn.execute(
+                    "INSERT OR IGNORE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                    (OWNER_KEY, json.dumps(dict(owner)), time.time()),
+                )
         if not accept:
             # Snapshot before trigger-driven invalidation on the actual restore.
             await conn.execute(
@@ -115,6 +133,7 @@ async def _finish(conn: aiosqlite.Connection, batch: str | None, *, accept: bool
             "DELETE FROM dhw_history_pending WHERE ? IS NULL OR batch=?", (batch, batch)
         )
         await conn.commit()
+        return accept
     except (Exception, asyncio.CancelledError):
         await conn.rollback()
         raise
@@ -132,10 +151,10 @@ async def _settle(awaitable: Awaitable[_T]) -> tuple[_T, bool]:
     return task.result(), cancelled
 
 
-async def _disposition(path: str, batch: str, *, accept: bool) -> None:
+async def _disposition(path: str, batch: str, *, accept: bool, owner: Mapping[str, Any] | None = None) -> bool:
     async with aiosqlite.connect(path, timeout=5.0) as writer:
         await writer.execute("PRAGMA synchronous = NORMAL")
-        await _finish(writer, batch, accept=accept)
+        return await _finish(writer, batch, accept=accept, owner=owner)
 
 
 async def _stage(
@@ -184,6 +203,7 @@ async def _stage(
 
 async def write(
     path: str, batches: Sequence[Sequence[Sample]], current: Callable[[], bool], *, repair: bool = False,
+    owner: Mapping[str, Any] | None = None,
 ) -> list[int] | None:
     """Commit canonical rows as quarantined; validate only after actual COMMIT."""
     if not current() or path in _ACTIVE:
@@ -215,13 +235,13 @@ async def write(
                 raise
             # Actual data COMMIT has completed. Metadata publication is a
             # later visibility step, not a substitute for that source check.
-            _, finish_cancelled = await _settle(_disposition(path, batch, accept=accept))
+            published, finish_cancelled = await _settle(_disposition(path, batch, accept=accept, owner=owner if any(counts) else None))
             if cancelled or finish_cancelled:
                 raise asyncio.CancelledError
             # Source may switch after the canonical rows were validated but
             # while publication metadata was committed. Keep those already
             # valid observations, but never complete the replacement's import.
-            return counts if accept and current() else None
+            return counts if published and current() else None
     finally:
         _ACTIVE.pop(path, None)
         active.set()

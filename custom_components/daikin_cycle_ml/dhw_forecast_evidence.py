@@ -13,6 +13,8 @@ from typing import Any
 from .engine import dhw_forecast_evidence as evidence
 from .engine import dhw_learning as learning
 from .storage.db import DatabaseClosed
+from .storage.dhw_history_journal import OWNER_KEY
+from .storage.dhw_samples import BACKFILL_MARKER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +49,20 @@ class ForecastEvidence:
             try:
                 if self.state is None:
                     self.state = evidence.restore(await load(evidence.KEY))
+                if not self.state.get("training_source"):
+                    owner = await load(OWNER_KEY)
+                    owned_probe = owner.get("probe") if isinstance(owner, dict) else None
+                    if not owned_probe:
+                        marker = await load(BACKFILL_MARKER)
+                        if isinstance(marker, dict):
+                            bound = marker.get("binding")
+                            entity = (bound.get("entity") if isinstance(bound, dict) else
+                                      marker.get("entity") if marker.get("completed") else None)
+                            if isinstance(entity, str) and entity:
+                                owned_probe = evidence.probe_id(entity)
+                    if isinstance(owned_probe, str) and len(owned_probe) == 64:
+                        self.state = {**self.state, "training_source": owned_probe}
+                        self.dirty = True
                 old = self.state
                 # The caller captured the learning source/epoch before awaiting
                 # history. An intervening observation must win under this lock;

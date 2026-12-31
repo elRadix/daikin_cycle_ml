@@ -118,16 +118,29 @@ def test_onecta_and_p1p2_count_once_the_user_linked_them(heat_pump: Any, monkeyp
     hass.states.async_set(tank, "performance", dict(min_temp=-127, max_temp=127, temperature=58))
     assert heat_pump.facts()["entity"] is None          # weather dependent: the unit decides
     hass.states.async_set(tank, "heat_pump", dict(min_temp=30, max_temp=60, temperature=52))
-    dhw, heating = (heat_pump.another(name) for name in ("bridge_DHW", "bridge_LWT"))
-    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", dhw, min_temp=30, max_temp=60, temperature=50)
-    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_LWT_Deviation_0", "heat", heating)
+    owner = registry.async_get(TANK).config_entry_id
+    mqtt = hass.config_entries.async_get_entry(owner)
+    assert mqtt is not None
+    def device(name: str) -> str:
+        return dr.async_get(hass).async_get_or_create(
+            config_entry_id=owner, identifiers={("mqtt", name)}, model="P1P2MQTT_bridge").id
+    dhw, heating = device("bridge0_house_DHW"), device("bridge0_house_LWT")
+    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_house_S0_DHW_Setpoint_0", "heat", dhw,
+                           min_temp=30, max_temp=60, temperature=50)
+    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_house_LWT_Heating", "heat", heating)
+    foreign = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", device("bridge0_DHW"),
+                            min_temp=30, max_temp=60, temperature=49)
     curve = [True]
     monkeypatch.setattr(native_p1p2, "tank_on_curve", lambda *_: curve[0])
-    assert heat_pump.facts()["route"] == "onecta"       # a bridge alone in the house is not proof
+    assert heat_pump.facts()["route"] == "onecta"
     linked.append(offset)
     assert heat_pump.facts()["route"] == "onecta"
     curve[0] = False
     assert heat_pump.facts()["entity"] == bridge
+    hass.states.async_set(bridge, "unavailable")
+    assert heat_pump.facts()["entity"] != foreign
+    assert heat_pump.facts()["entity"] == tank
+
 
 
 def test_only_an_unchanged_link_counts(hass: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,8 +201,8 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
                 duration = field
         return target, duration
 
-    mine, duration = bridge("bridge0", 7)
-    other, _ = bridge("bridge1", 3)
+    mine, duration = bridge("bridge0_house", 7)
+    other, _ = bridge("bridge0", 3)
     def read() -> dict[str, dict[str, Any]]:
         return dhw_target.hygiene_fields(hass, heat_pump.coordinator, TANK)
     assert dhw_target.hygiene_fields(hass, NS(), TANK) == {}
@@ -248,8 +261,13 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     first = stamp("2026-12-01", "00:00")
     tank_target = heat_pump.add("number", "espaltherma_hot_water_target", "58", **OWN)
     state = hass.states.get(tank_target)
+    # Freeze the previously valid cache; mutate the actual registry states.
+    coordinator = heat_pump.coordinator
+    coordinator.hass = hass
+    coordinator.dhw_tank = NS(tank_entity=lambda: TANK)
+    coordinator.dhw_schedule = {"legionella": dsch.legionella(last_hot, first, now, read())}
     def gate(at: float) -> bool:
-        return tc.hygiene(NS(dhw_schedule={"legionella": dsch.legionella(last_hot, first, now, read())}), state, at)
+        return tc.hygiene(coordinator, state, at)
     # Otherwise-valid target is admitted outside, not inside, the actual
     # Sunday 10:00–13:40 protective window (one-hour candidate horizon).
     from dataclasses import replace
@@ -280,7 +298,14 @@ def test_hygiene_fields_use_only_the_paired_bridge(heat_pump: Any, monkeypatch: 
     assert gate(now) and read() == fields
     registry.async_remove(duration)
     assert read() == without_duration
+    assert not gate(now)
     paired.append(other)
     assert read() == {}
     paired.clear()
     assert read() == {}
+
+
+def simulated_installer_fields(_hass, coordinator, _tank):
+    from custom_components.daikin_cycle_ml.engine.dhw_schedule import LEGIONELLA_FIELDS
+    timer = ((getattr(coordinator, "dhw_schedule", None) or {}).get("legionella") or {}).get("scheduled") or {}
+    return {code: {"value": timer[name]} for code, name in LEGIONELLA_FIELDS.items() if name in timer}

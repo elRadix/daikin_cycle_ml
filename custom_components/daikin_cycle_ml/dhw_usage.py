@@ -280,6 +280,12 @@ def history_marker_status(marker: Mapping[str, Any], binding: tuple[tuple[str, b
     if not marker.get("completed"):
         return False
     if "binding" not in marker:
+        found = binding[0]
+        if marker.get("entity") is not None:
+            if found is None:
+                return None
+            if marker["entity"] != found[0] or ("attribute" in marker and marker["attribute"] != found[1]):
+                return False
         return True
     receipt = marker["binding"]
     found, generation = binding
@@ -486,20 +492,40 @@ class DhwUsage:
         self._runs = await ds.dhw_cycles(self._conn(), now - WEEK_S, all_runs=True)
         self._runs_ts = now
 
+    def history_owner(self, binding: tuple[tuple[str, bool] | None, Any]) -> dict[str, Any] | None:
+        found, generation = binding
+        if found is None:
+            return None
+        return {"entity": found[0], "attribute": found[1], "generation": generation, "probe": self._probe(found[0])}
+
     async def _maybe_backfill(self, now: float) -> bool:
         if now < self.backfill_retry_at:
             return False
         db = self.coordinator.db
         marker = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
         binding = history_binding(self)
+        checked = _num(marker.get("checked_ts"))
+        if checked is not None and now - checked < BACKFILL_RETRY_S:
+            return False
         # Compare even an incomplete receipt left by a source-switch correction.
         # It still identifies the already validated rows, not the new probe.
         receipt_status = history_marker_status({**marker, "completed": True}, binding)
+        owner = await db.async_get_model_state(ds.HISTORY_OWNER_KEY)
+        desired = self.history_owner(binding)
+        prior = owner if isinstance(owner, dict) else marker.get("binding")
+        mismatch = isinstance(prior, Mapping) and desired is not None and (
+            prior.get("entity") != desired["entity"] or prior.get("attribute") != desired["attribute"]
+            or ("probe" in prior and prior["probe"] != desired["probe"]))
+        if mismatch or (marker.get("completed") and marker.get("entity") and receipt_status is False and "binding" not in marker):
+            self.backfill_retry_at = now + BACKFILL_RETRY_S
+            self.backfill = {"rows": 0, "reason": "history_already_bound"}
+            if isinstance(prior, Mapping):
+                identity = {k: prior[k] for k in ("entity", "attribute", "generation") if k in prior}
+                await db.async_set_model_state(ds.BACKFILL_MARKER, {**marker, "completed": False,
+                    "checked_ts": now, "reason": "history_already_bound", "binding": identity})
+            return False
         if receipt_status is None or (marker.get("completed") and not marker.get("reason")
                                       and receipt_status):
-            return False
-        checked = _num(marker.get("checked_ts"))
-        if checked is not None and now - checked < BACKFILL_RETRY_S:
             return False
         self.backfill_retry_at = now + BACKFILL_RETRY_S
         self.backfill = await self.async_backfill(now)
@@ -543,7 +569,7 @@ class DhwUsage:
         rows = resample(pts, runs, max(start, pts[0][0]), now)
         if not rows:
             return {"rows": 0, "entity": entity, "reason": "no_history"}
-        inserted = await ds.insert_history(db.path, rows, [], current)
+        inserted = await ds.insert_history(db.path, rows, [], current, owner=self.history_owner(binding))
         if inserted is None:
             return {"rows": 0, "reason": "source_changed"}
         return {"rows": inserted[0], "entity": entity, "attribute": attr}
@@ -1052,6 +1078,11 @@ class DhwUsage:
         # transition during learning must not masquerade as an unchanged source.
         if not await self._observe_forecast_source(time.time(), entity_at_cutoff) and source_at_cutoff is not None:
             return self._invalidate_source_learning()
+        training_source = (self.forecast_evidence.state or {}).get("training_source")
+        if source_at_cutoff is None and training_source:
+            selected = history_binding(self)[0]
+            if selected is None or self._probe(selected[0]) != training_source:
+                return self._invalidate_source_learning()
         epoch_at_cutoff = (self.forecast_evidence.state or {}).get("generation")
         # A clock rollback or a queued future-dated sample must not make a
         # later refill/calibration available at this learning cutoff.
@@ -1328,7 +1359,11 @@ class DhwUsage:
         instead of at the next relearn (6 h)."""
         if self.advice is None or self._advised_with == self._advice_inputs():
             return
-        self.advice = await self.async_advise(now, await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S))
+        since = now - dprof.WEEKS * WEEK_S
+        source_since = (self.forecast_evidence.state or {}).get("source_since")
+        if isinstance(source_since, (int, float)) and math.isfinite(source_since):
+            since = max(since, math.ceil(source_since))
+        self.advice = await self.async_advise(now, await ds.fetch(self._conn(), since, until=now))
         self.refresh(now)
 
     async def _on_interval(self, _now: Any = None) -> None:

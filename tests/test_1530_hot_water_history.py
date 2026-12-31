@@ -162,7 +162,7 @@ async def test_history_that_is_not_ready_is_asked_again(usage: Any, monkeypatch:
     now = T0 + 5 * 86400
     with monkeypatch.context() as m:
         m.setattr(du, "history_entity", lambda *_: None)
-        assert await usage.repair.async_run(now) is True       # the stale stretch is gone already
+        assert not await usage.repair.async_run(now)           # defer until the original source is proven
         assert await usage.repair.async_run(now + 60) is False
 
     async def nothing(*_a: Any) -> list[Any]:
@@ -203,8 +203,9 @@ async def test_another_sensor_or_a_new_install_restores_nothing(usage: Any, monk
     await _broken(usage)
     monkeypatch.setattr(du, "history_entity", lambda *_: ("sensor.other", False))
     other = hr.HistoryRepair(usage)
-    assert await other.async_run(T0 + 5 * 86400) is True
-    assert other.result["restored"] == 0 and other.result["removed"] == 4 * 1440
+    before = await ds.fetch(usage._conn(), 0)
+    assert not await other.async_run(T0 + 5 * 86400)
+    assert await ds.fetch(usage._conn(), 0) == before           # preserve old source evidence
 
 
 async def test_learning_uses_the_measured_size(usage: Any) -> None:

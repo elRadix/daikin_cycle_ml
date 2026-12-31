@@ -103,7 +103,7 @@ class HistoryRepair:
         rows = await self._history(str(imported.get("entity")), saved["from_ts"], saved["to_ts"], found)
         if rows is None:
             return bool(saved.get("removed"))
-        restored = await ds.restore_bound_history(db.path, rows, current)
+        restored = await ds.restore_bound_history(db.path, rows, current, owner=self.usage.history_owner(binding))
         if restored is None:
             return bool(saved.get("removed"))
         result = await du.persist_history_marker(db, MARKER,

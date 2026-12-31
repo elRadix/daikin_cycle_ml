@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from asyncio import sleep
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 import aiosqlite
@@ -31,6 +31,7 @@ class SampleBusy(sqlite3.OperationalError):
 
 MIGRATION_MARKER = "data_migration_v36_completed"
 BACKFILL_MARKER = "dhw_tank_backfill_completed"
+HISTORY_OWNER_KEY = history_journal.OWNER_KEY
 
 DDL = (
     "CREATE TABLE IF NOT EXISTS dhw_tank_samples ("
@@ -68,15 +69,15 @@ async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserv
 
 
 async def insert_history(path: str, readings: Sequence[Sample], hourly: Sequence[Sample],
-                         current: Callable[[], bool]) -> tuple[int, int] | None:
+                         current: Callable[[], bool], *, owner: Mapping[str, Any] | None = None) -> tuple[int, int] | None:
     """Insert raw and reconstructed minutes atomically, preserving live values."""
-    counts = await history_journal.write(path, (readings, hourly), current)
+    counts = await history_journal.write(path, (readings, hourly), current, owner=owner)
     return (counts[0], counts[1]) if counts is not None else None
 
 
-async def restore_bound_history(path: str, rows: Sequence[Sample], current: Callable[[], bool]) -> int | None:
+async def restore_bound_history(path: str, rows: Sequence[Sample], current: Callable[[], bool], *, owner: Mapping[str, Any] | None = None) -> int | None:
     """Repair only while the same historical probe is still selected."""
-    counts = await history_journal.write(path, (rows,), current, repair=True)
+    counts = await history_journal.write(path, (rows,), current, repair=True, owner=owner)
     return len(rows) if counts is not None else None
 
 
