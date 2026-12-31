@@ -50,6 +50,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Beta pull requests have a lightweight R404 metadata policy check for issue links, classification and priority labels, core/card changelogs, and trusted exact-head validation; metadata edits do not rerun the heavy CI matrix (#1999).
+
 - Solar boost can get **Automatic** at any time of the year: a forecast that came true is no longer needed. Instead, DCM
   measures the spare solar power right before each start, and waits while there is not enough (#1982).
 - Beta CI rebalances the six pytest shards using median per-file durations from four verified matching-runtime runs. The
