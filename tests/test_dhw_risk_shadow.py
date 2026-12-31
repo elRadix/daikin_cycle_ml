@@ -153,3 +153,27 @@ def test_frozen_reserve_is_removed_if_mature_outcome_unqualified(has_actual):
     assert row["pair_status"] == ("unreconciled" if has_actual else "missing")
     assert row["status"] == ("scored" if has_actual else "missing")
     assert v.restore(mature) == mature
+
+
+def test_clock_rollback_never_trains_on_later_or_delayed_scores():
+    state, actual = _mature_history(30)
+    day = DAY - dt.timedelta(days=6)
+    tomorrow = str(day + dt.timedelta(days=1))
+    state["rows"] = [r for r in state["rows"] if r["day"] != tomorrow]
+
+    def issue(at):
+        restored = v.restore(json.loads(json.dumps(state)))
+        return save(restored, now=stamp(at), fitted=_paired_report(at), actual=actual)["rows"][-1]
+
+    assert risk.KEY not in issue(day)  # 20 mature labels despite more persisted scores
+    day += dt.timedelta(days=1)
+    state["rows"] = [r for r in state["rows"] if r["day"] != str(day + dt.timedelta(days=1))]
+    assert risk.KEY in issue(day)
+    first = state["rows"][0]
+    first["pair_scored_at"] = stamp(day) + 60
+    assert risk.KEY not in issue(day)
+    first["pair_scored_at"] = stamp(day)
+    first["pair_scored_cutoff"] = stamp(day, 11) + 60
+    assert risk.KEY not in issue(day)
+    del first["pair_scored_at"]
+    assert risk.KEY not in issue(day)

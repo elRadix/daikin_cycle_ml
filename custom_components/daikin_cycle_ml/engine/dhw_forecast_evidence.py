@@ -217,6 +217,8 @@ def update(
             else:
                 row["pair_scores"] = {key: list(learning.match([tuple(r) for r in pair[key]], actual)[0]) for key in PAIR_MODELS}
                 row["pair_status"] = "scored"
+                row["pair_scored_at"] = now
+                row["pair_scored_cutoff"] = observed_until
                 row["pair_calibration"] = {key: learning.calibration_bins([tuple(r) for r in pair[key]], actual)
                                            for key in PAIR_MODELS}
         row["forecast"] = []  # Mature evidence needs only the aggregate score.
@@ -240,7 +242,13 @@ def update(
                 row["pair_forecasts"] = bounded
                 # The candidate is frozen with the exact incumbent forecast,
                 # and uses only prior already-mature reconciled labels.
-                risk = dhw_risk.candidate(rows, out["generation"], row["reserve_kwh"], out.get("source_since"))
+                # A restored journal can include outcomes scored after a
+                # clock rollback. Keep the journal intact, but never train on
+                # future or undated results, including delayed reconciliation.
+                known = [r for r in rows if dhw_risk.finite(r.get("pair_scored_at"))
+                         and dhw_risk.finite(r.get("pair_scored_cutoff")) and r["pair_scored_at"] <= now
+                         and r["end"] + balance.MAX_PERIOD_S <= r["pair_scored_cutoff"] <= min(observed_until, r["pair_scored_at"])]
+                risk = dhw_risk.candidate(known, out["generation"], row["reserve_kwh"], out.get("source_since"))
                 if risk is not None:
                     row[dhw_risk.KEY] = risk
         rows.append(row)
