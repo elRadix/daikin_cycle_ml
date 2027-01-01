@@ -28,11 +28,16 @@ The card fetches the file for the heat pump it shows. It leaves out the
 blocks Home Assistant adds to every download: `custom_components` (every
 other custom integration you have installed, often hundreds of lines),
 `integration_manifest` and `setup_times`. An administrator account is
-needed, as for Home Assistant's own download.
+needed, as for Home Assistant's own download. In Planner & Control, use
+**Settings → Help** for the selected installation where available.
 
 **From Home Assistant:** Settings → Devices & services → Daikin Cycle ML →
 ⋮ → *Download diagnostics*. This file also contains the three blocks above;
-you can delete them before attaching.
+you can delete them before attaching. The optional `night_evidence` report
+is computed on demand from explicitly labelled matching equipment entities
+for today so far and the preceding seven local calendar days. With no
+matching labels it does not read their history. It issues no commands and
+does not train the room model. See [Night heating diagnostics](NIGHT_EVIDENCE.md).
 
 ## 2. What is removed
 
@@ -72,7 +77,8 @@ the ESPAltherma values. Read it first if that matters to you.
 | `database` | path, table counts, daily summaries, migrations, integrity, retention, pending COP samples, last vacuum; `extra.cop_power_provenance`: COP samples per power basis and observed stability (#1222); `slow_ops`: calls that took 2 s or more, with the calls already running when each started (empty `busy_at_start` = it found the database free, the one that held it) | database errors, missing history |
 | `alerts` | which alerts were sent and when | missing or repeated notifications |
 | `bivalent` | hybrid and bivalent detection, boiler signals | boiler time counted as heat-pump time |
-| `control_hold` | values blueprints hold away from their normal setting and the last fail-safe releases (#646) | a changed value that was not put back |
+| `control_hold` | legacy values held away from their normal setting and the last fail-safe releases (#646) | a changed value that was not put back |
+| `night_evidence` | optional on-demand equipment evidence: starts, backup-heater transitions, defrost, DHW, modulation and offsets with explicit matched labels | compares measured boundaries and coverage; no control, training or billing correction |
 | `advice` | number of advice records, the 30-day advice score and the last 20 records (#645) | advice that is never scored or never followed |
 | `control_budget` | writes per backend in the last 24 h (used, limit, reserve, left, per automation, shares) and the blueprints held back with the reason (#646) | a blueprint that never writes, a cloud limit that runs out |
 | `dhw_tank` | the hot-water tank series: rows, first and last sample, the recorder backfill (entity, rows or why none), `history_repair` (minutes removed and read again, #1530), `migrated_v36`, the tank volume used and the `dhw_usage` summary without the list of draws (#651), its `profile` cut to days, ready, reason, away days and kWh per weekday, and `setpoint_advice` without the per-day events; `schedule` and the raw Onecta `get_schedule_data` response `onecta_schedule_raw` (#642) | `no_tank_entity` or `no_history` in the backfill; draws that do not match real use |

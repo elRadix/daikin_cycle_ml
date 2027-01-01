@@ -1,5 +1,7 @@
 # Installer Daikin Cycle ML
 
+Pour la bêta v2, commencez par le suivi et le conseil : voir le [guide bêta actuel](../BETA.md). Planner & Control natif ne nécessite ni ancien blueprint ni service EMHASS. Avant une mise à niveau, faites une sauvegarde complète et vérifiez les responsabilités selon le [guide de mise à niveau](../UPGRADE.md).
+
 Du capteur ESPAltherma aux premiers chiffres utiles. Le reste de la
 documentation est en anglais ; l'intégration, les cartes et les alertes
 existent aussi en français.
@@ -129,7 +131,7 @@ site (aussi la loi d'eau 1-00..1-03) et le mode silencieux fonctionne sur
 les hybrides split, peut-être sur les hybrides monobloc EJHA04*, et pas
 sur la plupart ou tous les modèles tout électriques. Le décalage de
 température d'eau fonctionne partout. Le pont ne signale pas une
-modification ignorée : les blueprints n'écrivent les réglages sur site et
+modification ignorée : les anciens blueprints n'écrivaient les réglages sur site et
 le mode silencieux que sur les unités qui les acceptent. Choisissez le bon
 modèle : le pont ne signale pas le modèle.
 

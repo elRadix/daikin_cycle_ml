@@ -238,7 +238,7 @@ Configure → Home profile → `lwt_trim_forecast` = *Advise*, or **Turn on
 from now (0 = keep it). *Advise* (shadow mode): nothing follows it, the trim keeps its room
 rule and every trim step is logged next to the advice, so the data shows
 whether following the forecast would help. *Follow* (**Let the trim follow
-it**): the comfort trim blueprint (1.2.1) steps the way the advice points, 1 K
+it**): in v2, separately authorised native Comfort Trim can step the way the advice points, 1 K
 per cooldown within its limits, never against a room that is off its
 target by more than the deadband, and uses its room rule while the advice
 is unknown; every step reports its `source` (`advice` or `room`).

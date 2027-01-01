@@ -8,9 +8,9 @@ start a boost, or change the heat pump's own disinfection program. Check [native
 
 ## Read the preview
 
-[![Planner Hot water with the tank gauge, detected draw and scheduled reheat](../../dashboard/cards/daikin-planner-card/screenshot-hot-water.png)](../../dashboard/cards/daikin-planner-card/README.md#the-tabs)
+[![Planner Hot water with the tank gauge and scheduled reheat](../../dashboard/cards/daikin-planner-card/screenshot-hot-water.png)](../../dashboard/cards/daikin-planner-card/README.md#the-tabs)
 
-[View the full Hot Water screen, including schedule and history](../../dashboard/cards/daikin-planner-card/screenshot-hot-water-details.png).
+[View the expandable Hot Water use, learning and tank details](../../dashboard/cards/daikin-planner-card/screenshot-hot-water-details.png).
 
 The temperature inside the tank picture is the verified recent sensor
 reading. The fill is an estimate of usable hot-water reserve, not a sensor

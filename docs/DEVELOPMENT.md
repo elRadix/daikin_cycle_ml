@@ -22,9 +22,7 @@ datasheets and model profiles, runtime and energy, heating-curve advice,
 the ML layer, alerts, the setup and options flows, diagnostics, and the
 native cards in `custom_components/daikin_cycle_ml/frontend/`.
 
-**Out of scope:** a cloud API, writing setpoints from the integration
-(the Efficiency card can call a climate entity the user links), cost
-tracking, forecasting, exporting to other databases.
+**V2 additionally includes:** local advisory forecasting, tariff and energy estimates, the Planner, and separately authorised [native control](CONTROL.md). **Out of scope:** a DCM cloud API, arbitrary equipment writes or bypasses of ownership, readiness and safety gates, and exporting to other databases.
 
 **Layout:**
 
@@ -83,7 +81,7 @@ pytest --no-cov tests/<file>    # one file, no coverage
 ## 5. CI workflows
 
 In [CI](../.github/workflows/ci.yml), `changes` selects jobs by the files in
-the pull request. Full beta PR runs split pytest across four runners and
+the pull request. Full beta PR runs split pytest across six measured, balanced runners and
 combine coverage before enforcing 100% on statements and branches.
 
 | Change | Checks |
@@ -98,7 +96,7 @@ combine coverage before enforcing 100% on statements and branches.
 filters. When reporting acceptance, identify the revision tested by each
 workflow and keep simulated results separate from field commissioning.
 
-A skipped job counts as passed for the ruleset. Path filters stay off the
+An ordinary path-filtered job may be skipped. The required beta R404 policy must pass on the current PR head: use the six PR headings, linked issue, classification and priority labels, and required changelogs for actual product/card changes. Path filters stay off the
 workflow itself: a workflow skipped by a filter never reports and blocks
 the merge. A newer push to the same PR cancels the older run.
 
@@ -240,6 +238,17 @@ A release pull request contains only the version bump, in one commit:
 2. README badges: version and test count.
 3. `python tools/sync_issue_template.py` (bug-report version list).
 4. `CHANGELOG.md`: `## [X.Y.Z] - YYYY-MM-DD` under `## [Unreleased]`.
+
+Prepare user guides and release-note wording before that version-only PR.
+For a beta release, link the exact published beta guide, native Control and
+optional EMHASS instructions. State how Marketplace installs one chosen
+prerelease (**Install another version**) separately from the optional
+**Include pre-releases** preference; on older HA use HACS **Show beta versions**.
+Allow for catalog generation every four hours and the six-hour HA check.
+Include full-backup and local-schedule guidance, restart/cache refresh and
+**Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
+See [beta installation](BETA.md#install-the-beta). Do not alter earlier
+published release notes to imply a new version or current field proof.
 
 After the merge: tag `vX.Y.Z` on the merge commit, publish the GitHub
 release (what's new for users, after-updating steps including cards to

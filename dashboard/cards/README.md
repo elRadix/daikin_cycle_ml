@@ -4,7 +4,7 @@
 
 
 How to install the seven YAML cards, and the header, variables, language
-and theme they share. The three **native cards** need none of this: see
+and theme they share. The six **native cards** need none of this: see
 the [dashboard overview](../README.md).
 
 | Card | File | Shows |

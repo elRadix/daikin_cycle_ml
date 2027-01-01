@@ -7,6 +7,8 @@ install the ids follow the translated names
 the end of the id (for example `heating_curve_advice`) when an example
 does not match.
 
+Custom recipes are not permission to control equipment. If a separate automation uses the v2 Room night-disabled confirmation, follow its [freshness, same-entry and readiness contract](CONTROL.md); false, missing or stale confirmation must not grant control.
+
 More examples:
 the [Configuration cookbook](CONFIGURATION.md#6-cookbook).
 

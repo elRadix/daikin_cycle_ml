@@ -1,5 +1,7 @@
 # Building: heat loss, degree days and the thermal battery
 
+Current v2 separates electricity from net delivered space heat and space-heating demand. The live chart and tomorrow forecast can show a persistence fallback when no weather source is configured. Linked window contacts with missing or uncertain evidence exclude that learning window conservatively, separately from an observed open window. Unknown is never assumed closed. See [the beta guide](BETA.md) for accepted-night learning progress and [equipment night evidence](NIGHT_EVIDENCE.md) for separate on-demand diagnostics.
+
 Daikin Cycle ML measures **your house** from the data your heat pump already
 sends: how much heat it loses per degree (the heat-loss coefficient **UA**),
 the heat it needs on the coldest day, how it compares with the installer's
@@ -9,7 +11,7 @@ underfloor heating, how much heat the floor stores.
 Nothing extra is needed to start. The home profile (floor area and a few
 more fields) only adds W/m², the insulation class and the comparisons.
 
-**[What you get](#1-what-you-get)** · **[What it needs](#2-what-it-needs)** · **[Setup](#3-setup)** · **[How UA is measured](#4-how-the-heat-loss-ua-is-measured)** · **[When a value appears](#5-when-a-value-appears)** · **[Peak load and class](#6-peak-load-wm-and-class)** · **[Thermal battery](#7-the-thermal-battery-heat-balance-and-turnover-point)** · **[Degree days](#8-degree-days)** · **[The card](#9-the-building-card)** · **[Sensors](#10-sensors)** · **[Services](#11-services)** · **[Repairs](#12-repair-notice)** · **[Data and privacy](#13-where-the-data-lives)** · **[Troubleshooting](#14-troubleshooting)** · **[FAQ](#15-faq)**
+**[What you get](#1-what-you-get)** · **[What it needs](#2-what-it-needs)** · **[Setup](#3-setup)** · **[How UA is measured](#4-how-the-heat-loss-ua-is-measured)** · **[When a value appears](#5-when-a-value-appears)** · **[Peak load and class](#6-peak-load-wm²-and-class)** · **[Thermal battery](#7-the-thermal-battery-heat-balance-and-turnover-point)** · **[Degree days](#8-degree-days)** · **[The card](#9-the-building-card)** · **[Sensors](#10-sensors)** · **[Services](#11-services)** · **[Repairs](#12-repair-notice)** · **[Data and privacy](#13-where-the-data-lives)** · **[Troubleshooting](#14-troubleshooting)** · **[FAQ](#15-faq)**
 
 ---
 

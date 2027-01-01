@@ -13,7 +13,11 @@ nothing to install, no YAML to paste.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-![Tab tour](tabs.gif)
+![Earlier illustrative tab tour](tabs.gif)
+
+![Current synthetic Savings: DCM functions, outside them and whole heat pump](../../../docs/images/beta19/report-savings.png)
+
+The weather-normalised split is an estimate, with confidence shown; it is not separately metered DCM savings.
 
 | Overview | Compare | Dark |
 |---|---|---|

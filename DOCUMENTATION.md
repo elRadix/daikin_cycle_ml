@@ -1,5 +1,7 @@
 # Daikin Cycle ML — Technical Reference
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](docs/README.md).
+
 **Version:** 1.3.0 · **Updated:** 2026-09-29
 **Domain:** `daikin_cycle_ml` · **IoT class:** calculated · **Integration type:** helper
 **Repository:** https://github.com/elRadix/daikin_cycle_ml

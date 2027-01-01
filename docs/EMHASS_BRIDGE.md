@@ -22,10 +22,11 @@ flowchart LR
 ```
 
 > [!NOTE]
-> The question **Who makes the plan?** comes with the first beta after 2.0.0-beta.18.
-> In 2.0.0-beta.18 you set each option yourself. See [Your own choice](#your-own-choice).
-> That beta also needs an `https://` address. The next one accepts `http://` inside your home network.
-> [Install the beta](BETA.md#install-the-beta). The pictures show example data.
+> This guide describes the next beta.19 candidate: **Who makes the plan?**
+> and local `http://` are available in that branch. Install only when the
+> [prerelease is published](BETA.md#install-the-beta). Published beta.18 uses
+> individual options (see [Your own choice](#your-own-choice)) and requires
+> `https://`. The pictures show synthetic example data.
 
 **Go to:** [Steps](#quick-start) · [Your own choice](#your-own-choice) · [How DCM follows the plan](#how-dcm-follows-the-plan) ·
 [Read the EMHASS tab](#read-the-planner-chart) · [Problems](#read-the-result-and-troubleshoot) · [Stop or disconnect](#change-or-disconnect)
@@ -91,7 +92,7 @@ There is no newest version limit. DCM checks the format of the plan, not the ver
 | Your choice | What happens |
 |---|---|
 | **DCM** | You see the EMHASS plan next to your meter. Nothing else changes. **Start here.** Needs a heat pump and house under **Heat topology** in EMHASS. |
-| **EMHASS** | The heat pump follows the EMHASS plan. DCM turns on every option that fits your EMHASS settings. |
+| **EMHASS** | Requests the matching supported plan options. Execution still requires a separately qualified and authorized native function, independent feedback, and compatible shared power limits. |
 | **My own choice** | You set [every option yourself](#your-own-choice). |
 
 With **EMHASS**, DCM chooses this for you:

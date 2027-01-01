@@ -26,6 +26,12 @@ can apply a setpoint to a linked climate entity when you press *apply*.
 [Native control](CONTROL.md) starts Off. An administrator can approve a
 specific change in Ask or authorize automatic operation in Act. Before upgrading, review [existing controls](CONTROL.md#existing-installations).
 
+**Do I need blueprints in v2?**
+No. [Native control](CONTROL.md) includes the nine built-in functions. It starts
+Off, and each eligible function needs its own review and permission. Existing
+legacy YAML is retained; verified ungated writers can be disabled. Review
+custom copies and the local schedules before upgrading.
+
 **Do I need EMHASS?**
 No. [Add Planner](../dashboard/cards/daikin-planner-card/README.md#installation)
 to see the built-in plan. The optional [EMHASS tab](EMHASS_BRIDGE.md#when-does-the-emhass-tab-appear)
@@ -107,7 +113,9 @@ CSV. See [Entities §5](ENTITIES.md#5-services).
 See [Diagnostics](DIAGNOSTICS.md).
 
 **Can I go back to an older version?**
-Downgrades are unsupported. Export your data first and read
+In-place downgrades over migrated data are unsupported. Stop authorized
+changes, confirm returns and restore the full verified pre-upgrade backup.
+An export alone is not a restore. Read
 [Going back to an older version](UPGRADE.md#5-going-back-to-an-older-version).
 
 ## Known limitations

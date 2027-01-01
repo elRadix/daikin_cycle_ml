@@ -1,15 +1,16 @@
-# Test Daikin Cycle ML v2.0.0-beta.18
+# Test Daikin Cycle ML v2.0.0-beta.19
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta18) · [Coming next](#coming-after-beta18) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [Belgian prices](#belgian-electricity-prices) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta19) · [Earlier checks](#check-in-beta18) · [Software verification](#software-verification-and-field-checks) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [Belgian prices](#belgian-electricity-prices) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.18** marked **Pre-release**
-on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
-If it is missing, stay on your installed version and use its matching guide
-([beta.17](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.17/docs/BETA.md)).
+**Check availability first.** This guide describes the next beta. Install **v2.0.0-beta.19**
+only when it appears marked **Pre-release** on
+[GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
+Until then, stay on your installed version and use its matching guide
+([beta.18](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.18/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,13 +33,13 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. In Marketplace, choose **⋮ → Install another version**, select
-   **v2.0.0-beta.18** and confirm. **Include pre-releases** is optional for future
+   **v2.0.0-beta.19** and confirm. **Include pre-releases** is optional for future
    beta updates. For HA 2026.9–2026.10 use HACS **Download** or **Redownload**
    with **Show beta versions**. Marketplace catalog generation every four hours
    and the six-hour HA catalog check can delay new releases.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.18**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.19**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -61,6 +62,15 @@ working [ESPAltherma](GETTING_STARTED.md) or [P1/P2](P1P2.md) data source.
 add the same heat pump twice. Native cards update after the restart and refresh.
 If you still use the optional beta.4 LWT fine-tuning YAML, [update that card](../dashboard/cards/lwt-fine-tuning/card.yaml).
 
+**Coming from stable v1.44.0?** The five official legacy blueprints (four
+automations and the heating-curve script) are not deleted. DCM blocks new
+legacy requests and can disable verified old writers that do not pass its
+current controls. Their YAML and inputs stay available for recovery or a full
+backup restore. A custom copy, an Advice-only automation or an external
+controller is not necessarily disabled: check it separately. The integration
+never grants native Act permission just because you installed the update.
+Keep the heat pump's own heating and hot-water schedules enabled.
+
 1. Compare live temperatures and compressor status with the device. Check
    today's COP, seasonal SPF and energy history once fresh readings arrive.
 2. Open **Planner & Control → Control** for the right pump. Review linked
@@ -75,10 +85,13 @@ If you still use the optional beta.4 LWT fine-tuning YAML, [update that card](..
    testing changes and check the pump locally. Follow [migration and recovery](CONTROL.md#existing-installations).
    If you run a device reporter, [update its field checks](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
 
-**Fixed tariff?** Use *Heating at the right hour* in **Control**; no blueprint import is needed. There is no
-cheaper hour, so DCM looks for hours with a better COP. That needs its own permission, a measured COP
-and proof that the heat reaches the room. If an old
-automation is present, prevent competing writes and confirm a safe local fallback.
+**Fixed tariff?** Use *Heating at the right hour* (Efficient Heating Timing)
+in **Control**; no blueprint import is needed. A flat tariff has no cheaper
+hour. Both plans must agree across the complete feasible heat-arrival window,
+using measured COP and predicting less electricity use. It needs its own
+permission. A change of tariff type ends the former authority for new changes:
+stop, verify the original setting and qualify the new basis. Prevent competing
+legacy writes and keep a local fallback.
 
 ## Check that it works
 
@@ -139,11 +152,20 @@ See the [Belgian Electricity Prices guide](BELGIAN_ELECTRICITY_PRICES.md).
 All-in rates need no extra factor or surcharge, and DCM never changes your actual energy contract.
 Missing or stale published slots remain unknown.
 
-## Coming after beta.18
+## Check in beta.19
 
-> [!NOTE]
-> **These changes are not in 2.0.0-beta.18.** They are ready on the beta branch and come with the next beta release.
-> No new option turns itself on when you update.
+These are the changes since beta.18. Keep native functions in **Off** or
+**Advise** while comparing the screens and your readings. Illustrations use
+synthetic fixtures; the new Planner views are rendered from the current card.
+Some earlier walkthrough images remain where the same feature and path still
+apply. Screenshots are not proof of actual control or metered savings. New options do not
+grant control permission by themselves. The [beta.18 checks](#check-in-beta18)
+still apply. The complete list is in the [changelog](../CHANGELOG.md).
+
+### Coming after beta.18
+
+The features previously announced for the next beta are now covered by the
+beta.19 checks below; this heading keeps the earlier guide link working.
 
 | Test | Where | Can it change the pump? |
 |---|---|---|
@@ -152,7 +174,16 @@ Missing or stale published slots remain unknown.
 | [EE. Extra hot water now](#ee-extra-hot-water-now) | Planner → Hot water | Yes, when you press the button |
 | [FF. The night target in cold weather](#ff-the-night-target-in-cold-weather) | Planner → Control → Room | Only when you allow it |
 | [GG. Onecta offset observation](#gg-onecta-offset-observation) | Configure → Onecta offset observation | No |
-| [HH. Change settings while a function runs](#hh-change-settings-while-a-function-runs) | Planner → Control → a function | No |
+| [HH. Change settings while a function runs](#hh-change-settings-while-a-function-runs) | Planner → Control → a function | No immediate command from a settings save |
+| [II. Tank temperature per run and solar](#ii-tank-temperature-per-run-and-solar) | Planner → Hot water | Only with explicit permission |
+| [JJ. Learning quality and room comfort](#jj-learning-quality-and-room-comfort) | Planner → Hot water, diagnostics | No new permission |
+| [KK. Night warm-up and feedback](#kk-night-warm-up-and-feedback) | Planner → Control → Room | Only with explicit permission |
+| [LL. Savings and completed days](#ll-savings-and-completed-days) | Planner → Savings, Reports | No |
+| [MM. Read measured equipment evidence](#mm-read-measured-equipment-evidence) | Diagnostics, Efficiency, Daily summary | No |
+| [NN. History, settings and recovery](#nn-history-settings-and-recovery) | Configure, cards and reports | No new permission |
+
+**Little time?** Start with II, JJ and LL without enabling Automatic. Check
+that suggested changes have a reason and that missing evidence stays unknown.
 
 ### CC. Several targets and a day plan
 
@@ -165,11 +196,12 @@ Missing or stale published slots remain unknown.
 
 | Settings of Room | Control |
 |---|---|
-| [![Room settings with three targets and Follow DCM's day plan on](images/control/guide/room-day-targets.png)](images/control/guide/room-day-targets.png) | [![Control with a planned rest until 22:00](images/control/guide/room-day-plan.png)](images/control/guide/room-day-plan.png) |
+| [![Dutch example: two saved targets and Follow DCM's day plan enabled](images/beta19/room-day-targets.png)](images/beta19/room-day-targets.png) | [![Current synthetic Room control example with a planned rest until 12:00](images/beta19/room-day-plan.png)](images/beta19/room-day-plan.png) |
 
 1. Open **Control → Room → Temperature** and turn on the option you want. Press **Save settings**.
 2. Keep the function on **Advise** for the first days. Compare the line below **Room** with your room temperature.
-3. Is the advice right? Then choose **Ask** or **Automatic**.
+3. If the advice is right, complete the separate device checks before a
+   supervised **Ask** trial. Automatic needs its own successful qualification and permission.
 
 The day plan needs a published heat loss and heat storage (see the Building card). Until then the normal rules count.
 [How it works](CONTROL.md#follow-dcms-day-plan).
@@ -184,6 +216,9 @@ The day plan needs a published heat loss and heat storage (see the Building card
 - An `http://` address works inside your home network.
 - Heating and hot water can follow the EMHASS plan, with fewer starts.
 - **Use prices and solar from EMHASS:** DCM uses them only where it has no source of its own.
+- A plan with overlapping heating and hot-water loads must respect the actual
+  shared compressor limit. Conflicting plan generations or invalid forecast
+  values cannot qualify execution; monitoring can continue.
 
 Follow the [EMHASS guide](EMHASS_BRIDGE.md#quick-start). No EMHASS? Use CC.
 
@@ -191,20 +226,35 @@ Follow the [EMHASS guide](EMHASS_BRIDGE.md#quick-start). No EMHASS? Use CC.
 
 ### EE. Extra hot water now
 
-**What is new:** with a Daikin Onecta schedule, the button **Extra hot water** starts one extra run, Eco or Comfort. DCM puts your
-own schedule back afterwards.
+**What is new:** with a Daikin Onecta schedule, **Extra hot water** can request
+one extra Eco or Comfort run. DCM verifies the schedule and restores your own
+program afterwards, including recovery after a restart. Missing reserve can
+also let the eligible native Move strategy consider an earlier fitting block.
+An enabled disinfection timer is not automatically an imminent cycle; its
+actual protected window and unknown hygiene evidence remain decisive.
 
-1. Press the button when the tank has room.
-2. Check in the Onecta app that the run is there.
-3. Check after the run that your own schedule is back.
+| Preview only | Queued request |
+|---|---|
+| [![Extra hot-water best-time preview with an estimated ready time and no reheat queued](../dashboard/cards/daikin-planner-card/screenshot-extra-hot-water-preview.png)](../dashboard/cards/daikin-planner-card/screenshot-extra-hot-water-preview.png) | [![Synthetic example of a queued extra reheat](images/beta19/extra-hot-water-queued.png)](images/beta19/extra-hot-water-queued.png) |
 
-**Tell us:** a schedule that did not come back.
+*Finding the best time does not start or schedule a reheat. Both screenshots
+use illustrative data; a queued request is not a confirmed physical run.*
+
+1. First compare the tank reserve and the preview with the existing Onecta program.
+2. Only if you need extra hot water and have checked the device, request one run.
+   If the boost queue is unavailable, the separate week-editor preview writes
+   nothing until you explicitly confirm.
+3. Check the actual run in the Onecta app and verify that the original schedule
+   is restored afterwards. Do not retry blindly if confirmation is delayed.
+
+**Tell us:** a run that did not appear or a schedule that did not come back.
 
 ### FF. The night target in cold weather
 
 **What is new:** below the turnover limit the lower target at night no longer counts, because heating runs on in such a night.
-The day target counts, and the Planner says so. A night that was once too cold stays so until the morning, also when it gets
-milder again.
+The day target counts, and the Planner says so. Once the cold-night condition
+is confirmed, it stays active until the morning, even if it gets milder.
+A missing or stale outdoor reading is not proof of a warm or cold night.
 
 **Tell us:** the outdoor temperature and the target you saw in a cold night.
 
@@ -229,11 +279,193 @@ permission and the P1/P2 reserve stay on.
 
 **How to test:**
 
-1. Open **Planner → Control** and choose a function that is on Automatic.
-2. Change one temperature and press **Save settings**.
-3. Check that the function still says **Automatic**, and that the reserve is still on.
+1. Open **Planner → Control** and choose a function already authorized in Automatic or Ask. Do not enable one just for this test.
+2. Check one ordinary value; if you need to change it, press **Save settings** once.
+3. Verify the saved value, effective mode and existing reserve. A changed connection, method, strategy or mode still needs a stop first.
 
 **Tell us:** the function, the value you changed, and what the page said after saving.
+
+### II. Tank temperature per run and solar
+
+Open **Hot water → Tank target**. **Automatic** is off by default. It
+learns the temperature needed for each scheduled reheat, with a fallback to
+your existing temperature when there is too little evidence. This requires
+a verified Onecta schedule and an eligible tank-control route; it is not
+permission to change every tank.
+
+[![Tank target, automatic ownership and solar status](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
+
+- On ESPAltherma v2, DCM records the original curve or previously held
+  temperature; an independently confirmed temporary adjustment is returned
+  when the run ends or is cancelled and it is safe to do so. An unexpected
+  release can be re-established only within the same verified plan while
+  safely idle. A manual change or another authorized controller takes precedence.
+- **Solar boost** adds heat only if both tank Automatic and Solar Boost are
+  effectively Automatic, and measured spare solar is available after the home
+  and battery. The forecast uplift is not a measurement. The controller checks
+  the temperature the compressor can reach, raises the observed limit at most
+  1 °C per run and backs off if the electric heater comes on. Without its
+  reading, it does not try.
+- **Disinfection has priority.** Fresh paired P1/P2 hygiene settings can be
+  used alongside ESPAltherma telemetry. Missing, restored or uncertain settings
+  cannot establish clearance. DCM does not alter a disinfection program; it
+  defers when activity or a safe return cannot be established.
+
+Watch the displayed owner, target, reason and the reading from the unit.
+Only after separate checks and supervision allow an adjustment; verify its
+return. [Full conditions](CONTROL.md#one-tank-temperature-per-run).
+
+**Tell us:** observed target, source, effective permissions, reason and actual
+device return. Do not share personal schedules or credentials.
+
+### JJ. Learning quality and room comfort
+
+Compare the weekly pattern and **Hot water learning** under **Hot water**.
+Historical import now checks the selected probe and same-device aliases,
+retries a genuinely empty import, and retains valid older observations if the
+source changes. Only directly covered days with the right source and valid
+reheat evidence qualify; eight weeks of history do not mean 56 scored days.
+
+| Hot-water details | Forecast quality |
+|---|---|
+| [![Expandable use, learning and tank detail sections](../dashboard/cards/daikin-planner-card/screenshot-hot-water-details.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-details.png) | [![Learning model and forecast comparison with some insufficient data](images/beta19/learning-mobile.png)](images/beta19/learning-mobile.png) |
+
+[![Synthetic two-probe example showing independent primary and second tank readings](images/beta19/tank-probes.png)](images/beta19/tank-probes.png)
+
+*Probe readings are inputs to the available-stock estimate; they do not prove
+that the whole tank contains water at the displayed temperature.*
+
+- The retrospective forecast quality is a comparison against inferred tank
+  draws, not directly metered shower use. Probability, number of draws, timing,
+  daily kWh and the coverage of the available training windows answer different
+  questions. Diagnostics compare 7-, 14-, 28- and up-to-56-day windows on
+  shared holdouts, with insufficient context reported separately.
+- A separate prospective comparison freezes the prediction before the day.
+  Manual or unowned target changes may still provide usable thermal evidence,
+  but they cannot certify automatic control. Missing, low-data, retrospective
+  or not-yet-mature paired evidence cannot qualify adaptive reserve steering.
+- A measured room-recovery comfort-window recommendation can help you choose
+  a better reheat time. It is advice only; it does not change the existing
+  schedule, control plan or disinfection window.
+
+Use Off or Advise and compare a natural run and its actual reserve. See
+[Hot water learning](LEARNED_HOT_WATER.md#hot-water-learning-v2) and the
+[offline policy comparison](DHW_POLICY_REPLAY.md). A forecast is not a
+command, guaranteed shower time or measurement of savings.
+
+**Tell us:** observed versus scored days, probe and coverage, a missed or
+extra inferred draw, and the reason shown. Do not optimize the day merely to
+make the score look better.
+
+### KK. Night warm-up and feedback
+
+In **Control → Room → Temperature**, the optional **Room warm at that time**
+starts morning recovery early, based on the warm-up your home showed. It is
+off by default. Successful uninterrupted mornings refine the time; a new
+thermostat, lost control authority or an interrupted observation cannot inherit
+another source's evidence. Clock changes use elapsed minutes.
+
+Read the reason and accepted-night progress while the room heat-storage model
+learns.
+
+[![Dutch example of Planner room advice and observed-night learning progress](images/beta19/room-night-learning.png)](images/beta19/room-night-learning.png)
+ A suitable compressor-off night needs valid evidence. Do not stop a
+healthy heat pump to produce learning data. Missing window-contact history and
+uncertain contact intervals are separate from observed ventilation; they do
+not become accepted cooling nights.
+
+The existing Control sensor can also report an explicitly disabled night
+schedule with its dedicated successful-review timestamp. This uses the existing
+sensor, not an extra sensor or a new polling loop. External automations
+must check the same entry, readiness and a fresh, non-future confirmation;
+a stale, restored, unknown or recovery value does not grant authority.
+
+Keep the function in Advise while comparing the next morning with the actual
+room target. See [Room settings](CONTROL.md#a-lower-target-at-night).
+
+### LL. Savings and completed days
+
+Open **Savings** the next morning. Yesterday may appear in a lighter,
+preliminary bar while it is being finalized; today is explicitly still
+running. The running totals and counters continue to use finalized days.
+
+[![Synthetic comparable savings estimate with a preliminary day excluded from finalized totals](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png)](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png)
+
+*Example comparison data, not a measured cost saving or solar attribution.*
+
+Tank-follow calculations compare the same heat against the earlier fixed
+temperature, account for standing loss, and separate the estimated spare
+solar power used to heat the tank further. An unsuccessful, stale or
+unconfirmed target change cannot book that estimated gain. The solar
+forecast estimate is not metered PV or electricity exported. A retrospective
+“What you could have saved” estimate is not a saving you already made.
+![Current synthetic Daily Summary: whole-heat-pump electricity against baseline; missing live metrics stay blank](images/beta19/daily-summary-baseline.png)
+
+![Current synthetic Reports: low-confidence weather-normalised split between DCM functions, outside them and whole heat pump](images/beta19/report-savings.png)
+
+Reports keep known electricity even when comparable heat or savings evidence
+is missing.
+
+Check finalized days against the meter; keep costs blank where tariffs or
+comparable evidence are absent.
+
+![Current synthetic Building comparison: space-heating electricity is distinct from net heat delivered and thermal demand](images/forecast/building-today.png)
+
+### MM. Read measured equipment evidence
+
+The new opt-in [night heating diagnostics](NIGHT_EVIDENCE.md) compare observed
+compressor starts, native counters, backup-heater transitions and measured
+energy, defrost, hot-water events, modulation and water offsets. In Home
+Assistant choose **Download diagnostics** for DCM: the on-demand JSON
+`night_evidence` report covers today so far and the preceding seven local calendar days. It is not the Planner’s accepted-night learning progress and does not train the room model. Only
+explicitly labelled matched equipment entities are read from Recorder; no
+labels means no history query. This is not a nightly job, adds no sensors
+and issues no hardware commands.
+
+Check differences rather than treating one counter as automatically correct:
+an observed zero baseline is required for a daily counter comparison,
+midnight edges count once, repeated positive backup-heater reports are not
+new starts, and missing measurements remain unknown. The short defrost and
+DHW event reports retain actual edges between regular samples. A modulation
+or offset association does not establish cause.
+
+On the **Efficiency → Curve** tab, a fitted line is distinguished from live
+advice, extrapolations are labelled, and the fitting error reports the water
+temperature fit. Compare the actual setting in the unit; do not change a
+curve just to agree with the fit.
+
+[![Current Efficiency curve with model fit, extrapolation warnings and independent confirmation missing](../dashboard/cards/daikin-efficiency-card/screenshot-curve.png)](../dashboard/cards/daikin-efficiency-card/screenshot-curve.png)
+
+*Synthetic fit on example observations: its water-temperature RMS error is not
+a room-temperature forecasting error or evidence of a physical curve change.*
+
+### NN. History, settings and recovery
+
+This update also strengthens source identity during history import and
+independent database writes, startup, unloading and handoff recovery.
+Check that live data and old reports survive a restart and that pending
+returns are visible rather than silently considered complete.
+
+The native cards preserve unsaved settings during a brief disconnect for the
+same administrator and installation; a different account or pump clears the
+draft. Save and readback are serialized. No value should jump to another
+installation. An unsupported per-function peak setting is not an enforced
+physical power limit; it remains advice rather than silently changing the
+current permission. Reconfiguration checks the selected bridge, sensor and
+model rather than borrowing optional readings or the old tank volume.
+
+Historic-only Reports use stored results instead of rebuilding the savings
+ledger. Gaps in energy and runtime evidence do not get filled from an
+unrelated later reading. On hybrids, electricity may be known while heat
+and COP cannot reliably be attributed to the heat pump. Price and solar
+inputs are counted only with matching intervals and identities. On the cards,
+read 24-hour times, improved light/dark contrast, compact accessible labels
+and mobile settings that preserve incomplete edits. An invalid value must
+not become a partial save.
+
+Check the right installation, a real old report and one ordinary non-control
+setting. Compare before and after the update without deleting a database or
+resetting your history just to test it.
 
 ## Check in beta.18
 
@@ -272,7 +504,7 @@ The button with the sliders at the top opens **Settings**.
 
 | Today | Hot water | Savings | Control |
 |---|---|---|---|
-| [![Today with what the heat pump does, the day and what comes next](../dashboard/cards/daikin-planner-card/preview.png)](../dashboard/cards/daikin-planner-card/preview.png) | [![Hot water with the tank, the next run and the last run](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png) | [![Savings with the measured cost of the month](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png)](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png) | [![Control with what DCM controls and where it only advises](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png) |
+| [![Today with what the heat pump does, the day and what comes next](../dashboard/cards/daikin-planner-card/preview.png)](../dashboard/cards/daikin-planner-card/preview.png) | [![Hot water with the tank and next scheduled run](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png) | [![Savings comparison with one preliminary day excluded from finalized totals](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png)](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png) | [![Control with all nine functions Off in an unverified example installation](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png) |
 
 1. Refresh the browser once after the update.
 2. Open each tab and one line with details. Compare **Today** with the display of the heat pump.
@@ -301,8 +533,10 @@ mild-weather guard while Onecta does not answer. It is off by default and needs 
 ### Z. Prices and savings
 
 **What is new:** choose your [Belgian electricity contract](BELGIAN_ELECTRICITY_PRICES.md) in Settings. With a fixed
-price, *Heating at the right hour* looks for hours with a better COP, and it can work with a power limit. **Savings** then compares in
-kWh, because there are no cheaper hours.
+price, *Heating at the right hour* looks for a verified improvement in COP
+and electricity use, not a cheaper tariff hour. It still needs compatible
+plans, heat arrival and an applicable power limit. **Savings** then compares
+in kWh, because there are no cheaper hours.
 
 The month in **Savings** counts the electricity of every finished day. Below it you read how many days have a known cost.
 Days of the last two weeks without an amount are filled in within a few hours. On the day you choose another
@@ -415,7 +649,8 @@ Compare the room in **Today** with **Details → Data and sources → Price, wea
 same validated room reading and target. If the rest-of-day COP, cost or heat
 estimate is blank, read the learning reason. The house model needs valid inputs
 and three suitable compressor-off nights; a continuously running heat pump may
-need longer. Do not stop a healthy heat pump to train the model.
+need longer. The Planner shows accepted-night progress and the minimum.
+See [KK](#kk-night-warm-up-and-feedback). Do not stop a healthy heat pump to train the model.
 
 ### O. Multiple home batteries
 
@@ -695,7 +930,7 @@ or remove a run and choose **Comfort** or **Eco**. When the same weekday runs
 cold again and again, DCM proposes an extra run. When a run is not needed, it
 proposes to remove it. Onecta stays in charge: nothing changes until you save.
 
-[![Hot-water week with Tuesday open, its two runs and the buttons to change, remove or add one](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)
+[![Hot-water week with Tuesday open, schedule entries and the buttons to change, remove or add one](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)
 
 **You need:** a tank and the Daikin Onecta integration with a tank schedule.
 
@@ -707,8 +942,7 @@ Open **Hot water** and scroll to **Your week**, below the button **Extra hot wat
    Check it in the app, then remove it again the same way.
 
 **Tell us:** a run that differs from the app, or a proposal that makes no
-sense for that day. Saving to Onecta is the newest part and has had the
-least testing on real installations.
+sense for that day. Saving to Onecta still needs a supervised check on your own installation.
 
 ### 2. Let DCM find the best hot-water time
 
@@ -719,8 +953,7 @@ used from your panels, the battery and the grid.
 
 [![Best time for hot water: the measured run of today next to the expected runs of tomorrow](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)
 
-In this example the run of 11:01 took 3.6 kWh, of which 99 % came from the
-panels and the battery. The COP was 2.9.
+In this synthetic example the measured run used 2.4 kWh, with an estimated 75 % from local solar and battery. Tomorrow’s alternative start is expected to use less electricity and cost less. Room-comfort timing is advice only; the schedule is unchanged.
 
 1. Look at the line **Why** with the time of the next run, under **Hot water → Details**, before and after a run.
 2. Compare the measured kWh with your own meter and solar app.
@@ -735,24 +968,26 @@ an estimate.
 
 ### 3. See and change the tank target
 
-**What is new:** the card shows the tank target and who decides it: the unit's
-own weather curve, a temperature set by hand, or DCM. You can set another
-temperature and give the unit its own curve back. With
-[Automatic](CONTROL.md#one-tank-temperature-per-run) DCM sets the temperature
-that your use needs, per run.
+The card shows the tank target and who decides it: the unit's own weather
+curve, a temperature set by hand, or DCM. You can set another temperature and
+give the unit its own curve back. For beta.19's separate, temporary **Automatic**
+behavior and its safety checks see [II](#ii-tank-temperature-per-run-and-solar).
 
-[![Tank target on Automatic, with the temperature that each run of the week needs](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
+[![Temporary Automatic tank target confirmed, with weekly target bars and solar permission](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
 
 1. Compare the target with the display of the heat pump.
-2. Optional: set 1 °C less, wait for *Confirmed by the unit*, then go back to
-   the unit's own curve.
+2. A supervised manual change requires a qualified route and no conflicting
+   controller or hygiene window. If you genuinely need a change, verify
+   *Confirmed by the unit* and the return to your original setting.
 
 > [!IMPORTANT]
 > With ESPAltherma, a target can end by itself. Open the web page of
 > ESPAltherma, **Settings → Experimental → Release a held target after**, and
 > set 240 minutes. Keep a limit there: the unit then gets its own curve back
 > when Home Assistant stops for a long time. With 5 minutes there, the unit goes back to
-> its own curve after 5 minutes. DCM then sets your temperature again.
+> its own curve after 5 minutes. DCM may reassert an eligible selected target
+> only with the same verified ownership and safe activity/hygiene checks.
+> Do not assume a released hold is still active; see [II](#ii-tank-temperature-per-run-and-solar).
 
 ### 4. Stop heating when the room is warm
 
@@ -763,7 +998,7 @@ your room cools and warms up, so that it does not stop for a few minutes only.
 A stop now also survives a restart of Home Assistant. You can also give it a
 [lower target at night](CONTROL.md#a-lower-target-at-night).
 
-[![Control tab with what DCM controls, where it only advises and why](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
+[![Control tab with nine functions Off and their current status](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
 
 **DCM controls** lists what DCM may change, **DCM advises** what it only tells you.
 The label shows the mode: green is Automatic, blue is Advise and grey is off.
@@ -813,7 +1048,7 @@ Never post chat IDs or bot tokens.
 laid out like the Daikin controller. The table tells you which point to change,
 or to keep it.
 
-[![The heating curve as on the Daikin controller, with the setting in the unit and the advice per point](../dashboard/cards/daikin-efficiency-card/screenshot-curve-controller.png)](../dashboard/cards/daikin-efficiency-card/screenshot-curve-controller.png)
+[![Current example heating-curve model and the independently unconfirmed controller comparison](../dashboard/cards/daikin-efficiency-card/screenshot-curve.png)](../dashboard/cards/daikin-efficiency-card/screenshot-curve.png)
 
 1. Compare **In the unit now** with your controller. Without a P1/P2 bridge you
    can fill the curve in below the graph. This writes nothing to the heat pump.
@@ -850,8 +1085,10 @@ the card says why a day is left out.
 
 - **Observation days** are kept when you change a target, a limit or a
   controller. Days that DCM already stored count as well.
-- **Hot-water history** is filled once from what Home Assistant still has, up
-  to eight weeks. The weekly pattern can change on the first day.
+- **Hot-water history** is imported from what Home Assistant still has, up
+  to eight weeks. An empty import retries; the selected probe and its eligible
+  same-device aliases remain source-bound. The weekly pattern can change on
+  the first day. Historical coverage is not a forecast score.
 - **P1/P2 only?** Most functions no longer need ESPAltherma.
   [See which](CONTROL.md#which-functions-work-without-espaltherma).
 - **Polish** is new, next to English, Dutch, French, German and Italian.
@@ -869,6 +1106,8 @@ the card says why a day is left out.
    equivalent is 40 L of mixed water above reserve. Small draws can be missed.
 3. Under **Forecast quality**, compare predicted and detected draws. A match may
    be 30 minutes early or late. A holiday or visitors lower the accuracy.
+   Distinguish retrospective reconstruction from prospective, matured scores and
+   compare only days with sufficient coverage and source continuity.
 4. In a report, give the date, time zone, expected and real times, tank volume
    and mode. [Learning and limitations](LEARNED_HOT_WATER.md#hot-water-learning-v2)
    explains the estimates.
@@ -895,9 +1134,9 @@ Reaching the observation days is progress toward a check, never permission.
 Who controls your heat pump now is under **Checks and older automations**. Keep your existing
 fallback available.
 
-| What DCM controls and advises | Quiet Hours settings (hybrid, example) |
+| Control before qualification (all Off) | Quiet Hours settings (hybrid, example) |
 |---|---|
-| [![Control with the functions that DCM controls and advises](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
+| [![All nine Control functions Off in an unverified example installation](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
 
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|
@@ -992,8 +1231,8 @@ You need EMHASS 0.20.0 or newer and an electricity meter in Wh or kWh that measu
 
 1. Open **Settings → Devices & services → Daikin Cycle ML** and press the gear next to your heat pump.
 2. Choose **EMHASS → Existing installation · one heat pump**.
-3. Fill in the [EMHASS address](EMHASS_BRIDGE.md#which-address-do-i-use), the EMHASS API token and the meter. 2.0.0-beta.18 needs an `https://` address.
-4. **Who makes the plan?** Choose **DCM** to only look at the EMHASS plan. In 2.0.0-beta.18, choose **Monitor**.
+3. Fill in the [EMHASS address](EMHASS_BRIDGE.md#which-address-do-i-use), the EMHASS API token and the meter. An `http://` address works inside a trusted home network; the traffic is not encrypted. Use a protected connection for access outside that network.
+4. **Who makes the plan?** Choose **DCM** to only look at the EMHASS plan.
 5. Press **Next**, check the loads and the meter, and press **Submit**.
 6. Open **Planner & Control → EMHASS** after the next EMHASS run.
 
@@ -1021,8 +1260,10 @@ the functions under **Control**. The [EMHASS guide](EMHASS_BRIDGE.md#quick-start
 - Comfort trim without a gateway was tested on simulated heat pumps only. With P1/P2 alone, one
   step of 1 K and back was measured on a real EPRA12EAV3, not a complete run. A temporary
   water target through ESPAltherma v2 still needs signed device reports.
-- A tank target that you set yourself through ESPAltherma ends when ESPAltherma
-  releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
+- A held tank target can end when ESPAltherma releases it. Its timeout is on
+  ESPAltherma's web page. DCM may reassert an eligible manual choice only when
+  safe, and the automatic per-run adjustment has its own temporary ownership
+  and verified return. See [II](#ii-tank-temperature-per-run-and-solar).
 - Onecta control with ESPAltherma 1.x was tested with the readings of one real installation, but
   not yet with a real stop. Check the first one on the heat pump.
 - With only `I/U operation mode`, and no `Space heating Operation ON/OFF` or P1/P2, Room start/stop
@@ -1047,14 +1288,33 @@ the functions under **Control**. The [EMHASS guide](EMHASS_BRIDGE.md#quick-start
 - [Backup-heater runtime](https://github.com/elRadix/daikin_cycle_ml/issues/1476)
   can still be uncertain when water circulates without a measured temperature rise.
 - Simulations cover representative installations. Firmware behavior, physical
-  returns and competing controllers still need local verification. The live
-  tests ran on one all-electric EPRA12EAV3. Hybrids were tested with simulations.
-  Automatic removal of blueprints is outside this trial.
+  returns and competing controllers still need local verification. Previous
+  live examples are not commissioning proof for another installation.
+  Automatic removal of blueprint YAML is outside this trial.
 - Hybrid fuel switching, pre-cooling and cooling dew-point control are unavailable.
   Onecta depends on cloud connectivity and its displayed call budget is estimated.
 - Check [historical day boundaries](https://github.com/elRadix/daikin_cycle_ml/issues/1379)
   and [custom P1/P2 templates](https://github.com/elRadix/daikin_cycle_ml/issues/1138)
   if reports or freshness indicators look wrong. Historical totals are not rebuilt.
+
+## Software verification and field checks
+
+The candidate described here was qualified on exact
+[beta source revision 1eaf9c8](https://github.com/elRadix/daikin_cycle_ml/tree/1eaf9c8655d1987e640d7f4b77991cc037a2f07b).
+The software checks include upgrading public stable **v1.44.0** and restarting
+on **Home Assistant 2026.12.4** in an isolated lab, with representative
+Onecta, P1/P2 and ESPAltherma v2 simulations. History, Recorder persistence,
+pending control returns and old blueprint YAML were preserved as appropriate.
+Restoring the complete offline synthetic pre-beta fixture also allowed the
+old integration and its blueprints to load again.
+
+This is software qualification, not proof of physical device behavior,
+real-house forecast accuracy or a live Home Assistant native backup/API restore.
+Hardware field checks remain outstanding and can follow a public prerelease.
+No device, authorization, disinfection, readback or recovery gate is relaxed.
+Keep **Act / Automatic** off until your own installation qualifies it.
+Unattended production control and automatic blueprint removal are not
+qualified by these results.
 
 ## Going back to stable
 
@@ -1064,11 +1324,15 @@ the functions under **Control**. The [EMHASS guide](EMHASS_BRIDGE.md#quick-start
    tables. Tank history may contain a private recovery journal after an interrupted import; direct in-place downgrade is unsupported.
    A full restore also reverses other HA changes since the backup.
 3. Verify heating, hot water, readings and controller ownership after restart.
+   Your restored legacy configurations may again be active. Confirm local
+   schedules and stop competing writers before testing a change. The lab tested
+   an offline full synthetic configuration/DB restore; it did not test the
+   native Home Assistant backup API on your installation.
 
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.18]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.19]` in the title (or your actual installed version). Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove

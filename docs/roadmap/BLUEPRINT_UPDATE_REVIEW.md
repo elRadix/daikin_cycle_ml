@@ -1,5 +1,7 @@
 # Blueprint updates in Planner
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](../CONTROL.md).
+
 Planner separates local files, automations that use them, and available
 versions. A missing file is shown only when Home Assistant returned that
 domain's inventory. Unknown versions, unclear provenance, confusing

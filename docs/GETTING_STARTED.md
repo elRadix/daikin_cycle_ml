@@ -1,5 +1,7 @@
 # Getting started
 
+For v2 beta, start with monitoring and advice and the [current beta guide](BETA.md). Native Planner & Control needs no legacy blueprint installation or EMHASS service. Existing installations must [take a full pre-beta backup and review ownership](UPGRADE.md); do not infer equipment authority from installation or a working card.
+
 **Choose your data source.** Follow the screenshots below for ESPAltherma.
 If you use the [P1/P2 MQTT bridge](P1P2.md), start with that guide instead.
 Once you see live readings, continue at [First hour](#4-first-hour).

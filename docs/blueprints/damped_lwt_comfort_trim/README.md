@@ -1,5 +1,7 @@
 # Damped LWT comfort trim
 
+Historical blueprint settings and screens for existing installations only. In v2 use [native control](../../CONTROL.md); retain legacy YAML and review ownership before any change, rather than installing or enabling an old writer.
+
 **Legacy reference for existing installations.** For beta and v2, use
 [native control](../../CONTROL.md). Check ownership before changing an automation.
 

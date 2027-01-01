@@ -124,8 +124,8 @@ pump. See [Database](DATABASE.md).
 
 | Symptom | Check |
 |---|---|
-| `db_corrupt` repair | Back up the file, check with `sqlite3 <file> "PRAGMA integrity_check"`; if it fails, delete it and restart (history is lost) |
-| `migration_failed` repair | Keep the file, open an issue with the log lines; deleting the file and restarting starts fresh |
+| `db_corrupt` repair | Preserve the full backup and run `PRAGMA integrity_check` on a consistent copy. Restore a verified compatible backup or ask for help; deleting loses history. |
+| `migration_failed` repair | Keep the database and logs; report the migration failure. Do not delete it or install an older version over migrated data. Use the supported [full backup restore](UPGRADE.md#5-going-back-to-an-older-version) if needed. |
 | `db_retention_warning` | Maintenance did not run: `retention_enabled` on? Run `daikin_cycle_ml.run_maintenance` |
 | Database large | Lower `cycle_retention_days`, keep `vacuum_enabled` on, run maintenance |
 | "database is locked" for a moment | VACUUM in progress; it clears by itself |
