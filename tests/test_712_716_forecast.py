@@ -48,7 +48,11 @@ async def test_real_weather_action_is_normalized_before_coverage(units, override
     response = await async_get_forecasts_service(provider, SimpleNamespace(data={"type": "hourly"}))
     c = _forecast_coord({ENT: response})
     c.hass.config.units = units
-    c.hass.states.get.return_value = SimpleNamespace(attributes=provider.state_attributes)
+    # HA publishes capabilities alongside state attributes. Newer versions
+    # expose the presentation unit only in the capability mapping.
+    attrs = {**(provider.capability_attributes or {}), **(provider.state_attributes or {})}
+    assert attrs["temperature_unit"] == (override or units.temperature_unit)
+    c.hass.states.get.return_value = SimpleNamespace(attributes=attrs)
     await c._maybe_refresh_weather(T0)
     rows = c._weather["rows"]
     assert [row["t"] for row in rows] == [10, 10, 20, 20]
