@@ -4,10 +4,16 @@
   <img src="https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/main/logo.png" width="350" alt="Daikin Cycle ML Logo">
 </p>
 
-**Plan and control your Daikin Altherma from Home Assistant.** Daikin Cycle ML (DCM)
-learns how your home heats up, tracks electricity use and recommends when to heat
-rooms or water. Open **Planner & Control** to see the plan and decide how much
-control to give DCM.
+**Understand, plan and optionally control your Daikin Altherma from Home Assistant.**
+Daikin Cycle ML (DCM) monitors every heat-pump run, measures how your home
+uses heat, learns hot-water demand and recommends when to heat. Six native
+dashboard cards are included. Monitoring and advice work without permitting
+equipment changes; **Planner & Control** is where you decide whether to allow them.
+
+| Monitor | Learn and plan | Control, if you choose |
+|---|---|---|
+| Live compressor, COP, defrost, backup heater, energy and model limits; history and weather-adjusted comparisons | Heat loss and thermal storage, room comfort, hot-water use and reserve, solar and tariff-aware timing | Nine native functions with Off, Advise, Ask and Automatic (Act); independently confirmed changes and safe returns |
+| [Six monitoring and planning cards](#native-cards) | [Adaptive hot-water learning](#hot-water-learning-and-planning) | [Readiness and safety](#native-control) |
 
 [Get started](docs/GETTING_STARTED.md) · [Native control (NCO)](#native-control) · [Add Planner](dashboard/cards/daikin-planner-card/README.md#installation) · [Find a guide](docs/README.md) · [Interactive dashboard demo and installation guide](docs/DEMO.md)
 
@@ -28,10 +34,11 @@ Until then use the [published beta.18 guide](https://github.com/elRadix/daikin_c
 for beta.18. Stable users should stay on their supported release unless they
 choose the opt-in prerelease.
 
-**Since beta.18** · New optional room day targets and warm-up, an easier
-EMHASS connection, temporary Automatic tank targets with verified restoration,
-clearer hot-water and room learning evidence, preliminary savings, and
-opt-in equipment diagnostics. Control still requires independent device
+**Since beta.18** · Room day targets and warm-up; adaptive hot-water forecasts
+with evidence of data coverage and model quality; temporary Automatic tank
+targets and verified returns; simpler EMHASS connection; preliminary savings
+that are not yet in totals; weather-normalised energy comparisons; and an
+opt-in equipment night report. Control still requires independent device
 feedback, separate permission and its existing safety checks.
 [See the beta.19 checks](docs/BETA.md#check-in-beta19),
 [Belgian prices](docs/BELGIAN_ELECTRICITY_PRICES.md) and the [changelog](CHANGELOG.md).
@@ -51,6 +58,13 @@ and keep the original YAML for recovery.
 to compare the external plan with your pump meter. Leave execution off.
 Older beta.18 uses the Monitor option.
 Unattended operation and automatic blueprint removal remain outside public testing.
+
+For HA 2026.11 and newer use **Marketplace → Daikin Cycle ML → ⋮ →
+Install another version** to choose a published beta. **Include pre-releases**
+is optional for future prerelease updates. On HA 2026.9–2026.10 use HACS
+**Download/Redownload** with **Show beta versions**. A new release may not
+appear immediately: the Marketplace catalog is generated every four hours
+and Home Assistant checks it every six hours. [Install the beta](docs/BETA.md#install-the-beta).
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
@@ -86,6 +100,7 @@ Unattended operation and automatic blueprint removal remain outside public testi
 - [Native control](#native-control)
 - [Native cards](#native-cards)
 - [What it does](#what-it-does)
+- [Hot-water learning and planning](#hot-water-learning-and-planning)
 - [Data sources](#data-sources)
 - [Installation](#installation)
 - [Setup](#setup)
@@ -100,20 +115,6 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- ha-marketplace:exclude-end -->
 ## Native control
-
-Room automations can read `native_control.room_night_disabled` on the DCM
-Control sensor. Only an explicit `true` confirms a disabled night schedule
-under active room control. If the night target is unknown, keep existing
-targets unless `native_control.room_night_confirmed_at` is a recent Unix
-timestamp from the successful DCM review (not in the future and within the
-consumer's allowed age), `settings_status` is `ready`,
-the signals belong to the same entry, and all local safety checks pass.
-A Control sensor report alone cannot renew this timestamp. Profile changes,
-source replacement and recovery withdraw the previous proof on the existing
-Control sensor without waiting for another telemetry update. Any deferred,
-imported or recovering settings pass withholds confirmation, even when the
-other profile caused the incomplete review. Older versions
-omit the fields; missing or false does not establish a night phase. See #2006.
 
 **Beta field checks.** The simulated checks cover P1/P2 MQTT, ESPAltherma
 v2 and Onecta. ESPAltherma v1 remains read-only. Check each main-zone
@@ -131,7 +132,7 @@ whether another controller is already in charge.
 | Watch the pump | **Off** (default) | Monitoring continues. DCM sends no native commands. |
 | See what DCM recommends | **Advise** | Review proposals without changing settings. |
 | Decide each time | **Ask** | Approve a specific change and its return separately. |
-| Allow automatic adjustments | **Act** | On eligible installations, DCM checks the result and requests a return when needed. |
+| Allow automatic adjustments | **Automatic (Act)** | On eligible installations, DCM checks the result and requests a return when needed. |
 
 **Start with Advise.** Check **Control readiness** before enabling a function.
 [Request Act separately for each of the nine built-in functions](docs/CONTROL.md#automatic-control-by-function).
@@ -146,7 +147,38 @@ mild-weather guard on eligible P1/P2 split hybrids. Choose one at a time.
 and hot-water schedules first. Legacy control can stop before a native
 function is ready. An automation marked **On** can still be blocked.
 
+### Nine built-in functions
+
+| Heating and room comfort | Hot water and surplus energy | Equipment and learning |
+|---|---|---|
+| Comfort Trim — bounded water-temperature adjustment | Smart Hot Water — move an existing Onecta block or request a bounded boost | Learning guard — pauses new native adjustments during curve learning |
+| Room start/stop — room-based run/rest and optional day targets | Solar Boost — use verified surplus after house and battery needs | Quiet Hours — restore the original quiet option after a qualified window |
+| Mild-weather guard — an alternative to Room start/stop | Cheap-hours preheat / Efficient Heating Timing — shift eligible heat within comfort limits | Heating curve sync — review and write supported P1/P2 curve points with confirmation |
+
+Each is optional; the route, device capabilities and independent readback
+decide which functions can be enabled. An incompatible or unknown route
+remains blocked. Never combine competing writers; the original local heating
+and hot-water programmes remain the fallback.
+
 [Check function and adapter compatibility](docs/roadmap/NC_CAPABILITY_MATRIX.md) · [Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)
+
+[<img src="dashboard/cards/daikin-planner-card/screenshot-control.png" width="360" alt="Current synthetic Control screen showing nine functions Off">](docs/CONTROL.md)
+
+### Room automation interoperability
+
+Room automations can read `native_control.room_night_disabled` on the DCM
+Control sensor. Only an explicit `true` confirms a disabled night schedule
+under active room control. If the night target is unknown, keep existing
+targets unless `native_control.room_night_confirmed_at` is a recent Unix
+timestamp from the successful DCM review (not in the future and within the
+consumer's allowed age), `settings_status` is `ready`,
+the signals belong to the same entry, and all local safety checks pass.
+A Control sensor report alone cannot renew this timestamp. Profile changes,
+source replacement and recovery withdraw the previous proof on the existing
+Control sensor without waiting for another telemetry update. Any deferred,
+imported or recovering settings pass withholds confirmation, even when the
+other profile caused the incomplete review. Older versions
+omit the fields; missing or false does not establish a night phase. See #2006.
 
 **Already use EMHASS?** [Connect your household plan](docs/EMHASS_BRIDGE.md)
 to compare scheduled heating with metered consumption. The built-in Planner
@@ -160,11 +192,18 @@ when you have several.
 
 **[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for what happens now and next, and its details to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
 
-[<img src="docs/images/control/guide/en-1040-light.png" width="520" alt="Control shows what DCM controls and where it only advises">](docs/BETA.md#check-that-it-works)
+The current beta includes a full day view, separate Hot Water and Savings
+views, recommendations and logbook, with Control available to administrators.
+See [how to add the card](dashboard/cards/daikin-planner-card/README.md#installation).
+The screenshots below use synthetic examples, not readings from a real home.
+
+| Hot water and reserve | Hot-water forecast quality | Measured heating versus forecast |
+|---|---|---|
+| [<img src="dashboard/cards/daikin-planner-card/screenshot-hot-water.png" width="225" alt="Current tank temperature and upcoming own schedule">](docs/BETA.md#check-in-beta19) | [<img src="docs/images/beta19/learning-mobile.png" width="225" alt="Adaptive forecast comparison and insufficient-data states">](docs/LEARNED_HOT_WATER.md) | [<img src="docs/images/forecast/building-today.png" width="225" alt="Heating-only electricity, net heat and thermal demand">](docs/BUILDING.md) |
 
 | Daily summary | Efficiency | Performance | Reports | Building |
 |---|---|---|---|---|
-| [<img src="dashboard/cards/daikin-daily-summary-card/showcase.gif" width="160" alt="Daily summary card">](https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-daily-summary-card) | [<img src="dashboard/cards/daikin-efficiency-card/tabs.gif" width="160" alt="Efficiency card">](https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-efficiency-card) | [<img src="dashboard/cards/daikin-performance-card/preview.png" width="160" alt="Performance card">](https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-performance-card) | [<img src="dashboard/cards/daikin-reports-card/tabs.gif" width="160" alt="Reports card">](https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-reports-card) | [<img src="dashboard/cards/daikin-building-card/tabs.gif" width="160" alt="Building card">](https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-building-card) |
+| [<img src="dashboard/cards/daikin-daily-summary-card/showcase.gif" width="160" alt="Daily summary card">](dashboard/cards/daikin-daily-summary-card/README.md) | [<img src="dashboard/cards/daikin-efficiency-card/tabs.gif" width="160" alt="Efficiency card">](dashboard/cards/daikin-efficiency-card/README.md) | [<img src="dashboard/cards/daikin-performance-card/preview.png" width="160" alt="Performance card">](dashboard/cards/daikin-performance-card/README.md) | [<img src="dashboard/cards/daikin-reports-card/tabs.gif" width="160" alt="Reports card">](dashboard/cards/daikin-reports-card/README.md) | [<img src="dashboard/cards/daikin-building-card/tabs.gif" width="160" alt="Building card">](dashboard/cards/daikin-building-card/README.md) |
 | Today's run, cycles, quality, COP, backup heater, defrosts and alerts; 7 / 15 / 30-day tabs; tap a day for details | Live COP and water temperatures, COP per hour and against the datasheet, SPF, heating curve and one main advice: every graph says good / watch / act | Your heat pump against its datasheet limits (compressor, heat output), with your own model profile | Day, week, month, year and season reports per mode, compared with the previous period or last year at the same weather | Your house live (water to the floor, radiators or fan coils, solar panels, heat loss: tap any part) plus its heat loss (W/K), peak load, insulation class, degree days and the floor as a thermal battery |
 
 <sub>Tap a card for its manual. At the bottom of each card: **Download** / **Copy** the diagnostics for a bug report.</sub>
@@ -184,7 +223,7 @@ re-paste them after an update.
   ΔT, pause, backup heater and defrost. Short runs, short pauses and
   pendulum patterns raise alerts with what to change.
   [Entities](docs/ENTITIES.md)
-- **Real COP.** Per mode for day, week and month; SPF for the season and
+- **COP from available measurements.** Per mode for day, week and month; SPF for the season and
   year; rolling 365-day SCOP; weather-normalised degradation. Works with a
   power meter, ESPAltherma 2.0's own estimate, or an estimate from the
   inverter current.
@@ -217,14 +256,65 @@ re-paste them after an update.
   and the turnover point where the heat pump starts cycling.
   [Building](docs/BUILDING.md)
 
+- **Equipment diagnostics.** Opt in to matched Recorder evidence for actual
+  compressor starts and counter transitions, backup-heater activity, defrost,
+  hot-water events, modulation and water offsets. Download diagnostics on
+  demand for today so far and the preceding seven local days. This is not a
+  nightly job, adds no sensors and never authorises control.
+  [Equipment night evidence](docs/NIGHT_EVIDENCE.md)
+- **Separate heat from electricity and cost.** Building distinguishes space
+  heat delivered, demand and electricity; Reports compares whole-pump use
+  against a comparable weather-normalised baseline. The DCM / outside / whole
+  split is an estimate, not separately metered function savings. Preliminary
+  days stay out of final totals. [Reports](docs/REPORTS.md)
+
 Native control starts Off. Before upgrading from v1, [check the old controls and your local schedule](docs/CONTROL.md#existing-installations).
+
+## Hot-water learning and planning
+
+DCM uses up to eight weeks of recent, directly covered tank history, with
+separate weekday/weekend routines, repeated draws, changing habits, tank
+volume, measured temperature probes and estimated standing loss. It can
+update today's remaining expected draws as new observations arrive.
+
+| What Planner shows | What it means |
+|---|---|
+| Weekly pattern and next expected draw | Frequency, time and estimated thermal demand from sufficiently covered days; missing or sparse data stays unknown |
+| Reserve and next regular reheat | Measured tank temperature is separate from available-stock and heat-loss estimates; an existing Daikin schedule remains the starting point |
+| Forecast quality | Retrospective precision, recall and thermal-error comparison on eligible days; not proof of metered water use or predictions frozen before those days |
+| Prospective evidence | Independent, clean source-bound, matured comparisons are required before learned reserve promotion. Low-data, uncertain or manual-confounded results stay advisory |
+| Room-aware timing | Existing heating/room-recovery evidence can inform when a reheat is less disruptive; it does not change the schedule or establish physical room-forecast accuracy |
+
+**Learn first:** seven sufficiently covered days with draws allow forecasts,
+not arbitrary automatic authority. Data gaps, holidays, source changes and
+unusable days can reduce the evaluable history. More stored days do not
+guarantee more qualified examples or a particular precision/recall score.
+
+**Schedule and permissions:** a supported Onecta schedule can be moved by an
+authorised Smart Hot Water function, with the original schedule restored.
+Tank target Automatic uses only eligible temporary authority (and verified
+return); a manual setting remains the user's choice. Solar Boost requires
+qualified surplus and its own permission. Optional EMHASS can provide a plan,
+not new authority. Active, imminent or unknown disinfection has priority:
+DCM must not interfere. Start in Advise, compare with the device and only
+enable supported functions after their checks.
+
+| See the planned reheat first | Check the temporary target | Check estimated versus final savings |
+|---|---|---|
+| [<img src="dashboard/cards/daikin-planner-card/screenshot-extra-hot-water-preview.png" width="220" alt="Preview only, no reheat queued">](docs/BETA.md#check-in-beta19) | [<img src="dashboard/cards/daikin-planner-card/screenshot-tank-target.png" width="220" alt="Temporary Automatic target and solar permission">](docs/CONTROL.md) | [<img src="dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png" width="220" alt="Synthetic preliminary savings not yet in totals">](docs/REPORTS.md) |
+
+[Hot-water learning and evidence](docs/LEARNED_HOT_WATER.md) · [Current beta checks](docs/BETA.md#check-in-beta19) · [Onecta timing](docs/CONTROL.md#hot-water-at-the-best-hour) · [Optional EMHASS](docs/EMHASS_BRIDGE.md)
 
 ---
 
 ## Data sources
 
-Daikin Cycle ML reads one of two devices. Both give the same features:
-cycles, COP, alerts, ML, cards and reports.
+Daikin Cycle ML uses ESPAltherma or the P1/P2 MQTT bridge as its primary
+telemetry source. The same monitoring and planning features adapt to the
+values actually available. A paired controller must be confirmed as the same
+physical pump. ESPAltherma v1 is read-only; ESPAltherma v2, P1/P2 and optional
+Onecta are capability-specific control routes, not interchangeable permission
+to write. Onecta alone cannot supply all hydraulic telemetry.
 
 | | ESPAltherma | P1/P2 MQTT bridge |
 |---|---|---|
@@ -249,6 +339,8 @@ With the bridge, turn on its counter requests (`switch.…_bridge_counter_reques
 **Add from link** (top right) with `https://github.com/elRadix/daikin_cycle_ml`
 first, or the button above. Home Assistant before 2026.11: the same in
 HACS (custom repository, category *Integration*).
+
+For a one-time prerelease, use the [separate beta installation steps](docs/BETA.md#install-the-beta); the regular install flow above is for the supported release.
 
 **Manual:** copy `custom_components/daikin_cycle_ml/` to
 `/config/custom_components/` and restart Home Assistant.

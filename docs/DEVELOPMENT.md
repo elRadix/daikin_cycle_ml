@@ -239,6 +239,17 @@ A release pull request contains only the version bump, in one commit:
 3. `python tools/sync_issue_template.py` (bug-report version list).
 4. `CHANGELOG.md`: `## [X.Y.Z] - YYYY-MM-DD` under `## [Unreleased]`.
 
+Prepare user guides and release-note wording before that version-only PR.
+For a beta release, link the exact published beta guide, native Control and
+optional EMHASS instructions. State how Marketplace installs one chosen
+prerelease (**Install another version**) separately from the optional
+**Include pre-releases** preference; on older HA use HACS **Show beta versions**.
+Allow for catalog generation every four hours and the six-hour HA check.
+Include full-backup and local-schedule guidance, restart/cache refresh and
+**Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
+See [beta installation](BETA.md#install-the-beta). Do not alter earlier
+published release notes to imply a new version or current field proof.
+
 After the merge: tag `vX.Y.Z` on the merge commit, publish the GitHub
 release (what's new for users, after-updating steps including cards to
 re-paste, card gallery, thanks to reporters by handle, technical notes),
