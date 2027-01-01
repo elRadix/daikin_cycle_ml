@@ -102,3 +102,84 @@ def test_long_winter_holdout():
         result = rs.analyse(runs, rooms, outdoor, dt.UTC, 5 * 86400, 200, 500, sun=light)
         assert result["validation"]["12"]["n"] == count
         assert result["periods"]["60"]["nights"] == 4
+
+
+def test_rejected_intervals():
+    start = H * 21
+    outside = dict.fromkeys(range(start, start + 6 * H, H), 5)
+    room = {t: 20 + (t - start) / H * 0.2 for t in outside}
+    room[start] = float("nan")
+    runs = [(start, start + 6 * H, 1)]
+
+    def reason(values, ua=200, sun=None):
+        return rs.analyse(runs, values, outside, dt.UTC, 30 * H, ua, 0, sun=sun)["reasons"]
+
+    assert reason(room) == {"energy_balance": 1}
+    assert reason(room, None) == {"heat_loss_missing": 1}
+    assert reason(room, sun={start + H}) == {"sunlight": 1}
+    del room[start + 3 * H]
+    assert reason(room) == {"gap": 1}
+    runs[0] = (start, start + H, 1)
+    assert reason(room) == {"short_span": 1}
+    assert rs.inspect_window([(0, 30), (H, 20), (2 * H, 10)], lambda _: 5)[0] == "implausible"
+
+
+async def test_window_area_and_contact_intervals(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml.room_context import contacts, exclusions
+    from homeassistant.components.recorder import history
+    from homeassistant.core import State
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import entity_registry as er
+
+    area = ar.async_get(hass).async_create("Office")
+    registry = er.async_get(hass)
+    for name in ("room", "office", "other", "motion"):
+        domain = "sensor" if name == "room" else "binary_sensor"
+        entity = registry.async_get_or_create(domain, "test", name, suggested_object_id=name)
+        if name != "other":
+            registry.async_update_entity(entity.entity_id, area_id=area.id)
+        hass.states.async_set(entity.entity_id, "off", {"device_class": "motion" if name == "motion" else "window"})
+    ids = contacts(hass, "sensor.room")
+    assert ids == ["binary_sensor.office"]
+    start = dt.datetime(2026, 12, 12, tzinfo=dt.UTC)
+    t = start.timestamp()
+    states = [State(ids[0], "off", last_updated=start),
+              State(ids[0], "on", last_updated=start + dt.timedelta(minutes=75))]
+    monkeypatch.setattr(history, "get_significant_states", lambda *a, **k: {ids[0]: states})
+    points = dict.fromkeys([t - H, t, t + H, t + 2 * H], 20)
+    _, mask = exclusions(hass, ids, start, start + dt.timedelta(hours=3), points, H)
+    assert mask == {t - H: 1, t: 0, t + H: 1, t + 2 * H: 1}
+
+
+async def test_missing_history_never_reuses_previous_nights(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml import cooldown_learner as cl
+    from custom_components.daikin_cycle_ml import room_comparison
+    from homeassistant.components.recorder import statistics
+    from homeassistant.helpers import recorder
+    from tests.test_639_savings import _now, _with_history
+
+    c = await _with_history(hass)
+    conn = c.db._require()
+    await c.db.async_set_model_state(cl.STATE_KEY, {"nights": 6, "published": True})
+    c.indoor_temp_entity = None
+    for _ in range(2):
+        result = await cl.async_update(hass, c, conn, by_day={}, tz=dt.UTC, now=_now())
+        assert not result["published"] and result["previous_nights"] == 6 and result["nights"] == 0
+    c.indoor_temp_entity = "sensor.office"
+    c.options = {"outdoor_sensor_entity": "sensor.outdoor"}
+    monkeypatch.setattr(statistics, "statistics_during_period", lambda *a: {})
+    monkeypatch.setattr(recorder, "get_instance", lambda _: hass)
+    monkeypatch.setattr(hass.config, "components", hass.config.components | {"recorder"})
+    data = await room_comparison.collect(hass, c, conn, _now(), dt.UTC, 200, 500)
+    assert data["hour"]["status"] == data["5minute"]["status"] == "missing"
+
+
+async def test_optional_comparison_failure_is_contained(monkeypatch, caplog):
+    from custom_components.daikin_cycle_ml import room_comparison
+
+    async def unavailable(*args):
+        raise RuntimeError("recorder offline")
+
+    monkeypatch.setattr(room_comparison, "collect", unavailable)
+    assert await room_comparison.diagnostic() == {"status": "unavailable"}
+    assert "Optional room comparison unavailable" in caplog.text
