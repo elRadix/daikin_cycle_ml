@@ -55,6 +55,8 @@ def test_units_and_missing_data():
     assert not trace("unit", [point("x")])
     assert trace("defrost_active", [point("off")])[0][1] == 0
     assert trace("f0", [point("on", percentage=80)])[0][1] == 80
+    lost = trace("unit", [point("unknown")])
+    assert len(lost[0]) == 2 and reconcile({"unit": lost}, 0, 3600)["unit_delta"] is None
     assert math.isnan(trace("r0", [point("unavailable")])[0][1])
     assert trace("r0", [point("heat", temperature_unit="°C", current_temperature=20, temperature=21)])[0][1:] == (20, 21)
 
@@ -62,9 +64,12 @@ def test_units_and_missing_data():
 async def test_report(hass, monkeypatch):
     from homeassistant.components.recorder import history
     from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import label_registry as lr
     from homeassistant.helpers import recorder
 
     registry = er.async_get(hass)
+    for name in ("dcm_abc_unit", "dcm_abc_buh_w", "other"):
+        lr.async_get(hass).async_create(name)
     e = registry.async_get_or_create("sensor", "test", "one")
     assert (await report(hass, "abc"))["status"] == "unbound_or_no_recorder"
     registry.async_update_entity(e.entity_id, labels={"dcm_abc_unit", "dcm_abc_buh_w"})

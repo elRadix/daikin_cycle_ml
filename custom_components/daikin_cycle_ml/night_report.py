@@ -23,7 +23,7 @@ def trace(key: str, states: list[Any]) -> Trace:
         attrs = state.attributes
         raw = state.state
         if raw in ("unknown", "unavailable"):
-            out.append((state.last_updated.timestamp(), math.nan, math.nan))
+            out.append((state.last_updated.timestamp(), *((math.nan,) * (2 if key in ROOMS else 1))))
             continue
         values = [raw]
         if key in ROOMS:
