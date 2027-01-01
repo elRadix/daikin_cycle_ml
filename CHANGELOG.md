@@ -96,6 +96,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Night diagnostics retain the recorded state immediately before midnight so starts observed exactly at the day boundary are counted once; daily-start comparison now requires an observed zero anchor, and existing energy and control rules are unchanged (#2019).
+
 - Room-learning diagnostics distinguish missing window-contact history and uncertain contact intervals from observed ventilation; all unverified intervals remain excluded (#2013).
 
 - Hot water: distinguish an enabled disinfection timer from an imminent cycle in low-reserve advice. Let native Onecta Move consider an earlier fitting block for a measured empty tank and show a separate, confirmation-only week editor preview when the boost queue is unavailable (#1519, #1903).

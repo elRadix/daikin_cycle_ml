@@ -63,8 +63,10 @@ async def report(hass: HomeAssistant, entry_id: str) -> Report:
         rows = {k: trace(k, list(data.get(entity, []))) for k, entity in sources.items()}
         today: dict[str, Trace] = {}
         for k, series in rows.items():
-            previous = [p for p in series if p[0] <= midnight.timestamp()]
-            today[k] = previous[-1:] + [p for p in series if p[0] > midnight.timestamp()]
+            # Keep the pre-boundary state as well as a transition exactly at
+            # midnight. The inclusive meter window must not lose that edge.
+            previous = [p for p in series if p[0] < midnight.timestamp()]
+            today[k] = previous[-1:] + [p for p in series if p[0] >= midnight.timestamp()]
         return {"week": analyse(rows, start.timestamp(), end.timestamp()),
                 "today": analyse(rows, midnight.timestamp(), end.timestamp()),
                 "meters": reconcile(today, midnight.timestamp(), end.timestamp()),
