@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.6] - Unreleased
+
+### Changed
+
+- Show accepted nights and the required minimum while room heat storage is learning (#2013).
+
 ## [2.74.5] - Unreleased
 
 ### Changed
