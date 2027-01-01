@@ -68,8 +68,8 @@ and Home Assistant checks it every six hours. [Install the beta](docs/BETA.md#in
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.18-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-18883-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.19-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-21815-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)
