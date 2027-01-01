@@ -26,6 +26,9 @@ Only the listed equipment signals are queried. No hardware commands are issued.
   edges agree. A brief unavailable cumulative reading is accepted only when
   the unchanged value returns within one minute. Counter resets invalidate
   the comparison. Never replace protective counters with a lower estimate.
+- `buh_steps_starting_in_defrost` counts observed transitions from zero to
+  positive watts during defrost. Repeated readings and changes between
+  positive stages do not start a new run.
 - Heater stage watts are integrated as a step signal only for completed runs.
   Compare this with metered energy. Stage commands may represent nominal
   ratings. The difference is not a correction to billing or measured COP.

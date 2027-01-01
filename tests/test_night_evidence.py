@@ -21,6 +21,17 @@ def test_disagreement_and_resets():
     assert reconcile({}, 0, 3600)["buh_difference_kwh"] is None
 
 
+def test_heater_starts_during_defrost():
+    def count(power):
+        rows = {"defrost_active": [(-20, 1), (50, 0), (70, 1)], "buh_w": power}
+        return reconcile(rows, 0, 100)["buh_steps_starting_in_defrost"]
+
+    assert count([(0, 0), (10, 3000), (20, 3000), (30, 6000), (40, 0)]) == 1
+    assert count([(0, 0), (10, 3000), (20, 0), (70, 6000)]) == 2
+    assert count([(-15, 0), (-10, 3000), (10, 0), (50, 3000), (70, 6000)]) == 0
+    assert count([(0, 3000), (10, math.nan), (20, 3000), (30, 0)]) == 0
+
+
 def test_equipment_events():
     axis = list(range(0, 300 * 96, 300))
     def constant(v):

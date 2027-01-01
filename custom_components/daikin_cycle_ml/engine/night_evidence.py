@@ -54,9 +54,13 @@ def reconcile(rows: dict[str, Trace], start: float, end: float) -> Report:
                              if b[0] > start) / (1000 * H), 4)
     defrost = rows.get("defrost_active", [])
     active_times = [p[0] for p in defrost]
-    inside = [a[0] for a, b in pairwise(power) if a[1] > 0 and b[0] > start
-              and (i := bisect_right(active_times, a[0]) - 1) >= 0 and defrost[i][1] == 1]
-    return {"buh_steps_starting_in_defrost": len(inside) if defrost else None, "unit_interrupted": any(not math.isfinite(p[1]) for p in rows.get("unit", [])),
+    # A stage change or repeated power sample is not a new heater start.
+    inside = sum(
+        1 for previous, current in pairwise(power)
+        if previous[1] == 0 and current[1] > 0 and start <= current[0] <= end
+        and (i := bisect_right(active_times, current[0]) - 1) >= 0 and defrost[i][1] == 1
+    )
+    return {"buh_steps_starting_in_defrost": inside if defrost else None, "unit_interrupted": any(not math.isfinite(p[1]) for p in rows.get("unit", [])),
             "unit_delta": unit, "native_delta": native, "observed_starts": observed if edges else None,
             "confirmed_starts": observed if agree else None,
             "native_excess": native - observed if agree and native is not None else None,
