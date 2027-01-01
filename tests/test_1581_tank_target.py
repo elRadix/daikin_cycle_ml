@@ -15,6 +15,7 @@ from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml import native_tank_curve as tc
 from custom_components.daikin_cycle_ml import sensor
+from custom_components.daikin_cycle_ml.native_fleet import obligations
 from custom_components.daikin_cycle_ml.native_profiles import HOT
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from homeassistant.helpers import entity_registry as er
@@ -149,17 +150,44 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def _assert_just_confirmed_hold(hass, s):
+    details = {}
+    phases = await hass.async_add_executor_job(obligations, s.runtime.journal, details)
+    assert phases.get(HOT) == "return_pending", "confirmed obligation is missing"
+    proof = details[HOT]
+    now = time.time()
+    assert proof["waiting"] is False and proof["returning"] is False
+    assert 0 < proof["sent"] < proof["confirmed_at"] <= now
+    assert now - proof["confirmed_at"] <= 60, "fresh confirmation is required"
+    assert len(proof["steps"]) == 1
+    step = proof["steps"][0]
+    assert (step["entity"], step["wanted"], step["confirmed"]) == (s.esp.number, 58, True)
+    readings, seen = tc.observe(hass, s.esp.number, s.esp.sensor, now)
+    assert readings == (58,) and proof["sent"] < seen <= now and now - seen <= 60
+    feedback = s.runtime.status["function_feedback"][HOT]
+    assert feedback["state"] == "confirmed" and feedback["by"] == "espaltherma"
+
+
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-async def test_holds_a_target_and_gives_the_curve_back(hass, unit):
+@pytest.mark.parametrize("consume_confirmation", [False, True])
+async def test_holds_a_target_and_gives_the_curve_back(hass, unit, consume_confirmation):
     s, e = unit, unit.esp
+    with pytest.raises(AssertionError, match="confirmed obligation is missing"):
+        await _assert_just_confirmed_hold(hass, s)
     await s.allow()
     assert not e.writes
     await until(s, ("sending",))
     assert e.writes == [58]                                   # 5 K above the 53 the unit aimed for, not above "51"
-    await until(s, ("confirmed",))
-    assert s.runtime.status["function_feedback"][HOT]["by"] == "espaltherma"
+    if consume_confirmation:
+        # Another scan may consume the transient confirmation before the observer sees it.
+        await until(s, ("confirmed", "holding"))
+        assert await s.scan() == "holding"
+    await until(s, ("confirmed", "holding"))
+    await _assert_just_confirmed_hold(hass, s)                  # holding alone is not proof of a fresh confirmation
     assert await s.scan(tick=300) == "holding"
+    with pytest.raises(AssertionError, match="fresh confirmation is required"):
+        await _assert_just_confirmed_hold(hass, s)
     e.follows = False                                         # the heat pump restarts: ESPAltherma writes it again
     assert await s.scan() == "holding"
     e.follows = True
