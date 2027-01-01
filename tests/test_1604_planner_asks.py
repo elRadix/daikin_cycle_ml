@@ -19,7 +19,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   for (const lang of D.langs) {
     const p = await b.newPage({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 }), errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    await p.clock.install({ time: new Date(D.clock * 1000) });
+    // Keep script loading and screenshots out of the ticket countdown.
+    await p.clock.install({ time: new Date((D.clock - 60) * 1000) });
+    await p.clock.pauseAt(new Date(D.clock * 1000));
     await p.setContent('<body style="margin:0;font-family:sans-serif"></body>');
     for (const f of D.files) await p.addScriptTag({ path: f });
     const res = out[lang] = { errors };
@@ -75,7 +77,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 async def test_answer_on_the_today_tab(hass, monkeypatch) -> None:
-    base, setup = await _base(hass, monkeypatch)
+    # Do not keep the price-only Recorder fixture installed while Chromium runs.
+    with monkeypatch.context() as setup_patch:
+        base, setup = await _base(hass, setup_patch)
     ids = {row["translation_key"]: eid for eid, row in base["entities"].items()}
     base["states"][ids["control"]]["attributes"].setdefault("native_control", {})
     shots = card.SHOTS / "v2"

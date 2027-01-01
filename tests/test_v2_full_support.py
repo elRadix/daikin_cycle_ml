@@ -425,28 +425,27 @@ async def test_gap5_title_shows_v2_in_individual() -> None:
 
 
 @pytest.mark.asyncio
-async def test_gap6_reconfigure_basic_individual_branch() -> None:
-    """RED: reconfigure_basic currently KeyError on missing source_sensor."""
-    hass = _hass_v2_only(0)
-    flow = _flow(hass)
-    _entry = MagicMock()
-    _entry.entry_id = "e1"
-    _entry.data = {
+async def test_gap6_reconfigure_basic_individual_branch(hass) -> None:
+    """Reconfigure an unloaded individual entry without a monolithic sensor."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="daikin_cycle_ml", title="Individual", data={
         CONF_SOURCE_TYPE: SOURCE_TYPE_INDIVIDUAL,
         CONF_INDIVIDUAL_PREFIX: DEFAULT_INDIVIDUAL_PREFIX,
         "model": "epra12eav3",
-    }
-    flow._data = dict(_entry.data)
-    # _get_reconfigure_entry reads HA context; mock it directly.
-    flow._get_reconfigure_entry = MagicMock(return_value=_entry)
-    try:
-        r = await flow.async_step_reconfigure_basic(
-            {"model": "epra12eav3"}  # no source_sensor
-        )
-    except KeyError as e:
-        pytest.fail(f"GAP-6: reconfigure_basic crashed on missing source_sensor: {e!r}")
-    # Should succeed (update and abort)
-    assert r["type"] in ("abort", "form", "create_entry")
+    })
+    entry.add_to_hass(hass)
+    flow = DaikinCycleMLConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": "reconfigure", "entry_id": entry.entry_id}
+    flow.handler = "daikin_cycle_ml"
+    flow.flow_id = "fixture-flow"
+    flow._data = dict(entry.data)
+    result = await flow.async_step_reconfigure_basic({"model": "epra12eav3"})
+    assert result["type"] == "abort" and result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_SOURCE_TYPE] == SOURCE_TYPE_INDIVIDUAL
+    assert entry.data[CONF_INDIVIDUAL_PREFIX] == DEFAULT_INDIVIDUAL_PREFIX
+    assert "source_sensor" not in entry.data
 
 
 @pytest.mark.asyncio

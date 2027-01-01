@@ -43,23 +43,25 @@ def _entity():
     return e
 
 
-def test_entity_id_change_in_place_opt_in():
+def test_entity_id_change_in_place_opt_in(monkeypatch):
     # implemented on our own class: HA 2026.11+ updates the entity in place
     assert "async_entity_id_changed" in vars(ent_mod.DaikinCycleMLEntity)
     # before 2026.11 the base class has no hook: nothing to call, no error
     _entity().async_entity_id_changed("sensor.old")
 
-    # from 2026.11 the base class keeps its bookkeeping: it is called
+    # Observe the actual parent in the MRO. A sibling after Entity is
+    # unreachable when HA implements its own hook.
     calls = []
+    parent = ent_mod.CoordinatorEntity
+    original = getattr(parent, "async_entity_id_changed", None)
 
-    class Base:
-        def async_entity_id_changed(self, old_entity_id):
-            calls.append(old_entity_id)
+    def record(self, old_entity_id):
+        calls.append(old_entity_id)
+        if original is not None:
+            original(self, old_entity_id)
 
-    class WithBase(ent_mod.DaikinCycleMLEntity, Base):
-        pass
-
-    WithBase.__new__(WithBase).async_entity_id_changed("sensor.old_name")
+    monkeypatch.setattr(parent, "async_entity_id_changed", record, raising=False)
+    _entity().async_entity_id_changed("sensor.old_name")
     assert calls == ["sensor.old_name"]
 
 

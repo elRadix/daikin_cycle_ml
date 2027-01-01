@@ -38,10 +38,12 @@ def _registered_price(hass, unique_id="tariff"):
 
 def _audited_history(hass, monkeypatch, events):
     class Recorder:
-        async def async_add_executor_job(self, func):
-            return func()
+        async def async_add_executor_job(self, func, *args):
+            return func(*args)
 
-    def read(_hass, start, end, *, entity_ids, include_start_time_state, significant_changes_only):
+    def read(_hass, start, end, entity_ids, *, include_start_time_state, significant_changes_only):
+        if "sensor.price" not in entity_ids:
+            return {entity: [] for entity in entity_ids}
         assert not include_start_time_state and not significant_changes_only
         assert entity_ids == ["sensor.price"]
         return {"sensor.price":[State(
@@ -49,9 +51,27 @@ def _audited_history(hass, monkeypatch, events):
             last_updated=dt.datetime.fromtimestamp(ts, dt.UTC),
         ) for ts, value, unit, bounds in events]}
 
-    hass.config.components.add("recorder")
+    # The price fixture has no temperature history. Background DHW reads
+    # must stay in the fixture instead of opening a real Recorder session.
+    def changes(_hass, start_time, end_time, entity_id, *args, **kwargs):
+        assert entity_id and entity_id != "sensor.price"
+        return {entity_id: []}
+
+    monkeypatch.setattr(history, "state_changes_during_period", changes)
+    monkeypatch.setattr(hass.config, "components", hass.config.components | {"recorder"})
     monkeypatch.setattr(history, "get_significant_states", read)
     monkeypatch.setattr(recorder, "get_instance", lambda _hass: Recorder())
+
+
+async def test_price_fixture_isolates_background_temperature_reads(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml.dhw_usage import _recorder_points
+
+    _audited_history(hass, monkeypatch, [_event(100, .2)])
+    for attr in (False, True):
+        assert await _recorder_points(hass, "sensor.temperature", attr, 10, 200) == []
+    result = history.get_significant_states(
+        hass, None, None, entity_ids=["sensor.price"], include_start_time_state=False, significant_changes_only=False)
+    assert result["sensor.price"][0].state == "0.2"
 
 
 def _event(ts, price, unit="EUR/kWh"):
