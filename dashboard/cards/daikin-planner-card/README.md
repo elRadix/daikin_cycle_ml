@@ -12,7 +12,7 @@ wait behind a line that you can open.
 | **Logbook** | One line per change or advice, newest first. | Who confirmed it and why. **Undo** puts the last change back. |
 | **Control** | What DCM regulates and where it only advises. | One page per function with its mode, settings and connection. |
 
-### When the room plan is empty
+## When the room plan is empty
 
 In **Today**, a count such as **2/3** means that two distinct local nights
 passed the cooling checks in the last 60 days. Three nights are the minimum
@@ -25,7 +25,7 @@ separate. The optional 180-day, 365-day and five-minute comparisons never
 grant permission to start or stop heating. Check **Control** for the current
 mode and any hot-water overlap before interpreting a missing room plan.
 
-### Controls
+## Controls
 
 The button with the sliders opens **Settings**. The coloured label next to the title says who
 controls the heat pump.
