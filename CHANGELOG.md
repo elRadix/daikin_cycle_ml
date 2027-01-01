@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
-- Compare starts and backup-heater energy sources and report room-specific comfort during heating, defrost and hot-water interruptions in opt-in diagnostics (#2016).
+- Compare starts and backup-heater energy sources and report modulation, water offsets, defrost and hot-water events in opt-in diagnostics (#2016).
 
 - Compare night cooling and heating measurements in diagnostics, with accepted-night progress on the Planner card. No change to automatic control permissions (#2013).
 

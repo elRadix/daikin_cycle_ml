@@ -12,9 +12,7 @@ from homeassistant.util import dt as dt_util
 from .engine.night_evidence import Report, Trace, analyse, reconcile
 
 CHANNELS = {"unit", "compressor_running", "compressor_starts_today", "buh_w", "buh_kwh",
-            "defrost_active", "dhw_active", "heating_active", "lwt", "rps", "trim", "offset"}
-ROOMS = {f"r{i}" for i in range(12)}
-FANS = {f"f{i}" for i in range(12)}
+            "defrost_active", "dhw_active", "heating_active", "lwt", "rps", "offset"}
 
 
 def trace(key: str, states: list[Any]) -> Trace:
@@ -23,16 +21,10 @@ def trace(key: str, states: list[Any]) -> Trace:
         attrs = state.attributes
         raw = state.state
         if raw in ("unknown", "unavailable"):
-            out.append((state.last_updated.timestamp(), *((math.nan,) * (2 if key in ROOMS else 1))))
+            out.append((state.last_updated.timestamp(), math.nan))
             continue
         values = [raw]
-        if key in ROOMS:
-            if attrs.get("temperature_unit") != "°C":
-                return []
-            values = [attrs.get("current_temperature"), attrs.get("temperature")]
-        elif key in FANS:
-            values = [attrs.get("percentage")]
-        elif key in ("compressor_running", "defrost_active", "dhw_active", "heating_active"):
+        if key in ("compressor_running", "defrost_active", "dhw_active", "heating_active"):
             values = [{"on": 1, "off": 0}.get(raw)]
         elif key in ("buh_w", "buh_kwh") and attrs.get("unit_of_measurement") != {"buh_w": "W", "buh_kwh": "kWh"}[key]:
             return []
@@ -56,7 +48,7 @@ async def report(hass: HomeAssistant, entry_id: str) -> Report:
     for entry in er.async_get(hass).entities.values():
         for label in entry.labels:
             key = label.removeprefix(prefix)
-            if label.startswith(prefix) and key in CHANNELS | ROOMS | FANS:
+            if label.startswith(prefix) and key in CHANNELS:
                 if key in sources or entry.entity_id in sources.values():
                     return {"status": "ambiguous_binding"}
                 sources[key] = entry.entity_id

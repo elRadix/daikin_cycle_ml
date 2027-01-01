@@ -1,4 +1,4 @@
-"""Observed night comfort. Never used as a control input."""
+"""Heat pump observations. Never used as a control input."""
 from __future__ import annotations
 
 import math
@@ -65,7 +65,7 @@ def reconcile(rows: dict[str, Trace], start: float, end: float) -> Report:
 
 
 def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
-    """Compare rooms on a common five-minute clock, without filling long gaps."""
+    """Compare equipment signals on a common five-minute clock, without filling long gaps."""
     axis = list(range(int(start), int(end), 300))
 
     def grid(name: str, column: int = 1, age: int = 1200) -> list[float | None]:
@@ -77,8 +77,7 @@ def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
             values.append(points[i][column] if i >= 0 and math.isfinite(points[i][column]) and t - times[i] <= age else None)
         return values
 
-    rooms: list[Report] = []
-    signals = {k: grid(k, age=86400) for k in ("defrost_active", "dhw_active", "heating_active", "offset", "trim")}
+    signals = {k: grid(k, age=86400) for k in ("defrost_active", "dhw_active", "heating_active", "offset")}
     water, speed = grid("lwt"), grid("rps")
     drops = [i for i in range(6, len(axis)) if signals["heating_active"][i] == 1
              and all(v == 0 for key in ("dhw_active", "defrost_active") for v in signals[key][i-6:i+1])
@@ -88,7 +87,7 @@ def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
               for key in ("defrost_active", "dhw_active")}
     events["modulation"] = [i for i in drops if i-1 not in drops]
     offsets = signals["offset"]
-    events["trim_applied"] = [i for i in range(1, len(axis)) if offsets[i] is not None
+    events["offset_change"] = [i for i in range(1, len(axis)) if offsets[i] is not None
                               and offsets[i-1] is not None and offsets[i] != offsets[i-1]]
     # A weaker, earlier signal must be assessed against later measured drops.
     warnings = [i for i in range(3, len(axis)) if signals["heating_active"][i] == 1
@@ -99,43 +98,6 @@ def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
               and None not in water[i-3:i+7] and None not in speed[i-3:i+7]]
     leads = [5.0 * (next_event - i) for i in scored
              if (next_event := next((j for j in events["modulation"] if i < j <= i+6), None)) is not None]
-    for slot in range(12):
-        if not rows.get(f"r{slot}"):
-            continue
-        temp, target, fan = grid(f"r{slot}"), grid(f"r{slot}", 2), grid(f"f{slot}", age=300)
-        errors = [b-a if a is not None and b is not None else None for a, b in zip(temp, target)]
-        valid = [e for e in errors if e is not None]
-        high = [e for e, v in zip(errors, fan) if e is not None and v is not None and v >= 80]
-        rates = [b-a for i, (a, b) in enumerate(zip(temp, temp[12:]))
-                 if a is not None and b is not None and None not in temp[i:i+13]
-                 and len(set(target[i:i+13])) == 1]
-        impact = {}
-        high_minutes = 5 * sum(x >= 1 for x in high)
-        trim_pairs = [(abs(a), abs(b)) for i in events["trim_applied"] if i+12 < len(errors)
-                      and (a := errors[i-1]) is not None and (b := errors[i+12]) is not None
-                      and len(set(target[i-1:i+13])) == 1 and None not in errors[i-1:i+13]
-                      and all(x == 0 for key in ("dhw_active", "defrost_active") for x in signals[key][i:i+13])]
-        for kind, starts in events.items():
-            samples = [max(window) - window[0] for i in starts if i+12 < len(errors)
-                       and None not in errors[i-1:i+13] and len(set(target[i-1:i+13])) == 1
-                       and (window := [v for v in errors[i-1:i+13] if v is not None])]
-            impact[kind] = {**summary(samples), "predicted_loss_k": round(median(samples), 3) if len(samples) >= 3 else None}
-        paired = [(x, y) for x, y in zip(errors, fan) if x is not None and y is not None]
-        rooms.append({"mean_fan_pct": round(sum(y for _, y in paired) / len(paired), 1) if paired else None,
-                      "fan_samples": len(paired),"slot": slot, "deficit_k": summary(valid), "high_fan_deficit_k": summary(high),
-                      "warming_k_h": summary([v for v in rates if v > 0]),
-                      "cooling_k_h": summary([v for v in rates if v < 0]),
-                      "under_target_minutes": 5 * sum(x >= 0.5 for x in valid),
-                      "trim_requested_while_cold": sum(e >= 0.5 and v > 0 for e, v in zip(errors, signals["trim"])
-                                                       if e is not None and v is not None),
-                      "high_fan_shortfall_minutes": high_minutes, "trim_error_reduction_k": summary([a-b for a,b in trim_pairs]),
-                      "events": impact})
-    outliers = []
-    for row in rooms:
-        peers = [r["deficit_k"]["median"] for r in rooms if r != row and r["deficit_k"]["n"] >= 12]
-        if (len(peers) >= 2 and row["deficit_k"]["n"] >= 12 and row["deficit_k"]["median"] >= 1
-                and median(peers) <= 0.4):
-            outliers.append(row["slot"])
     risk = [k for k, starts in events.items() if starts and k in ("defrost_active", "dhw_active")
             and axis[-1] - axis[starts[-1]] < H]
     return {"modulation_warning": bool(axis and len(axis)-1 in warnings),
@@ -143,5 +105,5 @@ def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
             "offset_unchanged_during_drop": [len(set(offsets[i-6:i+1])) == 1 if None not in offsets[i-6:i+1] else None
                                                for i in events["modulation"][-12:]],
             "modulation_times": [axis[i] for i in events["modulation"][-12:]],
-            "recent_disturbances": risk, "rooms": rooms, "local_shortfall": outliers, "event_counts": {k: len(v) for k,v in events.items()},
+            "recent_disturbances": risk, "event_counts": {k: len(v) for k,v in events.items()},
             "first_modulation_ts": axis[drops[0]] if drops else None, "control_authority": False}

@@ -1,4 +1,4 @@
-"""Deterministic counter, power, room and Recorder boundary cases."""
+"""Deterministic counter, power and Recorder boundary cases."""
 import math
 from datetime import UTC, datetime
 from types import SimpleNamespace as NS
@@ -21,27 +21,21 @@ def test_disagreement_and_resets():
     assert reconcile({}, 0, 3600)["buh_difference_kwh"] is None
 
 
-def test_shared_and_local_demand():
+def test_equipment_events():
     axis = list(range(0, 300 * 96, 300))
     def constant(v):
         return [(0, v)]
-    rows = dict(heating_active=constant(1), dhw_active=constant(0), trim=constant(1),
+    rows = dict(heating_active=constant(1), dhw_active=constant(0),
                 defrost_active=[(t, int(i in [15, 35, 55, 94])) for i, t in enumerate(axis)],
                 offset=[(0, 1), (70 * 300, 2)],
                 lwt=[(t, 32 if i < 6 else 28) for i, t in enumerate(axis)],
-                rps=[(t, 32 if i < 3 else 18) for i, t in enumerate(axis)],
-                r0=[(t, 19 if i%20 == 16 else 20, 22) for i,t in enumerate(axis)],
-                f0=[(t, 90) for t in axis])
-    rows["r1"] = rows["r2"] = [(t, 21, 21) for t in axis]
+                rps=[(t, 32 if i < 3 else 18) for i, t in enumerate(axis)])
     result = analyse(rows, 0, 96 * 300)
-    assert result["local_shortfall"] == [0] and not result["control_authority"]
+    assert not result["control_authority"]
     assert result["lead_minutes"]["median"] == 15
     assert result["offset_unchanged_during_drop"] == [True]
-    assert result["rooms"][0]["events"]["defrost_active"]["predicted_loss_k"] == 1
-    assert result["rooms"][0]["trim_error_reduction_k"]["n"] == 1
-    assert result["rooms"][0]["high_fan_shortfall_minutes"] == 480
     assert result["recent_disturbances"] == ["defrost_active"]
-    assert analyse({}, 0, 0)["rooms"] == []
+    assert analyse({}, 0, 0)["modulation_times"] == []
 
 
 def point(state, **attrs):
@@ -49,16 +43,12 @@ def point(state, **attrs):
 
 
 def test_units_and_missing_data():
-    assert not trace("r1", [point("heat", temperature_unit="°F")])
     assert not trace("buh_w", [point("1", unit_of_measurement="kW")])
     assert not trace("unit", [point("nan")])
     assert not trace("unit", [point("x")])
     assert trace("defrost_active", [point("off")])[0][1] == 0
-    assert trace("f0", [point("on", percentage=80)])[0][1] == 80
     lost = trace("unit", [point("unknown")])
     assert len(lost[0]) == 2 and reconcile({"unit": lost}, 0, 3600)["unit_delta"] is None
-    assert math.isnan(trace("r0", [point("unavailable")])[0][1])
-    assert trace("r0", [point("heat", temperature_unit="°C", current_temperature=20, temperature=21)])[0][1:] == (20, 21)
 
 
 async def test_report(hass, monkeypatch):
@@ -68,7 +58,7 @@ async def test_report(hass, monkeypatch):
     from homeassistant.helpers import recorder
 
     registry = er.async_get(hass)
-    for name in ("dcm_abc_unit", "dcm_abc_buh_w", "other"):
+    for name in ("dcm_abc_unit", "dcm_abc_buh_w", "dcm_abc_r0", "dcm_abc_f0", "other"):
         lr.async_get(hass).async_create(name)
     e = registry.async_get_or_create("sensor", "test", "one")
     assert (await report(hass, "abc"))["status"] == "unbound_or_no_recorder"
@@ -77,8 +67,19 @@ async def test_report(hass, monkeypatch):
     registry.async_update_entity(e.entity_id, labels={"dcm_abc_unit", "other"})
     monkeypatch.setattr(hass.config, "components", hass.config.components | {"recorder"})
     monkeypatch.setattr(recorder, "get_instance", lambda _: hass)
-    monkeypatch.setattr(history, "get_significant_states", lambda *a, **k: {})
+    for domain, suffix in (("climate", "r0"), ("fan", "f0")):
+        extra = registry.async_get_or_create(domain, "test", suffix)
+        registry.async_update_entity(extra.entity_id, labels={"dcm_abc_" + suffix})
+    queries = []
+
+    def read(_hass, start, end, ids, **kwargs):
+        queries.append(ids)
+        return {}
+
+    monkeypatch.setattr(history, "get_significant_states", read)
     assert (await report(hass, "abc"))["missing"] == ["unit"]
+
+    assert queries == [[e.entity_id]]
 
     def fail(*args, **kwargs):
         raise RuntimeError("offline")
