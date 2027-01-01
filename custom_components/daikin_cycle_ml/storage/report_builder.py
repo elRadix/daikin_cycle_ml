@@ -15,6 +15,8 @@ from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
 
+import aiosqlite
+
 from ..engine import day_expect as de
 from ..engine import day_forecast as df
 from ..engine import heat_loss as hl
@@ -54,14 +56,27 @@ def season_refresh_needed(state: Mapping[str, Any], month: int) -> bool:
     return state.get("season_start_month") != month or state.get("season_modes_v") != SEASON_MODE_KEYS_VERSION
 
 
-async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start_month: int) -> set[tuple[str, str]]:
+async def _refresh_seasons(db: Any, today: str, final_limit: str, season_start_month: int) -> set[tuple[str, str]]:
     """Replace even frozen seasons, using saved days (not pruned raw data)."""
+    conn = db._require()
     day_keys = await store.report_days_through(conn, today)
     keys = sorted({pr.period_key("season", day, season_start_month) for day in day_keys})
     if not keys:
         # Without saved days there is no evidence for replacing existing reports.
         return set()
     rows = [row for key in keys for row in await _period_rows(conn, "season", key, today, final_limit, season_start_month)]
+    # A commit on the shared connection invalidates every nested savepoint
+    # (#2018). Keep preparation outside the short, private write transaction.
+    path = getattr(db, "path", None)
+    if path and path != ":memory:":
+        async with aiosqlite.connect(path) as writer:
+            await _replace_seasons(writer, rows)
+    else:
+        await _replace_seasons(conn, rows)
+    return {("season", key) for key in keys}
+
+
+async def _replace_seasons(conn: Any, rows: list[store.PeriodRow]) -> None:
     await conn.execute("SAVEPOINT season_mode_refresh")
     try:
         await store.upsert_periods(conn, rows, force=True)
@@ -71,7 +86,7 @@ async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start
         raise
     finally:
         await conn.execute("RELEASE season_mode_refresh")
-    return {("season", key) for key in keys}
+
 
 
 async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: float, tz: dt.tzinfo | None = None) -> set[str]:
@@ -200,7 +215,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     recover_weather = not state.get(RUNTIME_WEATHER_REPAIR_KEY)
     recover_events = not state.get(RUNTIME_EVENTS_REPAIR_KEY)
     if oldest is None:
-        seasons = await _refresh_seasons(conn, today, final_limit, season_start_month) if refresh_seasons else set()
+        seasons = await _refresh_seasons(db, today, final_limit, season_start_month) if refresh_seasons else set()
         if repair_needed:
             await repairs.repair_cooling_forecast_scores(conn, today)
         if refresh_seasons or repair_needed or recover_weather or recover_events:
@@ -312,7 +327,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     await store.upsert_periods(conn, period_rows, force=expect_backfill or bool(clock_days))
     await conn.commit()
     if refresh_seasons:
-        periods.update(await _refresh_seasons(conn, today, final_limit, season_start_month))
+        periods.update(await _refresh_seasons(db, today, final_limit, season_start_month))
     if repair_needed and not full:
         await repairs.repair_cooling_forecast_scores(conn, oldest)
     await conn.commit()

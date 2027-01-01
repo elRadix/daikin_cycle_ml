@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep seasonal reports intact when another task saves model data during a refresh. A failed refresh restores the previous reports (#2018).
+
 ## [2.0.0-beta.19] - 2027-01-01
 
 ### Added

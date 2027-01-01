@@ -123,7 +123,7 @@ async def test_failed_season_prune_rolls_back_rebuilt_modes(db):
     conn = await _saved_seasons(db)
     before = await store.fetch_periods(conn, "season")
     await conn.execute("""
-        CREATE TEMP TRIGGER failed_season_prune BEFORE DELETE ON period_reports
+        CREATE TRIGGER failed_season_prune BEFORE DELETE ON period_reports
         WHEN OLD.period_type = 'season' AND OLD.mode = 'cooling' AND OLD.period_key = '2025/26'
         BEGIN SELECT RAISE(ABORT, 'season mode deletion failed'); END
     """)
