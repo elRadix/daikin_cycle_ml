@@ -1,14 +1,16 @@
 """Environmental exclusions for the diagnostic fit only."""
 from bisect import bisect_right
+from datetime import datetime
 
 from astral import Observer
 from astral.sun import elevation
 
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 
-def contacts(hass, room):
+def contacts(hass: HomeAssistant, room: str) -> list[str]:
     """Use window contacts only when the reference room has a known area."""
     registry = er.async_get(hass)
     entry = registry.async_get(room)
@@ -25,7 +27,8 @@ def contacts(hass, room):
     return result
 
 
-def exclusions(hass, ids, start, end, room, step):
+def exclusions(hass: HomeAssistant, ids: list[str], start: datetime, end: datetime,
+               room: dict[float, float], step: int) -> tuple[set[float], dict[float, int] | None]:
     from homeassistant.components.recorder.history import get_significant_states
 
     observer = Observer(hass.config.latitude, hass.config.longitude)
@@ -36,7 +39,7 @@ def exclusions(hass, ids, start, end, room, step):
     history = get_significant_states(hass, start, end, ids, no_attributes=True)
     mask = dict.fromkeys(light, 0)
     for entity in ids:
-        states = history.get(entity, [])
+        states = [s for s in history.get(entity, []) if isinstance(s, State)]
         times = [s.last_updated.timestamp() for s in states]
         for t in light:
             i = bisect_right(times, t) - 1

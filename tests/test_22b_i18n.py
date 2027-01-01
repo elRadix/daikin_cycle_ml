@@ -96,7 +96,7 @@ def test_setpoint_osc_renders_threshold():
     msg = out[0].message
     assert "7" in msg
     assert "30" in msg
-    assert "6" in msg
+    assert "The alert threshold is 6 changes." in msg
     assert "{threshold}" not in msg
 
 

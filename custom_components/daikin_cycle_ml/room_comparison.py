@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import timedelta
+from datetime import timedelta, tzinfo
+from typing import Any, Literal
 
 from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
@@ -15,7 +17,8 @@ from .engine.room_shadow import analyse
 _LOGGER = logging.getLogger(__name__)
 
 
-async def collect(hass, coordinator, conn, now, tz, ua, gains):
+async def collect(hass: HomeAssistant, coordinator: Any, conn: Any, now: float, tz: tzinfo,
+                  ua: float | None, gains: float | None) -> dict[str, Any]:
     options = coordinator.options or {}
     room = getattr(coordinator, "indoor_temp_entity", None)
     outside = options.get(CONF_OUTDOOR_SENSOR)
@@ -37,8 +40,9 @@ async def collect(hass, coordinator, conn, now, tz, ua, gains):
     ) as cur:
         runs = [(a, b, kw) for a, b, kw in await cur.fetchall() if a and a < b]
 
-    def read():
-        result = {}
+    def read() -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        period: Literal["hour", "5minute"]
         end = dt_util.utc_from_timestamp(now)
         for period, step, days in (("hour", 3600, 365), ("5minute", 300, 10)):
             data = statistics_during_period(
@@ -46,7 +50,7 @@ async def collect(hass, coordinator, conn, now, tz, ua, gains):
                 {TemperatureConverter.UNIT_CLASS: UnitOfTemperature.CELSIUS}, {"mean"}
             ) or {}
 
-            def series(entity, records=data):
+            def series(entity: str, records: Any = data) -> dict[float, float]:
                 return {float(r["start"]): float(r["mean"]) for r in records.get(entity, [])
                         if isinstance(r.get("mean"), (int, float)) and math.isfinite(r["mean"])}
 
@@ -63,7 +67,7 @@ async def collect(hass, coordinator, conn, now, tz, ua, gains):
     return await get_instance(hass).async_add_executor_job(read)
 
 
-async def diagnostic(*args):
+async def diagnostic(*args: Any) -> dict[str, Any]:
     try:
         return await collect(*args)
     except Exception:  # pylint: disable=broad-exception-caught

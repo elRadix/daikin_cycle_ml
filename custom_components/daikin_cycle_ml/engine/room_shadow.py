@@ -4,15 +4,18 @@ from __future__ import annotations
 import datetime as dt
 import math
 from collections import Counter
+from collections.abc import Callable
 from itertools import pairwise
 from statistics import median
+from typing import Any
 
 from . import cooldown as cd
 
 H = 3600
 
 
-def inspect_window(points, outdoor, heating=False):
+def inspect_window(points: list[tuple[float, float]], outdoor: Callable[[float], float | None],
+                   heating: bool = False) -> tuple[str, dict[str, Any] | None]:
     """Apply the existing night filters before fitting, and require continuity."""
     if len(points) < cd.MIN_POINTS:
         return "short", None
@@ -26,7 +29,7 @@ def inspect_window(points, outdoor, heating=False):
     outside = [outdoor(t) for t, _ in points]
     if None in outside:
         return "outdoor_missing", None
-    avg = sum(outside) / len(outside)
+    avg = sum(v for v in outside if v is not None) / len(outside)
     if min(v for _, v in points) - avg < cd.MIN_DT_K:
         return "small_delta", None
     if not heating and cd.fit_tau(points, avg) is None:
@@ -34,16 +37,19 @@ def inspect_window(points, outdoor, heating=False):
     return "usable", {"start": points[0][0], "points": points, "t_out": avg}
 
 
-def analyse(runs, room, outside, tz, now, ua, gains, step=H, ventilation=None, sun=None):
+def analyse(runs: list[tuple[float, float, float | None]], room: dict[float, float],
+            outside: dict[float, float], tz: dt.tzinfo, now: float, ua: float | None, gains: float | None,
+            step: int = H, ventilation: dict[float, int] | None = None,
+            sun: set[float] | None = None) -> dict[str, Any]:
     """Only dark-hour proxies. Unknown ventilation is explicitly labelled."""
-    def outdoor(t):
+    def outdoor(t: float) -> float | None:
         return outside.get(t - t % step)
-    counts = Counter()
+    counts: Counter[str] = Counter()
     spans = []
     windows = []
-    evaluation = []
+    evaluation: list[dict[str, Any]] = []
     warm = []
-    buckets = {}
+    buckets: dict[dt.date, list[tuple[float, float]]] = {}
     for t, v in sorted(room.items()):
         if not (math.isfinite(v) and 5 <= v <= 40 and t + step <= now):
             continue
@@ -53,7 +59,7 @@ def analyse(runs, room, outside, tz, now, ua, gains, step=H, ventilation=None, s
         night = (local - dt.timedelta(hours=cd.NIGHT_TO)).date()
         buckets.setdefault(night, []).append((t, v))
 
-    def measure(start, end, kw=None):
+    def measure(start: float, end: float, kw: float | None = None) -> None:
         if end - start < cd.MIN_OFF_H * H:
             spans.append((int(start), "short_span"))
             counts["short_span"] += 1
@@ -78,7 +84,7 @@ def analyse(runs, room, outside, tz, now, ua, gains, step=H, ventilation=None, s
                 reason, w = inspect_window(pts, outdoor, kw is not None)
             if w and kw is None:
                 windows.append(w)
-            elif w and ua and gains is not None:
+            elif w and ua and gains is not None and kw is not None:
                 temp = sum(v for _, v in pts) / len(pts)
                 net = kw + (gains - ua * (temp - w["t_out"])) / 1000
                 cap = net * (pts[-1][0] - pts[0][0]) / H / (pts[-1][1] - pts[0][1])
@@ -100,8 +106,9 @@ def analyse(runs, room, outside, tz, now, ua, gains, step=H, ventilation=None, s
         # broadening the local 21:00-07:00 model training window.
         if sun is not None and b - a >= 13 * H:
             start = math.ceil((a + cd.SETTLE_H * H) / step) * step
-            points = []
-            for t in range(start, min(int(b), start + 48 * H), step):
+            points: list[tuple[float, float]] = []
+            for stamp in range(start, min(int(b), start + 48 * H), step):
+                t = float(stamp)
                 if (t + step > b or t in sun or t not in outside or t not in room
                         or not 5 <= room[t] <= 40 or (ventilation is not None and ventilation.get(t) != 0)):
                     points.clear()
@@ -128,9 +135,11 @@ def analyse(runs, room, outside, tz, now, ua, gains, step=H, ventilation=None, s
                 window_contacts_bound=ventilation is not None, step_s=step)
 
 
-def holdout(windows, ua, gains, tz, step, evaluation, outside):
+def holdout(windows: list[dict[str, Any]], ua: float | None, gains: float | None,
+            tz: dt.tzinfo, step: int, evaluation: list[dict[str, Any]],
+            outside: dict[float, float]) -> dict[str, Any]:
     """Check cooling forecasts against later, unseen nights with measured weather."""
-    errors = {h: [] for h in (1, 3, 6, 12)}
+    errors: dict[float, list[float]] = {h: [] for h in (1, 3, 6, 12)}
     if ua and gains is not None:
         ordered = sorted(windows, key=lambda w: w["start"])
         for current in [*ordered, *evaluation]:
