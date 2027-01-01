@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.19] - 2027-01-01
+
 ### Added
 
 - Compare starts and backup-heater energy sources and report modulation, water offsets, defrost and hot-water events in opt-in diagnostics (#2016).
