@@ -1,5 +1,7 @@
 # Beta implementation plan: roadmap #653
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](../BETA.md).
+
 Branch `beta` started from `origin/main` at `e94de47` (v1.40.2).
 The public pre-release `v2.0.0-beta.1` is the frozen snapshot at
 `3b2beb6`. It was followed by

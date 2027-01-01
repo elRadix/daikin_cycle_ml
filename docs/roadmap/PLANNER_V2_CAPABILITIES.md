@@ -1,5 +1,7 @@
 # Planner card v2.0: capability audit (#672 Phase 0)
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](../CONTROL.md).
+
 The Planner card is advisory only. It never calls a climate, water heater
 or number service. Its Settings tab writes integration options only,
 through `daikin_cycle_ml.set_card_settings` (administrators; the same

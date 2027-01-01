@@ -17,20 +17,26 @@ control to give DCM.
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
 
-## Public testing · v2.0.0-beta.18
+## Public testing · v2 beta
 
-**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.18.md)
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Published beta.18 release notes](docs/releases/v2.0.0-beta.18.md)
 
-Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
-If beta.18 is not listed, use the [beta.17 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.17/docs/BETA.md) for beta.17.
+The guide on the beta branch covers the next beta.19 candidate. Install it
+only when **v2.0.0-beta.19** is marked Pre-release on
+[GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
+Until then use the [published beta.18 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.18/docs/BETA.md)
+for beta.18. Stable users should stay on their supported release unless they
+choose the opt-in prerelease.
 
-**New in beta.18** · A simpler Planner & Control with one clear answer per tab, requests
-that come on time, P1/P2 as reserve for Onecta, Belgian electricity contracts, and
-hot water that moves only for enough free sun. Control still requires independent feedback.
-[See the beta tests](docs/BETA.md#check-in-beta18), [Belgian prices](docs/BELGIAN_ELECTRICITY_PRICES.md)
-and [full changelog](CHANGELOG.md#200-beta18---2026-12-28).
+**Since beta.18** · New optional room day targets and warm-up, an easier
+EMHASS connection, temporary Automatic tank targets with verified restoration,
+clearer hot-water and room learning evidence, preliminary savings, and
+opt-in equipment diagnostics. Control still requires independent device
+feedback, separate permission and its existing safety checks.
+[See the beta.19 checks](docs/BETA.md#check-in-beta19),
+[Belgian prices](docs/BELGIAN_ELECTRICITY_PRICES.md) and the [changelog](CHANGELOG.md).
 
-[![Planner Today with what the heat pump does now, the day and what comes next](dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](docs/BETA.md#check-in-beta18)
+[![Planner Today with what the heat pump does now, the day and what comes next](dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](docs/BETA.md#check-in-beta19)
 
 **New installation?** Add Planner & Control and try **Today** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
@@ -41,8 +47,9 @@ schedules **before installing**. Legacy commands may stop before native control
 is ready. [Review the migration checklist](docs/BETA.md#existing-installation)
 and keep the original YAML for recovery.
 
-**Already running EMHASS?** [Start in Monitor](docs/BETA.md#connect-emhass)
-to compare the plan with your pump meter. Leave execution off.
+**Already running EMHASS?** [Choose DCM as the planner](docs/BETA.md#connect-emhass)
+to compare the external plan with your pump meter. Leave execution off.
+Older beta.18 uses the Monitor option.
 Unattended operation and automatic blueprint removal remain outside public testing.
 
 <!-- GitHub only: build badges and the Marketplace button -->
@@ -313,6 +320,8 @@ Start at the [documentation index](docs/README.md).
 | [Building](docs/BUILDING.md) | Heat loss (UA), peak load, W/m², home profile, thermal battery, turnover point, the Building card |
 | [Alerts](docs/ALERTS.md) | Every alert, delivery, quiet hours, templates |
 | [Machine learning](docs/ML.md) | Quality score, baseline, adaptive thresholds, clustering |
+| [Hot-water learning](docs/LEARNED_HOT_WATER.md) | Weekly pattern, quality, retrospective versus prospective evidence and safe learned control |
+| [Night equipment diagnostics](docs/NIGHT_EVIDENCE.md) | Opt-in on-demand report; not control or room-model training |
 | [Own day plan](docs/CONTROL.md#follow-dcms-day-plan) | Without EMHASS: planned rest, longer runs and [several room targets a day](docs/CONTROL.md#several-targets-a-day). Off by default. |
 | [EMHASS hot water](docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) | Follow tank-only slots through qualified NCO control on P1/P2, Onecta or ESPAltherma v2. Mode changes require an independently verified boost limit. |
 | [EMHASS power feedback](docs/EMHASS_BRIDGE.md#optional-closed-loop-heating) | Optionally request a native Comfort Trim when measured pump power and room comfort agree. Off by default. |
@@ -330,7 +339,8 @@ Start at the [documentation index](docs/README.md).
 <!-- ha-marketplace:exclude-start -->
 ## Quality
 
-The full suite requires 100% statement and branch coverage. Python changes
+The version and test-count badges describe the published release. The
+full beta software suite requires 100% statement and branch coverage. Python changes
 also run Ruff, strict mypy and Pylint with a minimum score of 8/10.
 Tests replay anonymized diagnostics and render native cards in English,
 Dutch, French, Italian, German and Polish. The self-declared **Platinum** rating

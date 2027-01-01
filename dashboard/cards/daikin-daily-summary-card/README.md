@@ -20,7 +20,11 @@ with a follow-up check. Compare backup heat with hot-water demand and
 outdoor conditions. When two defrost counts disagree, compare their
 sources without adding them. Low quality alone cannot establish the cause.
 
-![Today tab](screenshot-today.png)
+![Earlier illustrative Today tab](screenshot-today.png)
+
+![Current Today baseline footer; unavailable live values shown as dashes](../../../docs/images/beta19/daily-summary-baseline.png)
+
+Current synthetic example: whole-heat-pump electricity against the comparable baseline, not a measured DCM-only effect.
 ![Overview tab](screenshot-overview.png)
 ![Quality tab, day details open](screenshot-quality.png)
 ![Cycles tab](screenshot-cycles.png)

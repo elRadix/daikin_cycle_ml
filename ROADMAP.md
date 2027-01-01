@@ -1,5 +1,7 @@
 # Roadmap — Daikin Cycle ML
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](docs/BETA.md).
+
 **Stable baseline** 1.41.1 · **Beta baseline** 2.0.0-beta.8
 **Last updated** 2026-12-19
 **Maintainer:** elRadix

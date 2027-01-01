@@ -1,5 +1,7 @@
 # Legacy blueprint reference
 
+**Historical v1 UI and configuration examples.** Do not install, update or enable these legacy writers as part of a v2 setup. Native control starts with its own gates; recognised unguarded legacy writers may be disabled, but their YAML and user configuration are retained. The historical v1 upgrade exceptions below do not grant v2 write authority.
+
 **For existing installations only.** For beta and v2, start with
 [Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
 and [native control (NCO)](CONTROL.md). This reference explains older settings,

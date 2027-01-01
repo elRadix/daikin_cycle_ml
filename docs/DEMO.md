@@ -1,5 +1,7 @@
 # Interactive DCM dashboard demos
 
+The hosted demo is an earlier published snapshot, not an assurance of current beta behaviour or physical control. For the current candidate use the [beta guide](BETA.md).
+
 [Open the gallery](https://elradix.github.io/daikin_cycle_ml/demo/) once the existing
 Adoption Analytics Pages workflow deploys a build containing the gallery.
 

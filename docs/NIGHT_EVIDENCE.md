@@ -16,8 +16,11 @@ For example, use dcm_abc_unit for entry abc. Each signal needs its own entity. D
 | offset | Applied water offset in K |
 
 Use a consistent local time zone and ensure Recorder retains the relevant
-entities. The report covers today and the preceding seven days plus today.
-Only the listed equipment signals are queried. No hardware commands are issued.
+entities. The report covers today so far and the preceding seven local calendar days.
+It is computed on demand in the downloaded diagnostics JSON (`night_evidence`),
+not by a nightly job. Only the listed equipment signals are queried. It is
+separate from the Planner’s accepted-night learning progress, does not train
+the room model, adds no sensors and issues no hardware commands.
 
 ## Reading the results
 

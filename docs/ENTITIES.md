@@ -255,8 +255,10 @@ many kelvin the leaving water should change from now (0 = keep it),
 looking ahead over the floor's response time. Unknown while off or while an input is missing
 (`reason_unknown`). *Advise* (shadow mode): nothing follows it, and the
 blueprints find it under the key `recommended_lwt_trim_shadow`. *Follow*:
-the key is `recommended_lwt_trim` and the comfort trim blueprint (1.2.1)
-steps the way it points. How it is computed:
+the key is `recommended_lwt_trim`. Older Comfort Trim blueprint releases
+used that advice as an input; in v2 it never grants control permission.
+Native Comfort Trim has separate [readiness and return checks](CONTROL.md).
+How it is computed:
 [ML §11](ML.md#11-forecast-trim-advice).
 
 | Attribute | Meaning |
@@ -604,7 +606,7 @@ can be called with *Return response* in Developer tools.
 | `dhw_missing_suspect` | No hot-water tank is detected, but the history has hot-water cycles | Ignore without a tank; otherwise check the source, or set *Hot-water tank* to *always* (Configure → Advanced) |
 | `model_mismatch` | The unit code ESPAltherma reports (`Unit model`) does not fit the configured model | Reconfigure and pick one of the models named in the repair; clears by itself within an hour |
 | `notify_failed` | The notify target failed repeatedly | Check the notify entity or service |
-| `db_corrupt` | The database integrity check failed | Back up and delete `daikin_cycle_ml_<entry>.db`, restart ([Database](DATABASE.md)) |
+| `db_corrupt` | The database integrity check failed | Preserve a consistent backup and seek recovery or restore a verified compatible backup ([Database](DATABASE.md#7-backup-recovery-and-reset)). Deletion loses history. |
 | `migration_failed` | A database migration failed | See [Troubleshooting §8](TROUBLESHOOTING.md#8-database) and open an issue with the log |
 | `legacy_db_multi_entry` | A pre-v1.10 shared database was given to the oldest of several heat pumps | Correct with `assign_legacy_db`, `archive_legacy_db` or `export_legacy_db` |
 | `datasheet_import_invalid` | `import_datasheet` got invalid data | The repair names the field |

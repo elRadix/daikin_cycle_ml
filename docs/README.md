@@ -13,7 +13,12 @@ flowchart TD
     E --> H["Review native control (NCO)"]
 ```
 
-Choose the matching guide below. The built-in Planner works on its own. You can use either plan without giving DCM permission to change the heat pump.
+Choose the guide for the installed version. These user guides describe the
+v2 beta branch; the [published release list](https://github.com/elRadix/daikin_cycle_ml/releases)
+confirms what is available. The [illustrated beta guide](BETA.md) covers the
+next candidate conditionally. Stable v1 users can read their matching tag.
+The built-in Planner works on its own, without EMHASS or a blueprint. Either
+plan can be viewed without permission to change the pump.
 
 | I want to... | Read |
 |---|---|
@@ -32,7 +37,9 @@ Choose the matching guide below. The built-in Planner works on its own. You can 
 | Know the heat loss of my house, its peak load or the heat in my floor | [Building](BUILDING.md) |
 | Understand a notification | [Alerts](ALERTS.md) |
 | Add a card to a dashboard | [Cards](../dashboard/README.md) |
-| Check an existing controller before switching | [Migration and recovery](CONTROL.md#existing-installations) |
+| Check an existing controller before switching | [Migration and recovery](CONTROL.md#existing-installations) · [Upgrade and full restore](UPGRADE.md) |
+| Understand tank learning and Automatic tank targets | [Hot-water learning](LEARNED_HOT_WATER.md) · [Tank temperature per run](CONTROL.md#one-tank-temperature-per-run) |
+| Inspect equipment starts, defrost and backup heater evidence | [Opt-in night diagnostics](NIGHT_EVIDENCE.md) (on-demand; no control) |
 | Copy an automation | [Recipes](RECIPES.md) |
 | Update, or go back a version | [Upgrade](UPGRADE.md) and the [CHANGELOG](../CHANGELOG.md) |
 | Check my heat pump model | [Model compatibility](MODEL_COMPATIBILITY.md) |
@@ -76,6 +83,17 @@ Choose the matching guide below. The built-in Planner works on its own. You can 
 | [`cycle-thresholds.json`](cycle-thresholds.json) | Cycle, pendulum and quality defaults and the sanity gates (kept equal to the code by a test) |
 | [`MODEL_ATTRIBUTES.json`](MODEL_ATTRIBUTES.json) | ESPAltherma v1 definition names per model (pinned commit) |
 | [`ESPALTHERMA_V2_CATALOG.json`](ESPALTHERMA_V2_CATALOG.json) | ESPAltherma v2 names per definition (pinned commit) |
+
+## Historical and legacy references
+
+[Legacy blueprints](BLUEPRINTS.md) and their linked individual guides document
+older integrations and migration inputs, not a way to commission v2 native
+functions. [Technical reference v1.3.0](../DOCUMENTATION.md), the
+[old roadmap snapshot](../ROADMAP.md) and [implementation history](roadmap/BETA_IMPLEMENTATION_PLAN.md)
+are retained for historical context. Published release notes, design studies,
+versioned compatibility results and QA reports keep their original evidence;
+not every historical screen or claim describes the current branch. For current
+control see [Control](CONTROL.md) and the [adapter capability matrix](roadmap/NC_CAPABILITY_MATRIX.md).
 
 ## Design notes
 

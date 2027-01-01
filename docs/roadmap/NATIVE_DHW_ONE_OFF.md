@@ -1,5 +1,7 @@
 # Native manual extra-hot-water request (#1703, remaining stage)
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](../CONTROL.md).
+
 The native Extra automatic forecast can follow a verified schedule without
 EMHASS when the independently signed mode limit exactly matches its target.
 This does not make the legacy one-off queue a native writer. The manual button requires an admitted native Extra profile in Ask or Act.

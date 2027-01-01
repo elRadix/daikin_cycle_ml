@@ -349,6 +349,10 @@ electricity into heat better, and it makes less heat because DCM keeps the
 room from getting warmer than needed. They are measured
 against your own history, never against a datasheet or other homes (#639).
 
+![Current Reports Savings example showing DCM functions, outside them and whole heat pump](images/beta19/report-savings.png)
+
+Synthetic low-confidence weather-normalised estimates: the split is not separately metered DCM savings. Preliminary days are excluded from final totals.
+
 ### 9.1 The frozen baseline
 
 The expected-against-actual figures of [§1.1](#11-expected-against-actual)
@@ -358,7 +362,7 @@ hot-water kWh per weekday and hot-water COP), frozen once:
 
 | Source | When |
 |---|---|
-| `blueprint` | The day a blueprint first writes a value, with at least 14 qualifying days before it |
+| `blueprint` | Historical compatibility name for a control-attributed baseline; a qualified control write with at least 14 qualifying days before it |
 | `own_history` | Without a blueprint: the first day after 30 qualifying days on which the fit is published and COP bands exist. A blueprint baseline replaces it once a blueprint writes |
 | `reset` | The service `daikin_cycle_ml.reset_savings_baseline`: the days before today |
 

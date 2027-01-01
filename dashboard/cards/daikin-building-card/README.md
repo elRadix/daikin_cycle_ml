@@ -105,6 +105,8 @@ integration's own sensors:
 - **Chimney** only with a gas boiler: a hybrid unit, or `boiler: on`.
 - **Night**: a dark sky with the moon and stars after sunset, the window lit.
 
+![Current synthetic heating-only chart: electricity compared separately from net heat and thermal demand](../../../docs/images/forecast/building-today.png)
+
 - **Space heating today so far** (with the Heat forecast sensor): recorded
   or inferred space-heating electricity versus the expectation (bar, mark,
   percentage), plus net building heat estimated from water flow × ΔT versus

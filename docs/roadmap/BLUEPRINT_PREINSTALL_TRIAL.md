@@ -1,5 +1,7 @@
 # Pre-install Blueprint preview (#1004)
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](../CONTROL.md).
+
 The beta starts a read-only preview when it receives fresh, attributable
 room, outdoor and target readings. It uses the installed integration's
 normal room observation cadence, not card visits. The comfort trim also

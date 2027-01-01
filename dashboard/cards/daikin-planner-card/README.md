@@ -100,7 +100,7 @@ Open a function to check which control and independent reading it needs.
 until the device confirms the return. Quiet Hours uses Home Assistant local
 time and requires its own permission. See the [adapter table](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md#profile-and-gateway-coverage).
 
-![Control with the functions that DCM controls and advises](../../../docs/images/control/guide/en-functions.png)
+![All nine Control functions Off in an unverified example installation](../../../docs/images/control/guide/en-functions.png)
 ![Settings of Quiet Hours for a hybrid heat pump, on advice](../../../docs/images/control/guide/en-quiet-hours.png)
 
 Capture new screenshots in English. Test each supported language separately.
@@ -190,11 +190,11 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 | Today on a phone | Today on a wide card | Details of Today | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank, the next run, the tank target, the last run and the week">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Details of Today with weather, cost and the reasons">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Hot water with the tank and next scheduled run">](screenshot-hot-water.png) |
 
 | Hot-water week | Best time for hot water | Tank target | Control |
 |---|---|---|---|
-| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and the buttons to change it">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target on Automatic, with the temperature that each run of the week needs">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with what DCM controls and where it only advises">](screenshot-control.png) |
+| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and the buttons to change it">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Synthetic measured-run example alongside tomorrow’s expected alternatives and room-comfort advice">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target on Automatic, with the temperature that each run of the week needs">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab showing all nine functions Off">](screenshot-control.png) |
 
 | A request on Today | Messages | Logbook |
 |---|---|---|
@@ -453,8 +453,8 @@ in **Settings** or **Configure → Energy**.
   estimate for the last 30 days. It is not part of the savings above and has no total,
   because two functions can count the same electricity
   ([how DCM works it out](../../../docs/REPORTS.md#what-you-could-have-saved)).
-  [See the measured cost and what DCM saved](screenshot-beta4-savings.png)
-  (example price). With a fixed price the card compares in kWh.
+  [See a comparable savings estimate with a preliminary day](screenshot-beta4-savings.png)
+  (synthetic comparison; no finalized cost yet). With a fixed price the card compares in kWh.
   The text says up to which day it counts and which part comes from a
   cooler home.
 - **Logbook** (`advice`): the latest 30 recommendations from the selected heat
@@ -533,7 +533,7 @@ Open **Planner → Hot water → Extra hot water**.
 Daikin takes four switching times a day, which is two runs. On a full day a later run makes room until the
 extra run is over. Smart hot water does not move runs in that time. This works with every strategy.
 
-[<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra hot water with the buttons Start Eco 40 °C and Start Comfort 58 °C, and below it Find the best time">](screenshot-extra-hot-water-preview.png)
+[<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra hot-water best-time preview with an estimated ready time and no reheat queued">](screenshot-extra-hot-water-preview.png)
 
 **Find the best time.** This gives a read-only preview and starts nothing.
 

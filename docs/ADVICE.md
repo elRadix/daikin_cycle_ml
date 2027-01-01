@@ -132,6 +132,8 @@ confirmed top speed. A warm-up at full speed shows *Near its limit*.
 
 ## Forecast trim
 
+In v2 a fitted curve and forecast trim are advice unless a separate native control function has been explicitly authorised and its safety checks pass. Extrapolation beyond measured conditions is marked; physical confirmation and room forecast accuracy are separate evidence.
+
 The room error is the mean of the last hour (15 minutes at least); before
 that the trim says *collecting the room temperature* and keeps its value.
 

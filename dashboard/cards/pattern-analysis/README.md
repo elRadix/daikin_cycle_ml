@@ -50,7 +50,7 @@ Install each via **Settings → Marketplace** (HACS before Home Assistant 2026.1
 4. Open **Lovelace → Edit dashboard → + Add Card → Manual**.
 5. Open [pattern-analysis.yaml](pattern-analysis.yaml) (click **Raw** → copy, or right-click → **Save link as**).
 6. Paste it into the manual card editor.
-7. *(Optional)* Add a variables block at the top — see [Variables](#variables).
+7. *(Optional)* Add a variables block at the top — see [Variables](#variables-language-and-theme).
 8. **Save.**
 
 The card auto-detects your HP model, HA language, and entity names. No manual entity-ID edits required if your integration uses the default prefix.

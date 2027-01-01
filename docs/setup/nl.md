@@ -1,5 +1,7 @@
 # Daikin Cycle ML installeren
 
+Voor v2-beta: begin met monitoring en advies, zie de [actuele beta-handleiding](../BETA.md). De native Planner & Control vereist geen oude blueprint of EMHASS-dienst. Maak bij een upgrade eerst een volledige back-up en controleer de sturing volgens [Upgrade](../UPGRADE.md).
+
 Van ESPAltherma-sensor tot de eerste bruikbare cijfers. De rest van de
 documentatie is in het Engels; de integratie, de kaarten en de meldingen
 zijn ook in het Nederlands.
@@ -127,7 +129,7 @@ Met de P1/P2 MQTT-bridge van Arnold Niessen (geen ESPAltherma nodig):
 stooklijn 1-00..1-03) en de stille modus wijzigen werkt op split hybrides,
 mogelijk op de EJHA04* monobloc hybrides, en niet op de meeste of alle
 full-electrics. De AWT-offset werkt op alles. De bridge meldt een
-genegeerde wijziging niet terug, dus de blueprints schrijven field settings
+genegeerde wijziging niet terug, dus de historische blueprints schreven field settings
 en stille modus alleen op units die ze aannemen. Kies het juiste model: de
 bridge meldt het model niet.
 

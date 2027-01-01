@@ -328,16 +328,21 @@ from before that had one shared `daikin_cycle_ml.db`:
 
 - **Home Assistant backups** include `/config/.storage`, so the database
   and stores are in every full backup.
-- **Manual copy:** stop Home Assistant (or accept a copy taken during
-  WAL writes), then copy `daikin_cycle_ml_<entry>.db` and its `-wal` file.
-- **Restore:** stop Home Assistant, put the files back, start.
-- **Corrupt file** (`db_corrupt`): check with
-  `sqlite3 <file> "PRAGMA integrity_check"`; if it fails, delete the file
-  and restart. History is lost, the integration starts a new one.
+- **Manual copy:** take a verified consistent SQLite backup or stop Home
+  Assistant cleanly before copying the database and associated files. Do
+  not copy a live database and its changing WAL separately as a backup.
+- **Restore:** for an older integration, restore the complete pre-update HA
+  backup (integration version, configuration, databases, Recorder and YAML).
+  A migrated database is not a supported in-place downgrade. Resolve
+  outstanding control returns first; see [Upgrade](UPGRADE.md#5-going-back-to-an-older-version).
+- **Corrupt file** (`db_corrupt`): preserve a full backup and check a consistent
+  copy with `sqlite3 <file> "PRAGMA integrity_check"`. Restore a verified
+  compatible backup or seek support. Deleting a database loses history;
+  it is not a recovery or downgrade method.
 - **Start the ML over, keep the cycles:** `daikin_cycle_ml.recompute_baseline`.
-- **Start everything over:** remove the integration, delete the
-  `daikin_cycle_ml_<entry>.db` files and the stores, restart, add it
-  again.
+- **Start everything over (destructive):** only if you explicitly intend to
+  discard all data after a verified backup and local-control recovery. Use the
+  supported removal flow for that entry; do not delete another entry’s files.
 
 ## 8. Inspecting the data
 

@@ -386,7 +386,8 @@ when you turn it on. You can change it while the function keeps running.
   DCM also looks at how the morning went. Was the room warm too late, then the next night starts
   earlier, at most 30 minutes at a time. Was it warm more than 20 minutes too early, then the next night
   starts 10 minutes later. A warm-up becomes at most twice as long as measured, or half as long. A
-  morning with hot water in between, a restart or no heating changes nothing. Under **More info** the
+  morning with hot water in between, a restart or no heating changes nothing.
+  Losing control authority or replacing the followed source also invalidates the interrupted observation. Under **More info** the
   Planner shows when the room was warm the last time.
   A thermostat that you follow may have a night target of its own: DCM then counts with the target
   that it saw by day. DCM does not raise that thermostat itself. Let it follow the sensor **Night target
@@ -408,7 +409,13 @@ rooms by the clock. During a heating run their valves would close while the heat
 still makes heat. Use the binary sensor **Night target active** instead. It turns on
 once heating is off, and stays on until the morning. It is disabled at first: enable
 it under the entities of DCM. There is an example in [Recipes](RECIPES.md#a-night-target-for-rooms-of-another-system).
-DCM does not change those rooms or valves itself.
+DCM does not change those rooms or valves itself. For an explicitly disabled night
+schedule, the existing Control sensor exposes `native_control.room_night_disabled`
+and `native_control.room_night_confirmed_at`. Only a fresh non-future review
+timestamp from the same entry, `settings_status` ready and explicit `true`
+qualify this evidence. A routine Control sensor report does not renew the
+timestamp. Missing, stale, restored, deferred or recovery evidence must not
+be interpreted as permission or a new night phase.
 
 The Planner shows the step under *Room start/stop*: the time at which the night
 target starts, that it waits until heating is off, or that it counts.
@@ -493,14 +500,17 @@ rechecks freshness and available reserve before dispatch.
 
 #### Several targets a day
 
-![Room settings with 19 °C from 06:00, 22 °C from 17:00 and 18 °C from 22:00, and Follow DCM's day plan on](images/control/guide/room-day-targets.png)
+![Current Dutch example with two saved daily targets and Follow DCM's day plan enabled](images/beta19/room-day-targets.png)
 
 1. Open **Planner & Control → Control → Room → Temperature**.
 2. Turn on **Several targets a day** and fill in each time with its target. An empty line does not count.
 3. Press **Save settings**.
 
-You can use up to four targets. Each target counts from its time until the next one. They replace the main room target,
-also for Comfort trim. When the night target is lower, the night target counts. It is off by default.
+You can use up to four targets. Each target counts from its time until the next one,
+replacing the main Room start/stop target. Comfort Trim retains its own fixed
+target unless the authorized Room route and current installation are independently
+verified for sharing these daily targets. When an eligible night target is lower,
+that target counts. The option is off by default.
 
 **Do your targets save anything?** Below **Room**, the card compares your targets with one room target all day, for example:
 "Expected per day: 0.8 kWh less than with 21.0 °C all day. About €0.24 cheaper." Higher targets, or warming up in expensive hours, can
@@ -531,7 +541,7 @@ hot water: hot water keeps its own priority.
 
 **Control** shows below *Room* what is planned now and until when:
 
-![Control with Room: DCM plans a rest until 22:00, heating may stop from 21.0 °C](images/control/guide/room-day-plan.png)
+![Current synthetic Room control example: DCM plans a rest until 12:00, heating may stop from 21.0 °C](images/beta19/room-day-plan.png)
 
 ### Tank temperature through ESPAltherma v2
 
@@ -583,7 +593,11 @@ the same control and probe again before returning the setting after the run
 or cancellation. Unknown activity, disinfection and competing control block
 the return. A manual change takes precedence. A measured run can still inform
 thermal learning when its controller is unknown. Only mature, reconciled
-forecast comparisons with verified control can qualify adaptive reserve use.
+paired forecasts issued before the day, with current source/epoch and clean
+control attribution, can qualify adaptive reserve use. A manual or unowned
+run, retrospective comparison or unresolved evidence cannot promote control.
+The room-recovery comfort-window recommendation is advice only; it does not
+change the ongoing schedule or dispatch plan.
 
 **What does it save?** The Savings tab counts it for Smart hot water, against the
 temperature that you had when you chose **Automatic**. Cooler water needs less
@@ -861,8 +875,10 @@ A previous adjustment may still need a verified return.
 An automation can still appear **On** in Home Assistant for migration,
 advice or recovery. That switch does not grant NCO permission. DCM disables
 registered legacy writers that cannot use the current control checks when it
-can verify their installation. It leaves the YAML intact. Review custom
-copies, scripts and external schedules separately. They may call equipment
+can verify their installation. It leaves the YAML intact, including the five official stable v1.44.0
+blueprints (four automations and a script). No automatic YAML deletion or
+Act authorization is part of public beta onboarding. Review custom
+copies, Advice-only automations, scripts and external schedules separately. They may call equipment
 services directly, outside DCM.
 
 For **Comfort Trim**, new installations can request Act directly in the
@@ -875,6 +891,8 @@ Back up Home Assistant before changing ownership. Review the saved and
 effective settings for each function. A settings copy alone never transfers
 control. If a change is pending, verify the original value and owner before
 switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
+For a downgrade restore the full verified pre-beta backup rather than
+installing old code over the migrated database ([Upgrade](UPGRADE.md#5-going-back-to-an-older-version)).
 
 ## 1. Check readiness
 

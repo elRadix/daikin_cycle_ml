@@ -1,5 +1,7 @@
 # Alerts v2 — Audit and Action Plan
 
+**Historical design / release snapshot.** Retained for context; it is not the current v2 user guide or a statement of current readiness. See [current documentation](docs/ALERTS.md).
+
 **Baseline:** a1d6c38 (v1.8.1). **Target:** v1.9.0. **Date:** 2026-10-08.
 
 **Purpose:** Working reference for the alert revamp. Combines the full
