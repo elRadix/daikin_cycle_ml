@@ -17,7 +17,9 @@ def _release(path: Path, tag: str, count: int) -> Path:
     front = comp / "frontend"
     front.mkdir(parents=True)
     (comp / "manifest.json").write_text(json.dumps({"version": tag[1:]}))
-    files = [f"daikin-example-{i}-card.js" for i in range(count)]
+    files = [f"daikin-{name}-card.js" for name in ("daily-summary", "efficiency", "performance", "building", "reports")]
+    if count == 6:
+        files.append("daikin-planner-card.js")
     (front / "__init__.py").write_text(f"CARD_FILES = {tuple(files)!r}\n")
     for name in files:
         (front / name).write_text(f"// {tag}\n")
@@ -37,8 +39,10 @@ def test_demo_build_preserves_adoption_and_separate_versions(tmp_path: Path) -> 
         demo = site / "demo" / key
         manifest = json.loads((demo / "release.json").read_text())
         assert manifest["commit"] == sha and manifest["tag"] == tag and len(manifest["cards"]) == count
-        assert (demo / "assets" / "daikin-example-0-card.js").read_text() == f"// {tag}\n"
+        assert (demo / "assets" / "daikin-daily-summary-card.js").read_text() == f"// {tag}\n"
         assert (demo / "index.html").exists()
+        assert (manifest["cards"][0] == "daikin-planner-card") == (key == "beta")
+        assert ("daikin-planner-card" in manifest["cards"]) == (key == "beta")
     # Wrong release versions cannot be asserted even if an existing site is built.
     manifest_file = sources["beta"] / "custom_components/daikin_cycle_ml/manifest.json"
     manifest_file.write_text('{"version":"wrong"}')
