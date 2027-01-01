@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Spesso spiegato da un'impostazione modificata, dall'acqua calda, da uno sbrinamento o da un cambio improvviso del meteo. Se si ripete per diversi giorni senza un motivo del genere, guarda i grafici o chiedi al tuo installatore.",
     },
     "setpoint_osc": {
+        "what_threshold": "La soglia di avviso è di {threshold} variazioni.",
         "title": "Il setpoint di mandata cambia continuamente",
         "what": "Il setpoint della temperatura di mandata è cambiato {osc_count} volte in {window_min} min.",
         "what_plain": "Il setpoint della temperatura di mandata cambia spesso.",

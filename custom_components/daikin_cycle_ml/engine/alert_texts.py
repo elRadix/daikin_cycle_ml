@@ -169,6 +169,9 @@ def message_parts(alert_type: str, ctx: Mapping[str, Any], language: str) -> dic
         if parts:
             todo = text["todo_tuned"].format(tuned=localize_number(", ".join(parts), lang))
     used = fields(text["what"]) if what != text["what_plain"] else set()
+    if alert_type == "setpoint_osc" and (detail := fill(text["what_threshold"], ctx, lang)):
+        what += " " + detail
+        used.update(fields(text["what_threshold"]))
     if alert_type == "defrost_excessive":
         # Old contexts don't record a trigger. Show the facts, not a guessed cause.
         reasons = []

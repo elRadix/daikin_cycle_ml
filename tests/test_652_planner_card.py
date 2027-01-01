@@ -586,3 +586,14 @@ def test_outdoor_timeline_does_not_draw_through_missing_hours() -> None:
     # The measured endpoint and the isolated forecast after an outage stay visible.
     points = re.findall(r'<circle [^>]*?(?:fill|stroke)="#0097E0"[^>]*>', html)
     assert len(points) == 2
+
+
+async def test_room_progress(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = await _states(hass, monkeypatch)
+    pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
+    attrs = base["states"][pid]["attributes"]
+    attrs.update(house=None, house_waiting="cooldown_learning", room_learning={"nights": 2, "required": 3})
+    result = _node({lang: {**base, "lang": lang} for lang in LANGS})
+    for case in result["cases"].values():
+        assert any("(2/3)" in n["text"] for n in case["model"]["notes"])
+        assert "(2/3)" in case["html"]["today"]

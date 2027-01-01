@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Compare night cooling and heating measurements in diagnostics, with accepted-night progress on the Planner card. No change to automatic control permissions (#2013).
+
 - Hot water: estimate the probability of use and the number of draws tomorrow. Compare the resulting times and daily totals separately, without changing reserves or automatic control (#1987, #1996).
 
 - Hot water: compare adjusted routine times against the existing ordered forecast on identical days. Freeze the separate comparison before the day starts, with no change to dispatch or reserve (#1987, #1996).
@@ -91,6 +93,8 @@ All notable changes to this project are documented here. The format is based on
   automations you linked yourself stay (#1893).
 
 ### Fixed
+
+- Room-learning diagnostics distinguish missing window-contact history and uncertain contact intervals from observed ventilation; all unverified intervals remain excluded (#2013).
 
 - Hot water: distinguish an enabled disinfection timer from an imminent cycle in low-reserve advice. Let native Onecta Move consider an earlier fitting block for a measured empty tank and show a separate, confirmation-only week editor preview when the boost queue is unavailable (#1519, #1903).
 

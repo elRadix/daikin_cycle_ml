@@ -46,6 +46,7 @@ from typing import Any
 from . import heat_dp as hdp
 from . import heat_load as hl
 from . import heat_model as hm
+from .cooldown import MIN_NIGHTS
 
 H = 3600.0
 MIN_SPREAD = 0.15          # (max - min) / mean of the day's prices before levels are shown
@@ -527,6 +528,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                       "dhw_kwh": water_heat,
                       "heating_el_kwh": (hp or {}).get("compressor_el_kwh"), "dhw_el_kwh": water_el},
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
+        "room_learning": {"nights": (house.get("cooldown") or {}).get("nights"),
+                          "required": MIN_NIGHTS} if house else None,
         "house_waiting": _house_waiting(house) if hp is None and house and now < end else None,
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",

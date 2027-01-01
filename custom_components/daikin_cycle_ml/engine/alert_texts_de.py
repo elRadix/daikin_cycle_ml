@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Oft erklärt durch eine geänderte Einstellung, Warmwasser, eine Abtauung oder einen plötzlichen Wetterumschwung. Wiederholt es sich mehrere Tage ohne solchen Grund, sieh dir die Diagramme an oder frage deinen Installateur.",
     },
     "setpoint_osc": {
+        "what_threshold": "Die Meldeschwelle liegt bei {threshold} Änderungen.",
         "title": "Vorlaufsollwert ändert sich ständig",
         "what": "Der Vorlaufsollwert hat sich in {window_min} min {osc_count}-mal geändert.",
         "what_plain": "Der Vorlaufsollwert ändert sich häufig.",

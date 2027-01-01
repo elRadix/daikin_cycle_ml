@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Meestal verklaard door een gewijzigde instelling, warmtapwater, een ontdooiing of een plotselinge weersomslag. Herhaalt het zich een paar dagen zonder zo'n reden, bekijk dan de grafieken of vraag je installateur.",
     },
     "setpoint_osc": {
+        "what_threshold": "De meldingsdrempel is {threshold} wijzigingen.",
         "title": "Gewenste aanvoertemperatuur wisselt steeds",
         "what": "De gewenste aanvoertemperatuur veranderde {osc_count} keer in {window_min} min.",
         "what_plain": "De gewenste aanvoertemperatuur verandert vaak.",
