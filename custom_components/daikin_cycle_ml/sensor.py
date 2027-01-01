@@ -1816,6 +1816,7 @@ def _attrs_compressor_starts_today(
         "source": "native" if native_count is not None else "computed",
         "native_count": int(native_count) if native_count is not None else None,
         "computed_count": computed_count,
+        "native_minus_observed": native_count - computed_count if native_count is not None else None,
         "per_mode": per_mode,
         "per_mode_source": "computed",
         "starts_last_hour": hourly if hourly is not None else recent,
