@@ -68,7 +68,14 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *,
     res["windows"] = [{"start": round(w["start"]), "t_out": round(w["t_out"], 1),
                        "tau_h": None if (t := cd.fit_tau(w["points"], w["t_out"])) is None else round(t, 1)}
                       for w in windows[-KEEP_WINDOWS:]]
+    from .room_comparison import diagnostic
+    res["comparison"] = await diagnostic(hass, coordinator, conn, now, tz, ua, gains)
     stored = await coordinator.db.async_get_model_state(STATE_KEY)
+    if not room and isinstance(stored, dict):
+        # Keep previous evidence visible without reusing stale control inputs.
+        previous = stored.get("nights") or stored.get("previous_nights")
+        if isinstance(previous, int) and previous > 0:
+            res["previous_nights"] = previous
     if stored != res:
         await coordinator.db.async_set_model_state(STATE_KEY, res)
     coordinator.house_cooldown = res

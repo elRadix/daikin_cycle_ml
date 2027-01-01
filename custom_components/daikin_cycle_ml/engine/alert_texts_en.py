@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Often explained by a changed setting, hot water, a defrost or a sudden change in the weather. If it repeats for several days without such a reason, look at the graphs or ask your installer.",
     },
     "setpoint_osc": {
+        "what_threshold": "The alert threshold is {threshold} changes.",
         "title": "Water target keeps changing",
         "what": "The leaving-water target changed {osc_count} times in {window_min} min.",
         "what_plain": "The leaving-water target changes often.",

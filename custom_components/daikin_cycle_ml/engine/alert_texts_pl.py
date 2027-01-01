@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Przyczyną często jest zmiana ustawień, podgrzewanie CWU, odszranianie lub gwałtowna zmiana pogody. Jeśli sytuacja powtarza się przez kilka dni bez takiej przyczyny, sprawdź wykresy lub skontaktuj się z instalatorem.",
     },
     "setpoint_osc": {
+        "what_threshold": "Próg powiadomienia wynosi {threshold} zmian.",
         "title": "Częste zmiany zadanej temperatury zasilania",
         "what": "Zadana temperatura zasilania zmieniła się {osc_count} razy w ciągu {window_min} min.",
         "what_plain": "Zadana temperatura zasilania często się zmienia.",

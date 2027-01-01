@@ -65,6 +65,7 @@ ALERTS = {
         "todo": "Souvent expliqué par un réglage modifié, l'ECS, un dégivrage ou un changement brusque de temps. Si cela se répète plusieurs jours sans raison de ce type, regardez les graphiques ou demandez à votre installateur.",
     },
     "setpoint_osc": {
+        "what_threshold": "Le seuil d’alerte est de {threshold} changements.",
         "title": "La consigne de départ change sans cesse",
         "what": "La consigne de température de départ a changé {osc_count} fois en {window_min} min.",
         "what_plain": "La consigne de température de départ change souvent.",

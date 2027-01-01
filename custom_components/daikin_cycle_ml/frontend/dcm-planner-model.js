@@ -589,7 +589,10 @@
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
     if (!house) {
-      const waiting = T.house_waiting[a.house_waiting];
+      const progress = a.room_learning;
+      const show = a.house_waiting === "cooldown_learning" && Number.isInteger(progress?.nights)
+        && progress.nights >= 0 && Number.isInteger(progress.required) && progress.required > 0;
+      const waiting = (T.house_waiting[a.house_waiting] || "") + (show ? " (" + progress.nights + "/" + progress.required + ")" : "");
       m.notes.push({ cls: "", text: waiting || T.no_house, ...(waiting ? { kind: "house_waiting" } : {}) });
     }
     else if (house.ok === false && house.reason !== "heating_schedule") m.notes.push({ cls: "warn", text: T.infeasible });
