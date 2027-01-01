@@ -30,6 +30,8 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 <!-- ha-marketplace:exclude-end -->
 [Interactive dashboard demo and installation guide](docs/DEMO.md)
 
+Explore the published stable v1.44.0 monitoring cards or beta.19 Planner & Control in the [interactive gallery](https://elradix.github.io/daikin_cycle_ml/demo/). [Synthetic mobile beta hot-water week](docs/images/demo/beta19-hot-water-week-mobile.png) and [illustrative Automatic controls](docs/images/demo/beta19-control-mobile.png) show example states only, not equipment permissions or simultaneous valid control.
+
 **Setup guide:**
 [![English](https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_English-Setup-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/GETTING_STARTED.md)
 [![Nederlands](https://img.shields.io/badge/%F0%9F%87%B3%F0%9F%87%B1_Nederlands-Installatie-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/setup/nl.md)

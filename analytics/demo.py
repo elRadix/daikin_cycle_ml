@@ -10,8 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 RELEASES = {
-    "stable": ("v1.43.0", "1bb8bab19f05a36337ae200b732e3f2b2fe53d1a", 5),
-    "beta": ("v2.0.0-beta.15", "ea302f5b7b1f12c55bb96e1db1ab6555c4f689a2", 6),
+    "stable": ("v1.44.0", "e54ae96dbc99517d4636edcfb90a29d0c22f8811", 5),
+    "beta": ("v2.0.0-beta.19", "7aa394ed1c4e87973d596f2b70bcbaf2aa7cc1c2", 6),
 }
 
 
@@ -36,6 +36,8 @@ def build_demo(site: Path, stable: Path, beta: Path) -> None:
     """Never clean the Pages root or adoption files; validate both release manifests first."""
     sources = {"stable": stable, "beta": beta}
     resolved = {key: _assets(sources[key], tag, count) for key, (tag, _, count) in RELEASES.items()}
+    if "daikin-planner-card" not in resolved["beta"][2] or "daikin-planner-card" in resolved["stable"][2]:
+        raise ValueError("Unexpected Planner channel")
     adoption = site / "adoption" / "index.html"
     if adoption.exists():
         page = adoption.read_text(encoding="utf-8")
@@ -48,6 +50,8 @@ def build_demo(site: Path, stable: Path, beta: Path) -> None:
     shutil.copyfile(HERE / "demo_site" / "style.css", demo / "style.css")
     for key, (tag, sha, _) in RELEASES.items():
         folder, files, cards = resolved[key]
+        if key == "beta":
+            cards = ["daikin-planner-card", *[card for card in cards if card != "daikin-planner-card"]]
         dest = demo / key
         assets = dest / "assets"
         assets.mkdir(parents=True, exist_ok=True)

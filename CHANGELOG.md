@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh the separate public demo card bundles to stable v1.44.0 and beta.19; put Planner & Control first on beta and show synthetic hot-water, learning, settings and control examples with every write still denied (#1543).
+
 ## [1.44.0] - 2026-12-27
 
 ### Added

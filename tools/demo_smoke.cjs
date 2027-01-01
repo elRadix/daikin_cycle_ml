@@ -29,7 +29,44 @@ const root = path.resolve(process.argv[2] || "_site"), official = process.argv.i
       for(const tag of tags)assert.equal(await p.locator(`daikin-${tag}-card`).count(),1);
       for(const lang of ["nl","fr","it","de","pl","en"]) await p.selectOption("#language",lang);
       await p.selectOption("#scenario","dhw");await p.selectOption("#theme","dark");
-      if(channel==="beta"){await p.selectOption("#mode","act");await p.uncheck("#tariff");await p.check("#tariff");await p.check("#emhass");}
+      if(channel==="beta"){
+        assert.equal(await p.locator("dcm-safe-demo").first().locator("daikin-planner-card").count(),1,"Planner is first");
+        const planner=p.locator("daikin-planner-card");
+        await p.selectOption("#mode","ask");await p.selectOption("#mode","act");await p.uncheck("#tariff");await p.check("#tariff");await p.check("#emhass");
+        await planner.locator('[data-tab="water"]').first().click();
+        const week=planner.locator(".hw-plan7");await week.waitFor();
+        await week.locator('[data-hw-week="open"][data-day="1"]').click();
+        if(width===390&&process.env.DCM_DEMO_SHOTS){fs.mkdirSync(process.env.DCM_DEMO_SHOTS,{recursive:true});await planner.screenshot({path:path.join(process.env.DCM_DEMO_SHOTS,"hot-water-week-mobile.png"),animations:"disabled"});}
+        await week.locator('[data-hw-week="add"]').click();await week.locator('[data-hw-week="send"]').waitFor();await week.locator('[data-hw-week="cancel"]').click();
+        await week.locator('[data-hw-week="move"]').first().click();await week.locator('[data-hw-week="later"]').click();await week.locator('[data-hw-week="send"]').waitFor();await week.locator('[data-hw-week="cancel"]').click();
+        await week.locator('[data-hw-week="remove"]').first().click();await week.locator('[data-hw-week="send"]').click();
+        await p.waitForFunction(()=>document.getElementById("demo-action-status").textContent.includes("schedule preview was not saved"),null,{timeout:5000});
+        assert.equal(await week.locator('[data-hw-week="remove"]').count(),2,"refusal leaves both original runs");
+        await p.selectOption("#week-scenario","conflict");await week.getByText(/Smart hot water has moved a run/).first().waitFor();
+        assert.equal(await week.locator('[data-hw-week="send"]').count(),0);
+        await p.selectOption("#week-scenario","off");await week.locator(".note").filter({hasText:/schedule in Onecta is off/}).first().waitFor({timeout:8000});
+        await p.selectOption("#week-scenario","normal");
+        await planner.locator(".dp-boost > summary").click();
+        await planner.locator('[data-hw-boost="preview"]').click();
+        await planner.locator(".hw-extra").getByRole("status").getByText(/Preview only/).waitFor();
+        await planner.locator('[data-dp-page="details"]').click();
+        const learned=planner.locator('[data-dp-fold="learned"]');await learned.locator(":scope > summary").click();await planner.locator(".hw-learning").waitFor();
+        await p.selectOption("#learning-scenario","sparse");await planner.locator(".hw-learning progress").waitFor();
+        await p.selectOption("#learning-scenario","ready");await planner.locator(".hw-learning").waitFor();
+        await planner.locator(".dp-back").click();
+        await planner.locator('[data-tab="savings"]').first().click();
+        await planner.locator('[data-sp="week"]').click();
+        await planner.getByText(/Preliminary/).first().waitFor();
+        await planner.locator('[data-tab="control"]').first().click();
+        if(width===390&&process.env.DCM_DEMO_SHOTS){const room=planner.locator('[data-pc-feature="room_temp_climate_start_stop"]');await room.waitFor();assert.match(await room.innerText(),/Automatic/);await room.screenshot({path:path.join(process.env.DCM_DEMO_SHOTS,"room-automatic-mobile.png"),animations:"disabled"});await planner.screenshot({path:path.join(process.env.DCM_DEMO_SHOTS,"control-full-mobile.png"),animations:"disabled"});}
+        await planner.locator("[data-planner-settings]").first().click();
+        const comfort=planner.locator('[data-dp-fold="s-comfort"]');await comfort.waitFor();if(await comfort.getAttribute("open")===null)await comfort.locator(":scope > summary").click();
+        await planner.locator('[data-sf="plan_preheat_k"]').first().waitFor();
+        assert.equal(await planner.locator('[data-sf="plan_preheat_k"]').first().inputValue(),"1");
+        await planner.locator('[data-sf="plan_preheat_k"]').first().press("ArrowRight");
+        await planner.locator('[data-st="save"]').click();
+        await p.waitForFunction(()=>document.getElementById("demo-action-status").textContent.includes("Simulation only"),null,{timeout:5000});
+      }
       await p.waitForTimeout(100);
       // All cards receive the synthetic state and no actual backend access.
       for(const tag of tags){const el=p.locator(`daikin-${tag}-card`);assert.ok(await el.evaluate(e=>e.shadowRoot?.textContent?.trim().length>20),tag);}

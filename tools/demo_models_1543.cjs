@@ -4,10 +4,11 @@ const root=path.resolve(process.argv[2]||"_site");
 (async()=>{
 for(const channel of ["stable","beta"]){
   const dir=path.join(root,"demo",channel), release=JSON.parse(fs.readFileSync(path.join(dir,"release.json")));
-  const selection={scenario:{value:"heating"},language:{value:"en"},mode:{value:"advise"},tariff:{checked:true},theme:{value:"light"},emhass:{checked:channel==="beta"}};
+  const selection={scenario:{value:"heating"},language:{value:"en"},mode:{value:"advise"},tariff:{checked:true},theme:{value:"light"},emhass:{checked:channel==="beta"},"week-scenario":{value:"normal"},"learning-scenario":{value:"ready"}};
   const ctx=vm.createContext({window:{},Intl,Date,Math,JSON,Object,Array,String,Number,Set,Map,parseFloat,isFinite,RegExp,Error, console:{info(){},log(){},warn(){},debug(){}},HTMLElement:class{},CustomEvent:class{},document:{getElementById:id=>selection[id]},customElements:{_d:{},get(n){return this._d[n]},define(n,c){this._d[n]=c}},setInterval:()=>0,clearInterval:()=>0});
   for(const name of release.modules)vm.runInContext(fs.readFileSync(path.join(dir,"assets",name),"utf8"),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(dir,"demo.js"),"utf8").split("class SafeDemo extends HTMLElement")[0],ctx);
+  vm.runInContext(`channel=${JSON.stringify(channel)}`,ctx);
   let count=0;
   for(const scenario of ["heating","idle","dhw","defrost"])for(const lang of ["en","nl","fr","it","de","pl"]){
     selection.scenario.value=scenario;selection.language.value=lang;
@@ -27,6 +28,23 @@ for(const channel of ["stable","beta"]){
   await assert.rejects(vm.runInContext('isolatedHass().callService("climate","set_temperature",{})',ctx),/Simulation only/);
   await assert.rejects(vm.runInContext('isolatedHass().callWS({type:"daikin_cycle_ml/native_commission",action:"authorize"})',ctx),/Simulation only/);
   assert.equal((await vm.runInContext('isolatedHass().callWS({type:"call_service",domain:"daikin_cycle_ml",service:"get_report"})',ctx)).response.found,true);
+  if(channel==="beta"){
+    const read=cmd=>vm.runInContext(`isolatedHass().callWS(${JSON.stringify(cmd)})`,ctx);
+    const preview={type:"call_service",domain:"daikin_cycle_ml",service:"request_dhw_boost",service_data:{entry_id:"demo-entry"},return_response:true};
+    assert.equal((await read(preview)).response.state,"preview");
+    await assert.rejects(read({...preview,service_data:{entry_id:"demo-entry",confirm:true}}),/Simulation only/);
+    await assert.rejects(read({...preview,service_data:{entry_id:"foreign"}}),/Simulation only/);
+    await assert.rejects(read({type:"daikin_cycle_ml/hot_water_week",entry_id:"demo-entry",change:"add"}),/Simulation only/);
+    await assert.rejects(read({type:"call_service",domain:"daikin_cycle_ml",service:"set_card_settings",service_data:{entry_id:"demo-entry"}}),/Simulation only/);
+    const setup=await read({type:"call_service",domain:"daikin_cycle_ml",service:"get_card_setup",service_data:{entry_id:"demo-entry",card:"planner",language:"en"},return_response:true});
+    assert.ok(setup.response.fields.length>5);
+    assert.equal(vm.runInContext("fixture().states[stateId('dhw_usage')].attributes.week_plan.days[1].runs.length",ctx),2);
+    selection["week-scenario"].value="conflict";
+    assert.equal(vm.runInContext("fixture().states[stateId('dhw_usage')].attributes.week_plan.reason",ctx),"smart");
+    await assert.rejects(read(preview),/Simulation only/);
+    selection["learning-scenario"].value="sparse";
+    assert.equal(vm.runInContext("fixture().states[stateId('dhw_usage')].attributes.learning_v2.days",ctx),4);
+  }
   console.log(`${channel}: ${count} synthetic scenarios/locales across ${release.cards.length} real native card models; live service blocked`);
 }
 })().catch(err=>{console.error(err);process.exitCode=1;});

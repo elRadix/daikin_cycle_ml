@@ -8,8 +8,15 @@
 <div class="controls"><label>Heat pump <select id="scenario"><option value="heating">Heating</option><option value="idle">Idle</option><option value="dhw">Hot water</option><option value="defrost">Defrost</option></select></label>
 <label>Language <select id="language"><option value="en">English</option><option value="nl">Nederlands</option><option value="fr">Français</option><option value="it">Italiano</option><option value="de">Deutsch</option><option value="pl">Polski</option></select></label>
 <label>Theme <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-<label id="mode-label" hidden>Illustrative native mode <select id="mode"><option value="off">Off</option><option value="advise" selected>Advice</option><option value="ask">Ask</option><option value="act">Auto</option></select></label>
+<label id="mode-label" hidden>Illustrative native mode <select id="mode"><option value="off">Off</option><option value="advise" selected>Advise</option><option value="ask">Ask</option><option value="act">Automatic (Act)</option></select></label>
 <label id="price-label" hidden><input type="checkbox" id="tariff" checked> Tariff available</label><label id="emhass-label" hidden><input type="checkbox" id="emhass"> Example EMHASS plan</label></div>
+<section id="beta-options" hidden class="note"><h2>Explore Planner &amp; Control</h2>
+<p>Planner is first. Open its real Hot water, Savings, Control, Logbook and Settings tabs, or turn on the optional EMHASS example below. You can edit a fictional weekly run and see the proposed change; saving, commissioning and every equipment action are refused. Only the extra hot-water preview returns a synthetic estimate.</p>
+<div class="controls"><label>Weekly hot water <select id="week-scenario"><option value="normal">Available schedule (try add/change/remove)</option><option value="conflict">Busy: Smart Hot Water has moved a run</option><option value="off">Onecta schedule off</option></select></label>
+<label>Learning evidence <select id="learning-scenario"><option value="ready">Comparable example days</option><option value="sparse">Too few observed days</option></select></label></div>
+<p id="demo-action-status" role="status">No changes can be saved. All equipment requests are blocked.</p>
+<nav><a href="https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/CONTROL.md">Native Control guide</a> · <a href="https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/LEARNED_HOT_WATER.md">Hot-water learning</a> · <a href="https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/EMHASS_BRIDGE.md">EMHASS guide</a></nav>
+</section>
 <p id="status" role="status">Loading version-pinned dashboard modules…</p><div id="cards"></div>
 <noscript>Enable JavaScript to view the interactive demo.</noscript>
 </main><script type="module" src="demo.js"></script></body></html>

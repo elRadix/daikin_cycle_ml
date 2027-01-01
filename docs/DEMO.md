@@ -3,8 +3,8 @@
 [Open the gallery](https://elradix.github.io/daikin_cycle_ml/demo/) once the existing
 Adoption Analytics Pages workflow deploys a build containing the gallery.
 
-The stable page shows the five native monitoring cards from v1.43.0. The beta
-page uses the six cards from v2.0.0-beta.15, including Planner & Control.
+The stable page shows the five native monitoring cards from v1.44.0. The beta
+page uses the six cards from v2.0.0-beta.19, with Planner & Control first.
 The two documents have separate browser registries, so modules with the
 same custom-element names never overwrite one another.
 
@@ -12,11 +12,24 @@ All measurements are made up for this demo. Select heating, idle, DHW or defrost
 choose a language, theme or illustrative native mode; switch off the tariff input
 or show a simulated EMHASS plan in the beta. No controls are commissioned, and no Home Assistant account,
 private data, credentials, actual EMHASS solver or heating equipment is connected.
-The call boundary refuses writes and unfamiliar backend reads. Some administrative
-settings and actions are intentionally unavailable. The official Home Assistant
+The call boundary refuses every write and unfamiliar backend read even when the beta's fictional visitor can explore administrative forms. Try the weekly schedule add/change/remove form; Save is deliberately refused and the original mock schedule never changes. Switch between normal, conflicting and off schedules, and mature-looking or sparse synthetic learning examples. The extra hot-water preview is a canned read-only estimate for the exact demo entry; no reheat is queued. Settings and sources are fictional examples, not your actual HA inputs. The mode selector changes example labels, never authority. [Native Control](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/CONTROL.md) · [Hot-water learning](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/LEARNED_HOT_WATER.md) · [EMHASS](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.19/docs/EMHASS_BRIDGE.md). The official Home Assistant
 [embed frontend](https://contributors.home-assistant.io/frontend/custom-ui/demo/)
 is loaded from its demo site. If it is unavailable, the original DCM cards are
 mounted in a clearly labelled standalone preview instead.
+
+## Current beta mobile examples
+
+These are unaltered screenshots of the released beta.19 Planner & Control
+card running locally with fictional data, not a connected heat pump. In the
+example, Tuesday has two existing hot-water runs and the user's draft can be
+previewed; Save is blocked. The Automatic indicators merely illustrate that
+mode on the demo. They do not mean all nine functions can be authorised together
+on a real installation. Room is shown with a fictional planned rest; no control
+request was sent.
+
+| Hot water and the expanded Onecta week | Native Control with simulated Automatic mode |
+|---|---|
+| [![Synthetic full mobile hot-water tab showing Tuesday schedule](images/demo/beta19-hot-water-week-mobile.png)](images/demo/beta19-hot-water-week-mobile.png) | [![Synthetic full mobile Control tab with Room planned rest and illustrative Automatic labels](images/demo/beta19-control-mobile.png)](images/demo/beta19-control-mobile.png) |
 
 ## Build and verify
 
