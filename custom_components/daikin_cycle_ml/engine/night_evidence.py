@@ -82,32 +82,44 @@ def analyse(rows: dict[str, Trace], start: float, end: float) -> Report:
         return values
 
     signals = {k: grid(k, age=86400) for k in ("defrost_active", "dhw_active", "heating_active", "offset")}
+    # Count observed rising edges, including multiple cycles in one grid interval.
+    modes = ("defrost_active", "dhw_active")
+    starts = {key: [b[0] for a, b in pairwise(rows.get(key, []))
+                    if a[1] == 0 and b[1] == 1 and start <= b[0] < end] for key in modes}
+    # Unknown states also invalidate a window, but never count as a start.
+    blocked = sorted(p[0] for key in modes for p in rows.get(key, []) if p[1] != 0)
+
+    def clear(first: int, last: int, until: float | None = None) -> bool:
+        stop = axis[last] if until is None else until
+        return (all(v == 0 for key in modes for v in signals[key][first:last+1])
+                and bisect_right(blocked, axis[first]) == bisect_right(blocked, stop))
+
+    events: dict[str, list[int]] = {}
     water, speed = grid("lwt"), grid("rps")
     drops = [i for i in range(6, len(axis)) if signals["heating_active"][i] == 1
-             and all(v == 0 for key in ("dhw_active", "defrost_active") for v in signals[key][i-6:i+1])
+             and clear(i-6, i)
              and (w0 := water[i-6]) is not None and (w := water[i]) is not None and w0 - w >= 2
              and (s0 := speed[i-6]) is not None and (s := speed[i]) is not None and s0 - s >= 5]
-    events = {key: [i for i in range(1, len(axis)) if signals[key][i] == 1 and signals[key][i-1] == 0]
-              for key in ("defrost_active", "dhw_active")}
     events["modulation"] = [i for i in drops if i-1 not in drops]
     offsets = signals["offset"]
     events["offset_change"] = [i for i in range(1, len(axis)) if offsets[i] is not None
                               and offsets[i-1] is not None and offsets[i] != offsets[i-1]]
     # A weaker, earlier signal must be assessed against later measured drops.
     warnings = [i for i in range(3, len(axis)) if signals["heating_active"][i] == 1
-                and signals["dhw_active"][i] == signals["defrost_active"][i] == 0
+                and clear(i-3, i)
                 and (before := speed[i-3]) is not None and (current := speed[i]) is not None
                 and before - current >= 6 and current <= 22]
-    scored = [i for i in warnings if i+6 < len(axis) and i-1 not in warnings
+    scored = [i for i in warnings if i+6 < len(axis) and i-1 not in warnings and clear(i, i+6)
               and None not in water[i-3:i+7] and None not in speed[i-3:i+7]]
     leads = [5.0 * (next_event - i) for i in scored
              if (next_event := next((j for j in events["modulation"] if i < j <= i+6), None)) is not None]
-    risk = [k for k, starts in events.items() if starts and k in ("defrost_active", "dhw_active")
-            and axis[-1] - axis[starts[-1]] < H]
-    return {"modulation_warning": bool(axis and len(axis)-1 in warnings),
+    risk = [key for key, times in starts.items() if times and end - times[-1] < H]
+    counts = {key: len(times) for key, times in starts.items()}
+    counts.update({key: len(indices) for key, indices in events.items()})
+    return {"modulation_warning": bool(axis and len(axis)-1 in warnings and clear(len(axis)-1, len(axis)-1, end)),
             "warnings_scored": len(scored), "lead_minutes": summary(leads),
             "offset_unchanged_during_drop": [len(set(offsets[i-6:i+1])) == 1 if None not in offsets[i-6:i+1] else None
                                                for i in events["modulation"][-12:]],
             "modulation_times": [axis[i] for i in events["modulation"][-12:]],
-            "recent_disturbances": risk, "event_counts": {k: len(v) for k,v in events.items()},
+            "recent_disturbances": risk, "event_counts": counts,
             "first_modulation_ts": axis[drops[0]] if drops else None, "control_authority": False}

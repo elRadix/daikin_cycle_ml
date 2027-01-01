@@ -32,6 +32,9 @@ Only the listed equipment signals are queried. No hardware commands are issued.
 - Heater stage watts are integrated as a step signal only for completed runs.
   Compare this with metered energy. Stage commands may represent nominal
   ratings. The difference is not a correction to billing or measured COP.
+- Defrost and hot water starts use recorded off-to-on transitions, even
+  between five-minute samples. Active or unknown periods exclude overlapping
+  warning, scoring and modulation windows.
 - A fall of at least 6 rps in fifteen minutes to 22 rps or less is a warning.
   A concurrent thirty-minute fall of 2 K and 5 rps outside hot water and
   defrost is a modulation event. Check offset stability, lead times and the

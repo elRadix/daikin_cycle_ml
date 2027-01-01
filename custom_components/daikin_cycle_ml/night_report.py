@@ -66,7 +66,7 @@ async def report(hass: HomeAssistant, entry_id: str) -> Report:
             previous = [p for p in series if p[0] <= midnight.timestamp()]
             today[k] = previous[-1:] + [p for p in series if p[0] > midnight.timestamp()]
         return {"week": analyse(rows, start.timestamp(), end.timestamp()),
-                "today": analyse(today, midnight.timestamp(), end.timestamp()),
+                "today": analyse(rows, midnight.timestamp(), end.timestamp()),
                 "meters": reconcile(today, midnight.timestamp(), end.timestamp()),
                 "missing": sorted(k for k, v in rows.items() if not v)}
 

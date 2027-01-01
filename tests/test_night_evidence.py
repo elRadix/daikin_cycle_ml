@@ -97,3 +97,25 @@ async def test_report(hass, monkeypatch):
 
     monkeypatch.setattr(history, "get_significant_states", fail)
     assert (await report(hass, "abc"))["status"] == "history_unavailable"
+
+
+def test_short_disturbances_between_grid_points():
+    for key in ("defrost_active", "dhw_active"):
+        rows = dict(heating_active=[(0, 1)], defrost_active=[(0, 0)], dhw_active=[(0, 0)],
+                    lwt=[(0, 35), (900, 35), (1800, 31)], rps=[(0, 32), (900, 32), (1800, 20)])
+        assert analyse(rows, 0, 1900)["modulation_warning"]
+        rows[key] = [(0, 0), (1260, 1), (1300, 1), (1440, 0)]
+        result = analyse(rows, 0, 1900)
+        assert result["event_counts"][key] == 1
+        assert result["recent_disturbances"] == [key]
+        assert not result["modulation_warning"] and not result["modulation_times"]
+        rows[key] = [(-1, 0), (0, 1), (5, 0), (10, 1), (15, 0), (1820, 1), (1850, 0), (1910, 1)]
+        result = analyse(rows, 0, 1900)
+        assert result["event_counts"][key] == 3 and not result["modulation_warning"]
+        assert analyse(rows, 1, 1801)["event_counts"][key] == 1
+        rows[key] = [(0, 0), (1260, math.nan), (1440, 0)]
+        result = analyse(rows, 0, 1900)
+        assert result["event_counts"][key] == 0 and not result["modulation_times"]
+        rows[key] = [(0, 0), (300, 1), (400, 0)]
+        assert analyse(rows, 0, 1900)["modulation_warning"]
+        assert not analyse(rows, 0, 1900)["modulation_times"]
