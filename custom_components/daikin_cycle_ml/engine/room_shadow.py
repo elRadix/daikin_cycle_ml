@@ -12,6 +12,8 @@ from typing import Any
 from . import cooldown as cd
 
 H = 3600
+# Every non-closed state remains excluded. Higher values have stronger evidence.
+CONTACT_CLOSED, CONTACT_MISSING, CONTACT_UNCERTAIN, CONTACT_OPEN = range(4)
 
 
 def inspect_window(points: list[tuple[float, float]], outdoor: Callable[[float], float | None],
@@ -35,6 +37,15 @@ def inspect_window(points: list[tuple[float, float]], outdoor: Callable[[float],
     if not heating and cd.fit_tau(points, avg) is None:
         return "implausible", None
     return "usable", {"start": points[0][0], "points": points, "t_out": avg}
+
+
+def _ventilation_reason(ventilation: dict[float, int], points: list[tuple[float, float]]) -> str:
+    evidence = {ventilation.get(t, CONTACT_MISSING) for t, _ in points}
+    if CONTACT_OPEN in evidence:
+        return "ventilation"
+    if CONTACT_UNCERTAIN in evidence:
+        return "ventilation_state_unknown"
+    return "ventilation_history_missing" if evidence - {CONTACT_CLOSED} else ""
 
 
 def analyse(runs: list[tuple[float, float, float | None]], room: dict[float, float],
@@ -76,8 +87,8 @@ def analyse(runs: list[tuple[float, float, float | None]], room: dict[float, flo
             found = True
             if sun and any(t in sun for t, _ in pts):
                 reason, w = "sunlight", None
-            elif ventilation is not None and any(ventilation.get(t) != 0 for t, _ in pts):
-                reason, w = "ventilation", None
+            elif ventilation is not None and (excluded := _ventilation_reason(ventilation, pts)):
+                reason, w = excluded, None
             elif any(b[0] - a[0] != step for a, b in pairwise(pts)):
                 reason, w = "gap", None
             else:
@@ -110,7 +121,7 @@ def analyse(runs: list[tuple[float, float, float | None]], room: dict[float, flo
             for stamp in range(start, min(int(b), start + 48 * H), step):
                 t = float(stamp)
                 if (t + step > b or t in sun or t not in outside or t not in room
-                        or not 5 <= room[t] <= 40 or (ventilation is not None and ventilation.get(t) != 0)):
+                        or not 5 <= room[t] <= 40 or (ventilation is not None and ventilation.get(t) != CONTACT_CLOSED)):
                     points.clear()
                     continue
                 points.append((t, room[t]))

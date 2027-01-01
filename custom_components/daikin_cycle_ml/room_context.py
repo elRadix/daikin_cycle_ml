@@ -1,5 +1,5 @@
 """Environmental exclusions for the diagnostic fit only."""
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from datetime import datetime
 
 from astral import Observer
@@ -8,6 +8,8 @@ from astral.sun import elevation
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+
+from .engine.room_shadow import CONTACT_CLOSED, CONTACT_MISSING, CONTACT_OPEN, CONTACT_UNCERTAIN
 
 
 def contacts(hass: HomeAssistant, room: str) -> list[str]:
@@ -37,12 +39,22 @@ def exclusions(hass: HomeAssistant, ids: list[str], start: datetime, end: dateti
     if not ids:
         return sun, None
     history = get_significant_states(hass, start, end, ids, no_attributes=True)
-    mask = dict.fromkeys(light, 0)
+    mask = dict.fromkeys(light, CONTACT_CLOSED)
     for entity in ids:
         states = [s for s in history.get(entity, []) if isinstance(s, State)]
         times = [s.last_updated.timestamp() for s in states]
         for t in light:
             i = bisect_right(times, t) - 1
-            if i < 0 or states[i].state != "off" or (i + 1 < len(times) and times[i + 1] < t + step):
-                mask[t] = 1
+            end_i = bisect_left(times, t + step)
+            # Missing history and an uncertain interval still exclude the bin,
+            # but neither proves that a window was open.
+            if any(s.state == "on" for s in states[max(i, 0):end_i]):
+                evidence = CONTACT_OPEN
+            elif i < 0:
+                evidence = CONTACT_MISSING
+            elif states[i].state != "off" or i + 1 < end_i:
+                evidence = CONTACT_UNCERTAIN
+            else:
+                evidence = CONTACT_CLOSED
+            mask[t] = max(mask[t], evidence)
     return sun, mask

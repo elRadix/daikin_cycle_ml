@@ -94,6 +94,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room-learning diagnostics distinguish missing window-contact history and uncertain contact intervals from observed ventilation; all unverified intervals remain excluded (#2013).
+
 - Hot water: distinguish an enabled disinfection timer from an imminent cycle in low-reserve advice. Let native Onecta Move consider an earlier fitting block for a measured empty tank and show a separate, confirmation-only week editor preview when the boost queue is unavailable (#1519, #1903).
 
 - Retry a legacy Comfort Trim shadow capture when a valid cycle changes during inventory, and wait for the entry to be loaded; bounded event-driven recovery preserves identity checks and the original backup (#2009).
