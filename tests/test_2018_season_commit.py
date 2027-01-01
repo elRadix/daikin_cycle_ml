@@ -51,3 +51,23 @@ async def test_season_commit_isolation(tmp_path, monkeypatch, failure):
         assert not conn.in_transaction
     finally:
         await db.async_close()
+
+
+@pytest.mark.asyncio
+async def test_memory_season_refresh_uses_existing_database():
+    """A second :memory: connection would see none of the saved days."""
+    db = CycleDB(":memory:")
+    await db.async_open()
+    try:
+        await db.async_initialize()
+        conn = db._require()
+        await store.upsert_days(conn, [("2026-10-01", "all", {"el_kwh": 1.0}, [], True)])
+        await conn.commit()
+        await rb.build_reports(db, today="2026-10-02", season_start_month=10)
+        async with conn.execute(
+            "SELECT period_key, mode FROM period_reports WHERE period_type='season'"
+        ) as cur:
+            assert [tuple(row) for row in await cur.fetchall()] == [("2026/27", "all")]
+        assert not conn.in_transaction
+    finally:
+        await db.async_close()
