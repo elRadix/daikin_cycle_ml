@@ -86,7 +86,7 @@ plan can be viewed without permission to change the pump.
 
 ## Historical and legacy references
 
-[Legacy blueprints](BLUEPRINTS.md) and their linked individual guides document
+[Legacy migration and ownership](CONTROL.md#existing-installations) explains older integrations; historical guides document
 older integrations and migration inputs, not a way to commission v2 native
 functions. [Technical reference v1.3.0](../DOCUMENTATION.md), the
 [old roadmap snapshot](../ROADMAP.md) and [implementation history](roadmap/BETA_IMPLEMENTATION_PLAN.md)
