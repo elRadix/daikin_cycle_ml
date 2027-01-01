@@ -853,6 +853,8 @@ def _coordinator_timing(coord: Any) -> dict[str, Any]:  # DIAG-V1224B
     durations = list(getattr(coord, "_tick_durations_ms", []) or [])
     out: dict[str, Any] = {
         "tick_count": getattr(coord, "_tick_count", 0),
+        "startup_ms": dict(getattr(coord, "_startup_ms", {}) or {}),
+        "startup_source_reports_ts": dict(getattr(coord, "_startup_reports", {}) or {}),
         "tick_duration_ms_last": getattr(coord, "_last_tick_duration_ms", None),
         "tick_duration_ms_max": getattr(coord, "_tick_duration_max_ms", None),
         # #353 A3c: when + where the slowest tick happened. tick 1 is the

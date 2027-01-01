@@ -115,7 +115,9 @@ async def _async_setup_database(
         else:
             async with _sqlite_startup_lock(hass):
                 await db.async_open()
+        coordinator._startup_mark("db_open")
         await db.async_initialize()
+        coordinator._startup_mark("db_initialized")
         try:
             migrated = await db.async_migrate_features_to_v11()
             if migrated > 0:
@@ -193,6 +195,7 @@ async def _async_setup_database(
             await db.async_migrate_to_v34()  # #473 sample heat / power / speed
             await db.async_migrate_to_v35()  # #605 cop_hourly cut at the window edge
             await db.async_migrate_to_v38()  # #1222 COP sample power provenance
+            coordinator._startup_mark("db_migrated")
             _LOGGER.info("v19 thermal rebuild: %s", v19)
         except Exception:
             _LOGGER.exception('v19 thermal rebuild migration failed')
@@ -203,6 +206,7 @@ async def _async_setup_database(
             _LOGGER.debug('initial integrity check failed', exc_info=True)
         coordinator.db = db
         db = None  # Ownership transfers to the entry setup attempt.
+        coordinator._startup_mark("db_ready")
         _LOGGER.info("Cycle DB ready at %s", db_path)
     except Exception:
         _LOGGER.exception("Failed to initialize Cycle DB at %s", db_path)
@@ -359,6 +363,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
         _LOGGER.exception("user datasheet store load failed")
         raise_datasheet_load_failed(hass, entry.entry_id, str(err))
     await _async_setup_database(hass, coordinator, entry)
+    coordinator._startup_mark("database")
     try:
         # v1.19.8 #262: heal stale daily_summary from pre-fix merge bug.
         # Runs on every startup (7 rollup queries, ~<100ms, idempotent).
@@ -373,19 +378,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
             except Exception:
                 _LOGGER.exception("daily-summary backfill at startup failed")
         await _async_backfill_quality(coordinator)
+        coordinator._startup_mark("daily_and_quality")
         await _async_rescore_quality(coordinator)  # #421 proportional penalties
+        coordinator._startup_mark("rescored")
         await _async_hydrate_store(coordinator)
+        coordinator._startup_mark("hydrated")
         try:
             await coordinator.async_setup_alert_persistence()
         except Exception:
             _LOGGER.exception('Failed to setup alert persistence')
         await coordinator.async_config_entry_first_refresh()
+        coordinator._startup_mark("first_refresh_done")
     except (Exception, asyncio.CancelledError):
         await asyncio.shield(_async_rollback_entry_setup(coordinator))
         raise
     entry.runtime_data = coordinator
     try:
         await _async_finish_entry_setup(hass, coordinator, entry)
+        coordinator._startup_mark("setup_done")
     except (Exception, asyncio.CancelledError):
         # HA executes registered unload callbacks, but does not call
         # async_unload_entry when setup fails after the first refresh.
@@ -452,6 +462,7 @@ async def _async_finish_entry_setup(
     await _async_setup_energy(hass, coordinator, entry)  # #658
     from .dhw_usage import async_setup_dhw_usage  # noqa: PLC0415
     await _async_setup_db_task(hass, coordinator, entry, async_setup_dhw_usage, "hot-water tank measurement")  # #651
+    coordinator._startup_mark("dhw_ready")
     from .boiler_meter import async_setup_boiler_meter  # noqa: PLC0415
     entry.async_on_unload(await async_setup_boiler_meter(hass, coordinator, entry.entry_id))  # #644
     from .curve_advice import async_setup_curve_advice  # noqa: PLC0415
@@ -463,6 +474,7 @@ async def _async_finish_entry_setup(
     from .plan_builder import async_setup_plan  # noqa: PLC0415
     await _async_setup_db_task(hass, coordinator, entry, async_setup_plan, "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator._startup_mark("platforms_ready")
     try:
         async_watch_trim(hass, entry)
         from .native_offset_shadow import setup as setup_offset_shadow

@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Account for setup time when scheduling the first automatic measurement. Startup diagnostics show where the time went without changing normal polling or energy limits (#1965).
+
 - Keep seasonal reports intact when another task saves model data during a refresh. A failed refresh restores the previous reports (#2018).
 
 ## [2.0.0-beta.19] - 2027-01-01
