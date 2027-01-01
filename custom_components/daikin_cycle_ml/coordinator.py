@@ -3062,6 +3062,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     def _startup_mark(self, name: str) -> None:
         """Bounded milestones since entry creation, independent of wall clock changes."""
+        if not hasattr(self, "_startup_started"):
+            return
         self._startup_ms[name] = round((time.monotonic() - self._startup_started) * 1000)
 
     @callback
@@ -3694,7 +3696,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
             await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
             self._tick_mark("accumulate")
-            if len(self._startup_reports) < 2:
+            if hasattr(self, "_startup_reports") and len(self._startup_reports) < 2:
                 key = f"accumulator_{len(self._startup_reports) + 1}"
                 self._startup_mark(key)
                 self._startup_reports[key] = latest_source_report(self.hass.states, snap.source_entity_ids or ())
