@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower, UnitOfTemperature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -1406,6 +1406,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._source_resolution: dict[str, Any] = {}
         self._last_observed_mode: str = ""
         # ---------- v1.22.4 DIAG-V1224B: diagnostics instrumentation ----------
+        self._startup_started = time.monotonic()
+        self._startup_ms: dict[str, int] = {}
+        self._startup_reports: dict[str, float | None] = {}
+        self._first_listener_seen = False
         self._tick_count: int = 0
         self._tick_durations_ms: deque[float] = deque(maxlen=200)  # MYPY-FIX-V1224
         self._last_tick_duration_ms: float = 0.0
@@ -3056,6 +3060,32 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _LOGGER.info("dhw_present resolved: %s (source=%s)",
                      self.dhw_present, self._dhw_present_source)
 
+    def _startup_mark(self, name: str) -> None:
+        """Bounded milestones since entry creation, independent of wall clock changes."""
+        self._startup_ms[name] = round((time.monotonic() - self._startup_started) * 1000)
+
+    @callback
+    def async_add_listener(
+        self, update_callback: Callable[[], None], context: Any = None,
+    ) -> Callable[[], None]:
+        """Charge setup time to HA's first poll only, without adding a timer."""
+        interval = self.update_interval
+        if self._tick_count != 1 or self._first_listener_seen or interval is None:
+            return super().async_add_listener(update_callback, context)
+        self._first_listener_seen = True
+        elapsed = time.monotonic() - self._uptime_start_monotonic
+        seconds = interval.total_seconds()
+        delay = min(seconds, max(5.0, seconds - elapsed))
+        self._startup_mark("first_listener")
+        self._startup_ms["first_poll_delay"] = round(delay * 1000)
+        # HA schedules synchronously on the first subscription. HA still owns
+        # cancellation, disabled polling, retry delays and the refresh lock.
+        try:
+            self.update_interval = timedelta(seconds=delay)
+            return super().async_add_listener(update_callback, context)
+        finally:
+            self.update_interval = interval
+
     def _tick_mark(self, phase: str) -> None:
         """#353 A3c: attribute time since the previous mark to ``phase``."""
         t = time.monotonic()
@@ -3334,6 +3364,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     @_instrument_tick
     async def _async_update_data(self) -> DataSnapshot:
         now = time.time()
+        if self._tick_count <= 2:
+            self._startup_mark(f"refresh_{self._tick_count}")
         previous = getattr(self, "data", None)
         # A failed, missing or frozen sample breaks the acquisition interval.
         window = getattr(self, "_hydraulic_window", None)
@@ -3375,6 +3407,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # opened (and persisted) a new cycle: every HA restart during a
         # run dropped the part before the restart.
         await self._restore_detector_once()
+        if self._tick_count == 1:
+            self._startup_mark("detector_restored")
         if self._detector_restore_read_failed:
             # Never open and checkpoint a new cycle over unread persisted state.
             raise UpdateFailed("Cycle state temporarily unavailable; retrying recovery")
@@ -3660,6 +3694,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
             await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
             self._tick_mark("accumulate")
+            if len(self._startup_reports) < 2:
+                key = f"accumulator_{len(self._startup_reports) + 1}"
+                self._startup_mark(key)
+                self._startup_reports[key] = latest_source_report(self.hass.states, snap.source_entity_ids or ())
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
             await self._maybe_collect_cop_sample(now, snap)
