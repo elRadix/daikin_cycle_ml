@@ -36,6 +36,10 @@ def reconcile(rows: dict[str, Trace], start: float, end: float) -> Report:
             series = clean if gap is None else []
         if key in ("compressor_starts_today", "buh_kwh"):
             series = [p for p in series if p[0] >= start]
+        # A nonzero first daily observation is not evidence of a reset.
+        # Do not publish an exact daily-start comparison without a zero anchor.
+        if key == "compressor_starts_today" and series and series[0][1] != 0:
+            return None
         if (len(series) < 2 or any(not math.isfinite(p[1]) for p in series) or series[0][0] > start + (300 if key != "unit" and series[0][1] == 0 else 0) or series[-1][0] > end
                 or any(b[1] < a[1] for a, b in pairwise(series))):
             return None

@@ -119,3 +119,60 @@ def test_short_disturbances_between_grid_points():
         rows[key] = [(0, 0), (300, 1), (400, 0)]
         assert analyse(rows, 0, 1900)["modulation_warning"]
         assert not analyse(rows, 0, 1900)["modulation_times"]
+
+
+async def test_midnight_meter_edges_preserve_previous_state(hass, monkeypatch):
+    from datetime import timedelta
+    from homeassistant.components.recorder import history
+    from homeassistant.core import State
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import label_registry as lr
+    from homeassistant.helpers import recorder
+    from homeassistant.util import dt as dt_util
+
+    registry = er.async_get(hass)
+    midnight = datetime(2027, 1, 1, tzinfo=UTC)
+    now = midnight + timedelta(minutes=10)
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    data = {}
+
+    def channel(key, values, domain="sensor", **attrs):
+        label = lr.async_get(hass).async_create("dcm_abc_" + key)
+        entry = registry.async_get_or_create(domain, "test", key)
+        registry.async_update_entity(entry.entity_id, labels={label.label_id})
+        states = [State(entry.entity_id, str(value), attrs,
+                        last_updated=midnight + timedelta(seconds=seconds))
+                  for seconds, value in values]
+        data[entry.entity_id] = states
+        return states
+
+    power = channel("buh_w", [(-30, 0), (0, 3000), (300, 0)],
+                    unit_of_measurement="W")
+    channel("defrost_active", [(-30, "on")], domain="binary_sensor")
+    channel("compressor_running", [(-30, "off"), (0, "on"), (300, "off")],
+            domain="binary_sensor")
+    channel("unit", [(-30, 40), (0, 41), (300, 41)])
+    native = channel("compressor_starts_today", [(-30, 5), (0, 0), (300, 1)])
+    monkeypatch.setattr(hass.config, "components", hass.config.components | {"recorder"})
+    monkeypatch.setattr(recorder, "get_instance", lambda _: hass)
+    monkeypatch.setattr(history, "get_significant_states", lambda *a, **k: data)
+    actual = (await report(hass, "abc"))["meters"]
+    assert actual["buh_steps_starting_in_defrost"] == 1
+    assert actual["buh_reported_power_kwh"] == 0.25
+    assert actual["confirmed_starts"] == 1 and actual["native_delta"] == 1
+    assert actual["native_excess"] == 0
+    # A heater already active before midnight is not a new midnight start.
+    power[0] = State(power[0].entity_id, "3000", {"unit_of_measurement": "W"},
+                     last_updated=midnight - timedelta(seconds=30))
+    actual = (await report(hass, "abc"))["meters"]
+    assert actual["buh_steps_starting_in_defrost"] == 0
+    assert actual["buh_reported_power_kwh"] == 0.25
+    # Without a recorded daily reset, an already nonzero value exactly at
+    # midnight is no more reliable than an already nonzero value moments later.
+    for seconds in (0, 1):
+        native[1] = State(native[1].entity_id, "1",
+                          last_updated=midnight + timedelta(seconds=seconds))
+        actual = (await report(hass, "abc"))["meters"]
+        assert actual["confirmed_starts"] == 1
+        assert actual["native_delta"] is None and actual["native_excess"] is None
+        assert actual["buh_reported_power_kwh"] == 0.25
