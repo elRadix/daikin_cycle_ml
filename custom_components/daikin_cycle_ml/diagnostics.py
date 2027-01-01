@@ -1101,6 +1101,8 @@ async def async_get_config_entry_diagnostics(
     if coord is None:
         return {"error": "coordinator_not_ready"}
 
+    from .night_report import report as night_report
+
     snap = coord.data
     store = coord.store
     db = getattr(coord, "db", None)
@@ -1245,6 +1247,7 @@ async def async_get_config_entry_diagnostics(
         "solar_plan": _solar_plan_diagnostics(coord),          # #641 PR 3: forecast learning, boost plan
         "price_cost": _price_cost_diagnostics(coord),          # #643 PR 2: cost per hour, at the usual times
         "hybrid_cost": _hybrid_cost_diagnostics(coord),        # #644 PR 2: heat pump or boiler, by the cost of heat
+        "night_evidence": await night_report(hass, entry.entry_id),
         "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
         "heat_arrival": getattr(coord, "heat_arrival", None),      # #655: paired windows, no raw trace
         "day_plan": _plan_diagnostics(coord),                  # #652: today's timeline inputs + actions

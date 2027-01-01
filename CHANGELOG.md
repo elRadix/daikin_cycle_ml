@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Compare starts and backup-heater energy sources and report modulation, water offsets, defrost and hot-water events in opt-in diagnostics (#2016).
+
 - Compare night cooling and heating measurements in diagnostics, with accepted-night progress on the Planner card. No change to automatic control permissions (#2013).
 
 - Hot water: estimate the probability of use and the number of draws tomorrow. Compare the resulting times and daily totals separately, without changing reserves or automatic control (#1987, #1996).
