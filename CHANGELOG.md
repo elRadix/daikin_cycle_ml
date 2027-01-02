@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format is based on
   disinfection is the only heating in between, your own temperature stays (#2032).
 - Hot water: on ESPAltherma v2, **Automatic** no longer stays stuck on "waiting" because an unchanged temperature was
   reported long ago. Solar boost no longer says it is available while DCM cannot set the tank temperature (#2032).
+- Hot water: on ESPAltherma v2, **Automatic** no longer stays on "waiting" when the heat pump is back on its own curve and
+  its reheat setpoint is lower than that curve (#2035).
 - Hot water: switched off on the heat pump is also seen during a holiday and before the first tank reading. DCM checks it
   again just before it acts (#2030), and once more after it has saved the command, right before sending it. Your own setting
   can still be given back. Off stays off until Onecta itself reports hot water on again, also after a restart (#2032).

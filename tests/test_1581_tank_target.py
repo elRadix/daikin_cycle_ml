@@ -290,6 +290,14 @@ async def test_the_reading_and_its_limits(hass, unit):
     # Leaving the working-memory mode saves the held target in the unit: that is not the user's curve.
     assert seen(restoring=False, ram_only=False, curve_orig_hi=51) == tc.UNSURE
     assert seen(curve_orig_hi=-1) == tc.OWN
+    # The reheat setpoint of the thermostat (53) is lower than the unit's own curve (58 to 60).
+    hass.states.async_set(e.sensor, "58.8", {"unit_of_measurement": "°C"})
+    state = hass.states.get(e.number)
+    hass.states.async_set(e.number, "58", state.attributes)
+    assert seen() == tc.OWN and seen(curve_low=50) == tc.OWN
+    hass.states.async_set(e.sensor, "46", {"unit_of_measurement": "°C"})
+    assert seen() == tc.UNSURE
+    e.report()
     assert seen(held=60, ceiling=53) == 60 and tc.reason(hass.states.get(e.number)) == ""
     assert tc.ceiling_c(hass.states.get(e.number)) == 53 and tc.hygiene(NS(), hass.states.get(e.number), 0)
     assert tc.reason(None) == "ram_target_unverified"
