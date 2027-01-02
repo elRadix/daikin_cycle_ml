@@ -294,3 +294,23 @@ def test_the_linked_section_exists_and_names_the_same_steps():
     assert repairs.P1P2_RAW_GUIDE.endswith("#" + anchor)
     for step in ("`J7`", "`P1P2/W/P1P2MQTT/bridge0`", "`J2`", "`D5`"):
         assert step in section
+
+
+async def test_a_bridge_with_its_own_device_name_gets_its_own_command_topic(hass, freezer, monkeypatch):
+    """Devices HC_LWT and HC_Bridge of bridge0: the topic needs the bridge name, not the device name."""
+    from tests.test_1072_discovery_names import renamed
+
+    async def subscribe(*_args, **_kwargs):
+        return lambda: None
+
+    monkeypatch.setattr(receipts.mqtt, "async_subscribe", subscribe)
+    monkeypatch.setattr(receipts.mqtt, "async_subscribe_connection_status", lambda *_: lambda: None)
+    monkeypatch.setattr(receipts.mqtt, "is_connected", lambda _: True)
+    site = renamed(hass, "HC")
+    bridge = Bridge(hass, site, await confirm(hass, site), freezer)
+    bridge.runtime.raw_p1p2 = None
+    await receipts.synchronize(bridge.runtime)
+    assert bridge.runtime.raw_p1p2.topic == "P1P2/R/P1P2MQTT/bridge0"
+    assert bridge.check() is None
+    assert bridge.after(WAIT) is None
+    assert bridge.after(1).translation_placeholders["topic"] == "P1P2/W/P1P2MQTT/bridge0"
