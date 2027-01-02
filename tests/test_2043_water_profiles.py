@@ -86,9 +86,11 @@ async def test_the_choice_is_sent_and_survives(tank: Any) -> None:  # noqa: F811
     await tank.follow.async_tick(RUN - 1800)
     await tank.follow.async_tick(RUN - 1740)
     assert [c.data["temperature"] for c in calls] == [47.0]                # once per run
+    epoch = tank.follow.state["profile_epoch"]
+    assert isinstance(epoch, str) and epoch
     again = df.Follow(tank)
     await again.async_load()
-    assert again.profile == "saver"
+    assert again.profile == "saver" and again.state["profile_epoch"] == epoch
     assert await again.turn(False, tank.found) and again.profile is None   # kept, but it does nothing
     assert await again.turn(True, {**tank.found, "by": "set"}) and again.profile == "saver"
     again.state["profile"] = "other"

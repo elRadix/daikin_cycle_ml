@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: a newly selected reserve profile invalidates an older prepared automatic target, including an immediate choice change back; preserve exact owned returns and separately authorized Solar Boost (#2047).
+
 - Hot water: each reheat proves only its own temperature. Older reheats without that proof no longer count again after a
   new proven one; they stay available for learning and advice. A learned window that switches a boost follows the same rule (#2042).
 
