@@ -33,7 +33,7 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     assert week[-1]["until_ts"] == MON + (7*24+5)*H
     assert first["target_c"] == week[0]["target_c"]
     d["profile"]["weekdays"]["monday"]["days"] = 1
-    d["water"]["hp_max_tank_c"] = 51
+    d["water"]["hp_max_tank_c"] = d["water"]["hp_max_proven_tank_c"] = 51
     week = []
     assert learned.choose(**d, week=week) is None
     assert [row["target_c"] for row in week] == [None] + [50] * 4 + [None] * 2
@@ -61,7 +61,7 @@ def test_use_at_changing_times_counts():
     d["profile"]["weekdays"]["tuesday"]["kwh_high"] = 3.6   # some Tuesdays take much more
     rows = []
     learned.choose(**d, week=rows)
-    assert rows[1]["target_c"] is None and rows[1]["short"]
+    assert rows[1]["target_c"] is None and rows[1]["short"] and rows[1]["best_c"] == 56
 
 
 def test_a_planned_disinfection_is_no_heating_yet():
@@ -122,6 +122,7 @@ async def test_seven_automatic_starts_and_verified_returns(hass, tmp_path, role,
     base = route_conditions(site, HOT, backend, role)
     target = State(base.targets[0], "51", {"min": 30, "max": 60, "step": 1})
     plan = d["water"]["comfort_plan"]
+    d["water"]["hp_max_proven_tank_c"] = 56
     coord = SimpleNamespace(dhw_usage=d["water"])
     for day in range(7):
         start = MON + (24*day+5)*H

@@ -84,6 +84,21 @@ async def test_an_equal_number_is_no_confirmation(pump: Any) -> None:
     assert pump.target()["request"]["state"] == "done"
 
 
+@pytest.mark.parametrize(("held", "unit", "silent", "state"), [
+    (50, "50", 0, "done"), (50, "58", 0, "late"), (52, "50", 0, "late"), (50, "50", 600, "late")])
+async def test_the_same_target_again_needs_no_new_report(pump: Any, held: int, unit: str, silent: float, state: str) -> None:
+    """#2035: ESPAltherma reports only a change, so a repeat of the target in use stays silent."""
+    async_mock_service(pump.hass, "number", "set_value")
+    at = T0 + dts.WAIT_S + 1 - silent
+    pump.report(NUMBER, str(held), T0 - 60, **{**SET, "held": held})
+    pump.report(READING, unit, T0 - 29)
+    assert await pump.send(by="set", value=50.0) == {"at": T0}
+    alive = pump.add("sensor", "espaltherma_lwt", "35")
+    pump.report(alive, "35", at - 5)                              # the same controller still reads the heat pump
+    pump.clock[0] = T0 + dts.WAIT_S + 1
+    assert pump.target()["request"]["state"] == state
+
+
 async def test_the_curve_comes_back(pump: Any) -> None:
     button = pump.add("button", "espaltherma_hot_water_target_restore", "unknown")
     calls = async_mock_service(pump.hass, "button", "press")

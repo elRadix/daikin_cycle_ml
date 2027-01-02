@@ -217,12 +217,17 @@
     const history = tankTemperature === null && observedAt !== null && observedAt <= now && lastC !== null
       ? {ts: observedAt, time: when(observedAt), temperature: temperature(lastC),
         reserveLevel: RESERVE_LEVELS.has(observed.reserve_level) ? observed.reserve_level : null} : null;
+    const short = (v) => temp(v) === null ? null : temperature(temp(v), 0).replace(/ °[CF]$/, "°");
     const scheduled = plan.scheduled_reheat || {};
     const scheduledAt = timestamp(scheduled.start_ts), scheduledAsOf = timestamp(scheduled.as_of);
     const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
     const normal = connected && sourceAvailable && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
-        target: temperature(temp(scheduled.target_c)), short: temp(scheduled.target_c) === null ? null : temperature(temp(scheduled.target_c), 0).replace(/ °[CF]$/, "°"), fallback: true} : null;
+        target: temperature(temp(scheduled.target_c)), short: short(scheduled.target_c), fallback: true} : null;
+    // #2039: an Eco run before the next full run is the next one the user gets.
+    const warm = st.attributes.week_plan?.next_eco || {}, ecoAt = timestamp(warm.start_ts), ecoAsOf = timestamp(warm.as_of);
+    const eco = connected && sourceAvailable && ecoAt !== null && ecoAt > now && ecoAsOf !== null && ecoAsOf <= now && now < ecoAsOf + 6 * 3600
+      && (!normal || ecoAt < normal.start) ? {start: ecoAt, time: when(ecoAt), short: short(warm.target_c), eco: true} : null;
     // A native setpoint event does not imply a run duration. Retain an
     // overlapping window only when the schedule source reports both bounds.
     const scheduledEnd = timestamp(scheduled.end_ts);
@@ -232,7 +237,7 @@
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
     // The companion probe can age out before the primary measurement.
     const expiry = Math.min(adviceExpiry ?? Infinity, secondProbe?.current ? secondAt + maxAge : Infinity,
-      normal ? Math.min(normal.start, scheduleExpiry) : Infinity,
+      normal ? Math.min(normal.start, scheduleExpiry) : Infinity, eco ? Math.min(eco.start, ecoAsOf + 6 * 3600) : Infinity,
       normalWindow ? Math.min(normalWindow.end, scheduleExpiry) : Infinity);
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
@@ -242,7 +247,7 @@
       week, status, mode: "advice", estimated: true, reason: reasonText,
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
-      tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, normalWindow, expires,
+      tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, eco, normalWindow, expires,
       title: history ? labels.lastReadingTitle : full ? labels.fullTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
@@ -1035,7 +1040,7 @@
     const stop = (kind, time, label, name, ts) => `<li class="hw-stop is-${kind}"><span class="hw-stop-marker" aria-hidden="true"></span>`
       + `<div class="hw-stop-time">${ts ? `<time datetime="${E(new Date(ts * 1000).toISOString())}">${E(time)}</time>` : E(time)}</div>`
       + `<div class="hw-stop-label">${E(label)}</div><div class="hw-stop-basis">${E(name)}</div></li>`;
-    const railNext = c.normal;
+    const railNext = c.eco || c.normal;
     const rail = `<ol class="hw-rail${railNext ? " has-next" : ""}">`
       + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : smallUse || L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
       + stop("now", timeLabel(now), L.now, "", now)

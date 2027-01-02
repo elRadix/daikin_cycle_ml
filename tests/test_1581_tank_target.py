@@ -112,7 +112,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
             wall = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))
             coordinator.dhw_schedule.update(source="schedule", current={"enabled": True}, ts=time.time(), reheats=[])
             coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 1, "start_hour": (wall.hour+12)%24, "duration_min": 30}
-            coordinator.dhw_usage["hp_max_tank_c"] = 60
+            coordinator.dhw_usage["hp_max_tank_c"] = coordinator.dhw_usage["hp_max_proven_tank_c"] = 60
             coordinator.data.state = "idle"
             auto["running"] = False
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
@@ -290,6 +290,25 @@ async def test_the_reading_and_its_limits(hass, unit):
     # Leaving the working-memory mode saves the held target in the unit: that is not the user's curve.
     assert seen(restoring=False, ram_only=False, curve_orig_hi=51) == tc.UNSURE
     assert seen(curve_orig_hi=-1) == tc.OWN
+    # The reheat setpoint of the thermostat (53) is lower than the unit's own curve (58 to 60).
+    hass.states.async_set(e.sensor, "58.8", {"unit_of_measurement": "°C"})
+    state = hass.states.get(e.number)
+    hass.states.async_set(e.number, "58", state.attributes)
+    assert seen() == tc.OWN and seen(curve_low=50) == tc.OWN
+    hass.states.async_set(e.sensor, "46", {"unit_of_measurement": "°C"})
+    assert seen() == tc.UNSURE
+    # The firmware's -1 sentinel means an unknown curve point, not a wide curve.
+    assert seen(curve_low=-1) == tc.UNSURE
+    state = hass.states.get(e.number)
+    hass.states.async_set(e.number, "-1", {**state.attributes, "curve_low": 60})
+    assert seen() == tc.UNSURE
+    # A malformed point cannot prove a curve, but the original effective
+    # setpoint equality still provides its independent readback.
+    hass.states.async_set(e.number, "not-a-number", state.attributes)
+    assert seen() == tc.UNSURE
+    hass.states.async_set(e.sensor, "53", {"unit_of_measurement": "°C"})
+    assert seen() == tc.OWN
+    e.report()
     assert seen(held=60, ceiling=53) == 60 and tc.reason(hass.states.get(e.number)) == ""
     assert tc.ceiling_c(hass.states.get(e.number)) == 53 and tc.hygiene(NS(), hass.states.get(e.number), 0)
     assert tc.reason(None) == "ram_target_unverified"
@@ -322,7 +341,7 @@ async def test_learned_and_solver_windows_start_from_what_the_unit_aims_for(hass
 
     def learned(target_c):
         water = dict(tank_c=35, learned_window=dict(start_ts=now, end_ts=now + 500, as_of=now, reheat_ts=now, target_c=target_c))
-        return nr._learned_window(copy, state, number, now, 90, dict(comfort_plan=water, hp_max_tank_c=59), True)
+        return nr._learned_window(copy, state, number, now, 90, dict(comfort_plan=water, hp_max_tank_c=59, hp_max_proven_tank_c=59), True)
     found = learned(56)
     assert (found.slot.current, found.slot.maximum) == (53, 56) and learned(57).slot is None      # above what the heat pump reaches
     change, = plan(copy, found, now)

@@ -31,12 +31,14 @@ from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
 from . import dhw_follow_override as override
 from . import native_tank_curve
+from .native_liveness import current
 from .native_provider import Blocked
 from .dhw_target import hygiene_schedule
 from .dhw_target_set import NEAR_K, _number, _sources, _trusted, _value
 from .engine import dhw_comfort as comfort
 from .engine import dhw_fixed
 from .engine.dhw_advice import MIN_TANK_C, kwh_per_k
+from .engine.dhw_learned import PROFILES, SAVER_MAX_C
 from .engine.dhw_tank import HEATER
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +55,7 @@ PROBE_REST_S = 14 * 86400.0      # the electric heater came on: this long no fur
 CHANGED_S = 600.0         # a control that restarts can report another value for a moment
 RETURN_RETRY_S = 600.0
 RETURN_TRIES = 2
+START_C = {"saver": 47.0, "optimal": 50.0, "plenty": 55.0}      # #2043: while a day has no learned temperature
 DAY_S = 86400.0
 
 
@@ -67,6 +70,7 @@ class Follow:
         self.usage = usage
         self.state: dict[str, Any] = {}
         self.days: dict[str, tuple[float, list[dict[str, Any]]]] = {}    # local day -> (learned at, its runs)
+        self.unlearned: list[float] = []        # runs without a learned temperature: the setting of the user stays
         self._odd_since: float | None = None
         self._tried = 0.0
         self._override_status: str | None = None
@@ -77,6 +81,27 @@ class Follow:
         self._stop_external: Any = None
         self._state_lock = asyncio.Lock()
         self._state_uncertain = False
+
+    @property
+    def profile(self) -> str | None:
+        """#2043: what the user chose under Automatic. None: never chosen, so the own setting stays while DCM learns."""
+        chosen = self.state.get("profile")
+        return chosen if self.state.get("on") is True and chosen in PROFILES else None
+
+    async def choose_profile(self, chosen: str) -> bool:
+        """A run that DCM already prepared gets its temperature again, unless a temporary hold is active."""
+        return await self._save(expect={"on": True}, profile=chosen, run=None)
+
+    def _start_c(self, found: Mapping[str, Any], base: float) -> float:
+        """For a run without a learned temperature. Never above what the heat pump was seen to reach by itself."""
+        if self.profile is None:
+            return self._goal(found, None, base)
+        return self._goal(found, min(START_C[self.profile], math.floor(self._top(base))), base)
+
+    def _top(self, base: float) -> float:
+        """#2042: above the own setting only as far as the heat pump was proven to reach by itself."""
+        proven = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("hp_max_proven_tank_c"))
+        return max(base, math.floor(proven or 0.0))
 
     async def async_load(self) -> None:
         async with self._state_lock:
@@ -271,12 +296,23 @@ class Follow:
         by_day: dict[str, list[dict[str, Any]]] = {}
         for row in week:
             by_day.setdefault(_day(row["reheat_ts"]), []).append(
-                {"ts": row["reheat_ts"], "c": row["target_c"], **({"short": True} if row.get("short") else {})})
-        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None or r.get("short") for r in rows)})
+                {"ts": row["reheat_ts"], "c": row.get("best_c") if row.get("short") else row["target_c"], **({"short": True} if row.get("short") else {})})
+        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None for r in rows)})
+        self.unlearned = [r["ts"] for day, rows in by_day.items() if day not in self.days for r in rows if r["c"] is None]
         self.days = {day: kept for day, kept in self.days.items() if 0 <= now - kept[0] <= KEEP_S and day >= _day(now)}
 
     def runs(self) -> list[dict[str, Any]]:
-        return sorted((row for _, rows in self.days.values() for row in rows), key=lambda row: row["ts"])
+        return sorted(({**row, "c": self._c(row)} for _, rows in self.days.values() for row in rows), key=lambda row: row["ts"])
+
+    def _c(self, row: Mapping[str, Any]) -> float:
+        """A run that needs more than one tank holds is never cooler than the setting of the user."""
+        base = _number(self.state.get("base")) if self.state.get("on") is True else None
+        if base is None:
+            return float(row["c"])
+        c = min(row["c"], self._top(base))
+        if self.profile == "saver":
+            return float(min(SAVER_MAX_C, c))
+        return float(max(c, base) if row.get("short") else c)
 
     def _next(self, now: float) -> tuple[float, float | None] | None:
         """The next run in the schedule and its learned temperature."""
@@ -288,13 +324,12 @@ class Follow:
         if learned_at > now:
             return start, None
         found = [row for row in rows if row["ts"] == start] or (rows if len(rows) == 1 else [])
-        return start, found[0]["c"] if found else None
+        return start, self._c(found[0]) if found else None
 
-    def _goal(self, found: Mapping[str, Any], learned: float | None, base: float) -> float:
+    @staticmethod
+    def _goal(found: Mapping[str, Any], learned: float | None, base: float) -> float:
         """On the steps of the control, never below what is learned."""
         low, high, step = found["min"], found["max"], found["step"]
-        if learned is not None and any(row.get("short") for row in self.runs()):
-            learned = min(learned, base)        # the busiest days keep the setting of the user: a lighter day needs no more than that
         wanted = base if learned is None else max(MIN_TANK_C, learned)
         return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
 
@@ -322,7 +357,7 @@ class Follow:
         """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
-        reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
+        reach, litres = _number(usage.get("hp_max_proven_tank_c")), _number(usage.get("litres"))
         # Tank follow authorizes its learned target, not extra solar heating.
         if self._solar_authority() != "ready" or reach is None or not litres:
             return goal
@@ -330,6 +365,26 @@ class Follow:
         low, step = found["min"], found["step"]
         top = min(found["max"], reach + probe_k, goal + extra)
         return float(max(goal, low + math.floor(round((top - low) / step, 6)) * step))
+
+    def _automatic_target_allowed(self, found: Mapping[str, Any], goal: float, now: float, *, solar: bool) -> bool:
+        """A new automatic target needs current limits; a manual return is separate."""
+        if self.blocked(found) is not None or not override.allowed(dict(found), goal):
+            return False
+        if solar:
+            reach = _number((self.usage.coordinator.dhw_usage or {}).get("hp_max_proven_tank_c"))
+            if self._solar_authority() != "ready" or reach is None or goal > reach + self._probe_k(now):
+                return False
+        elif goal > self._top(self.state["base"]):
+            return False
+        if found["route"] == "espaltherma":
+            try:
+                state, _ = current(self.usage.hass, found["entity"], now)
+                ceiling = native_tank_curve.ceiling_c(state)
+            except Blocked:
+                return False
+            if not 0 < ceiling <= 90 or goal > ceiling:
+                return False
+        return True
 
     def _hygiene(self, now: float, start: float) -> str:
         """clear; wait: a disinfection is near; due: not hot enough for too long, so DCM may not keep the tank cooler."""
@@ -366,21 +421,23 @@ class Follow:
         after = self._next(now)
         out: dict[str, Any] = {"on": self.state.get("on") is True, "blocked": self.blocked(found),
                                "ended": self.state.get("ended"), "runs": self.runs(), "next": None,
+                               "profile": self.profile,
                                "temporary": self._override_status or (self.state.get("override") or {}).get("phase")}
         sun = [r["sun_kwh"] for r in self.state.get("log") or () if now - 30 * 86400 < r["ts"] <= now and r["sun_kwh"] > 0]
         out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
         out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
                                else "waiting" if out["temporary"] in ("waiting", "uncertain", "reverted") else self._solar_authority())
-        own = self.state.get("base") if out["on"] else (found or {}).get("target_c")
-        if found and out["blocked"] is None and own is not None and any(r.get("short") for r in out["runs"]):
-            out["runs"] = [{**r, "c": self._goal(found, r["c"], own)} for r in out["runs"]]        # show the setting that stays
-        if found and out["blocked"] is None and after:
-            learned = after[1] if self._hygiene(now, after[0]) != "due" else None
-            base = self.state["base"] if out["on"] else found["target_c"]
-            if base is not None:
-                goal = self._goal(found, learned, base)
+        base = None if not found or out["blocked"] is not None else self.state["base"] if out["on"] else found["target_c"]
+        if found and base is not None:
+            if out["runs"]:     # #2039: the week also shows the runs that keep the setting of the user
+                own = [{"ts": ts, "c": self._start_c(found, base), "own": True} for ts in self.unlearned if ts > now]
+                out["runs"] = sorted([*out["runs"], *own], key=lambda row: row["ts"])
+            if after:
+                due = self._hygiene(now, after[0]) == "due"
+                learned = None if due else after[1]
+                goal = self._start_c(found, base) if learned is None and not due else self._goal(found, learned, base)
                 best = self._sun(found, goal, after[0], now, self._probe_k(now)) if out["on"] else goal
-                short = learned is None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])
+                short = learned is not None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])
                 out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1),
                                **({"short": True} if short else {})}
         return out
@@ -484,8 +541,17 @@ class Follow:
             if gate == "wait" or (gate == "due" and not manual
                                   and (base is None or goal != self._goal(found, None, base))):
                 return False
-            if heats and usage.water_off(time.time()):
-                return False            # #2032: switched off while the command was being prepared and saved
+            if heats:
+                now = time.time()
+                latest = usage.target()
+                pending = self.state.get("pending") or {}
+                solar = (_number(pending.get("sun_k")) or 0.0) > 0
+                if (latest is None or latest.get("route") != found.get("route") or latest.get("entity") != found["entity"]
+                        or not self._automatic_target_allowed(latest, goal, now, solar=solar)):
+                    self._override_status = "waiting"
+                    return False
+                if usage.water_off(now):
+                    return False        # #2032: switched off while the command was being prepared and saved
             change.begin(found, goal, usage.tank_entity(), time.time())
             try:
                 domain = found["entity"].split(".")[0]
@@ -829,7 +895,9 @@ class Follow:
             return                      # a run or a disinfection first
         if self.usage.water_off(now):
             return                      # #2030: no run comes, so there is nothing to set a temperature for
-        need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
+        base = self.state["base"]
+        need = (self._goal(found, None, base) if hygiene == "due" else
+                self._start_c(found, base) if after[1] is None else self._goal(found, after[1], base))
         safe = need if hygiene == "due" else self._sun(found, need, after[0], now, 0.0)
         goal = need if hygiene == "due" else self._sun(found, need, after[0], now, self._probe_k(now))
         state = self.usage.hass.states.get(found["entity"])
@@ -842,6 +910,12 @@ class Follow:
             self._override_status = "waiting"
             return
         self._override_status = None
+        # An independently matched existing manual hold needs no new equipment command.
+        # Otherwise do not journal a target that cannot pass the current bounds.
+        if (not (found["by"] == "set" and abs(held - goal) <= NEAR_K)
+                and not self._automatic_target_allowed(found, goal, now, solar=goal > need)):
+            self._override_status = "waiting"
+            return
         plan = override.plan(self.usage, after[0], now, dt_util.get_default_time_zone()) if original else None
         if original is not None and not plan:
             self._override_status = "waiting"
@@ -879,10 +953,11 @@ class Follow:
     vol.Required("type"): COMMAND,
     vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
     vol.Required("on"): bool,
+    vol.Optional("profile"): vol.In(PROFILES),
 })
 @async_response
 async def tank_follow(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """Turn following on or off. Turning it off leaves the temperature as it is."""
+    """Turn following on or off, or choose its profile. Turning it off leaves the temperature as it is."""
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     usage = getattr(getattr(entry, "runtime_data", None), "dhw_tank", None) if entry and entry.domain == DOMAIN else None
     found = usage.target() if usage else None
@@ -892,8 +967,11 @@ async def tank_follow(hass: HomeAssistant, connection: ActiveConnection, msg: di
     if not connection.user.permissions.check_entity(found["entity"] or "", POLICY_CONTROL):
         connection.send_error(msg["id"], "unauthorized", "Not allowed")
         return
-    if not await usage.follow.turn(msg["on"], found):
+    chosen = msg.get("profile")
+    if not (await usage.follow.turn(msg["on"], found) if chosen is None else msg["on"] and await usage.follow.choose_profile(chosen)):
         connection.send_error(msg["id"], "changed", "Look again first")
         return
+    if usage.follow.state.get("profile"):
+        usage.relearn()
     usage.publish_target()
     connection.send_result(msg["id"], {"on": msg["on"]})

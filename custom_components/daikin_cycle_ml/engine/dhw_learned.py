@@ -14,6 +14,10 @@ from . import dhw_stock
 from . import weather_forecast as weather
 
 HOUR = 3600
+# #2043: how much reserve the user wants. "optimal" is what DCM does without a choice.
+PROFILES = ("saver", "optimal", "plenty")
+SAVER_MAX_C = 50.0
+PLENTY = 1.5
 num = comfort._num
 
 
@@ -29,13 +33,22 @@ def _starts(now: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]
     return sorted(starts)
 
 
-def _target(needed: float, reserve: float, stock: dhw_stock.Stock, loss: float, hours: float) -> float:
+def _target(needed: float, reserve: float, stock: dhw_stock.Stock, loss: float, hours: float,
+            comfort_profile: str | None = None) -> float:
     lost = loss * advice.kwh_per_k(stock.litres) * hours
-    return max(advice.MIN_TANK_C, math.ceil(stock.target_c(needed + reserve + lost)))
+    target = max(advice.MIN_TANK_C, math.ceil(stock.target_c(needed + reserve + lost)))
+    return min(SAVER_MAX_C, target) if comfort_profile == "saver" else target
+
+
+def _reserve(needed: float, busy: float, learned: float, comfort_profile: str | None) -> float:
+    reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
+    if comfort_profile == "saver":
+        return reserve                  # nothing extra for a busy day
+    return max(reserve, busy, learned) * (PLENTY if comfort_profile == "plenty" else 1.0)
 
 
 def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: Mapping[str, Any],
-          stock: dhw_stock.Stock, loss: float, maximum: float) -> list[dict[str, Any]]:
+          stock: dhw_stock.Stock, loss: float, maximum: float, comfort_profile: str | None = None) -> list[dict[str, Any]]:
     """One local week of reheat obligations. None keeps the original Daikin block.
 
     Compute across midnight and the week boundary, including the first
@@ -60,10 +73,11 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
             continue
         # All use counts, also showers that never come at the same time. A fixed first draw is only needed to move the run.
         needed, busy = use
-        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed, busy, profile.get("adaptive_reserve_kwh", 0.0))
-        target = _target(needed, reserve, stock, loss, (until - start) / HOUR)
+        reserve = _reserve(needed, busy, profile.get("adaptive_reserve_kwh", 0.0), comfort_profile)
+        target = _target(needed, reserve, stock, loss, (until - start) / HOUR, comfort_profile)
         if target > min(60, maximum):
-            row["short"] = True         # more than one tank holds: the setting of the user stays
+            # More than one tank holds: the best that the heat pump reaches by itself. None as target: the run is not moved.
+            row.update(short=True, best_c=float(math.floor(min(60, maximum))))
             continue
         first = pattern[0][0][0] if pattern[0] else None
         row.update(target_c=target, draw_ts=first if first is not None and first >= start + HOUR else None,
@@ -88,7 +102,7 @@ def _cost(start: float, energy: float, prices: Sequence[Mapping[str, Any]],
 def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Mapping[str, Any],
            schedule: Mapping[str, Any], forecast: Mapping[str, Any], prices: Sequence[Mapping[str, Any]],
            spare: Mapping[float, float], previous: Mapping[str, Any], week: list[dict[str, Any]] | None = None,
-           export_rate: float | None = None) -> dict[str, Any] | None:
+           export_rate: float | None = None, comfort_profile: str | None = None) -> dict[str, Any] | None:
     """Compare native time and earlier hours before the next routine draw."""
     plan = water["comfort_plan"]
     current = schedule.get("current") or {}
@@ -123,7 +137,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
             anchor = previous["start_ts"]
     cap = advice.kwh_per_k(water["litres"])
     stock = dhw_stock.of(water["litres"], water.get("stock"))
-    rows = _week(anchor, zone, schedule, profile, stock, loss, maximum)
+    rows = _week(anchor, zone, schedule, profile, stock, loss, maximum, comfort_profile)
     if week is not None:
         week.extend(rows)
     if hold:
@@ -149,7 +163,8 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
         if outdoor is None or not model["t_min"] <= outdoor <= model["t_max"]:
             continue
         cop = schedule_model.cop_at(model, outdoor)
-        target = first["target_c"] if start == native else _target(needed, reserve, stock, loss, (until - start) / HOUR)
+        target = first["target_c"] if start == native else _target(
+            needed, reserve, stock, loss, (until - start) / HOUR, comfort_profile)
         heat = cap * (target - temp + loss * max(0, start - now) / HOUR) + before
         if not (1 <= cop <= 8 and target <= min(60, maximum) and 0 < heat <= power):
             continue

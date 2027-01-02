@@ -5,13 +5,39 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Hot water: three profiles under **Automatic** for the tank temperature. **Saver** uses as little electricity as possible and
+  normally stays at 50 °C or lower. **Optimal** is what DCM already did. **Plenty** keeps extra reserve. Each has its own start
+  temperature for runs that DCM has not learned yet. Solar boost may still heat the tank further. Without a choice nothing changes (#2043).
+
 ### Fixed
 
+- Hot water: each reheat proves only its own temperature. Older reheats without that proof no longer count again after a
+  new proven one; they stay available for learning and advice. A learned window that switches a boost follows the same rule (#2042).
+
+- Hot water: automatic learned/solar target commands recheck the current unit ceiling, installer limits and observed heating capacity before sending; unknown capacity cannot authorize a new increase above your own setting, and explicit manual settings and exact returns remain separate (#2038).
+
+- Hot water: DCM sets the tank above your own temperature only as far as the heat pump was proven to reach by itself: a
+  reheat measured from start to end with every electric heater known to be off. Learning, advice and lower temperatures
+  keep working without that proof. Reheats from before this update count again after the first proven one (#2042).
+
+- Hot water: **Next run** also shows an Eco run that comes before the next full run, here and under **Today**. The bars also show
+  a run without a learned temperature, with your own setting. Only the display changes, not what DCM controls (#2039).
 - Hot water: the learned tank temperature counts all use until the next scheduled run, also showers at changing times.
   Before, such days could get 45 °C or no temperature at all. If you use more than one tank holds, or a planned
   disinfection is the only heating in between, your own temperature stays (#2032).
 - Hot water: on ESPAltherma v2, **Automatic** no longer stays stuck on "waiting" because an unchanged temperature was
   reported long ago. Solar boost no longer says it is available while DCM cannot set the tank temperature (#2032).
+- Hot water: on ESPAltherma v2, **Automatic** no longer stays on "waiting" when the heat pump is back on its own curve and
+  its reheat setpoint is lower than that curve; unknown curve points do not prove a return (#2035).
+- Hot water: no warning that the unit has not confirmed a temperature when you send the one it already has (#2035).
+- Hot water: **Automatic** sets the learned temperature of each day, also when it is higher than the temperature you chose.
+  A day that needs more than one tank holds gets the highest temperature that the heat pump reaches by itself. This replaces
+  the earlier rule in this version that such a day keeps your own temperature (#2035).
+- Hot water: recover pending target commands saved before the same-target confirmation field was introduced; old receipts still require fresh independent confirmation (#2035).
+- Guide and Planner card: on ESPAltherma v2, set **Release a held target after** to 0, so that the hot-water temperature you choose stays.
+  The guide advised 240 minutes, after which the heat pump goes back to its own curve (#2035).
 - Hot water: switched off on the heat pump is also seen during a holiday and before the first tank reading. DCM checks it
   again just before it acts (#2030), and once more after it has saved the command, right before sending it. Your own setting
   can still be given back. Off stays off until Onecta itself reports hot water on again, also after a restart (#2032).
