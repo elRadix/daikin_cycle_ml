@@ -650,6 +650,7 @@ async def test_an_unchanged_value_from_a_live_controller_is_current(site):
     days["tuesday"] = days["monday"]
     site.follow.learn([{"reheat_ts": RUN + DAY, "target_c": 53.}], RUN + DAY - 3600)
     site.advance(RUN + DAY - 600, False, RUN + DAY)
+    site.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await site.follow.async_tick(RUN + DAY - 600)
     assert [c.data["value"] for c in settings] == [45., 52., 53.]
 

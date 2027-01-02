@@ -151,6 +151,7 @@ async def test_each_run_gets_its_own_temperature_once(tank: Tank) -> None:
     await f.async_load()
     f.learn(WEEK, RUN + 3600)
     tank.next(RUN + DAY)
+    tank.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     tank.hold(53)
@@ -210,6 +211,7 @@ async def test_the_user_and_the_unit_come_first(tank: Tank) -> None:
     assert tank.found is not None
     tank.found["by"] = "curve"                                          # the unit went back to its curve: set it again
     tank.next(RUN + DAY)
+    tank.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     for wrong in (None, {**tank.found, "reason": "smart"}, {**tank.found, "saved": True}):

@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: automatic learned/solar target commands recheck the current unit ceiling, installer limits and observed heating capacity before sending; unknown capacity cannot authorize a new increase above your own setting, and explicit manual settings and exact returns remain separate (#2038).
+
 - Hot water: the learned tank temperature counts all use until the next scheduled run, also showers at changing times.
   Before, such days could get 45 °C or no temperature at all. If you use more than one tank holds, or a planned
   disinfection is the only heating in between, your own temperature stays (#2032).
