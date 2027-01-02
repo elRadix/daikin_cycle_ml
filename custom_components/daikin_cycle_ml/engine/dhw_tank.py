@@ -39,6 +39,7 @@ UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank 
 HOLIDAY = 8  # Onecta holiday active on this local date
 HOURLY = 16  # #1614: rebuilt from an hourly statistic, never a live reading
 DEFROSTING = 32  # the heat pump takes heat from the tank
+HEATER_OFF_PROVEN = 64  # positive live evidence; legacy/rebuilt rows never imply it
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
@@ -272,18 +273,26 @@ def standing_loss(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) ->
 
 
 def hp_max(samples: Sequence[Sample]) -> float | None:
-    """Highest temperature a reheat reached without the electric heater."""
+    """Highest observed reheat with positive heater-off evidence throughout.
+
+    Legacy, reconstructed and unknown-heater samples retain their thermal
+    history, but cannot prove a safe compressor-only temperature.
+    """
     best: float | None = None
-    heater = False
+    qualified = True
     top: float | None = None
-    for _ts, temp, flags in [*samples, (0.0, 0.0, 0)]:
+    previous: float | None = None
+    for ts, temp, flags in [*samples, (0.0, 0.0, 0)]:
         if flags & HEATING:
-            heater = heater or bool(flags & HEATER)
-            top = temp if top is None else max(top, temp)
+            qualified = (qualified and bool(flags & HEATER_OFF_PROVEN) and not bool(flags & HEATER)
+                         and observed(flags) and (previous is None or 0 < ts - previous <= OBSERVED_GAP_S))
+            if observed(flags):
+                top = temp if top is None else max(top, temp)
+            previous = ts
             continue
-        if top is not None and not heater:
+        if top is not None and qualified:
             best = top if best is None else max(best, top)
-        top, heater = None, False
+        top, previous, qualified = None, None, True
     return best
 
 

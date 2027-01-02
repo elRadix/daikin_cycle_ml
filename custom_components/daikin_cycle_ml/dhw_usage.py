@@ -117,7 +117,31 @@ DB_ERRORS = (OSError, ValueError, sqlite3.Error)
 ATTR_DHW_SETPOINT = "DHW setpoint"         # #651 ph3: ESPAltherma v1 and v2
 
 
-def sample_of(snap: Any) -> tuple[float, int] | None:
+def _known_absent_heaters(coordinator: Any) -> frozenset[str]:
+    """Only user-saved optional P1/P2 roles explicitly left empty mean not fitted."""
+    saved = getattr(coordinator, "p1p2_map", None)
+    resolved = getattr(coordinator, "_source_resolution", None) or {}
+    if (getattr(coordinator, "source_type", None) != SOURCE_TYPE_P1P2
+            or not isinstance(saved, Mapping) or not saved
+            or resolved.get("mode") != SOURCE_TYPE_P1P2 or resolved.get("saved_map") is not True
+            or resolved.get("mapping") != saved):
+        return frozenset()
+    return frozenset(label for role, label in (("buh1", ATTR_BUH_STEP1), ("buh2", ATTR_BUH_STEP2))
+                     if not saved.get(role))
+
+
+def _heater_off_known(attrs: Mapping[str, Any], absent: frozenset[str]) -> bool:
+    """An unavailable reading is not off; never infer that a booster is absent."""
+    for key in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, "BSH"):
+        if key != "BSH" and key in absent and key not in attrs:
+            continue
+        value = attrs.get(key)
+        if str(value).strip().lower() not in ("off", "false", "0", "0.0", "no", "inactive"):
+            return False
+    return not tolerant_on(attrs.get(ATTR_BOILER_DHW_DEMAND))
+
+
+def sample_of(snap: Any, *, absent_heaters: frozenset[str] = frozenset()) -> tuple[float, int] | None:
     """(tank °C, flags) of a snapshot; None without a tank."""
     attrs: Mapping[str, Any] = getattr(snap, "attrs", None) or {}
     temp = dhw_tank_temp_from_attrs(dict(attrs))
@@ -129,8 +153,9 @@ def sample_of(snap: Any) -> tuple[float, int] | None:
     heating = (running and (getattr(snap, "mode", "") == MODE_DHW or valve)) or (valve and backup)
     heater = heating and (backup or tolerant_on(attrs.get("BSH")))       # #1959: the heater inside the tank too
     defrost = heating and tolerant_on(attrs.get(ATTR_DEFROST_OPERATION))
+    proven = heating and not heater and not getattr(snap, "boiler_dhw_active", False) and _heater_off_known(attrs, absent_heaters)
     return float(temp), ((dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
-                         | (dt_.DEFROSTING if defrost else 0))
+                         | (dt_.DEFROSTING if defrost else 0) | (dt_.HEATER_OFF_PROVEN if proven else 0))
 
 
 def known_tank_litres(coordinator: Any) -> float | None:
@@ -587,7 +612,7 @@ class DhwUsage:
 
     async def async_sample(self, now: float | None = None) -> bool:
         now = time.time() if now is None else now
-        got = sample_of(getattr(self.coordinator, "data", None))
+        got = sample_of(getattr(self.coordinator, "data", None), absent_heaters=_known_absent_heaters(self.coordinator))
         if got is None:
             await self._observe_forecast_source(now, self.tank_entity())
             await self.standing_loss.observe(source=None, litres=None, now=now, report=None, temp=None, quiet=False)
@@ -608,6 +633,13 @@ class DhwUsage:
             ATTR_BOILER_DHW_DEMAND, "BSH"))
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
+        # The positive proof belongs only to a currently observed live sample.
+        # History repair and older rows cannot turn missing telemetry into proof.
+        observed_at = _num(getattr(snap, "last_success_ts", None))
+        if (not dt_.observed(flags) or getattr(snap, "hydraulics_source_unavailable", False)
+                or getattr(snap, "retained_individual", False) or observed_at is None
+                or not 0 <= now - observed_at <= 2 * dt_.STEP_S):
+            flags &= ~dt_.HEATER_OFF_PROVEN
         binding_ok = await self._observe_forecast_source(
             now, tank_entity, establish_training=dt_.observed(flags))
         if not binding_ok and (self._forecast_source(tank_entity) is not None

@@ -1,0 +1,128 @@
+"""#2042: prove heater-free historical temperature only from explicit live status."""
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DHW_TANK_TEMP
+from custom_components.daikin_cycle_ml.dhw_usage import _known_absent_heaters, sample_of
+from custom_components.daikin_cycle_ml.engine import dhw_tank as dtank
+from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
+from custom_components.daikin_cycle_ml.storage.db import CycleDB
+from tests.test_v2_restart_open_cycle_e2e import _mk_db
+from tests.test_651_dhw_tank import _coord, _setup
+
+OFF = {ATTR_BUH_STEP1: "OFF", ATTR_BUH_STEP2: "OFF", "BSH": "OFF"}
+ON = {**OFF, "BSH": "ON"}
+UNKNOWN = {ATTR_BUH_STEP1: "unavailable", ATTR_BUH_STEP2: "unknown", "BSH": "unknown"}
+
+
+@pytest.mark.parametrize(("scenario", "expected"), [
+    ("explicit_off", 58.0), ("heater_on", None), ("missing", None), ("unknown", None),
+    ("partly_unknown", None), ("known_lower_unknown_higher", 53.0),
+])
+async def test_real_persisted_history_does_not_invent_heater_free_peak(tmp_path, scenario, expected):
+    db = await _mk_db(tmp_path)
+    await ds.migrate_v36(db._require())  # actual tank-history schema setup
+    rows = []
+    ack = []
+    async def report(ts, temp, heating, evidence):
+        snapshot = SimpleNamespace(state="running" if heating else "idle", mode="dhw",
+                                   attrs={"DHW tank temp. (R5T)": temp, **evidence})
+        sample = sample_of(snapshot)
+        assert sample is not None
+        row = (float(ts), sample[0], sample[1] | dtank.OBSERVED)
+        await ds.insert_live(db.path, row, lambda restored: ack.append(row), [])
+        rows.append(row)
+    try:
+        # A separate verified 53-degree run must remain a valid lower bound.
+        if scenario == "known_lower_unknown_higher":
+            await report(60, 50.0, True, OFF)
+            await report(120, 53.0, True, OFF)
+            await report(180, 53.0, False, OFF)
+        evidence = {"explicit_off": OFF, "heater_on": ON, "unknown": UNKNOWN}.get(scenario, {})
+        await report(600, 50.0, True, OFF if scenario == "partly_unknown" else evidence)
+        await report(660, 58.0, True, UNKNOWN if scenario == "partly_unknown" else evidence)
+        await report(720, 58.0, False, evidence)
+        assert ack == rows and await ds.fetch(db._require(), 0) == rows
+    finally:
+        await db.async_close()
+    reopened = CycleDB(str(tmp_path / "cycle.db"))
+    await reopened.async_open()
+    try:
+        stored = await ds.fetch(reopened._require(), 0)
+        assert stored == rows
+        async with reopened._require().execute("PRAGMA quick_check") as cur:
+            assert [tuple(x) for x in await cur.fetchall()] == [("ok",)]
+        # Use the actual history-to-usage output rather than calling hp_max directly.
+        result = dtank.usage(stored, 230.0, 0, week_start=0)
+        assert result["hp_max_tank_c"] == expected, (scenario, result["hp_max_tank_c"], stored)
+    finally:
+        await reopened.async_close()
+
+
+@pytest.mark.parametrize(("saved", "resolved", "expected"), [
+    ({"dhw_tank": "sensor.tank"}, {"mode": "p1p2", "saved_map": True, "mapping": {"dhw_tank": "sensor.tank"}},
+     frozenset({ATTR_BUH_STEP1, ATTR_BUH_STEP2})),
+    ({"dhw_tank": "sensor.tank", "buh1": "binary_sensor.buh"}, {"mode": "p1p2", "saved_map": True,
+      "mapping": {"dhw_tank": "sensor.tank", "buh1": "binary_sensor.buh"}}, frozenset({ATTR_BUH_STEP2})),
+    ({}, {"mode": "p1p2", "saved_map": False, "mapping": {"dhw_tank": "sensor.tank"}}, frozenset()),
+    ({"dhw_tank": "sensor.tank"}, {"mode": "p1p2", "saved_map": True, "mapping": {"dhw_tank": "sensor.other"}}, frozenset()),
+])
+def test_only_explicit_saved_p1p2_optional_absence_counts(saved, resolved, expected):
+    coordinator = SimpleNamespace(source_type="p1p2", p1p2_map=saved, _source_resolution=resolved)
+    absent = _known_absent_heaters(coordinator)
+    assert absent == expected
+    assert _known_absent_heaters(SimpleNamespace(source_type="auto", p1p2_map=saved, _source_resolution=resolved)) == frozenset()
+    attrs = {"DHW tank temp. (R5T)": 58.0, "BSH": "OFF"}
+    sample = SimpleNamespace(state="running", mode="dhw", attrs=attrs)
+    result = sample_of(sample, absent_heaters=absent)
+    assert bool(result[1] & dtank.HEATER_OFF_PROVEN) == (expected == {ATTR_BUH_STEP1, ATTR_BUH_STEP2})
+    # A missing booster is never treated as declared absent, even on a saved P1/P2 map.
+    attrs.pop("BSH")
+    assert not sample_of(sample, absent_heaters=absent)[1] & dtank.HEATER_OFF_PROVEN
+
+
+@pytest.mark.parametrize("flags", [dtank.HEATING | dtank.OBSERVED, dtank.HEATING | dtank.HEATER_OFF_PROVEN,
+                                   dtank.HEATING | dtank.HEATER_OFF_PROVEN | dtank.OBSERVED | dtank.HOURLY])
+def test_legacy_or_reconstructed_rows_do_not_certify_capacity(flags):
+    rows = [(0.0, 50.0, flags), (60.0, 58.0, flags), (120.0, 58.0, dtank.OBSERVED)]
+    result = dtank.usage(rows, 230.0, 0.0, week_start=0.0)
+    assert result["hp_max_tank_c"] is None
+    assert result["reheats_today"] == 1 and result["tank_c"] == 58.0
+
+
+def test_missing_heating_minutes_do_not_make_a_verified_peak():
+    flags = dtank.HEATING | dtank.OBSERVED | dtank.HEATER_OFF_PROVEN
+    rows = [(0.0, 50.0, flags), (600.0, 58.0, flags), (660.0, 58.0, dtank.OBSERVED)]
+    assert dtank.hp_max(rows) is None
+    rows[1] = (60.0, 58.0, flags)
+    assert dtank.hp_max(rows) == 58.0
+
+
+def test_absent_booster_cannot_be_asserted_by_the_optional_buh_map():
+    snap = SimpleNamespace(state="running", mode="dhw", attrs={"DHW tank temp. (R5T)": 58.0, **{
+        ATTR_BUH_STEP1: "OFF", ATTR_BUH_STEP2: "OFF"}})
+    assert not sample_of(snap, absent_heaters=frozenset({"BSH"}))[1] & dtank.HEATER_OFF_PROVEN
+
+
+@pytest.mark.parametrize("snapshot", ["live", "stale", "unavailable", "retained"])
+async def test_actual_live_writer_persists_proof_only_for_current_snapshot(hass, freezer, snapshot):
+    entry = await _setup(hass)
+    c = _coord(entry)
+    usage = c.dhw_tank
+    freezer.tick(60)
+    now = time.time()
+    attrs = {**c.data.attrs, ATTR_DHW_TANK_TEMP: 58.0, **OFF}
+    hass.states.async_set(c.source_entity, "Online", attrs)
+    c.data.attrs = attrs
+    c.data.state, c.data.mode = "running", "dhw"
+    c.data.last_success_ts = now - 180 if snapshot == "stale" else now
+    c.data.hydraulics_source_unavailable = snapshot == "unavailable"
+    c.data.retained_individual = snapshot == "retained"
+    assert await usage.async_sample(now)
+    rows = await ds.fetch(c.db._require(), int(now) // 60 * 60, until=int(now) // 60 * 60)
+    assert len(rows) == 1
+    flags = rows[0][2]
+    assert dtank.observed(flags) and bool(flags & dtank.HEATING)
+    assert bool(flags & dtank.HEATER_OFF_PROVEN) == (snapshot == "live")

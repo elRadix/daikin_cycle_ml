@@ -64,11 +64,17 @@ def test_draws_and_standing_loss_of_a_day() -> None:
     assert 25 <= shower["litres_40"] <= 45          # about 36 L of 40 °C water
     loss = dt.standing_loss(day, found)
     assert loss is not None and loss["k_per_h"] == pytest.approx(0.3, abs=0.08)
-    assert dt.hp_max(day) == 52.0 and dt.reheats(day) == 2
+    assert dt.hp_max(day) is None and dt.reheats(day) == 2  # legacy history has no positive heater proof
+    assert dt.hp_max(_heater_off_observed(day)) == 52.0
+
+
+def _heater_off_observed(samples):
+    return [(ts, value, flags | dt.OBSERVED | (dt.HEATER_OFF_PROVEN if flags & dt.HEATING and not flags & dt.HEATER else 0))
+            for ts, value, flags in samples]
 
 
 def test_heater_reheat_is_not_the_heat_pump_maximum() -> None:
-    assert dt.hp_max(_day(heater_evening=True)) == 49.5   # the night reheat only
+    assert dt.hp_max(_heater_off_observed(_day(heater_evening=True))) == 49.5   # the night reheat only
     assert dt.hp_max([(T0, 45.0, 0)]) is None
 
 
