@@ -157,7 +157,7 @@
     const line = (r) => {
       const [name, color] = icon(r.feature), ask = admin && r.action && r.confirmed && undo.includes(r.feature) && !offered.has(r.feature) && offered.add(r.feature);
       const failed = wait?.state === "failed" && wait.id === r.feature ? `<p role="status">${E(L.failed)}</p>` : "";
-      return `<details class="dp-lg" data-advice-details="${E(r.key)}"${m.adviceDetailsOpen?.has(r.key) ? " open" : ""}><summary>${K.round(DONE[r.action] || name, r.action === "heating_off" ? K.C.water : K.C[color])}<span><b>${E(r.title)}</b><small>${E(m.hhmm(r.ts) + (r.sub ? " · " + r.sub : "") + (r.times?.length > 1 ? " · " + r.times.length + "×" : ""))}</small></span>${K.pill(r.status, r.tone)}</summary>`
+      return `<details class="dp-lg" data-advice-details="${E(r.key)}"${m.adviceDetailsOpen?.has(r.key) ? " open" : ""}><summary>${K.round(DONE[r.action] || name, r.action === "heating_off" ? K.C.water : K.C[color])}<span><b>${E(r.title)}</b><small>${E((r.at || m.hhmm(r.ts)) + (r.sub ? " · " + r.sub : "") + (r.times?.length > 1 ? " · " + r.times.length + "×" : ""))}</small></span>${K.pill(r.status, r.tone)}</summary>`
         + `<div class="dp-db">${r.body}${r.times?.length > 1 ? `<p>${E(r.times.join(" · "))}</p>` : ""}${ask ? `<button type="button" class="dp-btn" data-pc-wait="${E(r.feature)}"${wait?.state === "sending" ? " disabled" : ""}>${E(L.undo)}</button>${failed}` : ""}</div></details>`;
     };
     const today = dayOf(m, now), yesterday = previousDay(today), groups = { today: [], yesterday: [], older: [], plan: [] };   // the plan moves often and sends nothing: one fold
