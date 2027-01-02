@@ -144,7 +144,7 @@ class TargetChange:
         control = self.hass.states.get(asked["entity"])
         if control is None or not _trusted(control) or found["reason"] is not None or tank != asked["tank"]:
             return False
-        if asked["there"] and found["by"] == "set":
+        if asked.get("there") is True and found["by"] == "set":
             now = time.time()
             readings = {entity: _value(self.hass, entity, attribute)
                         for entity, attribute in _sources(self.hass, asked["entity"], tank).items()}

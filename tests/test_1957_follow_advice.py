@@ -1,6 +1,7 @@
 """#1957: with Automatic, DCM sets the learned temperature of each hot-water run shortly before it starts."""
 from __future__ import annotations
 
+import copy
 import datetime as dt
 from types import SimpleNamespace as NS
 from typing import Any
@@ -553,3 +554,66 @@ async def test_each_day_gets_its_learned_temperature_also_above_the_setting_of_t
     assert [row["c"] for row in tank.follow.runs()] == [60, 57, 46]
     tank.follow._override_status = "uncertain"
     assert tank.follow.public(tank.found, RUN - 600)["solar_status"] == "waiting"
+
+
+@pytest.mark.parametrize("feedback", ["fresh", "stale", "mismatch"])
+async def test_old_durable_pending_receipt_recovers_after_restart(
+    tank: Tank, tmp_path: Any, freezer: Any, feedback: str,
+) -> None:
+    """A legitimate pre-upgrade pending journal does not contain the new there field."""
+    from custom_components.daikin_cycle_ml.storage.db import CycleDB
+    from tests.test_v2_restart_open_cycle_e2e import _mk_db
+
+    db = await _mk_db(tmp_path)
+    tank.coordinator.db = db
+    calls = async_mock_service(tank.hass, "number", "set_value")
+    f = tank.follow
+    try:
+        await f.async_load()
+        assert await f.turn(True, tank.found)
+        await tank.tick(f, RUN - 600)
+        assert [c.data for c in calls] == [{"value": 45.0, "entity_id": NUMBER}]
+        pending = copy.deepcopy(f.state["pending"])
+        assert pending["sent"] is True and pending["receipt"]["there"] is False
+        # The preceding released schema stored all these same fields except there.
+        del pending["receipt"]["there"]
+        assert await f._save(pending=pending)
+        assert (await db.async_get_model_state(df.KEY))["pending"] == pending
+    finally:
+        f.close()
+        tank.target_change.close()
+        await db.async_close()
+    reopened = CycleDB(str(tmp_path / "cycle.db"))
+    await reopened.async_open()
+    tank.coordinator.db = reopened
+    tank.target_change = TargetChange(tank.hass)
+    tank.follow = f = df.Follow(tank)
+    try:
+        await f.async_load()
+        assert f.state["pending"] == pending and not f.state.get("override")
+        now = RUN - 540
+        freezer.move_to(dt.datetime.fromtimestamp(now, dt.UTC))
+        tank._echo = False
+        tank.live(now)
+        tank.hold(45)
+        if feedback == "fresh":
+            tank.readback(45)
+        elif feedback == "mismatch":
+            tank.readback(51)
+        else:
+            freezer.move_to(dt.datetime.fromtimestamp(pending["receipt"]["at"], dt.UTC))
+            tank.readback(45)
+            freezer.move_to(dt.datetime.fromtimestamp(now, dt.UTC))
+            assert tank.hass.states.get(READING).last_reported.timestamp() <= pending["receipt"]["at"]
+        assert tank.hass.states.get(NUMBER).last_reported.timestamp() > pending["receipt"]["at"]
+        await f._confirm_pending(tank.found, 45, now)
+        saved = await reopened.async_get_model_state(df.KEY)
+        if feedback == "fresh":
+            assert saved["pending"] is None and saved["override"]["goal"] == 45
+        else:
+            assert saved["pending"] == pending and not saved.get("override")
+        assert len(calls) == 1
+    finally:
+        f.close()
+        tank.target_change.close()
+        await reopened.async_close()
