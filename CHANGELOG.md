@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: DCM notices that hot water is switched off on the heat pump, as Onecta shows it, without extra Onecta calls.
+  It then moves no run, sets no new tank temperature and starts no extra boost. The Hot water tab says so, and you get one
+  message (#2030).
+
 - Account for setup time when scheduling the first automatic measurement. Startup diagnostics show where the time went without changing normal polling or energy limits (#1965).
 
 - Keep seasonal reports intact when another task saves model data during a refresh. A failed refresh restores the previous reports (#2018).

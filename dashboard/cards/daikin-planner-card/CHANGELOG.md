@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.74.7] - Unreleased
+
+### Added
+
+- Hot water: a notice at the top when hot water is switched off on the heat pump (#2030).
+
 ## [2.74.6] - Unreleased
 
 ### Changed

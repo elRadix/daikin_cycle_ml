@@ -19,7 +19,7 @@ APPROVED = "approved_waiting"
 # In charge, with a reason not to change anything at this moment. It is not back on advice.
 WAITS = frozenset({"protect_tank_reserve", "scheduled_reheat_overlap", "predicted_comfort_recovery", "hot_water_priority",
                    "heating_schedule", "defrost_rescheduled", "forecast_conflict", "unverified_prediction",
-                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent", "peak_limit", "waiting_for_sun", APPROVED})
+                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent", "dhw_off", "peak_limit", "waiting_for_sun", APPROVED})
 # An approval given before the start survives only these results: DCM waits, or a reading is briefly missing (#1847).
 # The exact request and every check are compared again before the command.
 KEEPS = WAITS | {"idle", "protected", "readiness_required", "incomplete_evidence", "fresh_reports_required",

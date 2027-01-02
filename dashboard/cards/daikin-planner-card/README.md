@@ -382,6 +382,9 @@ in **Settings** or **Configure → Energy**.
   tank; the card shows the Eco temperature when a P1/P2 bridge reads it. DCM proposes an extra run only when that weekday
   ran short at least twice and in most of the last weeks, and proposes to remove
   a run only when enough hot water was left every time.
+- **Hot water is off on the heat pump**, at the top of Hot water, means that hot water was switched off
+  outside DCM, as Onecta shows it. No run starts then, so the next run is hidden and DCM changes nothing
+  for hot water. Switch it on in the Onecta app or on the heat pump (#2030).
 - **Tank target** on the first screen of Hot water shows the temperature that the unit heats
   the tank to and who decides it. With **Automatic** DCM sets the temperature that your use
   needs, per run ([how it works](../../../docs/CONTROL.md#one-tank-temperature-per-run)).

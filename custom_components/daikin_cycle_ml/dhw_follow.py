@@ -817,6 +817,8 @@ class Follow:
         hygiene = self._hygiene(now, after[0])
         if hygiene == "wait" or self.usage.coordinator.dhw_usage["comfort_plan"].get("heating") is not False:
             return                      # a run or a disinfection first
+        if self.usage.coordinator.dhw_usage.get("pause_reason") == "off":
+            return                      # #2030: no run comes, so there is nothing to set a temperature for
         need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
         safe = need if hygiene == "due" else self._sun(found, need, after[0], now, 0.0)
         goal = need if hygiene == "due" else self._sun(found, need, after[0], now, self._probe_k(now))

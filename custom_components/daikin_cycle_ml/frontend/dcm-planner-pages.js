@@ -56,8 +56,9 @@
       + (run.known ? share(m, run) : "") : `<p class="dp-note">${E(L.last_none)}</p>`;
     const boost = w.boost ? `<details class="dp-boost" data-dp-fold="boost"${m.folds?.get("boost") ? " open" : ""}><summary class="dp-btn pri">${E(L.extra)}</summary>${K.old(w.boost)}</details>` : "";
     const week = w.week ? `<h3 class="dp-h">${E(L.f_week)}</h3><p class="dp-note">${E(L.f_week_s)}</p>${K.old(w.week)}` : "";
-    return w.style + `<div class="dp-tk">${tank}<div><h2>${E(c.title)}</h2>${facts ? `<p>${E(facts)}</p>` : ""}${c.until ? `<p>${E(c.until.text)}</p>` : ""}</div></div>`
-      + `<h3 class="dp-h">${E(L.next_run)}</h3>${next}${w.target}<h3 class="dp-h">${E(L.last_run)}</h3>${last}${boost}${week}<div class="dp-gap"></div>` + K.more('data-dp-page="details"', L.more_water);
+    const off = data?.pause_reason === "off";       // #2030: no run starts then
+    return w.style + (off ? `<div class="note warn" role="status">${E(m.water.T.waterOff)}</div>` : "") + `<div class="dp-tk">${tank}<div><h2>${E(c.title)}</h2>${facts ? `<p>${E(facts)}</p>` : ""}${c.until ? `<p>${E(c.until.text)}</p>` : ""}</div></div>`
+      + (off ? "" : `<h3 class="dp-h">${E(L.next_run)}</h3>${next}`) + `${w.target}<h3 class="dp-h">${E(L.last_run)}</h3>${last}${boost}${week}<div class="dp-gap"></div>` + K.more('data-dp-page="details"', L.more_water);
   }
 
   function waterDetails(m, w, normal) {

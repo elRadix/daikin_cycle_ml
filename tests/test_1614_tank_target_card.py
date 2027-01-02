@@ -158,6 +158,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   out.follows = (await p.evaluate(() => window.follows)).map((a) => a.on);
   await p.evaluate(() => window.push({ target_c: null, entity: null }));
   assert.equal(await goal.count(), 0);
+  const top = p.locator("daikin-planner-card .note.warn[role=status]"), heads = p.locator("daikin-planner-card h3.dp-h");     // #2030: hot water is off
+  const off = { en: /^Hot water is off/, nl: /^Warm water staat uit/, fr: /^L’eau chaude est arrêtée/, it: /^L’acqua calda è spenta/, de: /^Warmwasser ist an/, pl: /^CWU jest wyłączona/ };
+  for (const lang of D.langs) {
+    await p.evaluate((l) => window.mount(l), lang);
+    assert.equal(await top.count(), 0);
+    const before = await heads.count();
+    await p.evaluate((s) => { window.states[s].attributes.pause_reason = "off"; window.push(); }, D.sensor);
+    assert.match(await top.innerText(), off[lang]);
+    assert.equal(await heads.count(), before - 1, "no next run is promised");
+  }
   assert.deepEqual(errors, []);
   await b.close();
   process.stdout.write(JSON.stringify(out));
