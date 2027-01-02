@@ -448,6 +448,10 @@ class DhwUsage:
         self.coordinator = coordinator
         self.cache: list[tuple[float, float, int]] = []
         self._sample_lock = asyncio.Lock()
+        self._interval_stopping = False
+        self._interval_unsub: Callable[[], None] | None = None
+        self._interval_tasks: set[asyncio.Task[Any]] = set()
+        self._interval_drain: asyncio.Future[list[Any]] | None = None
         self._pending_samples: dict[float, ds.Sample] = {}
         self.last_prune = 0.0
         self._runs: list[dict[str, Any]] = []           # #1585: the reheats of the last week
@@ -1495,7 +1499,44 @@ class DhwUsage:
         self.advice = await self.async_advise(now, await ds.fetch(self._conn(), since, until=now))
         self.refresh(now)
 
+    def _retire_interval(self) -> asyncio.Future[list[Any]]:
+        """Stop admission and cancel only this usage's already-dispatched callbacks."""
+        self._interval_stopping = True
+        if self._interval_unsub is not None:
+            self._interval_unsub()
+            self._interval_unsub = None
+        if self._interval_drain is None:
+            pending = list(self._interval_tasks)
+            for task in pending:
+                if not task.cancelling():
+                    task.cancel()
+            self._interval_drain = asyncio.gather(*pending, return_exceptions=True)
+        return self._interval_drain
+
+    def stop(self) -> None:
+        """HA unload callback; idempotent after the awaited entry stop."""
+        self._retire_interval()
+        self.target_change.close()
+        self.follow.close()
+
+    async def async_stop_interval(self) -> None:
+        """Drain cancellation cleanup before the per-entry database closes."""
+        # Keep the same drain if the unload caller itself is cancelled.
+        await asyncio.shield(self._retire_interval())
+        self.stop()
+
     async def _on_interval(self, _now: Any = None) -> None:
+        if self._interval_stopping:
+            return
+        task = asyncio.current_task()
+        assert task is not None
+        self._interval_tasks.add(task)
+        try:
+            await self._process_interval()
+        finally:
+            self._interval_tasks.discard(task)
+
+    async def _process_interval(self) -> None:
         try:
             await self.async_sample()
             # A missing reading cannot clear a previous storage hold.
@@ -1868,15 +1909,16 @@ async def async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any) -> Callab
     usage = DhwUsage(hass, coordinator)
     await usage.async_setup()
     coordinator.dhw_tank = usage
-    stop_interval = async_track_time_interval(hass, usage._on_interval, timedelta(seconds=dt_.STEP_S),
-                                              cancel_on_shutdown=True)
+    usage._interval_unsub = async_track_time_interval(hass, usage._on_interval, timedelta(seconds=dt_.STEP_S),
+                                                      cancel_on_shutdown=True)
+    return usage.stop
 
-    def stop() -> None:
-        stop_interval()
-        usage.target_change.close()
-        usage.follow.close()
 
-    return stop
+async def async_stop_dhw_usage(coordinator: Any) -> None:
+    """Stop only a tank sampler actually registered by this entry."""
+    usage = getattr(coordinator, "dhw_tank", None)
+    if isinstance(usage, DhwUsage):
+        await usage.async_stop_interval()
 
 
 async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
