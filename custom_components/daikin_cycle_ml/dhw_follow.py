@@ -90,7 +90,16 @@ class Follow:
 
     async def choose_profile(self, chosen: str) -> bool:
         """A run that DCM already prepared gets its temperature again, unless a temporary hold is active."""
-        return await self._save(expect={"on": True}, profile=chosen, run=None)
+        # A new user choice invalidates pending heat authority even if a
+        # subsequent choice changes back before the old command is sent.
+        return await self._save(expect={"on": True}, profile=chosen, profile_epoch=Context().id, run=None)
+
+    @staticmethod
+    def _profile_authority(record: Mapping[str, Any]) -> dict[str, Any]:
+        return {key: record.get(key) for key in ("profile", "profile_epoch")}
+
+    def _profile_current(self, record: Mapping[str, Any]) -> bool:
+        return self._profile_authority(record) == self._profile_authority(self.state)
 
     def _start_c(self, found: Mapping[str, Any], base: float) -> float:
         """For a run without a learned temperature. Never above what the heat pump was seen to reach by itself."""
@@ -546,7 +555,8 @@ class Follow:
                 latest = usage.target()
                 pending = self.state.get("pending") or {}
                 solar = (_number(pending.get("sun_k")) or 0.0) > 0
-                if (latest is None or latest.get("route") != found.get("route") or latest.get("entity") != found["entity"]
+                if (not self._profile_current(pending) or latest is None
+                        or latest.get("route") != found.get("route") or latest.get("entity") != found["entity"]
                         or not self._automatic_target_allowed(latest, goal, now, solar=solar)):
                     self._override_status = "waiting"
                     return False
@@ -711,7 +721,8 @@ class Follow:
             receipt = found.get("request") or {}
             valid = (trusted_schedule and end is not None and now < end and run - LEAD_S <= now
                      and receipt.get("state") == "released" and receipt.get("value") == lease["goal"])
-            if (self.state.get("on") is True and not self._resumed and original["held"] is None and valid and idle
+            if (self.state.get("on") is True and self._profile_current(lease)
+                    and not self._resumed and original["held"] is None and valid and idle
                     and self._hygiene(now, max(now, run)) == "clear" and lease["recoveries"] < RETURN_TRIES
                     and now - lease["at"] >= RETURN_RETRY_S):
                 updated = {**lease, "recoveries": lease["recoveries"] + 1, "at": now}
@@ -719,7 +730,7 @@ class Follow:
                     return True
                 lease = updated
                 pending = {"run": run, "goal": lease["goal"], "base": self.state["base"], "sun_k": 0.0,
-                           "route": found["route"], "entity": found["entity"], "at": now,
+                           **self._profile_authority(lease), "route": found["route"], "entity": found["entity"], "at": now,
                            "before": usage.hass.states.get(found["entity"]).last_reported.timestamp(),
                            "sent": False, "original": original, "end": end, "plan": lease["plan"]}
                 if not await self._save(expect={"override": lease, "on": True, "pending": None}, pending=pending):
@@ -859,7 +870,7 @@ class Follow:
             if observed is None or not override.same_hold(original, observed, pending["goal"]):
                 return
             lease = {"original": original, "run": start, "goal": pending["goal"], "end": pending.get("end"), "plan": pending.get("plan"),
-                         "seen_heat": bool((lease or {}).get("seen_heat")), "heat_start": (lease or {}).get("heat_start"),
+                         **self._profile_authority(pending), "seen_heat": bool((lease or {}).get("seen_heat")), "heat_start": (lease or {}).get("heat_start"),
                          "tries": 0, "at": now,
                          "recoveries": int((lease or {}).get("recoveries", 0)), "phase": "held"}
         if await self._save_pending(pending, None, override=lease,
@@ -896,6 +907,7 @@ class Follow:
         if self.usage.water_off(now):
             return                      # #2030: no run comes, so there is nothing to set a temperature for
         base = self.state["base"]
+        authority = self._profile_authority(self.state)
         need = (self._goal(found, None, base) if hygiene == "due" else
                 self._start_c(found, base) if after[1] is None else self._goal(found, after[1], base))
         safe = need if hygiene == "due" else self._sun(found, need, after[0], now, 0.0)
@@ -923,14 +935,14 @@ class Follow:
         end = plan["end"] if plan else None
         self._acquiring = original
         try:
-            await self._acquire(found, now, held, after, safe, goal, need, state, original, plan, end)
+            await self._acquire(found, now, held, after, safe, goal, need, state, original, plan, end, authority)
         finally:
             self._acquiring = None
 
     async def _acquire(self, found: Mapping[str, Any], now: float, held: float, after: tuple[float, float | None],
                        safe: float, goal: float, need: float, state: Any, original: dict[str, Any] | None,
-                       plan: dict[str, Any] | None, end: float | None) -> None:
-        if not await self._save(expect={"on": True, "override": None, "pending": None},
+                       plan: dict[str, Any] | None, end: float | None, authority: dict[str, Any]) -> None:
+        if not await self._save(expect={"on": True, "override": None, "pending": None, **authority},
                                 run=after[0], safe=safe if goal > safe else None, pending=None):
             return
         if found["by"] == "set" and abs(held - goal) <= NEAR_K:
@@ -938,9 +950,9 @@ class Follow:
                 await self._save(log=self._log(after[0], goal, self.state["base"], goal - need))
             return
         pending = {"run": after[0], "goal": goal, "base": self.state["base"], "sun_k": goal - need,
-                   "route": found["route"], "entity": found["entity"], "at": now,
+                   **authority, "route": found["route"], "entity": found["entity"], "at": now,
                    "before": state.last_reported.timestamp() if state else 0.0, "sent": False, "original": original, "end": end, "plan": plan}
-        if not await self._save(expect={"on": True, "override": None, "pending": None, "run": after[0]},
+        if not await self._save(expect={"on": True, "override": None, "pending": None, "run": after[0], **authority},
                                 asked=goal, pending=pending):
             return
         sent = await self._send(found, goal, run=after[0], now=now, expected=original, heats=True)

@@ -20,18 +20,20 @@ UNKNOWN = {ATTR_BUH_STEP1: "unavailable", ATTR_BUH_STEP2: "unknown", "BSH": "unk
 @pytest.mark.parametrize(("scenario", "expected"), [
     ("explicit_off", 58.0), ("heater_on", None), ("missing", None), ("unknown", None),
     ("partly_unknown", None), ("known_lower_unknown_higher", 53.0),
+    ("previous_unknown_flag_then_proven", 53.0),
 ])
 async def test_real_persisted_history_does_not_invent_heater_free_peak(tmp_path, scenario, expected):
     db = await _mk_db(tmp_path)
     await ds.migrate_v36(db._require())  # actual tank-history schema setup
     rows = []
     ack = []
-    async def report(ts, temp, heating, evidence):
+    async def report(ts, temp, heating, evidence, previous_unknown=False):
         snapshot = SimpleNamespace(state="running" if heating else "idle", mode="dhw",
                                    attrs={"DHW tank temp. (R5T)": temp, **evidence})
         sample = sample_of(snapshot)
         assert sample is not None
-        row = (float(ts), sample[0], sample[1] | dtank.OBSERVED)
+        # Bit 128 was HEATER_UNKNOWN in the previous beta. It never grants proof.
+        row = (float(ts), sample[0], sample[1] | dtank.OBSERVED | (128 if previous_unknown else 0))
         await ds.insert_live(db.path, row, lambda restored: ack.append(row), [])
         rows.append(row)
     try:
@@ -40,10 +42,18 @@ async def test_real_persisted_history_does_not_invent_heater_free_peak(tmp_path,
             await report(60, 50.0, True, OFF)
             await report(120, 53.0, True, OFF)
             await report(180, 53.0, False, OFF)
-        evidence = {"explicit_off": OFF, "heater_on": ON, "unknown": UNKNOWN}.get(scenario, {})
-        await report(600, 50.0, True, OFF if scenario == "partly_unknown" else evidence)
-        await report(660, 58.0, True, UNKNOWN if scenario == "partly_unknown" else evidence)
-        await report(720, 58.0, False, evidence)
+        if scenario == "previous_unknown_flag_then_proven":
+            await report(60, 50.0, True, UNKNOWN, previous_unknown=True)
+            await report(120, 58.0, True, UNKNOWN, previous_unknown=True)
+            await report(180, 58.0, False, UNKNOWN)
+            await report(600, 50.0, True, OFF)
+            await report(660, 53.0, True, OFF)
+            await report(720, 53.0, False, OFF)
+        else:
+            evidence = {"explicit_off": OFF, "heater_on": ON, "unknown": UNKNOWN}.get(scenario, {})
+            await report(600, 50.0, True, OFF if scenario == "partly_unknown" else evidence)
+            await report(660, 58.0, True, UNKNOWN if scenario == "partly_unknown" else evidence)
+            await report(720, 58.0, False, evidence)
         assert ack == rows and await ds.fetch(db._require(), 0) == rows
     finally:
         await db.async_close()
@@ -57,6 +67,8 @@ async def test_real_persisted_history_does_not_invent_heater_free_peak(tmp_path,
         # Use the actual history-to-usage output rather than calling hp_max directly.
         result = dtank.usage(stored, 230.0, 0, week_start=0)
         assert result["hp_max_proven_tank_c"] == expected, (scenario, result["hp_max_proven_tank_c"], stored)
+        if scenario == "previous_unknown_flag_then_proven":
+            assert not dtank.may_heat_to(result, 57.0, 51.0)
     finally:
         await reopened.async_close()
 

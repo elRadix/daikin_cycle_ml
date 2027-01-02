@@ -171,6 +171,35 @@ async def test_unexpected_release_reestablishes_same_plan_only_while_safely_idle
     await site.follow.async_tick(RUN + 180)
     assert len(settings) == 2 and not restore
 
+@pytest.mark.parametrize("released", [False, True])
+@pytest.mark.parametrize("reload", [False, True])
+async def test_profile_change_preserves_exact_return_but_not_obsolete_reassertion(site, released, reload):
+    settings, restore = await take(site, None)
+    lease = site.follow.state["override"]
+    assert await site.follow.choose_profile("saver")
+    assert site.follow.state["override"] == lease
+    epoch = site.follow.state["profile_epoch"]
+    if reload:
+        site.follow.close()
+        site.follow = df.Follow(site)
+        await site.follow.async_load()
+        assert site.follow.state["profile_epoch"] == epoch and site.follow.state["override"] == lease
+    if released:
+        site.advance(RUN + 120, False, RUN + DAY)
+        site.observe(None)
+        await site.follow.async_tick(RUN + 120)
+        assert [c.data["value"] for c in settings] == [45.] and not restore
+    else:
+        site.advance(RUN + 60, True, RUN + DAY)
+        site.observe(45.)
+        await site.follow.async_tick(RUN + 60)
+        assert len(settings) == 1 and not restore
+        site.advance(RUN + 180, False, RUN + DAY)
+        site.observe(45.)
+        await site.follow.async_tick(RUN + 180)
+        assert [c.data["value"] for c in settings] == [45.] and len(restore) == 1
+
+
 @pytest.mark.parametrize("kind", ["native", "extra", "emhass"])
 async def test_competing_verified_plan_has_priority(site, monkeypatch, kind):
     settings, restore = await take(site, None)

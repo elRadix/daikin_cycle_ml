@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: a newly selected reserve profile invalidates an older prepared automatic target, including an immediate choice change back; preserve exact owned returns and separately authorized Solar Boost (#2047).
+
 - Hot water: retire and join only the entry-owned tank interval callbacks before closing its database on unload or setup rollback, preserving retry and refused-unload behavior (#2050).
 
 - Logbook: a hot-water run that started is no longer called **Cancelled**. DCM now follows each planned run and writes what
