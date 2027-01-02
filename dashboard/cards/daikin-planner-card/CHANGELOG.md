@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.75.0] - Unreleased
+
+### Added
+
+- Hot water: under **Automatic** you choose how much reserve you want: **Saver**, **Optimal** or **Plenty**. After a choice, an
+  explanation shows for nine seconds (#2043).
+
 ## [2.74.10] - Unreleased
 
 ### Fixed

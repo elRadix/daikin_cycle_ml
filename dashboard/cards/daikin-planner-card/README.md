@@ -389,7 +389,9 @@ in **Settings** or **Configure → Energy**.
   the tank to and who decides it. With **Automatic** DCM sets the temperature that your use
   needs, per run ([how it works](../../../docs/CONTROL.md#one-tank-temperature-per-run)).
   If you use more than one tank holds, the run gets as hot as the heat pump reaches by itself and the card says so.
-  A dashed bar is a run without a learned temperature: it heats to your own setting. An Eco run that comes before the next
+  Under **Automatic** you choose the reserve: **Saver**, **Optimal** or **Plenty**
+  ([what they do](../../../docs/CONTROL.md#saver-optimal-or-plenty)). After a choice, an explanation shows for nine seconds (#2043).
+  A dashed bar is a run without a learned temperature: it heats to your own setting, or to the start temperature of the profile you chose. An Eco run that comes before the next
   full run is the first line of **Next run** (#2039).
   **Solar boost** there says when DCM cannot set the temperature now (#2032).
   On ESPAltherma v2 a scheduled Automatic target is temporary. DCM checks the

@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Hot water: three profiles under **Automatic** for the tank temperature. **Saver** uses as little electricity as possible and
+  normally stays at 50 °C or lower. **Optimal** is what DCM already did. **Plenty** keeps extra reserve. Each has its own start
+  temperature for runs that DCM has not learned yet. Solar boost may still heat the tank further. Without a choice nothing changes (#2043).
+
 ### Fixed
 
 - Hot water: only live tank reheats with positive heater-off evidence can certify the observed heat-pump temperature limit. Unknown, older or reconstructed rows remain available for thermal learning, but cannot authorize a higher automatic target (#2042).
