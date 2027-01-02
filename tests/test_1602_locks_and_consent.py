@@ -124,10 +124,10 @@ async def test_actions_are_in_order_and_a_restart_cancels_no_plan(hass, monkeypa
     center.observe(MODES, {**empty, "ts": NOW + 710}, NOW + 711)
     assert [row["status"] for row in center.view()] == ["cancelled", "proposed"]
     assert center.view()[0]["feature"] == HOT and not center.missing
-    # A window that has passed goes without a word.
+    # A run whose time has passed without one reading of the heat pump is told as unknown, not left out (#2049).
     center.plan = {"dhw_reheat": (NOW, NOW + 720)}
     center.observe(MODES, empty, NOW + 730)
-    assert len(center.view()) == 2 and not center.plan
+    assert [row["status"] for row in center.view()] == ["unknown", "cancelled", "proposed"] and not center.plan
     # Found late, still in its own place.
     center.log.append({**center.log[0], "ts": NOW - 500, "status": "late"})
     assert [row["ts"] for row in center.view()] == sorted((row["ts"] for row in center.view()), reverse=True)

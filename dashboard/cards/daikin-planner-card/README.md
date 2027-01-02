@@ -230,6 +230,9 @@ after how many seconds. The same line is in Home Assistant's own logbook.
 Messages do not have to be on for this. Planning, approvals and refusals are
 listed too, with the channels that accepted a message.
 
+**Changes in the plan** lists what was planned, with the date, and what came of it:
+a hot-water run is **Started** or **Not started**.
+
 An **advice** says in one sentence what it proposes, with the numbers behind it:
 the measured, wanted and proposed temperatures. It is marked **New**, **Same
 advice** (with the time it was first given) or **Different advice** (with the
