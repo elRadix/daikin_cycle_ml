@@ -128,7 +128,8 @@ def _final(n: int) -> list[str]:
     return [(today - dt.timedelta(days=k)).isoformat() for k in range(n, 0, -1)]
 
 
-async def test_days_judged_from_since(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_days_judged_from_since(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, freezer: Any) -> None:
+    freezer.move_to("2026-11-18 12:00:00+00:00")        # the days before today belong to this year
     entry = await _setup(hass)
     c = entry.runtime_data
     tz = dt_util.get_default_time_zone()
