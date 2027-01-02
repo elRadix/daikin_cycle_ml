@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: retire and join only the entry-owned tank interval callbacks before closing its database on unload or setup rollback, preserving retry and refused-unload behavior (#2050).
+
 - Hot water: each reheat proves only its own temperature. Older reheats without that proof no longer count again after a
   new proven one; they stay available for learning and advice. A learned window that switches a boost follows the same rule (#2042).
 
