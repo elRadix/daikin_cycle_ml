@@ -283,7 +283,7 @@ class DhwOneOff:
 
     def _may_start(self, now: float, row: Mapping[str, Any]) -> str | None:
         """Local guards in addition to the arbiter and the blueprint's limits."""
-        if (getattr(self.coordinator, "dhw_usage", None) or {}).get("pause_reason") == "off":
+        if self.usage.water_off(now):
             return "dhw_off"
         if self._tank(now) is None:
             return "tank_stale"

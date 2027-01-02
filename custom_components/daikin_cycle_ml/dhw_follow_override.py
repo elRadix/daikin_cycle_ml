@@ -40,9 +40,7 @@ def snapshot(usage: Any, entity: str, now: float) -> dict[str, Any] | None:
         (held,), _ = native_tank_curve.observe(hass, entity, sensor.entity_id, now)
     except (Blocked, ValueError):
         return None
-    feedback = hass.states.get(sensor.entity_id)
-    if (feedback is None or native_tank_curve.reason(state)
-            or any(not 0 <= now - item.last_reported.timestamp() <= dhw_comfort.FRESH_S for item in (state, feedback))):
+    if native_tank_curve.reason(state):     # `current` and `observe` judged the age: MQTT reports only a change (#1545)
         return None
     attrs = state.attributes
     if attrs.get("ram_only") is not True or attrs.get("restoring") is not False or held == native_tank_curve.UNSURE:

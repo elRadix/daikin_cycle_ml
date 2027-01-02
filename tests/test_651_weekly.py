@@ -28,8 +28,9 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     d = week_inputs()
     week = []
     first = learned.choose(**d, week=week)
-    assert [row["target_c"] for row in week] == [50] * 5 + [53] * 2
-    assert week[-1]["until_ts"] == MON + (7*24+5)*H
+    assert [row["target_c"] for row in week] == [50] * 5 + [53, 52]
+    # Sunday 05:00 lasts until the disinfection of Sunday 12:00 (7 h), not until Monday 05:00: 17 h x 0.02 K less to keep.
+    assert week[-1]["until_ts"] == MON + (6*24+12)*H
     assert first["target_c"] == week[0]["target_c"]
     d["profile"]["weekdays"]["monday"]["days"] = 1
     d["water"]["hp_max_tank_c"] = 51
@@ -45,7 +46,29 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     week = []
     assert learned.choose(**d, week=week) is None
     assert len(week) == 2 and week[-1]["target_c"] is None
-    assert week[-1]["until_ts"] is None
+    assert week[-1]["until_ts"] == MON + (6*24+12)*H           # no run follows, but the disinfection does
+
+
+def test_use_at_changing_times_counts_and_a_disinfection_ends_the_run():
+    """A shower every day, never at the same time, is a shower every day."""
+    d = week_inputs()
+    d["schedule"]["legionella"]["scheduled"]["interval"] = 7
+    for day in d["profile"]["weekdays"]:
+        d["profile"]["weekdays"][day] = dict(days=8, kwh_day=1.6, kwh_high=1.6, slots=[
+            dict(slot=slot, p=0.25, kwh_draw=1.6) for slot in (14, 24, 36, 44)])
+    week = []
+    assert learned.choose(**d, week=week) is None           # no fixed time: nothing to move the run for
+    assert [row["target_c"] for row in week] == [53] * 6 + [47]         # was None: no half hour had a chance of one in two
+    d["profile"]["weekdays"]["tuesday"]["kwh_high"] = 3.6   # some Tuesdays take much more
+    rows = []
+    learned.choose(**d, week=rows)
+    assert rows[1]["target_c"] is None and rows[1]["short"]
+    d["schedule"]["reheats"] = [dict(weekday=day, time_s=12*H, schedule="a") for day in ("saturday", "monday")]
+    d["schedule"]["legionella"]["scheduled"]["start_hour"] = 11
+    rows = []
+    learned.choose(**d, week=rows)
+    saturday = next(row for row in rows if row["reheat_day"] == "saturday")
+    assert saturday["until_ts"] - saturday["reheat_ts"] == 23 * H and saturday["target_c"]
 
 
 @pytest.mark.parametrize("month,day,hours", [(3, 27, 23), (10, 23, 25)])

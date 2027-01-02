@@ -582,6 +582,9 @@ Choose **Automatic** to let DCM set that temperature. It is off by default.
 |---|---|
 | When does DCM change it? | In the hour before the run starts. On ESPAltherma v2 a confirmed hold may be re-established after an unexpected release only within the same verified plan while safely idle |
 | How low, how high? | Never below 45 °C, never above what the heat pump reaches by itself or what the controller allows |
+| What does DCM count? | All hot water of the same weekdays in the last eight weeks, also showers at changing times, from this run until the tank is heated again. A disinfection heats the tank too. DCM adds what three of four such days need |
+| What if I use more than one tank holds? | That run keeps your own temperature, and a lighter day never gets more than that. The card says so. If the water often runs short, set a higher temperature yourself or add a run in the week planner |
+| Hot water is switched off on the heat pump? | DCM reads that again just before it acts. It then sets and moves nothing, also during a holiday |
 | What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic** |
 | What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM goes at most 1 °C above what the heat pump reached by itself in the last week, so it finds the real limit step by step. When the electric heater comes on, DCM goes back and waits two weeks. Without a reading of the electric heater, DCM does not try |
 | What about disinfection? | When a disinfection is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |

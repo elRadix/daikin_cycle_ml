@@ -150,6 +150,15 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   assert.match(await goal.innerText(), /stopped following/);
   assert.match(await goal.innerText(), /working memory only/);
   assert.ok(await act("auto").isDisabled());
+  const own = { en: /more hot water than one tank/, nl: /meer warm water dan één tank/, fr: /plus d'eau chaude/, it: /più acqua calda/, de: /mehr Warmwasser/, pl: /więcej ciepłej wody/ };
+  const wait = { en: /Not possible now/, nl: /Nu niet mogelijk/, fr: /Impossible pour/, it: /Ora non possibile/, de: /Derzeit nicht/, pl: /Teraz niemożliwe/ };
+  for (const lang of D.langs) {
+    await p.evaluate((l) => window.mount(l), lang);
+    await p.evaluate((f) => window.push({ follow: f }), follow(true, { solar_status: "waiting", next: { ...follow(true).next, learned: false, short: true } }));
+    assert.match(await goal.innerText(), own[lang]);
+    assert.match(await goal.locator("[data-solar-status=waiting]").innerText(), wait[lang]);
+  }
+  await p.evaluate((l) => window.mount(l), "en");
   await p.evaluate((f) => window.push({ follow: f }), follow(true, { runs: [], next: null }));
   assert.match(await goal.innerText(), /still learning/);
   await p.evaluate(() => { window.refuse = "unauthorized"; });
@@ -164,7 +173,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await p.evaluate((l) => window.mount(l), lang);
     assert.equal(await top.count(), 0);
     const before = await heads.count();
-    await p.evaluate((s) => { window.states[s].attributes.pause_reason = "off"; window.push(); }, D.sensor);
+    await p.evaluate((s) => { window.states[s].attributes.water_off = true; window.push(); }, D.sensor);
     assert.match(await top.innerText(), off[lang]);
     assert.equal(await heads.count(), before - 1, "no next run is promised");
   }

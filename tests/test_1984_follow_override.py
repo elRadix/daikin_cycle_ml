@@ -611,8 +611,32 @@ async def test_return_and_recovery_races(site, monkeypatch, reason):
                 return ok
 
             monkeypatch.setattr(site.follow, "_save", handoff)
-    await site.follow.async_tick(RUN + 60)
+    if reason == "stale":       # the whole controller is silent, not just these two values
+        site.clock.move_to(dt.datetime.fromtimestamp(RUN + 200, dt.UTC))
+    await site.follow.async_tick(RUN + (200 if reason == "stale" else 60))
     assert len(settings) == 1 and not restore
+
+
+async def test_an_unchanged_value_from_a_live_controller_is_current(site):
+    """#1545: MQTT reports a value only when it changes. Hours later it still holds while the controller reports other readings."""
+    settings, _ = await take(site, 52.)
+    site.advance(RUN + 60, True, RUN + DAY)
+    await site.follow.async_tick(RUN + 60)
+    site.advance(RUN + 1800, False, RUN + DAY)          # the held 45 was last reported 38 minutes ago
+    await site.follow.async_tick(RUN + 1800)
+    assert [c.data["value"] for c in settings] == [45., 52.]
+    site.advance(RUN + 1860, False, RUN + DAY)
+    site.observe(52.)
+    for at in range(3600, int(DAY), 7200):              # confirmed hours later, and the next run is free again
+        site.advance(RUN + at, False, RUN + DAY)
+        await site.follow.async_tick(RUN + at)
+    assert site.follow.state["override"] is None
+    days = site.coordinator.dhw_schedule["current"]["days"]
+    days["tuesday"] = days["monday"]
+    site.follow.learn([{"reheat_ts": RUN + DAY, "target_c": 53.}], RUN + DAY - 3600)
+    site.advance(RUN + DAY - 600, False, RUN + DAY)
+    await site.follow.async_tick(RUN + DAY - 600)
+    assert [c.data["value"] for c in settings] == [45., 52., 53.]
 
 
 @pytest.mark.parametrize("reason", ["missing", "stale", "ambiguous", "invalid", "changed_curve", "no_time", "missing_id"])

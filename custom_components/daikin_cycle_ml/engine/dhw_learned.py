@@ -29,6 +29,12 @@ def _starts(now: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]
     return sorted(starts)
 
 
+def _hygiene_starts(anchor: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]) -> list[float]:
+    """A disinfection heats the whole tank too, so a run only has to last until then."""
+    rows = advice.disinfection_reheats(schedule.get("legionella"), (), lambda _: (0, 0))
+    return _starts(anchor, end, zone, {"reheats": rows})
+
+
 def _target(needed: float, reserve: float, stock: dhw_stock.Stock, loss: float, hours: float) -> float:
     lost = loss * advice.kwh_per_k(stock.litres) * hours
     return max(advice.MIN_TANK_C, math.ceil(stock.target_c(needed + reserve + lost)))
@@ -43,26 +49,31 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
     """
     end = (dt.datetime.fromtimestamp(anchor, zone) + dt.timedelta(days=7)).timestamp()
     starts = _starts(anchor, end + 25 * HOUR, zone, schedule)
+    heated = sorted({*starts, *_hygiene_starts(anchor, end + 25 * HOUR, zone, schedule)})
     result: list[dict[str, Any]] = []
-    for index, start in enumerate(starts):
+    for start in starts:
         if start >= end:
             break
-        until = starts[index + 1] if index + 1 < len(starts) else None
+        until = next((at for at in heated if at > start), None)
         local = dt.datetime.fromtimestamp(start, zone)
         row: dict[str, Any] = dict(reheat_ts=start, until_ts=until, target_c=None,
                                    reheat_day=schedule_model.WEEKDAYS[local.weekday()], reheat=local.strftime("%H:%M"))
         result.append(row)
         if until is None or until - start > 25 * HOUR or not comfort.hygiene_clear(schedule, start, start + HOUR, zone):
             continue
-        pattern = comfort._draws(start, until, zone, profile)
-        if not pattern or not pattern[0] or pattern[0][0][0] < start + HOUR:
+        pattern, use = comfort._draws(start, until, zone, profile), comfort.use_between(start, until, zone, profile)
+        if pattern is None or use is None:
             continue
-        draws = pattern[0]
-        needed = sum(used for _, used in draws)
-        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed, profile.get("adaptive_reserve_kwh", 0.0))
+        # All use counts, also showers that never come at the same time. A fixed first draw is only needed to move the run.
+        needed, busy = use
+        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed, busy, profile.get("adaptive_reserve_kwh", 0.0))
         target = _target(needed, reserve, stock, loss, (until - start) / HOUR)
-        if target <= min(60, maximum):
-            row.update(target_c=target, draw_ts=draws[0][0], demand_kwh=needed, reserve_kwh=reserve)
+        if target > min(60, maximum):
+            row["short"] = True         # more than one tank holds: the setting of the user stays
+            continue
+        first = pattern[0][0][0] if pattern[0] else None
+        row.update(target_c=target, draw_ts=first if first is not None and first >= start + HOUR else None,
+                   demand_kwh=needed, reserve_kwh=reserve)
     return result
 
 
@@ -124,7 +135,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     if hold:
         return {**previous, "as_of": now, "hold_only": True, "later_block": None}
     if (plan.get("status") != "enough" or plan.get("heating") is not False
-            or not rows or rows[0]["target_c"] is None):
+            or not rows or rows[0]["target_c"] is None or rows[0]["draw_ts"] is None):
         return None
     first = rows[0]
     native, until = first["reheat_ts"], first["until_ts"]

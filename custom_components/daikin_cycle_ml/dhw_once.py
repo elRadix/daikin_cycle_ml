@@ -101,7 +101,7 @@ class ExtraRun:
         current = getattr(usage.coordinator, "dhw_usage", None) or {}
         queue = usage.one_off
         left = cloud_schedule.left(usage.hass, row["entity"], now)
-        return (left is not None and left >= 2 * CALLS and not current.get("pause_reason")
+        return (left is not None and left >= 2 * CALLS and not current.get("pause_reason") and not usage.water_off(now)
                 and queue._loaded and not queue.row and not queue._own_hold()
                 and dhw_reserve.cold(current.get("comfort_plan") or {}, now)
                 and dhw_reserve.cold(usage._comfort(now, current), now)

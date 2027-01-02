@@ -969,6 +969,7 @@ class DhwUsage:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
+                "water_off": (off := self.water_off(now)), "pause_reason": "off" if off else None,
             }
             self.coordinator.dhw_usage["extra_boost"] = self.one_off.public(now)
             return
@@ -987,7 +988,7 @@ class DhwUsage:
             samples, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
         res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(samples, runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume and self._runs_ts <= now else None)
-        res["water_off"] = self._water_off(now)
+        res["water_off"] = self.water_off(now)
         res["pause_reason"] = ("holiday" if samples[-1][2] & dt_.HOLIDAY else "off" if res["water_off"] else
                                "away" if dprof.absent(samples, res.get("last_draw_ts"), now)
                                and not self._small_uses(res, now) else None)
@@ -1528,7 +1529,7 @@ class DhwUsage:
                if e.platform == ONECTA and e.domain == "water_heater"]
         return _bound_entity(self.hass, self.coordinator, ids, allow_separate_device=True)
 
-    def _water_off(self, now: float) -> bool | None:
+    def water_off(self, now: float) -> bool | None:
         """#2030: whether hot water is switched off on the heat pump, as Onecta last polled it. None: not known."""
         entity = self._onecta_entity() if self.hass is not None else None
         state = self.hass.states.get(entity) if entity else None

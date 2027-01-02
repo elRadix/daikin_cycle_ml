@@ -19,6 +19,7 @@ Phase 2, learn the pattern:
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import pairwise
@@ -91,8 +92,11 @@ def _pattern(days: Sequence[tuple[str, float]], by_day: Mapping[str, Sequence[tu
     rows: list[dict[str, Any]] = [{"slot": s, "time": f"{s // 2:02d}:{(s % 2) * 30:02d}", "kwh": round(k / wsum, 2),
              "p": round(h / wsum, 2), "kwh_draw": round(k / h, 2)}
             for s, (k, h) in sorted(slots.items())]
+    totals = sorted(sum(k for _, k in by_day.get(day, ())) for day, _ in days)
     return {"days": len(days), "confidence": _conf(len(days)),
-            "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2), "slots": rows}
+            "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2),
+            "kwh_high": round(totals[math.ceil(0.75 * len(totals)) - 1], 2),      # enough for three of four such days
+            "slots": rows}
 
 
 def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int, float]],

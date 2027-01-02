@@ -270,8 +270,9 @@ class Follow:
         """Keep the last known temperatures: a schedule that DCM moved can leave its own day without one."""
         by_day: dict[str, list[dict[str, Any]]] = {}
         for row in week:
-            by_day.setdefault(_day(row["reheat_ts"]), []).append({"ts": row["reheat_ts"], "c": row["target_c"]})
-        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None for r in rows)})
+            by_day.setdefault(_day(row["reheat_ts"]), []).append(
+                {"ts": row["reheat_ts"], "c": row["target_c"], **({"short": True} if row.get("short") else {})})
+        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None or r.get("short") for r in rows)})
         self.days = {day: kept for day, kept in self.days.items() if 0 <= now - kept[0] <= KEEP_S and day >= _day(now)}
 
     def runs(self) -> list[dict[str, Any]]:
@@ -289,10 +290,11 @@ class Follow:
         found = [row for row in rows if row["ts"] == start] or (rows if len(rows) == 1 else [])
         return start, found[0]["c"] if found else None
 
-    @staticmethod
-    def _goal(found: Mapping[str, Any], learned: float | None, base: float) -> float:
+    def _goal(self, found: Mapping[str, Any], learned: float | None, base: float) -> float:
         """On the steps of the control, never below what is learned."""
         low, high, step = found["min"], found["max"], found["step"]
+        if learned is not None and any(row.get("short") for row in self.runs()):
+            learned = min(learned, base)        # the busiest days keep the setting of the user: a lighter day needs no more than that
         wanted = base if learned is None else max(MIN_TANK_C, learned)
         return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
 
@@ -368,14 +370,19 @@ class Follow:
         sun = [r["sun_kwh"] for r in self.state.get("log") or () if now - 30 * 86400 < r["ts"] <= now and r["sun_kwh"] > 0]
         out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
         out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
-                               else self._solar_authority())
+                               else "waiting" if out["temporary"] in ("waiting", "uncertain", "reverted") else self._solar_authority())
+        own = self.state.get("base") if out["on"] else (found or {}).get("target_c")
+        if found and out["blocked"] is None and own is not None and any(r.get("short") for r in out["runs"]):
+            out["runs"] = [{**r, "c": self._goal(found, r["c"], own)} for r in out["runs"]]        # show the setting that stays
         if found and out["blocked"] is None and after:
             learned = after[1] if self._hygiene(now, after[0]) != "due" else None
             base = self.state["base"] if out["on"] else found["target_c"]
             if base is not None:
                 goal = self._goal(found, learned, base)
                 best = self._sun(found, goal, after[0], now, self._probe_k(now)) if out["on"] else goal
-                out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1)}
+                short = learned is None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])
+                out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1),
+                               **({"short": True} if short else {})}
         return out
 
     async def choose(self, mine: float | None) -> None:
@@ -817,7 +824,7 @@ class Follow:
         hygiene = self._hygiene(now, after[0])
         if hygiene == "wait" or self.usage.coordinator.dhw_usage["comfort_plan"].get("heating") is not False:
             return                      # a run or a disinfection first
-        if self.usage.coordinator.dhw_usage.get("pause_reason") == "off":
+        if self.usage.water_off(now):
             return                      # #2030: no run comes, so there is nothing to set a temperature for
         need = self._goal(found, None if hygiene == "due" else after[1], self.state["base"])
         safe = need if hygiene == "due" else self._sun(found, need, after[0], now, 0.0)

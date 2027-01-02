@@ -103,18 +103,25 @@ def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float |
     return min(found, default=None)
 
 
+def _patterns(model: Mapping[str, Any], similar: Mapping[str, Any] | None) -> list[Mapping[str, Any]] | None:
+    """The pattern of this weekday, with that of similar days while it rests on too few days."""
+    if (_num(model.get("days")) or 0) >= MIN_PATTERN_DAYS:
+        return [model]
+    if not model.get("days") or not similar or (_num(similar.get("days")) or 0) < MIN_PATTERN_DAYS:
+        return None
+    return [model, similar]
+
+
 def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None,
-             at_least: float = ROUTINE_PROBABILITY) -> dict[int, float] | None:
+             at_least: float = ROUTINE_PROBABILITY, expected: bool = False) -> dict[int, float] | None:
     """Recurring draws of this weekday: half-hour slot and full event energy.
 
     #1548: with one or two observed days, add the routine of similar days and
     keep the larger draw. Every draw seen on half of those few days counts, so
-    this asks for more hot water rather than less."""
-    parts = [model]
-    if (_num(model.get("days")) or 0) < MIN_PATTERN_DAYS:
-        if not model.get("days") or not similar or (_num(similar.get("days")) or 0) < MIN_PATTERN_DAYS:
-            return None
-        parts.append(similar)
+    this asks for more hot water rather than less. ``expected``: all use, weighed by how often it happens."""
+    parts = _patterns(model, similar)
+    if parts is None:
+        return None
     out: dict[int, float] = {}
     for part in parts:
         if not part.get("slots"):
@@ -123,6 +130,8 @@ def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None,
             slot, amount, probability = _num(row.get("slot")), _num(row.get("kwh_draw")), _num(row.get("p"))
             if slot is None or amount is None or amount <= 0 or probability is None:
                 return None
+            if expected:
+                amount *= probability
             # Use full event energy for recurring draws, not probability-
             # weighted showers. Rare draws are covered by the separate margin.
             if probability >= at_least:
@@ -131,7 +140,7 @@ def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None,
 
 
 def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any],
-           at_least: float = ROUTINE_PROBABILITY) -> tuple[list[tuple[float, float]], int] | None:
+           at_least: float = ROUTINE_PROBABILITY, expected: bool = False) -> tuple[list[tuple[float, float]], int] | None:
     out = []
     quiet_days = 0
     for day in _date_range(now, end, tz):
@@ -143,7 +152,7 @@ def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any],
         if quiet and not model:
             quiet_days += 1
             continue
-        routine = _routine(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday"), at_least)
+        routine = _routine(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday"), at_least, expected)
         if not learned.get("ready") or routine is None:
             return None
         for slot, amount in routine.items():
@@ -152,6 +161,19 @@ def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any],
             if ts is not None and ts + profile.SLOT_S > now and ts < end:
                 out.append((max(now, ts), amount))
     return sorted(out), quiet_days
+
+
+def use_between(start: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> tuple[float, float] | None:
+    """kWh normally used between two moments, at whatever time of the day, and how much more a busy day takes."""
+    found = _draws(start, end, tz, learned, 0.0, expected=True)
+    if found is None:
+        return None
+    more = 0.0
+    for day in _date_range(start, end, tz):
+        model = (learned.get("weekdays") or {}).get(profile.WEEKDAYS[day.weekday()]) or {}
+        parts = _patterns(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday")) or []
+        more = max([more, *((_num(p.get("kwh_high")) or 0.0) - (_num(p.get("kwh_day")) or 0.0) for p in parts)])
+    return sum(kwh for _, kwh in found[0]), more
 
 
 def quiet(start: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> bool:

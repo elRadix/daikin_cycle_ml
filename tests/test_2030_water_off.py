@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.daikin_cycle_ml import native_routes
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
+from custom_components.daikin_cycle_ml.engine import dhw_tank as dt_
 from custom_components.daikin_cycle_ml.engine.native_notification_format import render_notification
 from tests.test_1086_fleet import HOT, make
 from tests.test_1433_native_notification_center import FUNCTION, NOW, _runtime
@@ -38,23 +39,36 @@ async def test_only_a_fresh_off_from_onecta_pauses(hass, freezer, monkeypatch):
     assert read(None) == (None, None)
 
 
+async def test_off_is_seen_on_a_holiday_and_without_samples(hass, monkeypatch):
+    monkeypatch.setattr(DhwUsage, "water_off", lambda self, now: True)
+    away = _usage(hass, [(ts, temp, flags | dt_.HOLIDAY) for ts, temp, flags in DAY])
+    assert (away["water_off"], away["pause_reason"]) == (True, "holiday")
+    usage = DhwUsage(hass, SimpleNamespace(entry=None, source_entity="sensor.tank", data=None, options={}, dhw_schedule={}))
+    usage.refresh(DAY[-1][0])
+    empty = usage.coordinator.dhw_usage
+    assert (empty["reason"], empty["water_off"], empty["pause_reason"]) == ("no_tank", True, "off")
+
+
 async def test_no_move_and_no_schedule_write_for_it(hass, tmp_path):
     site = await make(hass, tmp_path, HOT)
-    coordinator = SimpleNamespace(dhw_usage={"pause_reason": "off"}, dhw_schedule={})
-    found = native_routes.window(site.item, site.live.conditions, {}, State("number.water", "51", {"min": 30, "max": 60}),
-                                 site.now, 100, coordinator)
-    assert found.veto == "dhw_off" and not found.reserve_clear and not found.restore_schedule
+    off = SimpleNamespace(water_off=lambda now: True)
+    for usage in ({"pause_reason": "off"}, {"pause_reason": "holiday"}, {"pause_reason": None}, {}):     # also a holiday and no samples yet
+        found = native_routes.window(site.item, site.live.conditions, {}, State("number.water", "51", {"min": 30, "max": 60}),
+                                     site.now, 100, SimpleNamespace(dhw_usage=usage, dhw_schedule={}, dhw_tank=off))
+        assert found.veto == "dhw_off" and not found.reserve_clear and not found.restore_schedule
 
 
-@pytest.mark.parametrize("paused", [None, "off"])
-async def test_no_new_tank_temperature(tank, paused, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("off", [None, False, True])
+@pytest.mark.parametrize("published", [None, "holiday"])
+async def test_no_new_tank_temperature(tank, off, published, monkeypatch):  # noqa: F811
     await tank.follow.async_load()
     assert await tank.follow.turn(True, tank.found)
     sent = AsyncMock()
     monkeypatch.setattr(tank.follow, "_acquire", sent)
-    tank.coordinator.dhw_usage["pause_reason"] = paused
+    tank.coordinator.dhw_usage["pause_reason"] = published
+    tank.water_off = lambda now: off
     await tank.tick(tank.follow, RUN - 600)
-    assert sent.await_count == (0 if paused else 1)
+    assert sent.await_count == (0 if off else 1)
 
 
 def test_one_message_per_switch_off(hass, monkeypatch):
@@ -63,7 +77,7 @@ def test_one_message_per_switch_off(hass, monkeypatch):
     status = {"functions": {FUNCTION: "waiting_readback"}, "requested_modes": {FUNCTION: "act"}}
 
     def scan(off, **change):
-        water.update(water_off=off, pause_reason="off" if off else None)
+        water.update(water_off=off, pause_reason="holiday")         # a holiday does not hide it
         center.observe({**status, **change}, {}, NOW)
         return sum(row.get("reason") == "dhw_off" for row in center.view())
 

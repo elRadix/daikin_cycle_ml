@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.74.8] - Unreleased
+
+### Fixed
+
+- Hot water: Solar boost says when DCM cannot set the tank temperature, instead of "available" (#2032).
+- Hot water: a run that needs more than one tank holds shows your own temperature and why (#2032).
+- Hot water: the notice that hot water is off is also shown during a holiday (#2030).
+
 ## [2.74.7] - Unreleased
 
 ### Added

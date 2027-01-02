@@ -26,7 +26,7 @@ async def test_native_mode_boost_without_emhass(hass, tmp_path, backend, role, m
     schedule = dict(source="schedule", current={"enabled": True}, ts=now, boost_plan={"boost": block})
     water = dict(status="enough", tank_sample_ts=now, tank_c=40)
     usage = dict(comfort_plan=water, hp_max_tank_c=55)
-    tank = SimpleNamespace(schedule_current=lambda: True, fresh_setpoint=lambda now: (50, "espaltherma"))
+    tank = SimpleNamespace(water_off=lambda now: None, schedule_current=lambda: True, fresh_setpoint=lambda now: (50, "espaltherma"))
     coord = SimpleNamespace(dhw_usage=usage, dhw_schedule=schedule, dhw_tank=tank)
     auto = dict(dhw_boost=dict(want=True, boost=dict(block)))
 
@@ -240,6 +240,7 @@ async def test_native_switch_cannot_use_stale_normal_target_from_another_backend
     tank.coordinator = SimpleNamespace(data=None, source_entity=None, dhw_usage=usage)
     tank.tank_entity = lambda: None
     tank._onecta_entity = lambda: "water_heater.onecta"
+    tank.water_off = lambda now: None
     tank.schedule_current = lambda: True
     coord = SimpleNamespace(dhw_usage=usage, dhw_schedule=schedule, dhw_tank=tank)
     auto = dict(dhw_boost=dict(want=True, boost=dict(block)))
