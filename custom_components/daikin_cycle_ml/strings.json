@@ -688,6 +688,10 @@
     }
   },
   "issues": {
+    "p1p2_no_raw_messages": {
+      "description": "*Heating offset* through P1/P2 is connected, but the bridge has sent no raw bus messages for {minutes} minutes. Daikin Cycle ML needs them to see what the heat pump answers. Without them, P1/P2 cannot confirm an offset by itself. The other readings keep working.\n\nTo turn them on, send `J7` to `{topic}` with the action `mqtt.publish`. This gives about 20 more MQTT messages per second. `J2` puts the normal setting back. Daikin Cycle ML never changes this for you.\n\nThis is a suggestion. Ignore it if P1/P2 does not have to change the offset. It goes away by itself once the messages arrive.",
+      "title": "P1/P2 bridge sends no raw bus messages"
+    },
     "datasheet_import_invalid": {
       "description": "{count} validation error(s). First: {first}",
       "title": "Datasheet import failed"

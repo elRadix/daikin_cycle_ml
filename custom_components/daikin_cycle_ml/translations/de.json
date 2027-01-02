@@ -1555,6 +1555,10 @@
     }
   },
   "issues": {
+    "p1p2_no_raw_messages": {
+      "description": "*Heizversatz* über P1/P2 ist gekoppelt, aber die Bridge hat seit {minutes} Minuten keine Rohnachrichten vom Bus gesendet. Daikin Cycle ML braucht sie, um die Antwort der Wärmepumpe zu sehen. Ohne sie kann P1/P2 einen Versatz nicht selbst bestätigen. Die anderen Messwerte funktionieren weiter.\n\nZum Einschalten sende `J7` mit der Aktion `mqtt.publish` an `{topic}`. Das ergibt etwa 20 zusätzliche MQTT-Nachrichten pro Sekunde. `J2` stellt die normale Einstellung wieder her. Daikin Cycle ML ändert das nie für dich.\n\nDies ist ein Vorschlag. Ignoriere ihn, wenn P1/P2 den Versatz nicht ändern soll. Er verschwindet von selbst, sobald die Nachrichten ankommen.",
+      "title": "P1/P2-Bridge sendet keine Bus-Rohdaten"
+    },
     "source_stale": {
       "title": "Quelle in Home Assistant nicht verfügbar",
       "description": "Die zuvor funktionierende Quelle ist in Home Assistant seit mehr als zwei Minuten nicht verfügbar. Prüfe die ausgewählten Entitäten und die MQTT-Nachrichten."

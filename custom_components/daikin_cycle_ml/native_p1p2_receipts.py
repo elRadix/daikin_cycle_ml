@@ -34,6 +34,7 @@ TTL = 30
 SKEW = 2
 STEADY_S = 120.0  # the water target must stand still this long before a change
 ANSWER_S = 30.0   # measured: two seconds
+RAW_WAIT_S = 600.0  # a bridge that reports raw messages sends several per second
 _FRAME = re.compile(
     r"R ?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+"
     r"(?:(T)\s+\d+\.\d+:\s*|(P)\s+)([0-9A-Fa-f]+)\s*\Z"
@@ -153,6 +154,7 @@ class Receiver:
         self.runtime, self.pair, self.topic, self.timezone = runtime, pair, topic, timezone
         self.transport = runtime.hass.data.get(DATA_MQTT)
         self.floor = time.time()
+        self.heard = 0.0      # last raw bus message of any kind, also one that decode() refuses
         self.connected = False
         self.closed = False
         self.receipts: dict[str, Receipt] = {}
@@ -191,6 +193,8 @@ class Receiver:
                 or msg.retain is not False or msg.qos != 0
                 or self.runtime.hass.data.get(DATA_MQTT) is not self.transport):
             return
+        if type(msg.payload) is str and _FRAME.fullmatch(msg.payload):
+            self.heard = time.time()
         decoded = decode(msg.payload, self.timezone, time.time())
         if decoded is None:
             return
@@ -221,6 +225,12 @@ class Receiver:
         self.receipts[role] = receipt
         if old is None or old.value != receipt.value:
             self.runtime.schedule()
+
+    def silent(self, now: float) -> bool | None:
+        """Does the bridge leave out the raw bus messages? None while that cannot be told yet."""
+        if now - self.heard <= RAW_WAIT_S:
+            return False
+        return True if self.connected and now - self.floor > RAW_WAIT_S else None
 
     def answered(self, answer: Answer) -> None:
         last = self.answers[-1] if self.answers else None

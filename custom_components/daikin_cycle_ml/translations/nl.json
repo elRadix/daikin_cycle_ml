@@ -1555,6 +1555,10 @@
     }
   },
   "issues": {
+    "p1p2_no_raw_messages": {
+      "description": "*Verwarmingscorrectie* via P1/P2 is gekoppeld, maar de bridge heeft al {minutes} minuten geen ruwe busberichten gestuurd. Daikin Cycle ML heeft die nodig om te zien wat de warmtepomp antwoordt. Zonder die berichten kan P1/P2 een correctie niet zelf bevestigen. De andere metingen blijven werken.\n\nZet ze aan door `J7` naar `{topic}` te sturen met de actie `mqtt.publish`. Dat geeft ongeveer 20 extra MQTT-berichten per seconde. `J2` zet de normale instelling terug. Daikin Cycle ML verandert dit nooit voor je.\n\nDit is een suggestie. Negeer deze als P1/P2 de correctie niet hoeft te veranderen. De melding verdwijnt vanzelf zodra de berichten binnenkomen.",
+      "title": "P1/P2-bridge stuurt geen ruwe busberichten"
+    },
     "source_stale": {
       "title": "Bron niet beschikbaar in Home Assistant",
       "description": "De eerder werkende bron is meer dan twee minuten niet beschikbaar in Home Assistant. Controleer de gekozen entiteiten en MQTT-berichten."

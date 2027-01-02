@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format is based on
   normally stays at 50 °C or lower. **Optimal** is what DCM already did. **Plenty** keeps extra reserve. Each has its own start
   temperature for runs that DCM has not learned yet. Solar boost may still heat the tank further. Without a choice nothing changes (#2043).
 
+- P1/P2: with only a P1/P2 bridge, **Repairs** now suggests sending `J7` when *Heating offset* is connected but the bridge
+  sends no raw bus messages. DCM needs those to see what the heat pump answers. DCM sends nothing itself (#1072).
+
 ### Fixed
 
 - P1/P2: with P1/P2 as the data source, DCM also finds the controls, feedback and write budget, the tank target and the

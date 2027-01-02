@@ -1555,6 +1555,10 @@
     }
   },
   "issues": {
+    "p1p2_no_raw_messages": {
+      "description": "*Przesunięcie ogrzewania* przez P1/P2 jest połączone, ale mostek od {minutes} minut nie wysłał surowych komunikatów magistrali. Daikin Cycle ML potrzebuje ich, aby zobaczyć odpowiedź pompy ciepła. Bez nich P1/P2 nie może samodzielnie potwierdzić przesunięcia. Pozostałe odczyty nadal działają.\n\nAby je włączyć, wyślij `J7` do `{topic}` za pomocą akcji `mqtt.publish`. Daje to około 20 dodatkowych komunikatów MQTT na sekundę. `J2` przywraca zwykłe ustawienie. Daikin Cycle ML nigdy nie zmienia tego za Ciebie.\n\nTo tylko sugestia. Zignoruj ją, jeśli P1/P2 nie musi zmieniać przesunięcia. Zniknie sama, gdy komunikaty zaczną przychodzić.",
+      "title": "Mostek P1/P2 nie wysyła surowych komunikatów magistrali"
+    },
     "source_stale": {
       "title": "Źródło niedostępne w Home Assistant",
       "description": "Poprzednio działające źródło jest niedostępne w Home Assistant od ponad dwóch minut. Sprawdź wybrane encje i wiadomości MQTT."

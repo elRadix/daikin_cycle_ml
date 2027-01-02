@@ -1555,6 +1555,10 @@
         }
     },
     "issues": {
+      "p1p2_no_raw_messages": {
+        "description": "Le *décalage de chauffage* par P1/P2 est associé, mais la passerelle n'a envoyé aucun message brut du bus depuis {minutes} minutes. Daikin Cycle ML en a besoin pour voir ce que la pompe à chaleur répond. Sans eux, P1/P2 ne peut pas confirmer seul un décalage. Les autres mesures continuent de fonctionner.\n\nPour les activer, envoyez `J7` à `{topic}` avec l'action `mqtt.publish`. Cela ajoute environ 20 messages MQTT par seconde. `J2` rétablit le réglage normal. Daikin Cycle ML ne le change jamais à votre place.\n\nCeci est une suggestion. Ignorez-la si P1/P2 n'a pas à modifier le décalage. Elle disparaît d'elle-même dès que les messages arrivent.",
+        "title": "La passerelle P1/P2 n'envoie pas de messages bruts du bus"
+      },
         "source_stale": {
             "title": "Source indisponible dans Home Assistant",
             "description": "La source qui fonctionnait auparavant est indisponible dans Home Assistant depuis plus de deux minutes. Vérifiez les entités choisies et les messages MQTT."
