@@ -12,6 +12,15 @@ All notable changes to this project are documented here. The format is based on
   disinfection is the only heating in between, your own temperature stays (#2032).
 - Hot water: on ESPAltherma v2, **Automatic** no longer stays stuck on "waiting" because an unchanged temperature was
   reported long ago. Solar boost no longer says it is available while DCM cannot set the tank temperature (#2032).
+- Hot water: on ESPAltherma v2, **Automatic** no longer stays on "waiting" when the heat pump is back on its own curve and
+  its reheat setpoint is lower than that curve; unknown curve points do not prove a return (#2035).
+- Hot water: no warning that the unit has not confirmed a temperature when you send the one it already has (#2035).
+- Hot water: **Automatic** sets the learned temperature of each day, also when it is higher than the temperature you chose.
+  A day that needs more than one tank holds gets the highest temperature that the heat pump reaches by itself. This replaces
+  the earlier rule in this version that such a day keeps your own temperature (#2035).
+- Hot water: recover pending target commands saved before the same-target confirmation field was introduced; old receipts still require fresh independent confirmation (#2035).
+- Guide and Planner card: on ESPAltherma v2, set **Release a held target after** to 0, so that the hot-water temperature you choose stays.
+  The guide advised 240 minutes, after which the heat pump goes back to its own curve (#2035).
 - Hot water: switched off on the heat pump is also seen during a holiday and before the first tank reading. DCM checks it
   again just before it acts (#2030), and once more after it has saved the command, right before sending it. Your own setting
   can still be given back. Off stays off until Onecta itself reports hot water on again, also after a restart (#2032).

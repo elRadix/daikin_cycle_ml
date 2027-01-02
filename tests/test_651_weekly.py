@@ -61,7 +61,7 @@ def test_use_at_changing_times_counts():
     d["profile"]["weekdays"]["tuesday"]["kwh_high"] = 3.6   # some Tuesdays take much more
     rows = []
     learned.choose(**d, week=rows)
-    assert rows[1]["target_c"] is None and rows[1]["short"]
+    assert rows[1]["target_c"] is None and rows[1]["short"] and rows[1]["best_c"] == 56
 
 
 def test_a_planned_disinfection_is_no_heating_yet():

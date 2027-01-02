@@ -388,7 +388,7 @@ in **Settings** or **Configure → Energy**.
 - **Tank target** on the first screen of Hot water shows the temperature that the unit heats
   the tank to and who decides it. With **Automatic** DCM sets the temperature that your use
   needs, per run ([how it works](../../../docs/CONTROL.md#one-tank-temperature-per-run)).
-  If you use more than one tank holds, the run keeps your own temperature and the card says so.
+  If you use more than one tank holds, the run gets as hot as the heat pump reaches by itself and the card says so.
   **Solar boost** there says when DCM cannot set the temperature now (#2032).
   On ESPAltherma v2 a scheduled Automatic target is temporary. DCM checks the
   original setting and the unit's own feedback. After the run it waits for safe
@@ -406,6 +406,8 @@ in **Settings** or **Configure → Energy**.
   With ESPAltherma v2, a temperature can end by itself. The card then says when
   the unit went back to its own curve. Change this on the web page of
   ESPAltherma: **Settings → Experimental → Release a held target after** (minutes, 0 = never).
+  Set 0 to keep your temperature. With **Automatic**, a run can be hotter or cooler than the
+  temperature you chose yourself, because it follows what you use on that day.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**

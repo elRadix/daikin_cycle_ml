@@ -154,7 +154,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   const wait = { en: /Not possible now/, nl: /Nu niet mogelijk/, fr: /Impossible pour/, it: /Ora non possibile/, de: /Derzeit nicht/, pl: /Teraz niemożliwe/ };
   for (const lang of D.langs) {
     await p.evaluate((l) => window.mount(l), lang);
-    await p.evaluate((f) => window.push({ follow: f }), follow(true, { solar_status: "waiting", next: { ...follow(true).next, learned: false, short: true } }));
+    await p.evaluate((f) => window.push({ follow: f }), follow(true, { solar_status: "waiting", next: { ...follow(true).next, learned: true, short: true } }));
     assert.match(await goal.innerText(), own[lang]);
     assert.match(await goal.locator("[data-solar-status=waiting]").innerText(), wait[lang]);
   }

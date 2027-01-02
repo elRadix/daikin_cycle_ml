@@ -90,7 +90,16 @@ def observe(hass: HomeAssistant, target: str, sensor: str, now: float) -> tuple[
     if held < 0:
         # Leaving the working-memory mode saves the held target in the unit: its curve is not back yet.
         kept = attrs.get("ram_only") is not True and attrs["curve_orig_hi"] >= 0
-        back = not attrs["restoring"] and not kept and abs(aims - effective) <= NEAR_K
+        # On its own curve the thermostat can aim for a lower reheat setpoint; the reading then shows the curve (#2035).
+        follows_curve = False
+        try:
+            curve = float(state.state), float(attrs["curve_low"])
+            # Unknown (-1) or invalid curve points cannot prove a return.
+            follows_curve = (all(0 <= point <= 90 for point in curve)
+                             and min(curve) - NEAR_K <= aims <= max(curve) + NEAR_K)
+        except ValueError:
+            pass  # The independent effective-setpoint check below is unchanged.
+        back = not attrs["restoring"] and not kept and (abs(aims - effective) <= NEAR_K or follows_curve)
         return (OWN if back else UNSURE,), seen
     follows = min(held, float(attrs["ceiling"]))
     return (held if abs(effective - follows) <= NEAR_K and abs(aims - follows) <= NEAR_K else UNSURE,), seen

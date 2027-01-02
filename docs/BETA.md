@@ -983,9 +983,9 @@ behavior and its safety checks see [II](#ii-tank-temperature-per-run-and-solar).
 > [!IMPORTANT]
 > With ESPAltherma, a target can end by itself. Open the web page of
 > ESPAltherma, **Settings → Experimental → Release a held target after**, and
-> set 240 minutes. Keep a limit there: the unit then gets its own curve back
-> when Home Assistant stops for a long time. With 5 minutes there, the unit goes back to
-> its own curve after 5 minutes. DCM may reassert an eligible selected target
+> set `0` (never). With 240 minutes there, the unit goes back to its own curve
+> 4 hours after the last command, also when that curve is warmer. The drawback of `0`: when Home
+> Assistant stops, the last target stays. [More about this choice](CONTROL.md#tank-temperature-through-espaltherma-v2). DCM may reassert an eligible selected target
 > only with the same verified ownership and safe activity/hygiene checks.
 > Do not assume a released hold is still active; see [II](#ii-tank-temperature-per-run-and-solar).
 

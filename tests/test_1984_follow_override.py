@@ -309,6 +309,21 @@ async def test_expired_firmware_hold_returns_curve_without_redundant_restore(sit
     assert len(settings) == 1 and not restore and site.follow.state.get("override") is None
 
 
+async def test_expired_hold_above_the_reheat_setpoint_does_not_wait_for_good(site):
+    """#2035: the unit is back on its curve (58 to 60) while its thermostat reports the lower reheat setpoint."""
+    settings, restore = await take(site, 52.)
+    lease = {**site.follow.state["override"], "phase": "returning", "cancelled": True, "tries": 1, "at": RUN - 400}
+    assert await site.follow._save(override=lease)
+    site.advance(RUN + DAY - 600, False, RUN + DAY)
+    site.observe(None)
+    state = site.hass.states.get("number.espaltherma_hot_water_target")
+    site.hass.states.async_set(state.entity_id, state.state, {**state.attributes, "effective": 53})
+    site.hass.states.async_set("sensor.espaltherma_dhw_setpoint", "58.8", {"unit_of_measurement": "°C"})
+    await site.follow.async_tick(RUN + DAY - 600)
+    assert site.follow.state.get("override") is None and site.follow._override_status is None
+    assert len(settings) == 1 and not restore
+
+
 @pytest.mark.parametrize("retained", [False, True])
 async def test_manual_same_value_without_dispatch_never_creates_ownership(site, retained):
     settings = async_mock_service(site.hass, "number", "set_value")

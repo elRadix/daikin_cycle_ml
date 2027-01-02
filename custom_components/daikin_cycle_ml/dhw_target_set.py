@@ -33,6 +33,7 @@ from homeassistant.helpers.event import (
 
 from .blueprint_support import installation_entity_identity
 from .const import DOMAIN
+from .native_liveness import is_current
 
 _LOGGER = logging.getLogger(__name__)
 COMMAND = f"{DOMAIN}/tank_target"
@@ -105,8 +106,16 @@ class TargetChange:
         before = {entity: _value(self.hass, entity, attribute)
                   for entity, attribute in _sources(self.hass, seen["entity"], tank).items()}
         self.request = {"at": now, "value": value, "route": seen["route"], "entity": seen["entity"], "state": "wait",
-                        "tank": tank, "before": before}
+                        "tank": tank, "before": before, "there": self._there(seen, value, before)}
         self._watch([seen["entity"], *before])
+
+    def _there(self, seen: dict[str, Any], value: float | None, readings: dict[str, float | None]) -> bool:
+        """ESPAltherma already holds this target and the unit reads it: a repeat changes nothing and brings no new report (#2035)."""
+        control = self.hass.states.get(seen["entity"])
+        known = [v for v in readings.values() if v is not None]
+        return bool(seen["route"] == "espaltherma" and value is not None and known and _trusted(control)
+                    and control is not None and _number(control.attributes.get("held")) == value
+                    and all(abs(v - value) <= NEAR_K for v in known))
 
     def _watch(self, entities: list[str]) -> None:
         """#1623: look at every report. A target can come and go between two updates of the sensor."""
@@ -135,6 +144,13 @@ class TargetChange:
         control = self.hass.states.get(asked["entity"])
         if control is None or not _trusted(control) or found["reason"] is not None or tank != asked["tank"]:
             return False
+        if asked.get("there") is True and found["by"] == "set":
+            now = time.time()
+            readings = {entity: _value(self.hass, entity, attribute)
+                        for entity, attribute in _sources(self.hass, asked["entity"], tank).items()}
+            live = [control, *(s for entity, v in readings.items() if v is not None and (s := self.hass.states.get(entity)))]
+            if self._there(asked, asked["value"], readings) and all(is_current(self.hass, s, now) for s in live):
+                return True
         if asked["route"] == "espaltherma" and (                  # it tells whether it holds a target
                 control.last_reported.timestamp() <= asked["at"]
                 or found["by"] != ("curve" if asked["value"] is None else "set")):

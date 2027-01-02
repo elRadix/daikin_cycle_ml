@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.74.9] - Unreleased
+
+### Changed
+
+- Hot water: **How this works** says to set **Release a held target after** to 0 in ESPAltherma, so that your temperature stays (#2035).
+- Hot water: the bars show the learned temperature of each day, also when it is higher than your own setting. A day that needs more than one tank holds shows the highest temperature that the heat pump reaches by itself (#2035).
+
+### Fixed
+
+- Hot water: no red warning when you send the temperature that the heat pump already has (#2035).
+
 ## [2.74.8] - Unreleased
 
 ### Fixed
