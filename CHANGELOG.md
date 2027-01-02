@@ -15,6 +15,15 @@ All notable changes to this project are documented here. The format is based on
 
 - P1/P2: DCM now finds heating feedback and the bridge write budget when MQTT device names differ from the bridge name in entity IDs (#1072).
 
+- Hot water: each reheat proves only its own temperature. Older reheats without that proof no longer count again after a
+  new proven one; they stay available for learning and advice. A learned window that switches a boost follows the same rule (#2042).
+
+- Hot water: automatic learned/solar target commands recheck the current unit ceiling, installer limits and observed heating capacity before sending; unknown capacity cannot authorize a new increase above your own setting, and explicit manual settings and exact returns remain separate (#2038).
+
+- Hot water: DCM sets the tank above your own temperature only as far as the heat pump was proven to reach by itself: a
+  reheat measured from start to end with every electric heater known to be off. Learning, advice and lower temperatures
+  keep working without that proof. Reheats from before this update count again after the first proven one (#2042).
+
 - Hot water: **Next run** also shows an Eco run that comes before the next full run, here and under **Today**. The bars also show
   a run without a learned temperature, with your own setting. Only the display changes, not what DCM controls (#2039).
 - Hot water: the learned tank temperature counts all use until the next scheduled run, also showers at changing times.
@@ -41,6 +50,9 @@ All notable changes to this project are documented here. The format is based on
 - Account for setup time when scheduling the first automatic measurement. Startup diagnostics show where the time went without changing normal polling or energy limits (#1965).
 
 - Keep seasonal reports intact when another task saves model data during a refresh. A failed refresh restores the previous reports (#2018).
+
+- Hot water: save the exact confirmed Onecta off/on latch, catch up once if a newer reading arrives during a save,
+  and retry an interrupted save on the next tick. A restart restores the last durably committed latch (#2034).
 
 ## [2.0.0-beta.19] - 2027-01-01
 

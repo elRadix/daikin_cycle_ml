@@ -112,7 +112,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
             wall = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))
             coordinator.dhw_schedule.update(source="schedule", current={"enabled": True}, ts=time.time(), reheats=[])
             coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 1, "start_hour": (wall.hour+12)%24, "duration_min": 30}
-            coordinator.dhw_usage["hp_max_tank_c"] = 60
+            coordinator.dhw_usage["hp_max_tank_c"] = coordinator.dhw_usage["hp_max_proven_tank_c"] = 60
             coordinator.data.state = "idle"
             auto["running"] = False
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
@@ -341,7 +341,7 @@ async def test_learned_and_solver_windows_start_from_what_the_unit_aims_for(hass
 
     def learned(target_c):
         water = dict(tank_c=35, learned_window=dict(start_ts=now, end_ts=now + 500, as_of=now, reheat_ts=now, target_c=target_c))
-        return nr._learned_window(copy, state, number, now, 90, dict(comfort_plan=water, hp_max_tank_c=59), True)
+        return nr._learned_window(copy, state, number, now, 90, dict(comfort_plan=water, hp_max_tank_c=59, hp_max_proven_tank_c=59), True)
     found = learned(56)
     assert (found.slot.current, found.slot.maximum) == (53, 56) and learned(57).slot is None      # above what the heat pump reaches
     change, = plan(copy, found, now)

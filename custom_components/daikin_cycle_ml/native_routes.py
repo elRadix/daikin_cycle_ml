@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 from . import dhw_reserve, emhass_loop, native_schedule, native_space, native_tank_curve, solar_now
 from .const import DOMAIN
 from .engine import dhw_advice, dhw_boost, dhw_comfort, dhw_move
+from .engine.dhw_tank import may_heat_to
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, room_target
@@ -637,7 +638,8 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
         current = c.readings[0]
         if c.tank_own_c is not None:
             current, high = c.tank_own_c, min(high, native_tank_curve.ceiling_c(target))
-        if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
+        if (not finite(low, high, step, current) or not may_heat_to(usage, desired, current)
+                or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
                 or abs(round((desired - low) / step) * step + low - desired) > 1e-6
                 or abs(desired - current) > dict(item.inputs)["boost_k"]
                 or (desired < current and start != slot["reheat_ts"])):
@@ -645,7 +647,9 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     else:
         # A switch cannot implement an arbitrary setpoint. Only an independently
         # attested, device-enforced limit exactly matching the plan is eligible.
-        if (c.boost_limit_c != desired or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+        own = (water.get("scheduled_reheat") or {}).get("target_c") or 0.0
+        if (c.boost_limit_c != desired or not may_heat_to(usage, desired, own)
+                or (c.backend == "p1p2" and not 0 <= budget <= 100)):
             return blocked
         current, low = desired, 30
     key = f"tank:learned:{slot['reheat_ts']}:{start}:{end}:{desired}"
@@ -685,7 +689,7 @@ def _native_mode_boost(item: FeatureCopy, c: Conditions, auto: dict[str, Any], n
     if (not finite(start, end, reheat, desired, cap, temp, setpoint) or source not in ("espaltherma", "onecta")
             or not start <= now < end <= min(start + 3600, reheat)
             or not 0 <= temp < desired - dhw_boost.HOT_MARGIN_K
-            or desired > min(60, cap, setpoint + dict(item.inputs)["boost_k"])
+            or desired > min(60, cap, setpoint + dict(item.inputs)["boost_k"]) or not may_heat_to(usage, desired, setpoint)
             or desired < max(45, setpoint) or c.boost_limit_c != desired
             or (c.backend == "p1p2" and not 0 <= budget <= 100)):
         return blocked

@@ -39,6 +39,7 @@ UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank 
 HOLIDAY = 8  # Onecta holiday active on this local date
 HOURLY = 16  # #1614: rebuilt from an hourly statistic, never a live reading
 DEFROSTING = 32  # the heat pump takes heat from the tank
+HEATER_OFF_PROVEN = 64  # #2042: a live reheat with every electric heater known to be off
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
@@ -271,19 +272,31 @@ def standing_loss(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) ->
     return {"k_per_h": round(k_h, 3), "tank_mean_c": round(mean_c, 1), "hours": round(sum(w) / 3600.0, 1)}
 
 
-def hp_max(samples: Sequence[Sample]) -> float | None:
-    """Highest temperature a reheat reached without the electric heater."""
+def may_heat_to(usage: dict[str, Any], goal: float, own: float) -> bool:
+    """#2042: above the setting of the user only as far as the heat pump was proven to reach by itself."""
+    return goal <= max(own, usage.get("hp_max_proven_tank_c") or 0.0)
+
+
+def hp_max(samples: Sequence[Sample], *, proven: bool = False) -> float | None:
+    """Highest temperature a reheat reached without the electric heater.
+
+    ``proven`` (#2042): only reheats that were seen from start to end with every electric heater known to be off.
+    Each reheat proves only itself; older rows never have that proof.
+    """
     best: float | None = None
-    heater = False
     top: float | None = None
-    for _ts, temp, flags in [*samples, (0.0, 0.0, 0)]:
+    previous = 0.0
+    off = True
+    for ts, temp, flags in [*samples, (0.0, 0.0, 0)]:
         if flags & HEATING:
-            heater = heater or bool(flags & HEATER)
-            top = temp if top is None else max(top, temp)
+            gap = top is not None and not 0 < ts - previous <= OBSERVED_GAP_S
+            if flags & HEATER or proven and (gap or not observed(flags) or not flags & HEATER_OFF_PROVEN):
+                off = False
+            top, previous = temp if top is None else max(top, temp), ts
             continue
-        if top is not None and not heater:
+        if top is not None and off:
             best = top if best is None else max(best, top)
-        top, heater = None, False
+        top, off = None, True
     return best
 
 
@@ -376,6 +389,7 @@ def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_st
         "standing_loss_tank_c": loss["tank_mean_c"] if loss else None,
         "standing_loss_hours": loss["hours"] if loss else 0.0,
         "hp_max_tank_c": hp_max(week),
+        "hp_max_proven_tank_c": hp_max(week, proven=True),     # #2042: only this allows more than the own setting
         "tank_c": week[-1][1] if week else None,
         "litres": litres,
     }

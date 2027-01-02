@@ -31,6 +31,7 @@ from .const import ATTR_BUH_STEP1, DOMAIN
 from .dhw_best_inputs import spare_kwh
 from . import dhw_follow_override as override
 from . import native_tank_curve
+from .native_liveness import current
 from .native_provider import Blocked
 from .dhw_target import hygiene_schedule
 from .dhw_target_set import NEAR_K, _number, _sources, _trusted, _value
@@ -95,8 +96,12 @@ class Follow:
         """For a run without a learned temperature. Never above what the heat pump was seen to reach by itself."""
         if self.profile is None:
             return self._goal(found, None, base)
-        reach = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
-        return self._goal(found, min(START_C[self.profile], math.floor(base if reach is None else reach)), base)
+        return self._goal(found, min(START_C[self.profile], math.floor(self._top(base))), base)
+
+    def _top(self, base: float) -> float:
+        """#2042: above the own setting only as far as the heat pump was proven to reach by itself."""
+        proven = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("hp_max_proven_tank_c"))
+        return max(base, math.floor(proven or 0.0))
 
     async def async_load(self) -> None:
         async with self._state_lock:
@@ -301,10 +306,13 @@ class Follow:
 
     def _c(self, row: Mapping[str, Any]) -> float:
         """A run that needs more than one tank holds is never cooler than the setting of the user."""
+        base = _number(self.state.get("base")) if self.state.get("on") is True else None
+        if base is None:
+            return float(row["c"])
+        c = min(row["c"], self._top(base))
         if self.profile == "saver":
-            return float(min(SAVER_MAX_C, row["c"]))
-        own = self.state.get("base") if row.get("short") and self.state.get("on") is True else None
-        return float(row["c"] if own is None else max(row["c"], own))
+            return float(min(SAVER_MAX_C, c))
+        return float(max(c, base) if row.get("short") else c)
 
     def _next(self, now: float) -> tuple[float, float | None] | None:
         """The next run in the schedule and its learned temperature."""
@@ -349,7 +357,7 @@ class Follow:
         """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
-        reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
+        reach, litres = _number(usage.get("hp_max_proven_tank_c")), _number(usage.get("litres"))
         # Tank follow authorizes its learned target, not extra solar heating.
         if self._solar_authority() != "ready" or reach is None or not litres:
             return goal
@@ -357,6 +365,26 @@ class Follow:
         low, step = found["min"], found["step"]
         top = min(found["max"], reach + probe_k, goal + extra)
         return float(max(goal, low + math.floor(round((top - low) / step, 6)) * step))
+
+    def _automatic_target_allowed(self, found: Mapping[str, Any], goal: float, now: float, *, solar: bool) -> bool:
+        """A new automatic target needs current limits; a manual return is separate."""
+        if self.blocked(found) is not None or not override.allowed(dict(found), goal):
+            return False
+        if solar:
+            reach = _number((self.usage.coordinator.dhw_usage or {}).get("hp_max_proven_tank_c"))
+            if self._solar_authority() != "ready" or reach is None or goal > reach + self._probe_k(now):
+                return False
+        elif goal > self._top(self.state["base"]):
+            return False
+        if found["route"] == "espaltherma":
+            try:
+                state, _ = current(self.usage.hass, found["entity"], now)
+                ceiling = native_tank_curve.ceiling_c(state)
+            except Blocked:
+                return False
+            if not 0 < ceiling <= 90 or goal > ceiling:
+                return False
+        return True
 
     def _hygiene(self, now: float, start: float) -> str:
         """clear; wait: a disinfection is near; due: not hot enough for too long, so DCM may not keep the tank cooler."""
@@ -513,8 +541,17 @@ class Follow:
             if gate == "wait" or (gate == "due" and not manual
                                   and (base is None or goal != self._goal(found, None, base))):
                 return False
-            if heats and usage.water_off(time.time()):
-                return False            # #2032: switched off while the command was being prepared and saved
+            if heats:
+                now = time.time()
+                latest = usage.target()
+                pending = self.state.get("pending") or {}
+                solar = (_number(pending.get("sun_k")) or 0.0) > 0
+                if (latest is None or latest.get("route") != found.get("route") or latest.get("entity") != found["entity"]
+                        or not self._automatic_target_allowed(latest, goal, now, solar=solar)):
+                    self._override_status = "waiting"
+                    return False
+                if usage.water_off(now):
+                    return False        # #2032: switched off while the command was being prepared and saved
             change.begin(found, goal, usage.tank_entity(), time.time())
             try:
                 domain = found["entity"].split(".")[0]
@@ -873,6 +910,12 @@ class Follow:
             self._override_status = "waiting"
             return
         self._override_status = None
+        # An independently matched existing manual hold needs no new equipment command.
+        # Otherwise do not journal a target that cannot pass the current bounds.
+        if (not (found["by"] == "set" and abs(held - goal) <= NEAR_K)
+                and not self._automatic_target_allowed(found, goal, now, solar=goal > need)):
+            self._override_status = "waiting"
+            return
         plan = override.plan(self.usage, after[0], now, dt_util.get_default_time_zone()) if original else None
         if original is not None and not plan:
             self._override_status = "waiting"
