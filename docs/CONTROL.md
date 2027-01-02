@@ -554,8 +554,17 @@ ESPAltherma v2 can hold a tank target on those units. DCM uses it for
    target.
 2. Turn on **Keep the targets in the unit's working memory only**. DCM refuses
    to write without it.
-3. Set **Release a held target after** to 240 minutes. The heat pump then gets
-   its own curve back when Home Assistant stops for a long time.
+3. Set **Release a held target after** to `0` (never). A temperature that you
+   choose then stays.
+
+With a number of minutes there, ESPAltherma drops the target when nobody sends
+it again in that time. The heat pump then follows its own curve, which can be
+much warmer: for example 58 °C instead of your 52 °C.
+
+`0` has one drawback: when Home Assistant stops, the last target stays too.
+Do you want the unit's own curve back in that case? Then set at least 240
+minutes, longer than a hot-water run. A temperature that you chose yourself
+then ends after that time as well.
 
 DCM sends the target and waits until the heat pump itself aims for it. After
 the run it presses the restore button of ESPAltherma, so your own hot-water
