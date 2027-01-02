@@ -67,7 +67,7 @@ def test_the_moved_block_is_read_from_both_schedules():
 
 def test_a_moved_run_is_compared_again_before_it_starts(hass):
     c = NS(dhw_schedule={"move_plan": {"compare": {"usual_ts": 10 * H, "solar_known": True}}}, solar_plan=None,
-           dhw_tank=NS(moved=(10 * H, 12 * H)))
+           dhw_tank=NS(water_off=lambda now: None, moved=(10 * H, 12 * H)))
     assert inputs.due(hass, c, 9 * H, 9.3 * H) and not inputs.due(hass, c, 9.2 * H, 9.3 * H)
     assert not inputs.due(hass, c, 8 * H, 8.5 * H)
 

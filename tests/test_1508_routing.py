@@ -170,7 +170,7 @@ async def test_schedule_requires_matching_independent_snapshot(hass):
     pick = dict(backend="onecta",operation="hot_water_schedule",target=target,feedback=reading)
     assert review_candidates(hass,s.entry,"onecta-hot_water_schedule")[0]["selectable"]
     await review(hass,s,pick)
-    s.coordinator.dhw_tank = NS(schedule_raw={target:{"schedules":schedules}})
+    s.coordinator.dhw_tank = NS(water_off=lambda now: None, schedule_raw={target:{"schedules":schedules}})
     copy = item(s,HOT,strategy="move")
     selected = select(hass,s,copy)
     assert selected.role == "schedule" and selected.targets == (target,)

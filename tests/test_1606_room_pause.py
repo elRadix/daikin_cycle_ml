@@ -100,7 +100,7 @@ async def test_the_history_of_an_existing_home_is_used(hass):
     hass.states.async_set("sensor.room", "21.8", {"unit_of_measurement": "°C", "device_class": "temperature"})
     coordinator = NS(indoor_temp_entity="sensor.room", data=None)
     usage = tracker.DhwRoom(hass, coordinator, reader)
-    coordinator.dhw_tank = NS(room=usage)
+    coordinator.dhw_tank = NS(water_off=lambda now: None, room=usage)
     async with aiosqlite.connect(":memory:") as conn:
         await conn.execute("CREATE TABLE cycles (start_ts REAL, end_ts REAL, mode TEXT, buh_used INTEGER)")
         await conn.executemany("INSERT INTO cycles VALUES (?,?,?,0)", [(*r, "heating") for r in HEATING] + [(*r, "dhw") for r in WATER])
