@@ -143,7 +143,7 @@ async def test_restored_secondary_is_not_a_measured_companion(hass):
     assert not probes.documented_layout(hass, PRIMARY)
 
 
-def test_defrost_energy_never_borrows_a_meter_or_hydraulic_report_after_the_operation_cutoff(monkeypatch):
+def test_defrost_evidence_never_borrows_a_hydraulic_report_after_the_operation_cutoff(monkeypatch):
     coord, snap, raw, meter = _inputs()
     coord.individual_prefix = "sensor.espaltherma_"
     roles = {label: f"sensor.espaltherma_role_{i}" for i, label in enumerate(raw.attributes)}
@@ -152,7 +152,11 @@ def test_defrost_energy_never_borrows_a_meter_or_hydraulic_report_after_the_oper
         coord.hass.states[roles[role]].last_reported = datetime.fromtimestamp(480, UTC)
     _registry(monkeypatch, coord, coord.hass.states)
     obs = capture._observe(coord, snap, None, roles, meter, {})
-    assert obs and obs.ts == 480 and obs.thermal_kw is None and obs.electric_w is None
+    assert obs and obs.ts == 480 and obs.thermal_kw is None
+    # A meter on its own clock is normally the newer one: 20 s counts, more than a minute apart does not.
+    assert obs.electric_w == 800
+    meter.last_reported = datetime.fromtimestamp(419, UTC)
+    assert capture._observe(coord, snap, None, roles, meter, {}).electric_w is None
     meter.last_reported = datetime.fromtimestamp(480, UTC)
     assert capture._observe(coord, snap, None, roles, meter, {}).electric_w == 800
 

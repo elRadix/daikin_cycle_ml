@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 GAP_S = 120.0
+BRIDGE_S = 210.0     # a lost reading this short cannot hide a reversal: those take at least four minutes
 WINDOW_S = 1800.0
 MAX_EVENTS = 512
 MAX_WINDOWS = 4096
@@ -45,6 +46,10 @@ def _sum_interval(total: float | None, a: float | None, b: float | None,
     return total + (a + b) * dt / (2 * scale)
 
 
+def _running(row: Observation) -> bool:
+    return row.compressor and not row.active and row.phase is not True
+
+
 def _removed(power: float | None) -> float | None:
     return None if power is None else max(0.0, -power)
 
@@ -55,6 +60,7 @@ class DefrostEvidence:
     def __init__(self) -> None:
         self.source: str | None = None
         self.previous: Observation | None = None
+        self.held: tuple[Observation, float, float | None] | None = None
         self.events: list[dict[str, Any]] = []
         self.windows: list[dict[str, Any]] = []
         self.partial_receipts: list[dict[str, Any]] = []
@@ -70,12 +76,29 @@ class DefrostEvidence:
 
     def break_continuity(self) -> None:
         """Discard unobservable transitions, not complete historical events."""
+        p = self.previous
+        if p is not None:                # a hold on every lost tick keeps the first one
+            self.held = ((p, self.exposure_s, self.heating_exposure_s)
+                         if self.exposure_s is not None and _running(p) else None)
         self.previous = None
         self.partial_open = False
         self.exposure_s = self.heating_exposure_s = None
         self.active = self.window = None
         self._finish_pending()
         self.recent.clear()
+
+    def _bridge(self, sample: Observation) -> None:
+        """The running time goes on over one short loss when both sides ran in the same mode."""
+        held, self.held = self.held, None
+        if held is None:
+            return
+        last, exposure, heating = held
+        dt = sample.ts - last.ts
+        if (last.source == sample.source and 0 < dt <= BRIDGE_S and _running(sample)
+                and sample.mode == last.mode != "unknown"):
+            self.exposure_s = exposure + dt
+            if heating is not None:
+                self.heating_exposure_s = heating + (dt if sample.mode == "heating" else 0.0)
 
     def hold(self, now: float, *, lost: bool) -> None:
         """Never bridge missing telemetry, including physical source change."""
@@ -277,6 +300,7 @@ class DefrostEvidence:
         self.ts = sample.ts
         self.previous = sample
         if p is None:
+            self._bridge(sample)
             if not self._phase_receipt(sample) and not sample.active:
                 self.recent.append(sample)
             return
