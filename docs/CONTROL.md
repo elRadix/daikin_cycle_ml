@@ -652,6 +652,12 @@ the new block stay away from a disinfection, up to their real end. If your sched
 back in time, for example because Daikin is offline, DCM keeps trying and
 tells you in a notification.
 
+**Hot water switched off on the heat pump:** no run can start then, so DCM moves no
+run, sets no new tank temperature and starts no extra boost. The Hot water tab shows
+it, and with Ask or Automatic you get one message. DCM reads this from Onecta at its
+normal polling, without extra calls. It never switches hot water on by itself: do that
+in the Onecta app or on the heat pump. DCM then continues by itself.
+
 This is a temporary **native** schedule move, not a permanent replacement
 weekly programme. Use the existing Smart hot water profile's Advice, Ask or
 Act mode; review the controller and complete commissioning separately. Onecta

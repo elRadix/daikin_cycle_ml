@@ -90,6 +90,7 @@ from .engine.model_catalog import model_check, onecta_unit_models, resolve_model
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
 from .model_metadata import cylinder_litres
+from .native_liveness import is_current
 from .storage import dhw_cop_repair
 from .storage import dhw_samples as ds
 from .storage.db import DatabaseClosed
@@ -986,7 +987,8 @@ class DhwUsage:
             samples, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
         res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(samples, runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume and self._runs_ts <= now else None)
-        res["pause_reason"] = ("holiday" if samples[-1][2] & dt_.HOLIDAY else
+        res["water_off"] = self._water_off(now)
+        res["pause_reason"] = ("holiday" if samples[-1][2] & dt_.HOLIDAY else "off" if res["water_off"] else
                                "away" if dprof.absent(samples, res.get("last_draw_ts"), now)
                                and not self._small_uses(res, now) else None)
         # #1712: retain the latest genuinely observed earlier activity for
@@ -1525,6 +1527,15 @@ class DhwUsage:
         ids = [e.entity_id for e in er.async_get(self.hass).entities.values()
                if e.platform == ONECTA and e.domain == "water_heater"]
         return _bound_entity(self.hass, self.coordinator, ids, allow_separate_device=True)
+
+    def _water_off(self, now: float) -> bool | None:
+        """#2030: whether hot water is switched off on the heat pump, as Onecta last polled it. None: not known."""
+        entity = self._onecta_entity() if self.hass is not None else None
+        state = self.hass.states.get(entity) if entity else None
+        if (state is None or state.state in ("unknown", "unavailable") or state.attributes.get("restored")
+                or not is_current(self.hass, state, now)):
+            return None
+        return bool(state.state == "off")
 
     def _selected_schedule(self) -> str | None:
         """Read only the Onecta schedule select paired to this tank management point."""

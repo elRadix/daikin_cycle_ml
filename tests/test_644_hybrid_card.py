@@ -126,7 +126,8 @@ def _hcase(lang: str, hs: dict[str, Any] | None) -> dict[str, Any]:
     return c
 
 
-async def test_heat_source_section(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_heat_source_section(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, freezer: Any) -> None:
+    freezer.move_to("2026-11-18 12:00:00+00:00")        # the two days before today belong to this month
     hs = await _state(hass, monkeypatch)
     month = hs["attributes"]["periods"]["month"]
     assert month["days"] == 2 and month["lost"] > 0.5 and hs["attributes"]["now"]["cheaper"] == "heat_pump"

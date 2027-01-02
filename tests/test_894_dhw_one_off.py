@@ -306,6 +306,9 @@ async def test_queue_hold_checks_keep_native_heating_and_temperature_limits(hass
             for key, value in patch.items():
                 m.setattr(r.coord.data, key, value)
             assert q._may_start(r.now, row) == expected
+    with monkeypatch.context() as m:
+        m.setattr(r.coord, "dhw_usage", {"pause_reason": "off"}, raising=False)       # #2030
+        assert q._may_start(r.now, row) == "dhw_off"
     r.coord.dhw_schedule = {"source": "schedule", "legionella": {"status": "off", "scheduled": {"enabled": 0}}}
     with monkeypatch.context() as m:
         m.setattr(mod.comfort, "_schedule", lambda *_: r.now + 5)

@@ -594,6 +594,7 @@ class NotificationCenter:
             self.emit(Entry("off", "stopped", now, feature="damped_lwt_comfort_trim", command="not_sent"))
         self.phase = phase
         results = status.get("functions") or {}
+        self._water_off(status, getattr(coordinator, "dhw_usage", None) or {}, now)
         for feature, raw in results.items():
             if raw == native_pause.PAUSED and feature in self.returning:
                 raw = "confirmed"           # an interrupted scan missed the answer: it only waits once all is back
@@ -707,6 +708,16 @@ class NotificationCenter:
                 self._plan_notice(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
                                         source="proposal", command="not_sent", proposal=f"plan_{kind}"), status, fixed)
         self.plan = slots
+
+    def _water_off(self, status: dict[str, Any], water: dict[str, Any], now: float) -> None:
+        """#2030: one message per switch-off. Not through the function result: a moved run that DCM still holds hides that."""
+        name = "smart_hot_water"
+        mode = (status.get("function_modes") or {}).get(name) or (status.get("requested_modes") or {}).get(name)
+        if water.get("water_off") is False:
+            self.withheld.pop("hot_water", None)
+        elif water.get("pause_reason") == "off" and mode in {"ask", "act"} and "hot_water" not in self.withheld:
+            self.withheld["hot_water"] = "dhw_off"
+            self.emit(Entry(mode, "blocked", now, feature=name, reason="dhw_off"))
 
     def _plan_notice(self, notice: Entry, status: dict[str, Any], fixed: bool) -> None:
         if notice.feature and _plan_notification_allowed(status, notice.feature, fixed):
