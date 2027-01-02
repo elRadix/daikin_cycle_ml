@@ -406,6 +406,9 @@ in **Settings** or **Configure → Energy**.
   With ESPAltherma v2, a temperature can end by itself. The card then says when
   the unit went back to its own curve. Change this on the web page of
   ESPAltherma: **Settings → Experimental → Release a held target after** (minutes, 0 = never).
+  Set 0 to keep your temperature. With **Automatic**, the temperature that you chose last is the
+  highest one. Only Solar boost can go above it. Do you want warmer water on busy days? Set a
+  higher temperature with **I choose**, then choose **Automatic** again.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**

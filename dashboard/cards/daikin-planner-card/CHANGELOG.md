@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.74.9] - Unreleased
+
+### Changed
+
+- Hot water: **How this works** says to set **Release a held target after** to 0 in ESPAltherma, so that your temperature stays (#2035).
+- Hot water: the text below the bars says that the temperature you chose is the highest, except with Solar boost (#2035).
+
+### Fixed
+
+- Hot water: no red warning when you send the temperature that the heat pump already has (#2035).
+
 ## [2.74.8] - Unreleased
 
 ### Fixed
