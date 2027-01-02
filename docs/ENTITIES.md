@@ -19,7 +19,7 @@ Automations to copy: [Recipes](RECIPES.md).
 | Sensors | 60 | 3 only on hybrid installs |
 | Binary sensors | 22 | 2 only on hybrid installs; 4 are off by default |
 | Services | 19 | Developer tools → Actions, or in automations |
-| Repair issues | 13 | Settings → System → Repairs |
+| Repair issues | 14 | Settings → System → Repairs |
 
 - All entities belong to one device per heat pump (one config entry each).
   With several heat pumps, every service takes `entry_id`.
@@ -612,4 +612,5 @@ can be called with *Return response* in Developer tools.
 | `datasheet_import_invalid` | `import_datasheet` got invalid data | The repair names the field |
 | `datasheet_schema_unknown` | The imported datasheet has an unknown `schema_version` | Use `schema_version: 1` |
 | `no_flow_heat_loss` | The heat-loss fit found no day with a flow value | Make ESPAltherma read `Flow sensor (l/min)` (or the P1/P2 bridge `sensors_flow`); clears by itself ([Building](BUILDING.md#12-repair-notice)) |
+| `p1p2_no_raw_messages` | Comfort trim, Solar boost or Cheap-hours preheat is on Ask or Automatic, the P1/P2 bridge is the only source, *Heating offset* through P1/P2 is connected, and a working bridge has not sent all raw bus messages for 10 minutes | A suggestion: send `J7` to the bridge, so that P1/P2 can confirm the offset by itself ([Control](CONTROL.md#comfort-trim-with-p1p2-alone)); clears by itself when the messages arrive |
 | `datasheet_load_failed` | The stored datasheets cannot be read | Bundled datasheets still work; remove `/config/.storage/daikin_cycle_ml.user_datasheets` to reset |

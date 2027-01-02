@@ -2,8 +2,9 @@
 
 Stock P1P2MQTT publishes the main-zone climate/readback and the budget as
 different MQTT discovery devices. A shared broker or similar entity name
-does not pair them. Require the exact upstream unique IDs and discovery
-identifiers, then bind those registry records to an explicit pump review.
+does not pair them. Require the exact upstream unique IDs of one bridge and
+one shared discovery name, which can differ from the bridge name, then bind
+those registry records to an explicit pump review.
 """
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .temperature_sensor import celsius_temperature_action
@@ -24,6 +24,7 @@ from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, live, require
+from .native_unit import bus_of, discovery_stem, own_bridge
 
 _TARGET = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_LWT_Heating\Z")
 
@@ -38,12 +39,6 @@ class OffsetPair:
     binding: str
 
 
-def _device_matches(hass: HomeAssistant, device: str, expected: str) -> bool:
-    row = dr.async_get(hass).async_get(device)
-    return bool(row and ("mqtt", expected) in row.identifiers
-                and getattr(row, "model", None) == "P1P2MQTT_bridge")
-
-
 def _offset_identity(hass: HomeAssistant, target: str, feedback: str) -> tuple[str, tuple[str, str]]:
     """Only the main-zone deviation channel has the upstream delta semantics."""
     registry = er.async_get(hass)
@@ -56,7 +51,7 @@ def _offset_identity(hass: HomeAssistant, target: str, feedback: str) -> tuple[s
     assert match and read and scope
     bridge = match.group(1)
     require(read.unique_id == f"P1P2MQTT_{bridge}_S0_Deviation_Heating_0"
-            and _device_matches(hass, scope[0], bridge + "_LWT"), "p1p2_offset_identity")
+            and discovery_stem(hass, scope[0], "LWT"), "p1p2_offset_identity")
     return bridge, scope
 
 
@@ -76,12 +71,18 @@ def is_deviation(hass: HomeAssistant, row: er.RegistryEntry | None) -> bool:
     """The main-zone offset as the bridge reads it from the bus. It also follows Onecta (#1553)."""
     match = _DEVIATION.fullmatch(row.unique_id) if row and row.domain == "sensor" and not row.disabled_by else None
     scope = installation_entity_identity(hass, row.entity_id, "mqtt") if row and match else None
-    return bool(match and scope and _device_matches(hass, scope[0], match[1] + "_LWT"))
+    return bool(match and scope and discovery_stem(hass, scope[0], "LWT"))
+
+
+def own_deviation(hass: HomeAssistant, entry: Any, row: er.RegistryEntry) -> bool:
+    """The same reading, on the bridge of this installation."""
+    return is_deviation(hass, row) and own_bridge(
+        hass, entry, bus_of(row.unique_id), discovery_stem(hass, row.device_id, "LWT"), row.config_entry_id)
 
 
 def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
     bridge, destination = _offset_identity(hass, target, feedback)
-    return _pair(hass, entry, target, feedback, bridge, destination, "offset")
+    return _pair(hass, entry, target, feedback, bridge, destination, "offset", discovery_stem(hass, destination[0], "LWT"))
 
 
 TANK = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_DHW_(Setpoint|Boost)_0\Z")
@@ -143,14 +144,14 @@ def tank_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, role:
     row = er.async_get(hass).async_get(target)
     match = TANK.fullmatch(row.unique_id) if row else None
     destination = installation_entity_identity(hass, target, "mqtt")
-    require(match and destination and _device_matches(hass, destination[0], match[1] + "_DHW"),
-            "bridge_mapping")
+    stem = discovery_stem(hass, destination[0], "DHW") if destination else ""
+    require(match and destination and stem, "bridge_mapping")
     assert match and destination
-    return _pair(hass, entry, target, feedback, match[1], destination, role)
+    return _pair(hass, entry, target, feedback, match[1], destination, role, stem)
 
 
 def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: str,
-          destination: tuple[str, str], role: str) -> OffsetPair:
+          destination: tuple[str, str], role: str, stem: str) -> OffsetPair:
     origin = installation_source_identity(hass, entry)
     require(origin, "missing_source")
     assert origin
@@ -163,7 +164,8 @@ def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: s
     budget = candidates[0].entity_id
     budget_scope = installation_entity_identity(hass, budget, "mqtt")
     require(budget_scope and budget_scope[1] == destination[1]
-            and _device_matches(hass, budget_scope[0], bridge + "_Bridge"), "bridge_budget_pairing")
+            and discovery_stem(hass, budget_scope[0], "Bridge") == stem, "bridge_budget_pairing")
+    require(own_bridge(hass, entry, bridge, stem, destination[1]), "bridge_mapping")
     assert budget_scope
     devices = tuple(sorted({origin[0], destination[0], budget_scope[0]}))
     require(not any(shared_device(hass, entry.entry_id, dev) for dev in devices), "competing_owner")
@@ -190,10 +192,10 @@ def space_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> O
     row = er.async_get(hass).async_get(target)
     match = SPACE.fullmatch(row.unique_id) if row else None
     destination = installation_entity_identity(hass, target, "mqtt")
-    require(match and destination and _device_matches(hass, destination[0], match[1] + "_Mode"),
-            "bridge_mapping")
+    stem = discovery_stem(hass, destination[0], "Mode") if destination else ""
+    require(match and destination and stem, "bridge_mapping")
     assert match and destination
-    return _pair(hass, entry, target, feedback, match[1], destination, "space_heating")
+    return _pair(hass, entry, target, feedback, match[1], destination, "space_heating", stem)
 
 
 def live_offset(hass: HomeAssistant, target: str) -> State:

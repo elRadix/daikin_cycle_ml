@@ -1555,6 +1555,10 @@
     }
   },
   "issues": {
+      "p1p2_no_raw_messages": {
+        "description": "You set a function that changes the *Heating offset* to Ask or Automatic (Comfort trim, Solar boost or Efficient Heating Timing). P1/P2 is the only source here, so it has to confirm each change by itself. For that, Daikin Cycle ML needs the raw bus messages, and the bridge has not sent all of them for {minutes} minutes. Without them the offset cannot be controlled through P1/P2. The other readings keep working.\n\nTo turn them on, send `J7` to `{topic}` with the action `mqtt.publish`. This gives about 20 more MQTT messages per second. `J2` puts the normal setting back. Daikin Cycle ML never changes this for you.\n\nThe bridge forgets this when it restarts, unless you save it with `D5`. Be careful: `D5` saves all unsaved changes on the bridge, not only this one. If you saved `J7`, send `D5` again after `J2`.\n\nThis is a suggestion. It goes away by itself once the messages arrive, or when none of these functions is on Ask or Automatic.",
+        "title": "P1/P2 bridge does not send all raw bus messages"
+      },
     "source_stale": {
       "title": "Source unavailable in Home Assistant",
       "description": "The previously working source has remained unavailable in Home Assistant for over two minutes. Check the selected entities and MQTT messages."

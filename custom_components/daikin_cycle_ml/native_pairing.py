@@ -87,6 +87,7 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     if not scope or row.domain != domain:
         return []
     registry = er.async_get(hass)
+    entry = hass.config_entries.async_get_entry(entry_id) if entry_id else None
     if backend == "p1p2" and role == "target":
         expected = row.unique_id.removesuffix("_S0_DHW_Setpoint_0") + "_S1_DHW_Setpoint_1"
         return [r.entity_id for r in er.async_entries_for_device(registry, scope[0])
@@ -103,7 +104,7 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     if not siblings and (backend, operation) == ("onecta", "heating_offset"):
         # Onecta has no readback of its own. The bridge reads the same offset from the bus (#1553).
         # ESPAltherma's water setpoint is no proof: the weather moves it as well (#1651).
-        return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)
+        return [r.entity_id for r in registry.entities.values() if native_p1p2.own_deviation(hass, entry, r)
                 and (not entry_id or not shared_device(hass, entry_id, r.device_id or ""))]
     if not siblings and operation == "hot_water_schedule":
         return native_schedule.readback(hass, row)
@@ -114,7 +115,7 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     # A separate ESP Powerful DHW bit is evidence of boost, never tank
     # temperature, demand or power. A review must identify the same pump.
     # Without ESPAltherma the heat pump's own answer on the P1/P2 bus counts (#1561).
-    own = space_answers(hass, row) if operation == "space_heating" else answers(hass, BOOST, "Mode", row)
+    own = space_answers(hass, row, entry) if operation == "space_heating" else answers(hass, BOOST, "Mode", row, entry)
     ids = {r.entity_id for r in own}
     labels = (SPACE_LABEL,) if operation == "space_heating" else (BOOST_LABEL,)
     readings = [r for r in registry.entities.values()

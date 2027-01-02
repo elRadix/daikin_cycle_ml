@@ -64,6 +64,46 @@ def bridge_only(hass, name="fixture"):
     return s
 
 
+@pytest.mark.parametrize("stem", ["HC", "House_West"])
+async def test_independent_discovery_names(hass, stem):
+    s = bridge_only(hass, "bridge0")
+    registry = er.async_get(hass)
+    for entity in (s.target, s.readback):
+        uid = registry.async_get(entity).unique_id
+        registry.async_update_entity(entity, new_unique_id=uid.replace("fixture", "bridge0"))
+    for group, entities in (("Mode", (s.switch, s.valve, s.shc)), ("DHW", (s.boost,)),
+                            ("LWT", (s.water, s.target, s.readback))):
+        device = s.device(f"{stem}_{group}")
+        for entity in entities:
+            registry.async_update_entity(entity, device_id=device.id)
+    registry.async_remove(s.budget)
+    budget = s.role(s.device(f"{stem}_Bridge"), "number", "P1P2MQTT_bridge0_S8_Write_Budget_8", "budget", "98")
+    for route, expected in (("space_heating", s.valve), ("heating_offset", s.readback)):
+        row, = np.review_candidates(hass, s.entry, "p1p2-" + route)
+        assert row["selectable"] and row["feedback"] == expected, row
+    assert setpoint(hass, s.readback) == s.water
+    row, = np.review_candidates(hass, s.entry, "p1p2-hot_water_boost")
+    assert row["selectable"] and row["feedback"] == s.shc, row
+    registry.async_update_entity(s.boost, device_id=s.device("other_DHW").id)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "p1p2", "hot_water_boost", s.boost)
+    origin = identity(hass, s.water)
+    assert same_source(hass, s.entry, identity(hass, s.valve), (origin[5], origin[4]))
+    registry.async_update_entity(budget, device_id=s.device("other_Bridge").id)
+    row, = np.review_candidates(hass, s.entry, "p1p2-heating_offset")
+    assert not row["selectable"]
+    cloud = _role(hass, _device(hass, "daikin_onecta", "cloud"), "climate",
+                  "gw_climateControlMainZone_leavingWaterOffset", "leaving_water_offset", state="heat")
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "onecta", "space_heating", cloud)
+    registry.async_update_entity(s.valve, device_id=s.device("other_Mode").id)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "p1p2", "space_heating", s.switch)
+    registry.async_update_entity(s.valve, device_id=s.device("invalid_Mode", "unrelated").id)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "p1p2", "space_heating", s.switch)
+
+
 async def test_room_start_stop_needs_no_espaltherma(hass):
     s = bridge_only(hass)
     assert np.feedback_for(hass, "p1p2", "space_heating", s.switch) == s.valve
@@ -116,12 +156,12 @@ async def test_a_second_bridge_never_answers(hass):
         np.feedback_for(hass, "onecta", "space_heating", cloud)
     origin = identity(hass, s.water)
     scope = origin[5], origin[4]
-    assert all(same_source(hass, identity(hass, e), scope) for e in (s.water, s.flow, s.valve))
-    assert not same_source(hass, identity(hass, second), scope)
-    assert not same_source(hass, None, scope)
+    assert all(same_source(hass, s.entry, identity(hass, e), scope) for e in (s.water, s.flow, s.valve))
+    assert not same_source(hass, s.entry, identity(hass, second), scope)
+    assert not same_source(hass, s.entry, None, scope)
     esp = s.role(s.device("ESPAltherma", "ESP32"), "sensor", "espaltherma", "telemetry", "online")
-    assert not same_source(hass, identity(hass, esp), scope)
-    assert not same_source(hass, origin, identity(hass, esp)[:3:-1])          # only a bridge has groups
+    assert not same_source(hass, s.entry, identity(hass, esp), scope)
+    assert not same_source(hass, s.entry, origin, identity(hass, esp)[:3:-1])          # only a bridge has groups
 
 
 async def test_the_offset_through_the_bridge_is_a_route(hass):

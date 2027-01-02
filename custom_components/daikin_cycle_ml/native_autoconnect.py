@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
 from .native_provider import Blocked
 from .native_trim_discovery import device_owners
-from .native_unit import bridge
+from .native_unit import discovery_stem
 
 EVERY_S = 300
 OFF = "auto_off"
@@ -38,8 +38,8 @@ def _related(hass: HomeAssistant, device: str | None, known: set[str]) -> bool:
         return True
     registry = dr.async_get(hass)
     row = registry.async_get(device)
-    if row and (name := bridge(hass, device)) and any(
-            bridge(hass, other) == name and (peer := registry.async_get(other))
+    if row and (name := discovery_stem(hass, device)) and any(
+            discovery_stem(hass, other) == name and (peer := registry.async_get(other))
             and device_owners(row) & device_owners(peer) for other in known):
         return True
     return getattr(row, "via_device_id", None) in known or any(
@@ -66,14 +66,18 @@ def onecta_unit(hass: HomeAssistant) -> str | None:
     return unit
 
 
+def is_espaltherma(row: er.RegistryEntry) -> bool:
+    return (row.platform == "mqtt" and not row.disabled_by
+            and f"{row.unique_id.lower()}_".startswith("espaltherma_"))
+
+
 def esp_unit(hass: HomeAssistant) -> str | None:
     """The ESP32 when Home Assistant has exactly one ESPAltherma.
 
     With one DCM installation this is a candidate, also when DCM reads
     another source. ESPAltherma 2.0 names every entity "<prefix>_<key>", 1.x has one: "espaltherma"."""
     devices = {row.device_id for row in er.async_get(hass).entities.values()
-               if row.platform == "mqtt" and row.device_id and not row.disabled_by
-               and f"{row.unique_id.lower()}_".startswith("espaltherma_")}
+               if row.device_id and is_espaltherma(row)}
     return next(iter(devices)) if len(devices) == 1 else None
 
 

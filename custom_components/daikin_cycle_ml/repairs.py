@@ -10,9 +10,11 @@ from typing import Any
 from homeassistant import data_entry_flow
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN, MODEL_CUSTOM, UPDATE_INTERVAL_SECONDS, model_display
+from .const import DOMAIN, MODEL_CUSTOM, SOURCE_TYPE_P1P2, UPDATE_INTERVAL_SECONDS, model_display
 from .engine.attribute_compat import build_compat_view
 from .engine.model_catalog import model_check
 from .engine.notification_engine import SEV_CRITICAL, passes_filters
@@ -36,6 +38,8 @@ ISSUE_V2_MISSING_ATTRS = "espaltherma_v2_missing_attrs"
 ISSUE_DHW_MISSING_SUSPECT = "dhw_missing_suspect"
 ISSUE_MODEL_MISMATCH = "model_mismatch"
 ISSUE_NO_FLOW_HEAT_LOSS = "no_flow_heat_loss"
+ISSUE_P1P2_NO_RAW = "p1p2_no_raw_messages"
+P1P2_RAW_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/beta/docs/CONTROL.md#comfort-trim-with-p1p2-alone"
 MODEL_CHECK_INTERVAL_S = 3600.0
 
 
@@ -47,6 +51,7 @@ _ENTRY_ISSUES = (
     ISSUE_MIGRATION_FAILED, ISSUE_DATASHEET_IMPORT_INVALID, ISSUE_DATASHEET_SCHEMA_UNKNOWN,
     ISSUE_DATASHEET_LOAD_FAILED, ISSUE_LEGACY_DB_MULTI_ENTRY, ISSUE_V2_MISSING_ATTRS,
     ISSUE_DHW_MISSING_SUSPECT, ISSUE_MODEL_MISMATCH, ISSUE_NO_FLOW_HEAT_LOSS,
+    ISSUE_P1P2_NO_RAW,
 )
 
 
@@ -143,6 +148,51 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+def sync_p1p2_raw_repair(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
+    """#1072: requested offset control on P1/P2 alone needs raw bus messages. Suggest turning them on.
+
+    This is also called on frozen ticks: the bridge can start to report while the compressor data is away.
+    """
+    try:
+        issue_id = f"{ISSUE_P1P2_NO_RAW}_{entry_id}"
+        topic: str | None = ""
+        if getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2 and not _other_heat_pump_source(hass):
+            from .native_p1p2_receipts import RAW_WAIT_S, raw_command
+
+            topic = raw_command(getattr(getattr(coord, "control", None), "native", None))
+            if topic is None:
+                # Deleting the issue while undecided would also forget that the user ignored it.
+                return
+        if not topic:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            return
+        _create_entry_issue(
+            hass,
+            entry_id,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_P1P2_NO_RAW,
+            translation_placeholders={"minutes": str(int(RAW_WAIT_S // 60)), "topic": topic},
+            learn_more_url=P1P2_RAW_GUIDE,
+        )
+    except Exception:
+        _LOGGER.exception("P1/P2 raw message repair check failed for %s", entry_id)
+
+
+def _other_heat_pump_source(hass: HomeAssistant) -> bool:
+    """ESPAltherma (X10A) or Onecta is in Home Assistant too.
+
+    ESPAltherma 2.0 with its own base topic has other unique IDs, but always names itself as the manufacturer."""
+    from .native_autoconnect import is_espaltherma
+
+    devices = dr.async_get(hass)
+    return any(not row.disabled_by and (
+        row.platform == "daikin_onecta" or is_espaltherma(row)
+        or (row.platform == "mqtt" and getattr(devices.async_get(row.device_id or ""), "manufacturer", None) == "ESPAltherma"))
+        for row in er.async_get(hass).entities.values())
 
 
 def _heat_measured_now(coord: Any) -> bool:

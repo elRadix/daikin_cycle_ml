@@ -319,7 +319,38 @@ def test_bridge_binding_rejects_non_stock_identifiers_and_foreign_rows(hass):
         identifiers={("other", "foreign_LWT"), ("mqtt", "not-a-stock-role"), ("mqtt", "house_LWT")},
         model="P1P2MQTT_bridge")
     registry = er.async_get(hass)
-    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_foreign_LWT", config_entry=owner, device_id=device.id)
-    assert dhw_target._bridge_bindings(hass, {device.id}) == set()
-    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_house_LWT", config_entry=owner, device_id=device.id)
-    assert dhw_target._bridge_bindings(hass, {device.id}) == {("house", owner.entry_id)}
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_foreign_LWT_Heating", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, None, {device.id}) == set()
+    registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_house_LWT_Heating", config_entry=owner, device_id=device.id)
+    assert dhw_target._bridge_bindings(hass, None, {device.id}) == {("house", "house", owner.entry_id)}
+
+
+@pytest.mark.parametrize("stem", ["bridge0", "HC"])
+async def test_the_tank_and_its_fields_follow_the_bridge_of_the_source(hass: Any, stem: str) -> None:
+    from tests.test_1072_discovery_names import broker_device, renamed, use
+
+    s, registry = renamed(hass, stem), er.async_get(hass)
+    limits = dict(min_temp=30, max_temp=60, target_temp_step=1, temperature=50, temperature_unit="°C")
+    target = s.role(s.device(stem + "_DHW"), "climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "tank", "heat", **limits)
+    day = s.role(s.device(stem + "_FieldSettings"), "sensor",
+                 f"P1P2MQTT_bridge0_FF_2_00_{dhw_target.DISINFECTION_FIELDS['2-00']}_F", "day", "7")
+    coordinator = NS(entry=s.entry, control=None)
+
+    def found() -> tuple[Any, list[str]]:
+        facts = dhw_target.facts(hass, coordinator, target_c=50, source="p1p2", tank=None)
+        return (facts or {})["entity"], list(dhw_target.hygiene_fields(hass, coordinator, None))
+
+    assert found() == (target, ["2-00"])
+    for entity, group, missing in ((target, "_DHW", (None, ["2-00"])), (day, "_FieldSettings", (target, []))):
+        row = registry.async_get(entity)
+        assert row is not None
+        for change in (dict(device_id=s.device("other" + group).id), broker_device(hass, stem + group),
+                       dict(new_unique_id=row.unique_id.replace("bridge0", "other"))):
+            registry.async_update_entity(entity, **change)
+            assert found() == missing, change
+            registry.async_update_entity(entity, new_unique_id=row.unique_id) if "new_unique_id" in change else None
+            registry.async_update_entity(entity, device_id=row.device_id, config_entry_id=row.config_entry_id)
+    assert found() == (target, ["2-00"])
+    if stem == "HC":                        # only the source proves a name that differs from the bridge
+        use(hass, s, s.flow)
+        assert found() == (None, [])

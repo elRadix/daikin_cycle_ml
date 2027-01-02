@@ -275,6 +275,31 @@ within 2 seconds.
 | Heating offset sent by P1/P2 | The reviewed raw S1 answer reports the requested offset and two matching water targets after a steady baseline, within 30 seconds; prior evidence of both step directions is required. A coincidental weather change alone is not confirmation |
 | Hot-water boost | The tank mode the heat pump reports |
 
+#### When P1/P2 entities belong together
+
+The bridge puts its own name in every MQTT unique ID, for example
+`P1P2MQTT_bridge0_S1_LWT_Setpoint_1`. It names its MQTT devices separately, for
+example `HC_LWT`, `HC_Mode` and `HC_Bridge`. DCM combines a control, its feedback
+and the write budget only when all of this is true:
+
+- They have exactly the same bridge name in their unique IDs.
+- Their devices have exactly one and the same name before `_LWT`, `_Mode`, `_DHW`,
+  `_Bridge` or `_FieldSettings`.
+- They belong to the same MQTT entry in Home Assistant.
+- With P1/P2 as the data source, all of this also matches the water setpoint you
+  selected. That is `LWT_Setpoint` of the heat pump (`S1`) or the fixed `Abs_Heating`
+  setpoint (`S0`), on the `_LWT` device.
+
+Without P1/P2 as the data source, the device name must be the bridge name, such as
+`bridge0_LWT`. The same rules decide which tank target and disinfection settings of
+the bridge DCM uses, and which bridge confirms an Onecta change.
+
+A connection disappears when one of these no longer matches: another sensor is
+selected as the water setpoint, that sensor is disabled, the bridge is renamed, or
+the entities move to another MQTT entry. DCM then sends nothing through that
+connection. Correct the selection, or connect it again under **Configure → Main and
+backup controller**.
+
 The starting value is stored with each offset command, but a restart discards transient
 raw proof. DCM does not reconstruct missing pre-command evidence from matching state
 values. Unconfirmed commands remain pending, and the original setting is restored
@@ -853,7 +878,14 @@ only shows the offset proves receipt, not that the heat pump uses it.
 2. The bridge has to report the raw bus messages, all the time. Send `J7` to
    `P1P2/W/P1P2MQTT/bridge0` with the action `mqtt.publish` (your bridge may have another
    name). `J2` puts the normal setting back. DCM never changes this for you. It gives
-   about 20 more MQTT messages per second.
+   about 20 more MQTT messages per second. The bridge forgets `J7` when it restarts, unless you
+   save it with `D5`. Be careful: `D5` saves all unsaved changes on the bridge, not only this
+   one. If you saved `J7`, send `D5` again after `J2`.
+
+   **Settings → System → Repairs** suggests this step when you set Comfort trim, Solar boost
+   or Cheap-hours preheat to Ask or Automatic, P1/P2 is the only source, *Heating offset* is
+   connected and a working bridge has not sent all raw messages for 10 minutes. With
+   monitoring or Advise only it stays away.
 3. Proof from your own heat pump. While it heats, change the water offset by 1 K on its own
    control, wait 3 minutes, and put it back. DCM only watches. A step that Onecta sent counts too.
 

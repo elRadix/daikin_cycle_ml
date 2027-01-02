@@ -180,6 +180,7 @@ class NativeRuntime:
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
         self.trim_backend = ""
+        self.offset_requested: bool | None = None     # unknown until the saved functions are read
         self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
@@ -582,6 +583,7 @@ class NativeRuntime:
             archive: dict[str, Any] = {}
             view, enabled = await profiles.update(self.journal, cycle, items, instances, {}, archive=archive)
             rows = view["profiles"]
+            self.offset_requested = profiles.offset_requested(rows)
             if not row and rows[FEATURE]["source"] == "native" and rows[FEATURE]["effective"] == "advise":
                 try:
                     if await native_standalone.prepare(self, cycle, rows[FEATURE], None, status):

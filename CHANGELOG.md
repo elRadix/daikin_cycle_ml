@@ -11,7 +11,15 @@ All notable changes to this project are documented here. The format is based on
   normally stays at 50 °C or lower. **Optimal** is what DCM already did. **Plenty** keeps extra reserve. Each has its own start
   temperature for runs that DCM has not learned yet. Solar boost may still heat the tank further. Without a choice nothing changes (#2043).
 
+- P1/P2: with only a P1/P2 bridge, **Repairs** now suggests sending `J7` when Comfort trim, Solar boost or Cheap-hours preheat
+  is on Ask or Automatic but the bridge does not send the raw bus messages that confirm a change. DCM sends nothing itself (#1072).
+
 ### Fixed
+
+- P1/P2: with P1/P2 as the data source, DCM also finds the controls, feedback and write budget, the tank target and the
+  disinfection settings of a bridge whose MQTT device names differ from the bridge name in its MQTT unique IDs, such as
+  `HC_LWT` for `bridge0`. A water setpoint that does not clearly belong to the same bridge gives no connection, and
+  another bridge no longer confirms an Onecta change (#1072).
 
 - Hot water: a newly selected reserve profile invalidates an older prepared automatic target, including an immediate choice change back; preserve exact owned returns and separately authorized Solar Boost (#2047).
 

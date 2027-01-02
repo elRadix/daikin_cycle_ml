@@ -377,7 +377,7 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
     require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
             and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
     linked = [identity(hass, ref) for ref in sorted(getattr(coordinator.data, "source_entity_ids", ()) or ())]
-    require(all(same_source(hass, row, tuple(pair["origin"])) for row in linked), "ambiguous_source")
+    require(all(same_source(hass, entry, row, tuple(pair["origin"])) for row in linked), "ambiguous_source")
     refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
     require(all(refs), "unverified_reference")
     head = [entry.entry_id, item.zone, scope, item.instance, pair["binding"]]
@@ -433,7 +433,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
                     and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
             sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
             linked = [identity(hass, ref) for ref in sorted(sources)]
-            require(all(same_source(hass, row, pair.origin) for row in linked), "ambiguous_source")
+            require(all(same_source(hass, entry, row, pair.origin) for row in linked), "ambiguous_source")
             refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
             require(all(refs), "unverified_reference")
             head = [entry.entry_id, item.zone, scope, item.instance, pair.binding]
@@ -458,7 +458,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
     assert origin
     require(not shared_device(hass, entry.entry_id, origin[5]), "competing_owner")
     linked = [identity(hass, ref) for ref in sorted(sources)]
-    require(all(same_source(hass, row, (origin[5], origin[4])) for row in linked), "ambiguous_source")
+    require(all(same_source(hass, entry, row, (origin[5], origin[4])) for row in linked), "ambiguous_source")
     registry = er.async_get(hass)
     sensors: list[str] = []
     if backend == "ha":
@@ -485,7 +485,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
     if budget:
         owner = identity(hass, budget)
         # The groups of one bridge: this control can be connected, but not without a review.
-        require(not owner or owner[3:] == origin[3:] or not same_source(hass, owner, (origin[5], origin[4])),
+        require(not owner or owner[3:] == origin[3:] or not same_source(hass, entry, owner, (origin[5], origin[4])),
                 "device_mismatch")
         require(owner and owner[3:] == origin[3:], "foreign_budget")
     refs = [identity(hass, t) for t in (cycle.entity_id, *targets, *sensors, *(v for _, v in item.references))]

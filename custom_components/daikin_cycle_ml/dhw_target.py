@@ -8,13 +8,11 @@ which can give the curve back.
 from __future__ import annotations
 
 import math
-import re
 from typing import Any
 
 from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import native_p1p2
@@ -22,6 +20,7 @@ from .engine.dhw_schedule import legionella as current_legionella
 from .blueprint_support import installation_entity_identity, installation_source_identity
 from .native_pairing import paired_targets
 from .native_profiles import HOT
+from .native_unit import bus_of, discovery_stem, p1p2_source
 from .temperature_sensor import celsius_temperature_action
 
 NUMBER = "_dhw_target"                # number.<name>_hot_water_target; ESPAltherma, include/topics.h
@@ -52,27 +51,20 @@ DISINFECTION_FIELDS = {
 }
 
 
-def _bridge_bindings(hass: HomeAssistant, devices: set[str]) -> set[tuple[str, str]]:
-    """Only exact bridge/device and MQTT owner pairs proven by the installation."""
+def _bridge_bindings(hass: HomeAssistant, entry: Any, devices: set[str]) -> set[tuple[str, str, str]]:
+    """(bridge, discovery name, MQTT owner) of bridges proven by the installation.
+
+    A discovery name that differs from the bridge name needs the selected P1/P2 source as proof."""
     registry = er.async_get(hass)
-    device_registry = dr.async_get(hass)
-    bindings: set[tuple[str, str]] = set()
+    source = p1p2_source(hass, entry)
+    own = (source.bus, source.stem, source.origin[1]) if source else None
+    bindings: set[tuple[str, str, str]] = set()
     for device in devices:
-        record = device_registry.async_get(device)
-        if record is None or getattr(record, "model", None) != "P1P2MQTT_bridge":
-            continue
-        for platform, identity in record.identifiers:
-            if platform != "mqtt":
-                continue
-            match = re.fullmatch(r"([A-Za-z0-9_-]+)_(LWT|DHW|Mode|FieldSettings)", identity)
-            if match is None:
-                continue
-            bridge = match[1]
-            for row in er.async_entries_for_device(registry, device):
-                if (row.platform == "mqtt" and row.unique_id.startswith(f"P1P2MQTT_{bridge}_")
-                        and (scope := installation_entity_identity(hass, row.entity_id, "mqtt"))
-                        and scope[0] == device):
-                    bindings.add((bridge, scope[1]))
+        stem = discovery_stem(hass, device, "LWT", "DHW", "Mode", "FieldSettings")
+        for row in er.async_entries_for_device(registry, device) if stem else ():
+            bridge, scope = bus_of(row.unique_id), installation_entity_identity(hass, row.entity_id, "mqtt")
+            if bridge and scope and (stem == bridge or (bridge, stem, scope[1]) == own):
+                bindings.add((bridge, stem, scope[1]))
     return bindings
 
 
@@ -81,11 +73,11 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
     entry = getattr(coordinator, "entry", None)
     if entry is None:
         return {}
-    bindings = _bridge_bindings(hass, _devices(hass, entry, tank))
+    bindings = _bridge_bindings(hass, entry, _devices(hass, entry, tank))
     registry = er.async_get(hass)
     if len(bindings) != 1:
         return {}
-    bridge, owner = next(iter(bindings))
+    bridge, stem, owner = next(iter(bindings))
     fields: dict[str, dict[str, Any]] = {}
     for code, name in DISINFECTION_FIELDS.items():
         uid = f"P1P2MQTT_{bridge}_FF_{code.replace('-', '_')}_{name}_F"
@@ -93,7 +85,7 @@ def hygiene_fields(hass: HomeAssistant, coordinator: Any, tank: str | None) -> d
         if entity is None:
             continue
         scope = installation_entity_identity(hass, entity, "mqtt")
-        if not scope or scope[1] != owner or not native_p1p2._device_matches(hass, scope[0], bridge + "_FieldSettings"):
+        if not scope or scope[1] != owner or discovery_stem(hass, scope[0], "FieldSettings") != stem:
             continue
         state = hass.states.get(entity)
         # A HA-restored value is not a report by the paired bridge.
@@ -135,7 +127,7 @@ def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tupl
 
     The only control in Home Assistant can still belong to another heat pump, so being alone proves nothing."""
     devices = _devices(hass, coordinator.entry, tank)
-    bindings = _bridge_bindings(hass, devices)
+    bindings = _bridge_bindings(hass, coordinator.entry, devices)
     found: dict[str, list[str]] = {"espaltherma": [], "p1p2": [], "onecta": []}
     out, unproven = [], False
     for row in er.async_get(hass).entities.values():
@@ -147,8 +139,7 @@ def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tupl
         elif row.platform == "mqtt" and row.domain == "climate" and (m := native_p1p2.TANK.fullmatch(row.unique_id)) and m[2] == "Setpoint":
             route = "p1p2"
             scope = installation_entity_identity(hass, row.entity_id, "mqtt")
-            own = bool(scope and len(bindings) == 1 and (m[1], scope[1]) in bindings
-                       and native_p1p2._device_matches(hass, scope[0], m[1] + "_DHW"))
+            own = bool(scope and len(bindings) == 1 and (m[1], discovery_stem(hass, scope[0], "DHW"), scope[1]) in bindings)
         elif row.platform == ONECTA and row.domain == "water_heater":
             route = "onecta"
         else:

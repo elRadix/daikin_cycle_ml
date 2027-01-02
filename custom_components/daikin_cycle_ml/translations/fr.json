@@ -1555,6 +1555,10 @@
         }
     },
     "issues": {
+        "p1p2_no_raw_messages": {
+            "description": "Vous avez réglé une fonction qui modifie le *Décalage de chauffe* sur Demander ou Automatique (Ajustement confort, Boost solaire ou Chauffer au bon moment). P1/P2 est ici la seule source et doit donc confirmer seul chaque changement. Pour cela, Daikin Cycle ML a besoin des messages bruts du bus, et la passerelle ne les envoie pas tous depuis {minutes} minutes. Sans eux, le décalage ne peut pas être réglé par P1/P2. Les autres mesures continuent de fonctionner.\n\nPour les activer, envoyez `J7` à `{topic}` avec l'action `mqtt.publish`. Cela ajoute environ 20 messages MQTT par seconde. `J2` rétablit le réglage normal. Daikin Cycle ML ne le change jamais à votre place.\n\nLa passerelle oublie ce réglage au redémarrage, sauf si vous l'enregistrez avec `D5`. Attention : `D5` enregistre toutes les modifications non enregistrées de la passerelle, pas seulement celle-ci. Si vous aviez enregistré `J7`, envoyez de nouveau `D5` après `J2`.\n\nCeci est une suggestion. Elle disparaît d'elle-même dès que les messages arrivent, ou quand aucune de ces fonctions n'est sur Demander ou Automatique.",
+            "title": "La passerelle P1/P2 n'envoie pas tous les messages bruts du bus"
+        },
         "source_stale": {
             "title": "Source indisponible dans Home Assistant",
             "description": "La source qui fonctionnait auparavant est indisponible dans Home Assistant depuis plus de deux minutes. Vérifiez les entités choisies et les messages MQTT."

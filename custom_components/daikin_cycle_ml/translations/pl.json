@@ -1555,6 +1555,10 @@
     }
   },
   "issues": {
+      "p1p2_no_raw_messages": {
+        "description": "Funkcja, która zmienia *Przesunięcie ogrzewania*, jest ustawiona na Pytaj lub Automatycznie (Korekta komfortu, Doładowanie słoneczne lub Ogrzewanie w najlepszym czasie). P1/P2 jest tu jedynym źródłem, więc musi samodzielnie potwierdzić każdą zmianę. Daikin Cycle ML potrzebuje do tego surowych komunikatów magistrali, a mostek od {minutes} minut nie wysyła ich wszystkich. Bez nich nie można sterować przesunięciem przez P1/P2. Pozostałe odczyty nadal działają.\n\nAby je włączyć, wyślij `J7` do `{topic}` za pomocą akcji `mqtt.publish`. Daje to około 20 dodatkowych komunikatów MQTT na sekundę. `J2` przywraca zwykłe ustawienie. Daikin Cycle ML nigdy nie zmienia tego za Ciebie.\n\nMostek zapomina to ustawienie po ponownym uruchomieniu, chyba że zapiszesz je poleceniem `D5`. Uwaga: `D5` zapisuje wszystkie niezapisane zmiany w mostku, nie tylko tę. Jeśli `J7` było zapisane, po `J2` ponownie wyślij `D5`.\n\nTo tylko sugestia. Zniknie sama, gdy komunikaty zaczną przychodzić albo gdy żadna z tych funkcji nie będzie ustawiona na Pytaj lub Automatycznie.",
+        "title": "Mostek P1/P2 nie wysyła wszystkich surowych komunikatów magistrali"
+      },
     "source_stale": {
       "title": "Źródło niedostępne w Home Assistant",
       "description": "Poprzednio działające źródło jest niedostępne w Home Assistant od ponad dwóch minut. Sprawdź wybrane encje i wiadomości MQTT."

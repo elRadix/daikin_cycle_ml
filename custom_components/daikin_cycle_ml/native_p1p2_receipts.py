@@ -22,6 +22,7 @@ from homeassistant.components.mqtt.models import DATA_MQTT
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 
+from .native_liveness import current
 from .native_p1p2 import OffsetPair, _offset_identity, live_offset
 from .native_provider import Blocked, require
 
@@ -34,8 +35,10 @@ TTL = 30
 SKEW = 2
 STEADY_S = 120.0  # the water target must stand still this long before a change
 ANSWER_S = 30.0   # measured: two seconds
+RAW_WAIT_S = 600.0  # a bridge that reports raw messages sends several per second
+# A bridge without clock sync stamps its frames with its uptime. That proves raw traffic, never a time.
 _FRAME = re.compile(
-    r"R ?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+"
+    r"R ?(?:(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})|ESPuptime *\d+)\s+"
     r"(?:(T)\s+\d+\.\d+:\s*|(P)\s+)([0-9A-Fa-f]+)\s*\Z"
 )
 
@@ -60,10 +63,18 @@ class Reading:
     previous: Receipt | None
 
 
+def parse(payload: Any) -> re.Match[str] | None:
+    """One raw frame of the bridge: T comes from the bus, P is the bridge's own pseudo packet."""
+    return _FRAME.fullmatch(payload) if type(payload) is str and len(payload) <= 1024 else None
+
+
 def decode(payload: str, timezone: ZoneInfo, now: float) -> tuple[str, Receipt] | None:
     """Independent decoder of firmware 0.9.58rc34 receive frames; no clock guessing."""
-    match = _FRAME.fullmatch(payload) if type(payload) is str and len(payload) <= 1024 else None
-    if not match or len(match[4]) % 2:
+    return _decode(parse(payload), timezone, now)
+
+
+def _decode(match: re.Match[str] | None, timezone: ZoneInfo, now: float) -> tuple[str, Receipt] | None:
+    if not match or not match[1] or len(match[4]) % 2:
         return None
     try:
         local = datetime.strptime(match[1], "%Y-%m-%d %H:%M:%S")
@@ -153,6 +164,8 @@ class Receiver:
         self.runtime, self.pair, self.topic, self.timezone = runtime, pair, topic, timezone
         self.transport = runtime.hass.data.get(DATA_MQTT)
         self.floor = time.time()
+        self.heard = {"T": 0.0, "P": 0.0}      # last raw frame of each kind, also one that decode() refuses
+        self.alive = 0.0      # the bridge reports heat pump readings without a gap since then
         self.connected = False
         self.closed = False
         self.receipts: dict[str, Receipt] = {}
@@ -176,6 +189,7 @@ class Receiver:
         changed = self.connected != connected
         self.connected = connected
         self.floor = time.time()
+        self.alive = 0.0
         self.receipts.clear()
         self.clear_answers()
         self.previous = None
@@ -191,7 +205,10 @@ class Receiver:
                 or msg.retain is not False or msg.qos != 0
                 or self.runtime.hass.data.get(DATA_MQTT) is not self.transport):
             return
-        decoded = decode(msg.payload, self.timezone, time.time())
+        match = parse(msg.payload)
+        if match:
+            self.heard[match[2] or match[3]] = time.time()
+        decoded = _decode(match, self.timezone, time.time())
         if decoded is None:
             return
         role, receipt = decoded
@@ -221,6 +238,23 @@ class Receiver:
         self.receipts[role] = receipt
         if old is None or old.value != receipt.value:
             self.runtime.schedule()
+
+    @property
+    def command_topic(self) -> str:
+        """Where the user sends bridge commands. DCM only names it."""
+        return self.topic.replace("/R/", "/W/", 1)
+
+    def raw_missing(self, now: float) -> bool | None:
+        """Does a working bridge leave out bus frames or pseudo packets? None while that cannot be told yet."""
+        try:
+            require(self.connected, "p1p2_receipt_unavailable")
+            current(self.runtime.hass, self.pair.feedback, now)
+            self.alive = self.alive or now
+        except Blocked:
+            self.alive = 0.0
+        if now - min(self.heard.values()) <= RAW_WAIT_S:
+            return False
+        return True if self.alive and now - self.alive > RAW_WAIT_S else None
 
     def answered(self, answer: Answer) -> None:
         last = self.answers[-1] if self.answers else None
@@ -296,6 +330,19 @@ def proven(runtime: Any, target: str) -> bool:
     proof = runtime.tracker.state.get(PROOF) or {}
     return bool(receiver and receiver.runtime is runtime and proof.get("pair") == receiver.pair.binding
                 and "up" in proof and "down" in proof)
+
+
+def raw_command(runtime: Any) -> str | None:
+    """The bridge's command topic when requested control lacks raw frames, "" when not, None while undecided."""
+    receiver = getattr(runtime, "raw_p1p2", None)
+    missing = receiver.raw_missing(time.time()) if receiver else None
+    if runtime is None or runtime.offset_requested is None:
+        return None
+    if not runtime.offset_requested:
+        return ""
+    if receiver is None:
+        return None if runtime.raw_p1p2_blocker else ""
+    return None if missing is None else receiver.command_topic if missing else ""
 
 
 def registered(hass: HomeAssistant, binding: str) -> Receiver | None:
