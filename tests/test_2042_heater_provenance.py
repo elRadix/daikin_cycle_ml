@@ -146,3 +146,13 @@ def test_learning_keeps_its_limit_and_one_proven_reheat_vouches_for_earlier_ones
     ({"hp_max_proven_tank_c": 57.0}, 57.0, True), ({"hp_max_proven_tank_c": 57.0}, 58.0, False)])
 def test_only_proof_allows_more_than_the_own_setting(usage, goal, allowed):
     assert dtank.may_heat_to(usage, goal, 50.0) is allowed
+
+
+@pytest.mark.parametrize(("state", "read"), [("off", True), ("on", True), ("unavailable", False), (None, False)])
+async def test_separate_espaltherma_sensors_deliver_the_heater_in_the_tank(hass, state, read):
+    from custom_components.daikin_cycle_ml.engine.espaltherma_v2.resolver import resolve_attrs
+    if state is not None:
+        hass.states.async_set("binary_sensor.espaltherma_bsh", state)
+    found = resolve_attrs(hass)
+    assert ("BSH" in found.attrs) is read and "BSH" not in found.missing_consumed
+    assert found.entity_ids.get("BSH") == ("binary_sensor.espaltherma_bsh" if read else None)

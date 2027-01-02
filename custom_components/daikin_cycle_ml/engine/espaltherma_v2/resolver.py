@@ -232,6 +232,10 @@ def resolve_attrs(
             if label in _required_set:
                 missing.append(label)
             missing_consumed.append(label)
+    # #2042: the electric heater inside the tank. Not every unit has one, so its absence is not reported.
+    booster = index.get(make_json_key("BSH"))
+    if booster is not None and (value := _read_entity_state(hass, booster, "BSH")) is not None:
+        attrs["BSH"], entity_ids["BSH"] = value, booster
 
     return ResolveResult(
         attrs=attrs,
