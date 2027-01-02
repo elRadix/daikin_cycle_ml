@@ -1,5 +1,19 @@
 # Changelog · Planner card (native)
 
+## [2.75.0] - Unreleased
+
+### Added
+
+- Hot water: under **Automatic** you choose how much reserve you want: **Saver**, **Optimal** or **Plenty**. After a choice, an
+  explanation shows for nine seconds (#2043).
+
+## [2.74.10] - Unreleased
+
+### Fixed
+
+- Hot water: **Next run** starts with the Eco run when that comes first, with the temperature it heats to (#2039).
+- Hot water: the bars also show a run without a learned temperature. Its bar is dashed and the card says that your own setting counts (#2039).
+
 ## [2.74.9] - Unreleased
 
 ### Changed

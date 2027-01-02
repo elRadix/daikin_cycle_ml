@@ -274,7 +274,7 @@ async def test_tank_grid_and_readiness_input(hass, monkeypatch):
     target = hass.states.get(pick["target"])
     water = dict(tank_c=35, learned_window=dict(start_ts=now,end_ts=now+500,as_of=now,
                                                   reheat_ts=now,target_c=52))
-    verified = _learned_window(copy,state,target,now,90,dict(comfort_plan=water,hp_max_tank_c=58),True)
+    verified = _learned_window(copy,state,target,now,90,dict(comfort_plan=water,hp_max_tank_c=58, hp_max_proven_tank_c=58),True)
     assert verified.slot.maximum == 52
     esp = replace(verified,backend="espaltherma_v2",targets=("number.esp",),
                   slot=replace(verified.slot,backend="espaltherma_v2"))

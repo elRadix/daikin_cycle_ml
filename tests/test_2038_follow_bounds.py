@@ -35,7 +35,7 @@ async def test_real_journal_then_actual_send_rule_a(
     tank.coordinator.db = db
     c = tank.coordinator
     now = RUN - 600
-    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 59.0}
+    c.dhw_usage |= {"litres": 230, "hp_max_proven_tank_c": 59.0}
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": solar},
                                     "function_modes": {"solar_boost": solar}}))
     c.data = NS(attrs={"BSH": 0})
@@ -52,7 +52,7 @@ async def test_real_journal_then_actual_send_rule_a(
         row = {"reheat_ts": RUN, "target_c": None, "short": True, "best_c": float(learned)} if short else {
             "reheat_ts": RUN, "target_c": float(learned)}
         f.learn([row, {"reheat_ts": RUN + DAY, "target_c": 46.0}], RUN - DAY)
-        c.dhw_usage["hp_max_tank_c"] = reach
+        c.dhw_usage["hp_max_proven_tank_c"] = reach
         tank.live(now)
         tank.hold(base, ceiling=float(ceiling))
         # Capture the actual committed pending state, not an in-memory guess.
@@ -70,13 +70,13 @@ async def test_real_journal_then_actual_send_rule_a(
                         assert pending["goal"] == 59.0
                         tank.hold(base, ceiling=55.0)
                     elif scenario == "commit_then_lost_history":
-                        c.dhw_usage["hp_max_tank_c"] = None
+                        c.dhw_usage["hp_max_proven_tank_c"] = None
                     elif scenario == "commit_then_solar_off":
                         c.control.native.status["function_modes"]["solar_boost"] = "off"
                     elif scenario == "commit_then_installer_lower":
                         tank.found["max"] = 55.0
                     elif scenario == "commit_then_solar_history_lost":
-                        c.dhw_usage["hp_max_tank_c"] = None
+                        c.dhw_usage["hp_max_proven_tank_c"] = None
                     elif scenario == "commit_then_water_off":
                         tank.water_off = lambda now: ("water_heater.test", True)
         monkeypatch.setattr(db, "async_set_model_state", record_then_change)
@@ -113,7 +113,7 @@ async def test_real_journal_then_actual_send_rule_a(
 async def test_current_bound_gate_refuses_invalid_control(tank, reason):  # noqa: F811
     now = RUN - 600
     f = tank.follow
-    tank.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
+    tank.coordinator.dhw_usage["hp_max_proven_tank_c"] = 59.0
     try:
         await f.async_load()
         assert await f.turn(True, tank.found)

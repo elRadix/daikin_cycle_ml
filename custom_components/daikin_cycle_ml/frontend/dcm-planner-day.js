@@ -78,8 +78,8 @@
     const tomorrow = m.planForecastDay === "tomorrow", now = tomorrow ? start : m.waterClock;
     const rows = slots.filter((r) => (r.kind === "dhw_reheat" || r.end == null ? r.start >= now : r.end > now) && !r.inputsExpired).map((r) => {
       const [icon, color] = KIND[r.kind] || ["ok", "ok"], water = ["scheduled", "dhw_reheat"].includes(r.kind);
-      const target = m.waterComfort?.normal?.start === r.start ? m.waterComfort.normal.short : null;
-      return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water : m.T.td.kind[r.kind] || r.kind,
+      const run = [m.waterComfort?.eco, m.waterComfort?.normal].find((x) => x && x.start === r.start), target = run?.short;
+      return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water + (run?.eco ? " · Eco" : "") : m.T.td.kind[r.kind] || r.kind,
         sub: r.kind === "scheduled" ? (target ? F(L.schedule_to, { t: target }) : L.schedule) : all && r.why ? r.why
           : r.status === "ask" ? m.today.live.labels[12] : r.status === "forecast" ? "" : approved(m, r, slots) ? F(L.approved_at, { t: m.hhmm(r.start - 300) }) : [L.proposal, tomorrow ? "" : planEnds(m, r)].filter(Boolean).join(" · "),
         why: r.kind === "scheduled" ? L.schedule : r.status === "forecast" ? "" : r.why };
@@ -102,8 +102,8 @@
     const tl = tomorrow ? m.planTimeline : m.tl, slots = P.plan.slots(m), rows = events(m, slots, false);
     const day = (key, text, on, off) => [`data-plan-day="${key}"`, text, on, off];
     // The next hot-water run belongs in this list, also when it is tomorrow.
-    const next = m.waterComfort?.normal, late = !tomorrow && next && next.start >= tl.end && next.start < tl.end + 86400 && !rows.some((r) => r.color === "water")
-      ? K.row("drop", C.water, F(L.tomorrow_at, { t: m.hhmm(next.start) }), L.water, next.short ? F(L.schedule_to, { t: next.short }) : L.schedule) : "";
+    const next = m.waterComfort?.eco || m.waterComfort?.normal, late = !tomorrow && next && next.start >= tl.end && next.start < tl.end + 86400 && !rows.some((r) => r.color === "water")
+      ? K.row("drop", C.water, F(L.tomorrow_at, { t: m.hhmm(next.start) }), L.water + (next.eco ? " · Eco" : ""), next.short ? F(L.schedule_to, { t: next.short }) : L.schedule) : "";
     return (P.asks?.render(m) || "") + (tomorrow ? "" : nowPanel(m)) + warnings(m)
       + `<div class="dp-sw"><h3 class="dp-h">${E(L.day)}</h3>${K.seg(L.day, [day("today", L.today, !tomorrow), day("tomorrow", L.tomorrow, tomorrow, m.planOutlook ? "" : L.no_tomorrow)])}</div>`
       + strip(m, tl, slots, !tomorrow) + `<h3 class="dp-h">${E(tomorrow ? L.planned : L.soon)}</h3>`
@@ -114,7 +114,7 @@
   /* Too cold for a shower, at the top of the tank as well (#1885). While it heats, the page says so already. */
   const EMPTY_C = 35;
   function emptyTank(m) {
-    const L = P.words(m.lang), c = m.waterComfort, next = c?.normal;
+    const L = P.words(m.lang), c = m.waterComfort, next = c?.eco || c?.normal;
     if (!m.tabs.includes("water") || !fin(c?.tankC) || m.today.live.mode === 3 || c.heating) return "";
     // Do not substitute the lower probe for an unavailable companion: a
     // stratified tank can still have hot water at the top. One-probe tanks

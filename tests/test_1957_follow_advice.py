@@ -32,7 +32,7 @@ class Tank:
                                                  target_c=51.0, min=45.0, max=60.0, step=1.0)
         self.coordinator = NS(db=NS(async_get_model_state=AsyncMock(side_effect=self.store.get),
                                     async_set_model_state=AsyncMock(side_effect=self.store.__setitem__)),
-                              dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}, dhw_usage={})
+                              dhw_schedule={"legionella": {"status": "ok", "last_hot_ts": RUN - DAY, "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}}, dhw_usage={"hp_max_proven_tank_c": 60.0})
         self.target_change = TargetChange(hass)
         self.publish_target = MagicMock()
         self.water_off = lambda now: None
@@ -46,7 +46,7 @@ class Tank:
         self.follow.learn(WEEK, RUN - DAY)
 
     def next(self, start: float | None, heating: Any = False) -> None:
-        self.coordinator.dhw_usage = {"comfort_plan": {"heating": heating, **({"scheduled_reheat": {"start_ts": start}} if start else {})}}
+        self.coordinator.dhw_usage = {"hp_max_proven_tank_c": 60.0, "comfort_plan": {"heating": heating, **({"scheduled_reheat": {"start_ts": start}} if start else {})}}
 
     def bind_v2(self, pump: Any, freezer: Any, *, echo: bool = False) -> None:
         """A real HA registry pair, although the heat pump itself is simulated."""
@@ -151,7 +151,6 @@ async def test_each_run_gets_its_own_temperature_once(tank: Tank) -> None:
     await f.async_load()
     f.learn(WEEK, RUN + 3600)
     tank.next(RUN + DAY)
-    tank.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     tank.hold(53)
@@ -211,7 +210,6 @@ async def test_the_user_and_the_unit_come_first(tank: Tank) -> None:
     assert tank.found is not None
     tank.found["by"] = "curve"                                          # the unit went back to its curve: set it again
     tank.next(RUN + DAY)
-    tank.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await tank.tick(f, RUN + DAY - 600)
     assert calls[-1].data["value"] == 53.0
     for wrong in (None, {**tank.found, "reason": "smart"}, {**tank.found, "saved": True}):
@@ -255,7 +253,7 @@ async def test_a_temperature_that_the_user_chose_stays(tank: Tank, monkeypatch: 
 async def test_spare_sun_heats_the_tank_further(tank: Tank) -> None:
     calls, f, c = async_mock_service(tank.hass, "number", "set_value"), tank.follow, tank.coordinator
     now = RUN - 600
-    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 55.4}
+    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 55.4, "hp_max_proven_tank_c": 55.4}
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "advise"}, "function_modes": {"solar_boost": "advise"}}))
     rows = [{"ts": RUN - 3600, "spare": 5.0}, {"ts": RUN, "spare": 0.4}, {"ts": RUN + 3600, "spare": 0.7}, {"ts": RUN + 7200, "spare": 5.0}]
     c.solar_plan = {"ts": now - 60, "plan": {"base_src": "learned", "rows": rows}}
@@ -279,9 +277,9 @@ async def test_spare_sun_heats_the_tank_further(tank: Tank) -> None:
         good, c.solar_plan = c.solar_plan, {**c.solar_plan, **stale}
         assert goal() == (45.0, 0.0)
         c.solar_plan = good
-    c.dhw_usage["hp_max_tank_c"] = None
+    c.dhw_usage["hp_max_tank_c"] = c.dhw_usage["hp_max_proven_tank_c"] = None
     assert goal() == (45.0, 0.0)
-    c.dhw_usage["hp_max_tank_c"] = 55.4
+    c.dhw_usage["hp_max_tank_c"] = c.dhw_usage["hp_max_proven_tank_c"] = 55.4
     await tank.tick(f, now)
     assert [x.data["value"] for x in calls] == [55.0]
 
@@ -295,7 +293,7 @@ async def test_the_real_limit_is_found_step_by_step(tank: Tank) -> None:
     async def run(start: float, reach: float, heater: bool, attrs: dict[str, Any]) -> float:
         c.dhw_schedule["legionella"]["last_hot_ts"] = start - DAY
         tank.next(start)
-        c.dhw_usage |= {"litres": 230, "hp_max_tank_c": reach}
+        c.dhw_usage |= {"litres": 230, "hp_max_tank_c": reach, "hp_max_proven_tank_c": reach}
         c.data = NS(attrs=attrs)
         c.solar_plan = {"ts": start - 700, "plan": {"base_src": "learned", "rows": [{"ts": start, "spare": 5.0}]}}
         cache[:] = [(start - 660, 45.0, OBSERVED)]
@@ -481,7 +479,7 @@ async def test_solar_uplift_requires_effective_automatic(tank: Tank, effective: 
     calls = async_mock_service(tank.hass, "number", "set_value")
     now = RUN - 600
     c = tank.coordinator
-    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 49.0}
+    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 49.0, "hp_max_proven_tank_c": 49.0}
     c.data = NS(attrs={"BSH": 0})  # A visible heater can qualify the probe, not grant solar authority.
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"},
                                      "function_modes": {} if effective is None else {"solar_boost": effective}}))
@@ -556,6 +554,23 @@ async def test_each_day_gets_its_learned_temperature_also_above_the_setting_of_t
     assert [row["c"] for row in tank.follow.runs()] == [60, 57, 46]
     tank.follow._override_status = "uncertain"
     assert tank.follow.public(tank.found, RUN - 600)["solar_status"] == "waiting"
+
+
+async def test_a_run_without_a_learned_temperature_is_shown_with_the_own_setting(tank):
+    """#2039: only shown. DCM still has no learned temperature for that run."""
+    await tank.follow.async_load()
+    tank.follow.days.clear()
+    week = [{"reheat_ts": RUN, "target_c": 57}, {"reheat_ts": RUN + DAY, "target_c": None}]
+    tank.follow.learn(week, RUN - DAY)
+    own = {"ts": RUN + DAY, "c": 51, "own": True}
+    for on in (False, True):
+        assert not on or await tank.follow.turn(True, tank.found)
+        assert tank.follow.public(tank.found, RUN - 600)["runs"] == [{"ts": RUN, "c": 57}, own]
+    assert len(tank.follow.runs()) == 1
+    assert own not in tank.follow.public(tank.found, RUN + DAY)["runs"]
+    tank.follow.learn(week[1:], RUN - DAY)          # a day that was learned before keeps its temperature
+    tank.follow.learn([{**week[0], "target_c": None}], RUN - DAY + 60)
+    assert tank.follow.unlearned == []
 
 
 @pytest.mark.parametrize("feedback", ["fresh", "stale", "mismatch"])

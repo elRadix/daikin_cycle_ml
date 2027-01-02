@@ -228,11 +228,11 @@ def test_discover_entity_ids_includes_both_domains(hass_with_epra12) -> None:
 
 
 @pytest.mark.asyncio
-async def test_resolution_returns_21_attributes(hass_with_epra12) -> None:
-    """EPRA12EAV3 has 22 of 26 CONSUMED attributes present (R1T before BUH included)."""
+async def test_resolution_returns_22_attributes_and_the_tank_heater(hass_with_epra12) -> None:
+    """EPRA12EAV3 has 22 of 26 CONSUMED attributes present (R1T before BUH included), and BSH (#2042)."""
     result = resolve_attrs(hass_with_epra12)
-    assert len(result.attrs) == 22, (
-        f"expected 22, got {len(result.attrs)}: missing={result.missing_consumed}"
+    assert len(result.attrs) == 23, (
+        f"expected 23, got {len(result.attrs)}: missing={result.missing_consumed}"
     )
 
 

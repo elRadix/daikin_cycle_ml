@@ -92,4 +92,4 @@ def test_a_gap_starts_a_new_run() -> None:
 def test_a_defrost_is_marked() -> None:
     attrs = {"DHW tank temp. (R5T)": 40.0, "3way valve(On:DHW_Off:Space)": "ON", "Defrost Operation": "ON"}
     got = sample_of(NS(attrs=attrs, state="running", mode="dhw"))
-    assert got == (40.0, tank.HEATING | tank.DEFROSTING)
+    assert got == (40.0, tank.HEATING | tank.DEFROSTING | tank.HEATER_UNKNOWN)

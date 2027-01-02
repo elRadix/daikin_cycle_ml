@@ -567,6 +567,13 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     assert "Hot water · measured 58.0 °C" in fresh
     assert "Hot water · measured 58.0 °C" not in stale
 
+    # #2039: an Eco run before the next full run is named first, here and under Today.
+    base["states"][did]["attributes"]["week_plan"] = {"next_eco": {"start_ts": NOON + 1800, "target_c": 40, "as_of": NOON}}
+    eco = _node({"eco": {**base, "lang": "en", "clock": NOON + 60}})["cases"]["eco"]["html"]
+    water = _text(eco["water"])
+    assert 0 < water.index("Hot water · Eco Your own schedule, up to 40°") < water.index("Hot water Your own schedule, up to 50°")
+    assert "Next scheduled action 12:30 · Hot water" in _text(eco["today"])
+
 
 def test_outdoor_timeline_does_not_draw_through_missing_hours() -> None:
     """A missing measured or forecast slot isn't an interpolated temperature."""

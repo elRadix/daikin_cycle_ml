@@ -67,7 +67,7 @@ async def test_native_learned_ceiling(hass, tmp_path):
     event = dict(reheat_day="sunday", reheat="23:00", needed_c=52.5, p=0.8)
     reheats = [{"weekday": "sunday", "time_s": 82800}]
     advice = dict(as_of=now, reheats=reheats, days=[dict(weekday="monday", events=[event])])
-    usage = dict(profile=profile, standing_loss_k_per_h=0.3, hp_max_tank_c=55, setpoint_advice=advice,
+    usage = dict(profile=profile, standing_loss_k_per_h=0.3, hp_max_tank_c=55, hp_max_proven_tank_c=55, setpoint_advice=advice,
                  comfort_plan=dict(status="enough", tank_c=40, tank_sample_ts=now))
     schedule = dict(ts=now, source="schedule", current={"enabled": True}, reheats=reheats, legionella={"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}})
     coordinator = SimpleNamespace(dhw_usage=usage, dhw_schedule=schedule)
@@ -90,7 +90,7 @@ async def test_native_learned_ceiling(hass, tmp_path):
     event["p"] = 0.4
     assert not evaluate().reserve_clear
     event["p"] = 0.8
-    usage["hp_max_tank_c"] = 52
+    usage["hp_max_tank_c"] = usage["hp_max_proven_tank_c"] = 52
     assert not evaluate().reserve_clear
     schedule["legionella"]["status"] = "overdue"
     assert not evaluate().reserve_clear

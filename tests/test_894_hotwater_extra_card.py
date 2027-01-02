@@ -34,6 +34,13 @@ for (const lang of ["en","nl","fr","it"]) {
       reserve_level:"low", second_probe_display:{temp_c:47.6, reported_ts:now-600}};
   const two = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:probePlan}},T.waterComfort,hass,lang,now);
   const twoHtml = allParts({T, waterComfort:two, waterClock:now});
+  // #2039: an Eco run is the next run only when it comes before the full one and the schedule is recent.
+  const soon = (eco, age=60) => P.water.comfortAdvice({state:"ok",attributes:{week_plan:{next_eco:{start_ts:now+eco,target_c:40,as_of:now-age}},
+    comfort_plan:{...probePlan,scheduled_reheat:{start_ts:now+7200,target_c:50,as_of:now-60}}}},T.waterComfort,hass,lang,now);
+  assert.equal(soon(3600).eco.eco, true);
+  assert.equal(soon(3600).eco.start, now+3600);
+  assert.equal(soon(3600).normal.start, now+7200);
+  for (const other of [soon(9000), soon(-60), soon(3600, 7*3600)]) assert.equal(other.eco, null);
   assert.ok(twoHtml.includes(new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(117.7) + " °F"));
   assert.equal(two.reserveLevel, "low");
   assert.doesNotMatch(twoHtml, /R5T|R8T/);

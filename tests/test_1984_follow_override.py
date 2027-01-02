@@ -254,7 +254,7 @@ async def test_uncertain_dispatch_never_restores_unowned_readback(site):
 async def test_solar_automatic_authorized_uplift_is_temporary(site, monkeypatch):
     site.coordinator.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"},
                                                  "function_modes": {"solar_boost": "act"}}))
-    site.coordinator.dhw_usage.update(litres=230, hp_max_tank_c=55.)
+    site.coordinator.dhw_usage.update(litres=230, hp_max_tank_c=55., hp_max_proven_tank_c=55.)
     monkeypatch.setattr(df, "spare_kwh", lambda *_: 3.)
     settings = async_mock_service(site.hass, "number", "set_value")
     restore = async_mock_service(site.hass, "button", "press")
@@ -650,7 +650,6 @@ async def test_an_unchanged_value_from_a_live_controller_is_current(site):
     days["tuesday"] = days["monday"]
     site.follow.learn([{"reheat_ts": RUN + DAY, "target_c": 53.}], RUN + DAY - 3600)
     site.advance(RUN + DAY - 600, False, RUN + DAY)
-    site.coordinator.dhw_usage["hp_max_tank_c"] = 59.0
     await site.follow.async_tick(RUN + DAY - 600)
     assert [c.data["value"] for c in settings] == [45., 52., 53.]
 

@@ -157,7 +157,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.74.9";
+  const CARD_VERSION = "2.75.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice", "words", "look", "day", "pages"];
@@ -223,6 +223,7 @@
         P.tour.release(this);
         P.plan.release(this);
         P.asks.stop(this);
+        P.target.hush(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         window.removeEventListener?.("location-changed", this._plannerLink);

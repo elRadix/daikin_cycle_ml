@@ -72,7 +72,7 @@ async def test_live_tank_sample_persists_reference_and_matches_after_reload(tmp_
         await dhw_samples.migrate_v36(db._require())
         c = SimpleNamespace(db=db, data=SimpleNamespace(source_entity_ids=("sensor.synthetic_tank",)),
                             dhw_usage={"standing_loss_k_per_h": 0.4})
-        monkeypatch.setattr(dhw_usage, "sample_of", lambda _s: (48.0, 0))
+        monkeypatch.setattr(dhw_usage, "sample_of", lambda _s, *, absent_heaters=frozenset(): (48.0, 0))
         owner = dhw_usage.DhwUsage(None, c)
         owner.refresh = Mock()
         owner._tank_observation = Mock(return_value=(48.0, T0, "sensor.synthetic_tank"))
@@ -103,7 +103,7 @@ async def test_validation_storage_failure_does_not_make_tank_sampling_fail(tmp_p
         await dhw_samples.migrate_v36(db._require())
         c = SimpleNamespace(db=db, data=SimpleNamespace(),
                             dhw_usage={"standing_loss_k_per_h": 0.4})
-        monkeypatch.setattr(dhw_usage, "sample_of", lambda _s: (48.0, 0))
+        monkeypatch.setattr(dhw_usage, "sample_of", lambda _s, *, absent_heaters=frozenset(): (48.0, 0))
         owner = dhw_usage.DhwUsage(None, c)
         owner.refresh = Mock()
         owner._tank_observation = Mock(return_value=(None, None, None))

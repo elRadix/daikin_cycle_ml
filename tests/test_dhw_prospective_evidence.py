@@ -279,9 +279,9 @@ async def test_actual_ha_learning_records_forecast_without_controlling_heat_pump
     tank.forecast_evidence = ForecastEvidence()
     monkeypatch.setattr(tank, "tank_entity", lambda: None)
     from custom_components.daikin_cycle_ml import dhw_usage
-    monkeypatch.setattr(dhw_usage, "sample_of", lambda _: None)
+    monkeypatch.setattr(dhw_usage, "sample_of", lambda _, *, absent_heaters=frozenset(): None)
     assert not await tank.async_sample(now)
-    monkeypatch.setattr(dhw_usage, "sample_of", lambda _: (48., 0))
+    monkeypatch.setattr(dhw_usage, "sample_of", lambda _, *, absent_heaters=frozenset(): (48., 0))
     monkeypatch.setattr(tank, "_tank_observation", lambda: (None, None, None))
     with pytest.raises(ds.SampleBusy, match="tank learning source not durably bound"):
         await tank.async_sample(now)

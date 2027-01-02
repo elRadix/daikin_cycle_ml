@@ -5,10 +5,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Hot water: three profiles under **Automatic** for the tank temperature. **Saver** uses as little electricity as possible and
+  normally stays at 50 °C or lower. **Optimal** is what DCM already did. **Plenty** keeps extra reserve. Each has its own start
+  temperature for runs that DCM has not learned yet. Solar boost may still heat the tank further. Without a choice nothing changes (#2043).
+
 ### Fixed
 
 - Hot water: automatic learned/solar target commands recheck the current unit ceiling, installer limits and observed heating capacity before sending; unknown capacity cannot authorize a new increase above your own setting, and explicit manual settings and exact returns remain separate (#2038).
 
+- Hot water: DCM sets the tank above your own temperature only as far as the heat pump was proven to reach by itself: a
+  reheat measured from start to end with every electric heater known to be off. Learning, advice and lower temperatures
+  keep working without that proof. Reheats from before this update count again after the first proven one (#2042).
+
+- Hot water: **Next run** also shows an Eco run that comes before the next full run, here and under **Today**. The bars also show
+  a run without a learned temperature, with your own setting. Only the display changes, not what DCM controls (#2039).
 - Hot water: the learned tank temperature counts all use until the next scheduled run, also showers at changing times.
   Before, such days could get 45 °C or no temperature at all. If you use more than one tank holds, or a planned
   disinfection is the only heating in between, your own temperature stays (#2032).
