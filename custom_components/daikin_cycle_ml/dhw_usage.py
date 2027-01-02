@@ -456,6 +456,8 @@ class DhwUsage:
         self.standing_loss = StandingLoss(hass, coordinator)  # diagnostic only
         self._off: str | None = None                    # the Onecta tank that was last confirmed off (#2032)
         self._off_saved: str | None = None
+        self._off_save_lock = asyncio.Lock()
+        self._off_save_uncertain = False
         self.target_change = TargetChange(hass, self.publish_target)
         self.follow = Follow(self)                      # #1957
         self.week = HotWaterWeek(self)
@@ -1557,9 +1559,19 @@ class DhwUsage:
     async def keep_off(self, now: float) -> None:
         """A restart while Onecta is away must not forget that hot water was switched off."""
         self.water_off(now)
-        if self._off != self._off_saved:
-            await self.coordinator.db.async_set_model_state(OFF_KEY, {"entity": self._off})
-            self._off_saved = self._off
+        async with self._off_save_lock:
+            # At most one catch-up write for a reading that arrived during the
+            # first save. Continued changes are reconciled on the next tick.
+            for _ in range(2):
+                value = self._off
+                if value == self._off_saved and not self._off_save_uncertain:
+                    break
+                # Acknowledge only what was committed. Retry an ambiguous
+                # failure/cancellation even if the value changes back.
+                self._off_save_uncertain = True
+                await self.coordinator.db.async_set_model_state(OFF_KEY, {"entity": value})
+                self._off_saved = value
+                self._off_save_uncertain = False
 
     def _selected_schedule(self) -> str | None:
         """Read only the Onecta schedule select paired to this tank management point."""

@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format is based on
 
 - Keep seasonal reports intact when another task saves model data during a refresh. A failed refresh restores the previous reports (#2018).
 
+- Hot water: save the exact confirmed Onecta off/on latch, catch up once if a newer reading arrives during a save,
+  and retry an interrupted save on the next tick. A restart restores the last durably committed latch (#2034).
+
 ## [2.0.0-beta.19] - 2027-01-01
 
 ### Added
