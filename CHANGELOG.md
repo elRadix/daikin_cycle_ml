@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format is based on
 - Hot water: on ESPAltherma v2, **Automatic** no longer stays on "waiting" when the heat pump is back on its own curve and
   its reheat setpoint is lower than that curve; unknown curve points do not prove a return (#2035).
 - Hot water: no warning that the unit has not confirmed a temperature when you send the one it already has (#2035).
+- Hot water: recover pending target commands saved before the same-target confirmation field was introduced; old receipts still require fresh independent confirmation (#2035).
 - Guide and Planner card: on ESPAltherma v2, set **Release a held target after** to 0, so that the hot-water temperature you choose stays.
   The guide advised 240 minutes, after which the heat pump goes back to its own curve (#2035).
 - Hot water: switched off on the heat pump is also seen during a holiday and before the first tank reading. DCM checks it
