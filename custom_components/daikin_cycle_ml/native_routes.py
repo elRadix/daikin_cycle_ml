@@ -647,7 +647,9 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     else:
         # A switch cannot implement an arbitrary setpoint. Only an independently
         # attested, device-enforced limit exactly matching the plan is eligible.
-        if (c.boost_limit_c != desired or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+        own = (water.get("scheduled_reheat") or {}).get("target_c") or 0.0
+        if (c.boost_limit_c != desired or not may_heat_to(usage, desired, own)
+                or (c.backend == "p1p2" and not 0 <= budget <= 100)):
             return blocked
         current, low = desired, 30
     key = f"tank:learned:{slot['reheat_ts']}:{start}:{end}:{desired}"

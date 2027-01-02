@@ -128,17 +128,17 @@ async def test_actual_live_writer_persists_proof_only_for_current_snapshot(hass,
     assert bool(flags & dtank.HEATER_OFF_PROVEN) == (snapshot == "live")
 
 
-def test_learning_keeps_its_limit_and_one_proven_reheat_vouches_for_earlier_ones():
+def test_learning_keeps_its_limit_and_a_reheat_proves_only_itself():
     def run(start, top, flags):
         return [(start, 45.0, flags), (start + 60, top, flags), (start + 120, top, dtank.OBSERVED)]
-    old = dtank.HEATING | dtank.OBSERVED
-    proven, unknown = old | dtank.HEATER_OFF_PROVEN, old | dtank.HEATER_UNKNOWN
-    before = run(0.0, 58.0, old)
-    assert (dtank.hp_max(before), dtank.hp_max(before, proven=True)) == (58.0, None)
-    assert dtank.hp_max(before + run(9000.0, 51.0, proven), proven=True) == 58.0
-    assert dtank.hp_max(run(0.0, 58.0, unknown) + run(9000.0, 51.0, proven), proven=True) == 51.0
-    assert dtank.hp_max(before + run(9000.0, 59.0, unknown), proven=True) is None
-    assert dtank.hp_max(run(0.0, 58.0, old | dtank.HEATER) + run(9000.0, 51.0, proven), proven=True) == 51.0
+    unproven = dtank.HEATING | dtank.OBSERVED
+    proven = unproven | dtank.HEATER_OFF_PROVEN
+    rows = run(0.0, 58.0, unproven) + run(9000.0, 53.0, proven)
+    result = dtank.usage(rows, 230.0, 0.0, week_start=0.0)
+    assert (result["hp_max_tank_c"], result["hp_max_proven_tank_c"]) == (58.0, 53.0)     # advice keeps 58, Automatic gets 53
+    assert not dtank.may_heat_to(result, 58.0, 50.0) and dtank.may_heat_to(result, 53.0, 50.0)
+    assert dtank.hp_max(rows + run(18000.0, 57.0, unproven), proven=True) == 53.0       # nor does a later one
+    assert dtank.hp_max(rows + run(18000.0, 57.0, proven), proven=True) == 57.0
 
 
 @pytest.mark.parametrize(("usage", "goal", "allowed"), [

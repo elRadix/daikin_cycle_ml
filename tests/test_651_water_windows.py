@@ -121,6 +121,11 @@ async def test_window_readback_and_restore(hass, tmp_path, role, backend, mode):
         slot["target_c"] = 53
         assert native_actions.plan(site.item, evaluate(), now)[0].after == 53
     else:
+        coord.dhw_usage["hp_max_proven_tank_c"] = None      # #2042: without proof not above the own setting
+        water["scheduled_reheat"] = {"target_c": 48}
+        assert evaluate().veto
+        water["scheduled_reheat"] = {"target_c": 50}
+        assert not evaluate().veto
         slot["target_c"] = 53
         assert evaluate().veto
     slot["target_c"] = 50
