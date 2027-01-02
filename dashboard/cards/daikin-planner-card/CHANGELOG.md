@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.76.0] - Unreleased
+
+### Fixed
+
+- Logbook: a planned hot-water run ends as **Started** or **Not started** instead of **Cancelled**, and every line under
+  **Changes in the plan** shows its date and the planned time (#2049).
+
 ## [2.75.0] - Unreleased
 
 ### Added

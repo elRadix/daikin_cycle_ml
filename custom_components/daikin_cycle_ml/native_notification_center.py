@@ -18,9 +18,11 @@ from homeassistant.util import dt as dt_util
 from . import native_action_log as action_log
 from . import native_advice_notice, native_notification_link, native_pause
 from .blueprint_support import _quiet_now
+from .const import MODE_DHW
 from .control_ledger import price_source
 from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
+from .engine.dhw_comfort import FRESH_S
 from .engine.native_notification_format import render_notification
 from .native_notification_channels import (
     ChannelAction,
@@ -94,6 +96,7 @@ _MAX_LOG = 120
 _MAX_VIEW = 40
 _MAX_PLAN = 20          # a plan that keeps moving must not push the real actions out
 _GONE_S = 300
+_BLIND_S = 900          # this long without a reading, nobody knows whether a run started
 _AGE = 30 * 86400
 
 
@@ -222,6 +225,10 @@ class NotificationCenter:
         self.saved: dict[str, Any] = {}
         self.used: dict[str, str] = {}
         self.stale_plan = False
+        self.water: tuple[float, float] | None = None   # #2049: the run whose start has passed, until the heat pump answers
+        self.water_idea: float | None = None        # a better hour that was only proposed: the usual run still stands
+        self.water_seen: float | None = None
+        self.water_blind = False
         self.missing: dict[str, float] = {}          # the first plan (its time) that lacks a planned window
         self.phase: str | None = None
         self.trim_state: tuple[str, str] | None = None
@@ -244,6 +251,8 @@ class NotificationCenter:
         seen = raw.get("seen") or {}
         self.outcomes, self.withheld, self.advice = (dict(seen.get(key) or {}) for key in ("outcomes", "withheld", "advice"))
         self.plan = {kind: (float(slot[0]), float(slot[1])) for kind, slot in (seen.get("plan") or {}).items()}
+        self.water = (float(seen["water"][0]), float(seen["water"][1])) if seen.get("water") else None
+        self.water_idea = _ts(seen.get("water_idea"))
         self.hot_water_schedule = tuple(seen.get("schedule") or ())
         self.pauses.load(seen.get("paused"), time.time())
         self.saved = self._seen()
@@ -253,7 +262,8 @@ class NotificationCenter:
 
     def _seen(self) -> dict[str, Any]:
         return {"outcomes": self.outcomes, "withheld": dict(self.withheld), "advice": self.advice,
-                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "schedule": list(self.hot_water_schedule),
+                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "water": list(self.water) if self.water else None,
+                "water_idea": self.water_idea, "schedule": list(self.hot_water_schedule),
                 "paused": dict(self.pauses.until)}
 
     def _save(self) -> None:
@@ -669,6 +679,7 @@ class NotificationCenter:
                     notice.policy_features = (feature,)
                     self.emit(notice)
         self.advice = advice
+        self._water_run(status, now, fixed)
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
             if self.plan and not self.stale_plan:
@@ -682,7 +693,12 @@ class NotificationCenter:
             self.stale_plan = True
             return
         self.stale_plan = False
-        slots = _plan_slots(day, now)
+        # A started hot-water run is followed on its own: the plan only holds what is still to come.
+        ahead = [row for row in day.get("actions") or () if row.get("kind") != "dhw_reheat" or (_ts(row.get("start")) or 0) > now]
+        slots = _plan_slots({**day, "actions": ahead}, now)
+        if (water := slots.get("dhw_reheat")) is not None:
+            self.water_idea = water[0] if any(row["kind"] == "dhw_reheat" and row.get("moved") is True
+                                              and row["start"] == water[0] for row in ahead) else None
         for kind, (start, end) in slots.items():
             previous_slot = self.plan.get(kind)
             # Refreshes can move the start of an ongoing window by a minute.
@@ -691,6 +707,9 @@ class NotificationCenter:
                     max(previous_slot[0], start) <= now or abs(previous_slot[0] - start) < 300):
                 slots[kind] = previous_slot
                 continue
+            if previous_slot and (previous_slot[1] <= now or any(
+                    row.get("kind") == kind and abs((_ts(row.get("start")) or 0) - previous_slot[0]) < 300 for row in ahead)):
+                previous_slot = None        # that window is over, or still planned: this one is another
             notice = Entry("plan", "rescheduled" if previous_slot else "proposed", now, feature=FEATURES[kind],
                            start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
                            command="not_sent", **native_advice_notice.planned(kind, FEATURES[kind], self.auto, coordinator))
@@ -718,6 +737,34 @@ class NotificationCenter:
         elif water.get("water_off") is True and mode in {"ask", "act"} and "hot_water" not in self.withheld:
             self.withheld["hot_water"] = "dhw_off"
             self.emit(Entry(mode, "blocked", now, feature=name, reason="dhw_off"))
+
+    def _water_run(self, status: dict[str, Any], now: float, fixed: bool) -> None:
+        """#2049: what became of a planned run, from what the heat pump reports and not from the plan."""
+        coordinator = self.runtime.tracker.coordinator
+        snap = getattr(coordinator, "data", None)
+        live = _ts(getattr(snap, "last_success_ts", None))
+        fresh = live is not None and 0 <= now - live <= FRESH_S
+        if self.water is None:
+            slot = self.plan.get("dhw_reheat")
+            if slot is None or slot[0] > now or slot[0] == self.water_idea:
+                return
+            self.water, self.water_seen, self.water_blind = self.plan.pop("dhw_reheat"), None, False
+        start, end = self.water
+        self.water_blind = self.water_blind or now - max(self.water_seen or 0.0, start) > _BLIND_S
+        if fresh:
+            self.water_seen = now
+        running = fresh and now < end and getattr(snap, "mode", None) == MODE_DHW and getattr(snap, "state", None) == "running"
+        if not running and now < end:
+            return
+        self.water = None
+        line = Entry("plan", "started" if running else "unknown" if self.water_blind or self.water_seen is None else "not_started", now,
+                     feature=FEATURES["dhw_reheat"], start=start, end=end,
+                     facts=native_advice_notice.planned("dhw_reheat", FEATURES["dhw_reheat"], self.auto, coordinator)["facts"])
+        if line.status == "not_started":
+            off = (getattr(coordinator, "dhw_usage", None) or {}).get("water_off") is True
+            self._plan_notice(replace(line, reason="dhw_off" if off else None), status, fixed)
+        else:
+            self.record(line)       # for the log: the phone stays quiet about what went as planned
 
     def _plan_notice(self, notice: Entry, status: dict[str, Any], fixed: bool) -> None:
         if notice.feature and _plan_notification_allowed(status, notice.feature, fixed):
