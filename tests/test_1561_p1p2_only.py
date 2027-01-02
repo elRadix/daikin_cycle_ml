@@ -12,8 +12,9 @@ from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_space
@@ -24,6 +25,7 @@ from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.native_fleet import SLOW, State
 from custom_components.daikin_cycle_ml.native_observation import key_for, source
 from custom_components.daikin_cycle_ml.native_observation import observe as days
+from custom_components.daikin_cycle_ml.native_p1p2 import resolve
 from custom_components.daikin_cycle_ml.native_profiles import PRICE, ROOM, SUN, identity
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import observe, route_reason
@@ -84,6 +86,9 @@ async def test_independent_discovery_names(hass, stem):
     assert setpoint(hass, s.readback) == s.water
     row, = np.review_candidates(hass, s.entry, "p1p2-hot_water_boost")
     assert row["selectable"] and row["feedback"] == s.shc, row
+    registry.async_update_entity(s.boost, device_id=s.device("other_DHW").id)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "p1p2", "hot_water_boost", s.boost)
     origin = identity(hass, s.water)
     assert same_source(hass, identity(hass, s.valve), (origin[5], origin[4]))
     registry.async_update_entity(budget, device_id=s.device("other_Bridge").id)
@@ -99,6 +104,64 @@ async def test_independent_discovery_names(hass, stem):
     registry.async_update_entity(s.valve, device_id=s.device("invalid_Mode", "unrelated").id)
     with pytest.raises(Blocked, match="independent_feedback_required"):
         np.feedback_for(hass, "p1p2", "space_heating", s.switch)
+
+
+@pytest.mark.parametrize("wrong", ["malformed", "ambiguous", "other_group", "no_bridge_model", "other_bus", "other_bus_sensor",
+                                   "other_mqtt_entry"])
+async def test_a_source_without_a_clear_bridge_pairs_nothing(hass, wrong):
+    s = bridge_only(hass)
+    registry, devices = er.async_get(hass), dr.async_get(hass)
+    routes = ("heating_offset", "space_heating", "hot_water_boost")
+
+    def selectable():
+        return [row["selectable"] for route in routes for row in np.review_candidates(hass, s.entry, "p1p2-" + route)]
+
+    assert selectable() == [True] * 3
+    owner = registry.async_get(s.water).config_entry_id
+    if wrong == "malformed":
+        registry.async_update_entity(s.water, device_id=s.device("unrelated").id)
+    elif wrong == "ambiguous":
+        both = devices.async_get_or_create(config_entry_id=owner, model="P1P2MQTT_bridge",
+                                           identifiers={("mqtt", "HC_LWT"), ("mqtt", "House_LWT")})
+        registry.async_update_entity(s.water, device_id=both.id)
+    elif wrong == "other_group":
+        registry.async_update_entity(s.water, device_id=s.device("fixture_Sensors").id)
+    elif wrong == "no_bridge_model":
+        registry.async_update_entity(s.water, device_id=s.device("unrelated_LWT", "ESP32").id)
+    elif wrong == "other_bus":
+        registry.async_update_entity(s.water, device_id=s.device("other_LWT").id,
+                                     new_unique_id="P1P2MQTT_other_S1_LWT_Setpoint_1")
+    else:
+        if wrong == "other_bus_sensor":     # the same device also has a sensor of the right bus
+            source = s.role(s.device("fixture_LWT"), "sensor", "P1P2MQTT_other_S1_LWT_Setpoint_2", "second", "31.0", **WHOLE)
+        else:
+            broker = MockConfigEntry(domain="mqtt")
+            broker.add_to_hass(hass)
+            device = devices.async_get_or_create(config_entry_id=broker.entry_id, model="P1P2MQTT_bridge",
+                                                 identifiers={("mqtt", "fixture_LWT")})
+            source = registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_fixture_T1_LWT_Setpoint_1",
+                                                  config_entry=broker, device_id=device.id).entity_id
+        hass.config_entries.async_update_entry(s.entry, data={**s.entry.data, "p1p2_map": {"lw_setpoint": source}})
+    assert selectable() == [False] * 3
+    with pytest.raises(Blocked, match="bridge_mapping"):
+        resolve(hass, s.entry, s.target, s.readback)
+
+
+@pytest.mark.parametrize("absent", [True, False])
+async def test_a_source_other_than_the_water_answer_still_pairs(hass, absent):
+    s = bridge_only(hass)
+    registry = er.async_get(hass)
+    source = s.role(s.device("fixture_LWT"), "sensor", "P1P2MQTT_fixture_S1_LWT_Setpoint_2", "second", "31.0", **WHOLE)
+    hass.config_entries.async_update_entry(s.entry, data={**s.entry.data, "p1p2_map": {"lw_setpoint": source}})
+    if absent:
+        registry.async_remove(s.water)
+    else:
+        registry.async_update_entity(s.water, disabled_by=er.RegistryEntryDisabler.USER)
+    for route in ("heating_offset", "space_heating", "hot_water_boost"):
+        row, = np.review_candidates(hass, s.entry, "p1p2-" + route)
+        assert row["selectable"], row
+    origin = identity(hass, source)
+    assert same_source(hass, identity(hass, s.valve), (origin[5], origin[4]))
 
 
 async def test_room_start_stop_needs_no_espaltherma(hass):

@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- P1/P2: DCM now finds heating feedback and the bridge write budget when MQTT device names differ from the bridge name in entity IDs (#1072).
+- P1/P2: DCM now finds heating feedback and the bridge write budget when MQTT device names differ from the bridge name in entity IDs.
+  A P1/P2 source that does not clearly belong to the same bridge gives no connection (#1072).
 
 - Hot water: each reheat proves only its own temperature. Older reheats without that proof no longer count again after a
   new proven one; they stay available for learning and advice. A learned window that switches a boost follows the same rule (#2042).

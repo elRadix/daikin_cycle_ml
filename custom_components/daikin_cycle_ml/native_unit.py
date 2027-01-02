@@ -51,6 +51,11 @@ def source_bridge(hass: HomeAssistant, origin: tuple[str, str]) -> str:
     return names.pop() if len(names) == 1 else ""
 
 
+def on_bus(unique_id: str, bus: str) -> bool:
+    """Does this entity carry the bus identity in its own unique ID?"""
+    return bool(bus and re.match(rf"P1P2MQTT_{re.escape(bus)}_(?:[A-Z][A-Z0-9]|Gas|LWT)_", unique_id))
+
+
 def is_answer(row: er.RegistryEntry | None, pattern: re.Pattern[str]) -> bool:
     return bool(row and row.domain == "binary_sensor" and row.platform == "mqtt" and not row.disabled_by
                 and pattern.fullmatch(row.unique_id))
@@ -196,5 +201,5 @@ def same_source(hass: HomeAssistant, row: tuple[Any, ...] | None, origin: tuple[
     stem = discovery_stem(hass, origin[0], "LWT")
     if not stem or bridge(hass, row[5]) != stem:
         return False
-    bus = source_bridge(hass, origin)
-    return bool(bus and re.match(rf"P1P2MQTT_{re.escape(bus)}_(?:[A-Z][A-Z0-9]|Gas|LWT)_", str(row[2])))
+    # Without its water answer the bridge name must be the same as the discovery name.
+    return on_bus(str(row[2]), source_bridge(hass, origin) or stem)

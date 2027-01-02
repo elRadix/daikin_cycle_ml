@@ -19,12 +19,12 @@ from homeassistant.helpers import entity_registry as er
 
 from .temperature_sensor import celsius_temperature_action
 from .blueprint_support import installation_entity_identity, installation_source_identity
-from .const import DOMAIN, MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
+from .const import DOMAIN, MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, SOURCE_TYPE_P1P2, resolve_model_key
 from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, live, require
-from .native_unit import discovery_stem, source_bridge
+from .native_unit import discovery_stem, on_bus
 
 _TARGET = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_LWT_Heating\Z")
 
@@ -167,16 +167,18 @@ def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: s
     stem = discovery_stem(hass, destination[0], group)
     require(budget_scope and budget_scope[1] == destination[1] and stem
             and discovery_stem(hass, budget_scope[0], "Bridge") == stem, "bridge_budget_pairing")
-    if (source_stem := discovery_stem(hass, origin[0], "LWT")):
-        require(origin[1] == destination[1] and source_stem == stem
-                and source_bridge(hass, origin) == bridge, "bridge_mapping")
+    settings = {**entry.data, **entry.options}
+    device = dr.async_get(hass).async_get(origin[0])
+    if settings.get("source_type") == SOURCE_TYPE_P1P2 or getattr(device, "model", None) == "P1P2MQTT_bridge":
+        source = registry.async_get((settings.get("p1p2_map") or {}).get("lw_setpoint") or "")
+        require(source and (source.device_id, source.config_entry_id) == origin and origin[1] == destination[1]
+                and on_bus(source.unique_id, bridge) and discovery_stem(hass, origin[0], "LWT") == stem, "bridge_mapping")
     else:
         # Without a P1/P2 source the canonical name is our only independent anchor.
         require(stem == bridge, "bridge_mapping")
     assert budget_scope
     devices = tuple(sorted({origin[0], destination[0], budget_scope[0]}))
     require(not any(shared_device(hass, entry.entry_id, dev) for dev in devices), "competing_owner")
-    settings = {**entry.data, **entry.options}
     model = settings.get("model")
     require(isinstance(model, str) and resolve_model_key(model.strip().lower()) in MODEL_CHOICES
             and resolve_model_key(model.strip().lower()) not in (MODEL_BASISPROFIEL, MODEL_CUSTOM),
