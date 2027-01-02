@@ -91,3 +91,15 @@ async def test_a_restart_during_the_run_keeps_following_it(house, hass):
     again.observe(STATUS, _day(START + 300), START + 300)
     assert again.view()[0]["status"] == "started"
     again.close()
+
+
+async def test_a_finished_solar_boost_is_not_cancelled_and_the_next_one_is_new(house):
+    center, _ = house
+
+    def boosts(now, *starts):
+        center.observe(STATUS, {"ts": now, "price_kind": "dynamic", "actions": [
+            {"kind": "solar_boost", "start": at, "end": at + 3600} for at in starts]}, now)
+        return [row["status"] for row in reversed(center.view())]
+    assert boosts(NOW, START, END + 600) == ["proposed"]
+    assert boosts(END + 60, END + 600) == ["proposed", "proposed"]
+    assert boosts(END + 600 + 3660) == ["proposed", "proposed"]
