@@ -295,6 +295,10 @@ permission to change every tank.
 
 [![Tank target, automatic ownership and solar status](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
 
+- **Saver**, **Optimal** and **Plenty** under **Automatic** decide how much
+  reserve the tank keeps. Saver normally stays at 50 °C or lower; Solar boost may
+  go higher. Without a choice nothing changes
+  ([what each does](CONTROL.md#saver-optimal-or-plenty)).
 - On ESPAltherma v2, DCM records the original curve or previously held
   temperature; an independently confirmed temporary adjustment is returned
   when the run ends or is cancelled and it is safe to do so. An unexpected

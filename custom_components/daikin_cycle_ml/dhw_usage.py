@@ -865,6 +865,12 @@ class DhwUsage:
         found = self.target_change.with_request(found, tank)
         return found and {**found, "follow": self.follow.public(found, time.time())}
 
+    def relearn(self) -> None:
+        """#2043: another profile counts at once, for the whole week."""
+        if "comfort_plan" in (getattr(self.coordinator, "dhw_usage", None) or {}):
+            self._refresh_window(time.time())
+            self.coordinator.async_update_listeners()
+
     def publish_target(self) -> None:
         """#1623: show an answer of the unit at once instead of at the next sample."""
         current, found = getattr(self.coordinator, "dhw_usage", None) or {}, self.target()
@@ -1064,7 +1070,8 @@ class DhwUsage:
         week: list[dict[str, Any]] = []
         self._window = dhw_learned.choose(
             now=now, zone=zone, water=usage, profile=self.profile, schedule=schedule, forecast=forecast,
-            prices=prices, spare=spare, previous=previous or {}, week=week, export_rate=rate)
+            prices=prices, spare=spare, previous=previous or {}, week=week, export_rate=rate,
+            comfort_profile=self.follow.profile)
         if week:
             usage["comfort_plan"]["learned_week"] = week
             self.follow.learn(week, now)

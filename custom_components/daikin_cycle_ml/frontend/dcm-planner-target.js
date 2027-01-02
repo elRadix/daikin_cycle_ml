@@ -87,6 +87,23 @@
     pl: { description: "Tryb automatyczny jest tymczasowy podczas zaplanowanego cyklu. DCM bezpiecznie przywraca pierwotne ustawienie.", waiting: "Zaplanowana temperatura nie jest utrzymywana. DCM czeka na bezpieczny moment.", reverted: "Zaplanowana temperatura nie jest utrzymywana. DCM czeka na bezpieczny moment.", returning: "Przywracanie pierwotnego ustawienia…", uncertain: "Pierwotne ustawienie lub uprawnienie nie jest potwierdzone. Polecenia automatyczne są wstrzymane.", held: "Potwierdzono tymczasową temperaturę." },
   };
 
+  /* #2043: how much reserve, under Automatic. Each: name, line under the buttons, what the popup adds. */
+  const PROFILES = {
+    en: { ask: "How much reserve?", saver: ["Saver", "As little electricity as possible. Hot water can run out on a busy day.", "Normally not above 50 °C. While DCM learns: 47 °C."], optimal: ["Optimal", "What you need, with some reserve.", "While DCM learns: 50 °C."], plenty: ["Plenty", "Extra reserve, for example for guests. Uses more electricity.", "While DCM learns: 55 °C, if the heat pump reaches that by itself."],
+      sun: "With Solar boost, spare sun may heat the tank further.", close: "Close", begin: "Next run, {day}: {t}, the start temperature of your profile. DCM has no learned temperature for this run.", begin_days: "{d}: the start temperature of your profile. DCM has no learned temperature for this run.", learning: "DCM is still learning what you use per run. Until then it uses the start temperature of your profile." },
+    nl: { ask: "Hoeveel reserve?", saver: ["Zuinig", "Zo weinig mogelijk stroom. Op een drukke dag kan het warme water opraken.", "Normaal niet boven 50 °C. Zolang DCM leert: 47 °C."], optimal: ["Optimaal", "Wat je nodig hebt, met wat reserve.", "Zolang DCM leert: 50 °C."], plenty: ["Ruim", "Extra reserve, bijvoorbeeld voor gasten. Verbruikt meer stroom.", "Zolang DCM leert: 55 °C, als de warmtepomp dat zelf haalt."],
+      sun: "Met Zonneboost mag zon die over is de tank verder opwarmen.", close: "Sluiten", begin: "Volgende beurt, {day}: {t}, de starttemperatuur van je profiel. DCM heeft voor deze beurt nog geen geleerde temperatuur.", begin_days: "{d}: de starttemperatuur van je profiel. DCM heeft voor deze beurt geen geleerde temperatuur.", learning: "DCM leert nog hoeveel je per beurt gebruikt. Tot dan geldt de starttemperatuur van je profiel." },
+    fr: { ask: "Quelle réserve ?", saver: ["Économe", "Le moins d'électricité possible. L'eau chaude peut manquer un jour chargé.", "Normalement pas au-dessus de 50 °C. Pendant l'apprentissage : 47 °C."], optimal: ["Optimal", "Ce qu'il vous faut, avec un peu de réserve.", "Pendant l'apprentissage : 50 °C."], plenty: ["Large", "Réserve supplémentaire, par exemple pour des invités. Consomme plus d'électricité.", "Pendant l'apprentissage : 55 °C, si la pompe à chaleur y arrive seule."],
+      sun: "Avec le boost solaire, un surplus de soleil peut chauffer davantage le ballon.", close: "Fermer", begin: "Prochaine chauffe, {day} : {t}, la température de départ de votre profil. DCM n'a pas de température apprise pour cette chauffe.", begin_days: "{d} : la température de départ de votre profil. DCM n'a pas de température apprise pour cette chauffe.", learning: "DCM apprend encore votre usage par chauffe. En attendant, la température de départ de votre profil s'applique." },
+    it: { ask: "Quanta riserva?", saver: ["Risparmio", "Meno elettricità possibile. In un giorno intenso l'acqua calda può finire.", "Di norma non sopra 50 °C. Mentre DCM impara: 47 °C."], optimal: ["Ottimale", "Quello che ti serve, con un po' di riserva.", "Mentre DCM impara: 50 °C."], plenty: ["Ampio", "Riserva extra, per esempio per gli ospiti. Consuma più elettricità.", "Mentre DCM impara: 55 °C, se la pompa di calore ci arriva da sola."],
+      sun: "Con il boost solare, il sole in eccesso può scaldare ancora il serbatoio.", close: "Chiudi", begin: "Prossimo ciclo, {day}: {t}, la temperatura iniziale del tuo profilo. DCM non ha una temperatura appresa per questo ciclo.", begin_days: "{d}: la temperatura iniziale del tuo profilo. DCM non ha una temperatura appresa per questo ciclo.", learning: "DCM sta ancora imparando il tuo uso per ciclo. Fino ad allora vale la temperatura iniziale del tuo profilo." },
+    de: { ask: "Wie viel Reserve?", saver: ["Sparsam", "So wenig Strom wie möglich. An einem Tag mit viel Verbrauch kann das Warmwasser ausgehen.", "Normalerweise nicht über 50 °C. Solange DCM lernt: 47 °C."], optimal: ["Optimal", "Was Sie brauchen, mit etwas Reserve.", "Solange DCM lernt: 50 °C."], plenty: ["Reichlich", "Zusätzliche Reserve, zum Beispiel für Gäste. Verbraucht mehr Strom.", "Solange DCM lernt: 55 °C, wenn die Wärmepumpe das allein schafft."],
+      sun: "Mit Solar-Boost darf überschüssige Sonne den Speicher weiter aufheizen.", close: "Schließen", begin: "Nächster Lauf, {day}: {t}, die Starttemperatur Ihres Profils. DCM hat für diesen Lauf noch keine gelernte Temperatur.", begin_days: "{d}: die Starttemperatur Ihres Profils. DCM hat für diesen Lauf keine gelernte Temperatur.", learning: "DCM lernt noch, was Sie pro Lauf verbrauchen. Bis dahin gilt die Starttemperatur Ihres Profils." },
+    pl: { ask: "Jaki zapas?", saver: ["Oszczędny", "Jak najmniej prądu. W intensywny dzień może zabraknąć ciepłej wody.", "Zwykle nie powyżej 50 °C. Gdy DCM się uczy: 47 °C."], optimal: ["Optymalny", "Tyle, ile potrzebujesz, z niewielkim zapasem.", "Gdy DCM się uczy: 50 °C."], plenty: ["Duży zapas", "Dodatkowy zapas, na przykład dla gości. Zużywa więcej prądu.", "Gdy DCM się uczy: 55 °C, jeśli pompa ciepła osiąga to sama."],
+      sun: "Przy dodatkowym grzaniu solarnym nadwyżka słońca może mocniej nagrzać zasobnik.", close: "Zamknij", begin: "Następny cykl, {day}: {t}, temperatura początkowa Twojego profilu. DCM nie ma wyuczonej temperatury dla tego cyklu.", begin_days: "{d}: temperatura początkowa Twojego profilu. DCM nie ma wyuczonej temperatury dla tego cyklu.", learning: "DCM jeszcze uczy się zużycia na cykl. Do tego czasu obowiązuje temperatura początkowa Twojego profilu." },
+  };
+  const profileOf = (act) => (act.startsWith("profile-") ? act.slice(8) : null);
+
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const facts = (m) => m.hw?.attributes?.tank_target || null;
   const scope = (m) => {
@@ -114,14 +131,16 @@
   }
 
   function render(m) {
-    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.tankTarget);
+    const d = facts(m), R = PROFILES[m.lang] || PROFILES.en, words = WORDS[m.lang] || WORDS.en, chosen = d?.follow?.profile;
+    const L = chosen ? { ...words, own: R.begin, own_days: R.begin_days, learning: R.learning } : words, E = P.model.esc, fill = P.model.fill, ui = local(m, m.tankTarget);
     if (!d || (num(d.target_c) === null && !d.entity)) return "";
     const t = (v) => deg(v, m.lang), curve = Array.isArray(d.curve) && d.curve.every((v) => num(v) !== null) ? d.curve : null;
     const by = d.by === "curve" ? (curve ? fill(L.by.curve, { warm: t(curve[0]), cold: t(curve[1]) }) : L.by.curve_plain) : L.by[d.by];
     const K = P.look, f = d.follow || {}, off = ui?.busy ? " disabled" : "", edit = canEdit(m), free = !d.reason && !!d.entity;
     const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${extra}${off}>${E(label)}</button>`;
     const pick = (act, text, on, no) => [`data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${on ? "" : off}`, text, on, no];
-    const choice = edit && d.follow && (free || f.on) ? `<div class="hw-goal-who">${K.seg(L.who, [pick("mine", L.mine, !f.on), pick("auto", L.auto, f.on, f.blocked === "memory" ? L.memory : "")])}</div>` : "";
+    const choice = edit && d.follow && (free || f.on) ? `<div class="hw-goal-who">${K.seg(L.who, [pick("mine", L.mine, !f.on), pick("auto", L.auto, f.on, f.blocked === "memory" ? L.memory : "")])}</div>`
+      + (f.on ? `<div class="hw-goal-who">${K.seg(R.ask, ["saver", "optimal", "plenty"].map((id) => pick("profile-" + id, R[id][0], id === (chosen || "optimal"))))}</div><p class="muted">${E(R[chosen || "optimal"][1])}</p>` : "") : "";
     const state = progress(d, ui), r = d.request || {}, hour = (ts) => (num(ts) === null || !m.hhmm ? "—" : m.hhmm(ts));
     const said = { t: num(r.value) === null ? "—" : t(r.value), from: hour(r.confirmed), to: hour(r.released) };
     const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(fill(L[state], said))}</p>` : "";
@@ -172,12 +191,31 @@
     return d && num(d.target_c) !== null ? `<div class="hw-goal-line">${P.model.esc(L.title)} · <b>${P.model.esc(deg(d.target_c, m.lang))}</b></div>` : "";
   }
 
+  /* The explanation after a choice. Outside #root: a redraw leaves it and its nine seconds alone. */
+  const SHOW_MS = 9000;
+  function hush(card) { clearTimeout(card._hwPop?.timer); card._hwPop?.box.remove(); card._hwPop = null; }
+  function explain(card, id) {
+    hush(card);
+    const R = PROFILES[card._m?.lang] || PROFILES.en, E = P.model.esc, [name, say, more] = R[id], box = document.createElement("div");
+    const pop = card._hwPop = { box, left: SHOW_MS, since: 0, timer: 0 };
+    const go = () => { clearTimeout(pop.timer); pop.since = Date.now(); pop.timer = setTimeout(() => { if (card._hwPop === pop) hush(card); }, pop.left); };
+    const wait = () => { clearTimeout(pop.timer); if (pop.since) pop.left = Math.max(1000, pop.left - (Date.now() - pop.since)); pop.since = 0; };
+    const resume = () => { if (card._hwPop === pop && !box.matches(":hover") && !box.matches(":focus-within")) go(); };
+    box.className = "hw-pop"; box.setAttribute("role", "status");
+    card.shadowRoot.appendChild(box);
+    box.innerHTML = `<div><strong>${E(name)}</strong><span>${E(say)}</span><span>${E(more)}</span><span>${E(R.sun)}</span></div><button type="button" aria-label="${E(R.close)}">×</button>`;
+    box.querySelector("button").addEventListener("click", () => hush(card));
+    for (const on of ["pointerenter", "focusin"]) box.addEventListener(on, wait);
+    for (const off of ["pointerleave", "focusout"]) box.addEventListener(off, () => setTimeout(resume));
+    go();
+  }
+
   function click(card, el) {
     const act = el.getAttribute("data-hw-target");
     if (!act) return false;
     const m = card._m, d = m && facts(m), ui = m && local(m, card._ui.tankTarget);
-    const follow = act === "auto" || act === "mine";
-    if (el.disabled || !d || (act !== "mine" && (d.reason || !d.entity)) || ui?.busy || !canEdit(m) || (follow && (act === "auto") === !!d.follow?.on)) return true;
+    const profile = profileOf(act), follow = act === "auto" || act === "mine" || !!profile;
+    if (el.disabled || !d || (act !== "mine" && (d.reason || !d.entity)) || ui?.busy || !canEdit(m) || (profile ? !d.follow?.on || profile === d.follow.profile : follow && (act === "auto") === !!d.follow?.on)) return true;
     const key = scope(m), value = draft(d, ui);
     const current = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
       && card._hass?.connected !== false && !!card._hass?.user && card._hass.user.id === m.hass?.user?.id
@@ -197,7 +235,8 @@
         if (!follow && (live.reason || live.by !== d.by || (act === "restore" && live.restore !== d.restore))) {
           keep({ after, error: "changed" }); return;
         }
-        const r = await card._hass.callWS(follow ? { type: FOLLOW, entry_id: seen.entry_id, on: act === "auto" } : { ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) });
+        const r = await card._hass.callWS(follow ? { type: FOLLOW, entry_id: seen.entry_id, on: act !== "mine", ...(profile ? { profile } : {}) } : { ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) });
+        if (profile && matching()) explain(card, profile);
         if (matching()) keep({ sent: num(r?.at) ?? 0 });
       }).catch((e) => { if (matching()) keep({ after, error: { changed: "changed", unauthorized: "denied" }[e?.code] || "failed" }); })
         .finally(() => { if (card._ui.tankTarget === pending) { card._ui.tankTarget = null; card._draw(true); } });
@@ -209,6 +248,10 @@
     .hw-goal{min-width:0}.hw-goal p{margin:0 0 8px;color:var(--dp-body)}#root .hw-goal .muted{font-size:13px;color:var(--dp-mut)}.hw-goal .dp-row{border-top:0}
     .hw-goal .dp-row b{font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
     .hw-goal-who{margin:4px 0 12px}#root .hw-goal .hw-goal-next{color:var(--dp-ink);font-weight:600}
+    .hw-pop{position:fixed;z-index:9;left:50%;bottom:16px;transform:translateX(-50%);box-sizing:border-box;width:min(420px,calc(100vw - 24px));display:flex;gap:10px;align-items:flex-start;
+      padding:14px 8px 14px 16px;border-radius:14px;background:#14324f;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:14px;line-height:1.4}
+    .hw-pop div{flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.hw-pop strong{font-size:16px}
+    .hw-pop button{flex:0 0 44px;height:44px;margin:-8px 0 0;border:0;border-radius:10px;background:none;color:inherit;font-size:22px;cursor:pointer}.hw-pop button:focus-visible{outline:2px solid #fff}
     .hw-goal-solar{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin:6px 0 12px;border:1px solid var(--dp-line);border-radius:12px;background:var(--dp-soft);min-width:0}
     .hw-goal-solar.is-ready{background:color-mix(in srgb,#f7cf73 15%,var(--dp-soft));border-color:color-mix(in srgb,#d9a746 45%,var(--dp-line))}
     .hw-goal-solar svg{flex:0 0 21px;margin-top:2px;color:var(--dp-mut)}.hw-goal-solar.is-ready svg{color:#a86f00}
@@ -228,6 +271,6 @@
     .hw-goal-status.is-released{padding-left:10px;border-left:4px solid var(--warning-color,#d98a00);font-weight:600}
     .hw-goal-line{margin:2px 0 4px;font-size:.95em}`;
 
-  P.target = { render, line, click, style, WORDS };
+  P.target = { render, line, click, hush, style, WORDS, PROFILES };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();
