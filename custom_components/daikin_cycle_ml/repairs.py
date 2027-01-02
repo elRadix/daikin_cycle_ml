@@ -152,18 +152,20 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
 
 def _check_p1p2_no_raw(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
     """#1072: P1/P2 alone confirms an offset from raw bus messages. Suggest turning them on when none arrive."""
+    issue_id = f"{ISSUE_P1P2_NO_RAW}_{entry_id}"
+    if getattr(coord, "source_type", None) != SOURCE_TYPE_P1P2:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
     from .native_liveness import current
     from .native_p1p2_receipts import KEY, RAW_WAIT_S
     from .native_provider import Blocked
 
-    issue_id = f"{ISSUE_P1P2_NO_RAW}_{entry_id}"
     receiver = next((r for r in hass.data.get(KEY, {}).values() if r.runtime.entry.entry_id == entry_id), None)
     now = time.time()
     silent = receiver.silent(now) if receiver else False
     if silent is None:
         return
-    if (receiver is None or not silent or getattr(coord, "source_type", None) != SOURCE_TYPE_P1P2
-            or _other_heat_pump_source(hass)):
+    if receiver is None or not silent or _other_heat_pump_source(hass):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
     try:
