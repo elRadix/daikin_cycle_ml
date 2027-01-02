@@ -170,6 +170,8 @@ def use_between(start: float, end: float, tz: dt.tzinfo, learned: Mapping[str, A
         return None
     more = 0.0
     for day in _date_range(start, end, tz):
+        if _civil(day, 0, tz) == end:
+            continue                    # the window ends at midnight: nothing of this day is in it
         model = (learned.get("weekdays") or {}).get(profile.WEEKDAYS[day.weekday()]) or {}
         parts = _patterns(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday")) or []
         more = max([more, *((_num(p.get("kwh_high")) or 0.0) - (_num(p.get("kwh_day")) or 0.0) for p in parts)])

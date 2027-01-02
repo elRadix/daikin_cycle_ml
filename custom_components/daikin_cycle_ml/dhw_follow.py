@@ -433,7 +433,8 @@ class Follow:
         return True
 
     async def _send(self, found: Mapping[str, Any], goal: float, *, run: float, now: float, manual: bool = False,
-                    expected: dict[str, Any] | None = None, recovery: bool = False, fallback: dict[str, Any] | None = None) -> bool:
+                    expected: dict[str, Any] | None = None, recovery: bool = False, fallback: dict[str, Any] | None = None,
+                    heats: bool = False) -> bool:
         usage, change = self.usage, self.usage.target_change
         async with change.lock:
             if (self._external or self._state_uncertain or (manual and self.state.get("mine") != goal)
@@ -483,6 +484,8 @@ class Follow:
             if gate == "wait" or (gate == "due" and not manual
                                   and (base is None or goal != self._goal(found, None, base))):
                 return False
+            if heats and usage.water_off(time.time()):
+                return False            # #2032: switched off while the command was being prepared and saved
             change.begin(found, goal, usage.tank_entity(), time.time())
             try:
                 domain = found["entity"].split(".")[0]
@@ -655,7 +658,7 @@ class Follow:
                            "sent": False, "original": original, "end": end, "plan": lease["plan"]}
                 if not await self._save(expect={"override": lease, "on": True, "pending": None}, pending=pending):
                     return True
-                sent = await self._send(found, lease["goal"], run=max(now, run), now=now, expected=observed, recovery=True)
+                sent = await self._send(found, lease["goal"], run=max(now, run), now=now, expected=observed, recovery=True, heats=True)
                 receipt = usage.target_change.request
                 await self._save_pending(pending, {**pending, "sent": True, "receipt": dict(receipt)} if sent and receipt else (pending if pending.get("original") else None))
             return True
@@ -866,7 +869,7 @@ class Follow:
         if not await self._save(expect={"on": True, "override": None, "pending": None, "run": after[0]},
                                 asked=goal, pending=pending):
             return
-        sent = await self._send(found, goal, run=after[0], now=now, expected=original)
+        sent = await self._send(found, goal, run=after[0], now=now, expected=original, heats=True)
         if self.state.get("pending") == pending:
             receipt = self.usage.target_change.request
             await self._save_pending(pending, {**pending, "sent": True, "receipt": dict(receipt)} if sent and receipt else (pending if pending.get("original") else None))

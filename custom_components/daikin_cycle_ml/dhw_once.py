@@ -121,8 +121,8 @@ class ExtraRun:
         why = current_request(week, msg)
         if why is None and not connection.user.permissions.check_entity(msg["entity"], POLICY_CONTROL):
             why = "unauthorized"
-        if why is None and time.time() + LEAD_S > row["start_ts"]:
-            why = "changed"  # the durable write can stall until the planned time is too close
+        if why is None and (time.time() + LEAD_S > row["start_ts"] or week.usage.water_off(time.time())):
+            why = "changed"  # the durable write can stall until the planned time is too close, or hot water is off (#2032)
         if why is None and msg.get("require_empty"):
             now, hass, entity = time.time(), week.usage.hass, msg["entity"]
             if (not self.reserve_ready(row, now) or not cloud_schedule.proven(hass, entity, now)

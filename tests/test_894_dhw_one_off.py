@@ -250,7 +250,7 @@ async def test_one_off_uses_real_shared_dispatch(hass, tmp_path, monkeypatch, pr
 
     tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch, mode="advise", pre_upgrade=pre_upgrade)
     claim = AsyncMock(side_effect=[True, False])
-    tracker.coordinator.dhw_tank = SimpleNamespace(one_off=SimpleNamespace(async_claim=claim, permits_dispatch=lambda *_: True))
+    tracker.coordinator.dhw_tank = SimpleNamespace(water_off=lambda now: None, one_off=SimpleNamespace(async_claim=claim, permits_dispatch=lambda *_: True))
     attrs["automation"]["dhw_one_off"] = {
         "want": True, "automation": SMART, "entity": SWITCH, "request_id": "request-once",
         "reason": "cop", "target_c": 53,
@@ -494,7 +494,7 @@ async def test_dispatch_refuses_unowned_request_after_persisting_hold(hass, tmp_
         return scenario not in {"cancelled", "cancelled_after_takeover"}
 
     if scenario != "missing_queue":
-        tracker.coordinator.dhw_tank = SimpleNamespace(one_off=SimpleNamespace(
+        tracker.coordinator.dhw_tank = SimpleNamespace(water_off=lambda now: None, one_off=SimpleNamespace(
             async_claim=claim, permits_dispatch=lambda *_: scenario != "cancelled_after_claim"))
     checks = iter([True, True, scenario != "gate_revoked"])
     request = {"entity": SWITCH, "method": "switch", "operation": "start", "automation": SMART,

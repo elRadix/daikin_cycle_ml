@@ -29,12 +29,6 @@ def _starts(now: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]
     return sorted(starts)
 
 
-def _hygiene_starts(anchor: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]) -> list[float]:
-    """A disinfection heats the whole tank too, so a run only has to last until then."""
-    rows = advice.disinfection_reheats(schedule.get("legionella"), (), lambda _: (0, 0))
-    return _starts(anchor, end, zone, {"reheats": rows})
-
-
 def _target(needed: float, reserve: float, stock: dhw_stock.Stock, loss: float, hours: float) -> float:
     lost = loss * advice.kwh_per_k(stock.litres) * hours
     return max(advice.MIN_TANK_C, math.ceil(stock.target_c(needed + reserve + lost)))
@@ -49,12 +43,12 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
     """
     end = (dt.datetime.fromtimestamp(anchor, zone) + dt.timedelta(days=7)).timestamp()
     starts = _starts(anchor, end + 25 * HOUR, zone, schedule)
-    heated = sorted({*starts, *_hygiene_starts(anchor, end + 25 * HOUR, zone, schedule)})
     result: list[dict[str, Any]] = []
-    for start in starts:
+    for index, start in enumerate(starts):
         if start >= end:
             break
-        until = next((at for at in heated if at > start), None)
+        # A planned disinfection is no heating yet: it can start late, take long or fail. So the run must last beyond it.
+        until = starts[index + 1] if index + 1 < len(starts) else None
         local = dt.datetime.fromtimestamp(start, zone)
         row: dict[str, Any] = dict(reheat_ts=start, until_ts=until, target_c=None,
                                    reheat_day=schedule_model.WEEKDAYS[local.weekday()], reheat=local.strftime("%H:%M"))

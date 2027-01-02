@@ -27,7 +27,7 @@ _HEALTH = re.compile(r"wifi|rssi|free_?mem|heap|uptime|m5vin|m5batv|_stats_|(?:^
 _BUS = ("LWT", "DHW", "Mode", "Sensors")
 
 
-def _trusted(state: State | None) -> bool:
+def trusted(state: State | None) -> bool:
     return bool(state and state.state not in ("unknown", "unavailable")
                 and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored")))
 
@@ -52,7 +52,7 @@ def _peers(hass: HomeAssistant, row: er.RegistryEntry) -> Iterator[float]:
         for peer in er.async_entries_for_device(registry, device):
             state = hass.states.get(peer.entity_id)
             if (peer.config_entry_id == row.config_entry_id and peer.domain in ("sensor", "binary_sensor")
-                    and not _HEALTH.search(peer.unique_id) and _trusted(state)
+                    and not _HEALTH.search(peer.unique_id) and trusted(state)
                     and state is not None and not state.context.user_id and not state.context.parent_id):
                 assert state
                 yield state.last_reported.timestamp()
@@ -80,7 +80,7 @@ def is_current(hass: HomeAssistant, state: State, now: float) -> bool:
 def current(hass: HomeAssistant, entity: str, now: float) -> tuple[State, float]:
     """A trusted reading of a controller that is still reporting, and when it was last known true."""
     state = hass.states.get(entity)
-    require(_trusted(state), "untrusted_feedback")
+    require(trusted(state), "untrusted_feedback")
     assert state
     require(not state.context.user_id and not state.context.parent_id and is_current(hass, state, now),
             "untrusted_feedback")

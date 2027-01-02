@@ -8,6 +8,7 @@ import pytest
 from homeassistant.core import State
 
 from custom_components.daikin_cycle_ml import native_routes
+from custom_components.daikin_cycle_ml.engine import dhw_comfort as comfort
 from custom_components.daikin_cycle_ml.engine import dhw_learned as learned
 from tests.test_651_water_windows import H, MON, inputs
 from tests.test_1355_routes import HOT, route_conditions, standalone_site
@@ -28,9 +29,8 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     d = week_inputs()
     week = []
     first = learned.choose(**d, week=week)
-    assert [row["target_c"] for row in week] == [50] * 5 + [53, 52]
-    # Sunday 05:00 lasts until the disinfection of Sunday 12:00 (7 h), not until Monday 05:00: 17 h x 0.02 K less to keep.
-    assert week[-1]["until_ts"] == MON + (6*24+12)*H
+    assert [row["target_c"] for row in week] == [50] * 5 + [53] * 2
+    assert week[-1]["until_ts"] == MON + (7*24+5)*H
     assert first["target_c"] == week[0]["target_c"]
     d["profile"]["weekdays"]["monday"]["days"] = 1
     d["water"]["hp_max_tank_c"] = 51
@@ -46,29 +46,50 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     week = []
     assert learned.choose(**d, week=week) is None
     assert len(week) == 2 and week[-1]["target_c"] is None
-    assert week[-1]["until_ts"] == MON + (6*24+12)*H           # no run follows, but the disinfection does
+    assert week[-1]["until_ts"] is None
 
 
-def test_use_at_changing_times_counts_and_a_disinfection_ends_the_run():
+def test_use_at_changing_times_counts():
     """A shower every day, never at the same time, is a shower every day."""
     d = week_inputs()
-    d["schedule"]["legionella"]["scheduled"]["interval"] = 7
     for day in d["profile"]["weekdays"]:
         d["profile"]["weekdays"][day] = dict(days=8, kwh_day=1.6, kwh_high=1.6, slots=[
             dict(slot=slot, p=0.25, kwh_draw=1.6) for slot in (14, 24, 36, 44)])
     week = []
     assert learned.choose(**d, week=week) is None           # no fixed time: nothing to move the run for
-    assert [row["target_c"] for row in week] == [53] * 6 + [47]         # was None: no half hour had a chance of one in two
+    assert [row["target_c"] for row in week] == [53] * 7    # was None: no half hour had a chance of one in two
     d["profile"]["weekdays"]["tuesday"]["kwh_high"] = 3.6   # some Tuesdays take much more
     rows = []
     learned.choose(**d, week=rows)
     assert rows[1]["target_c"] is None and rows[1]["short"]
+
+
+def test_a_planned_disinfection_is_no_heating_yet():
+    """#2032: it can start late, take long or fail. Only the next real run ends the time the tank must last."""
+    d = week_inputs()
+    for day in d["profile"]["weekdays"]:
+        d["profile"]["weekdays"][day] = dict(days=8, kwh_day=1.0, kwh_high=1.0, slots=[dict(slot=22, p=1.0, kwh_draw=1.0)])
+    d["schedule"]["legionella"]["scheduled"].update(interval=7, start_hour=11, duration_min=40)
+    week = []
+    learned.choose(**d, week=week)
+    sunday = week[-1]
+    assert sunday["until_ts"] - sunday["reheat_ts"] == 24 * H
+    assert sunday["demand_kwh"] == pytest.approx(1.0)       # the use at 11:15, during the disinfection, counts
     d["schedule"]["reheats"] = [dict(weekday=day, time_s=12*H, schedule="a") for day in ("saturday", "monday")]
-    d["schedule"]["legionella"]["scheduled"]["start_hour"] = 11
     rows = []
     learned.choose(**d, week=rows)
     saturday = next(row for row in rows if row["reheat_day"] == "saturday")
-    assert saturday["until_ts"] - saturday["reheat_ts"] == 23 * H and saturday["target_c"]
+    assert saturday["target_c"] is None                     # 48 hours on one tank: the own temperature stays
+
+
+def test_a_window_to_midnight_leaves_the_next_day_out():
+    """#2032: Monday 23:00 to Tuesday 00:00 holds nothing of a busy Tuesday."""
+    d = week_inputs()
+    for day, high in (("monday", 1.6), ("tuesday", 3.6)):
+        d["profile"]["weekdays"][day] = dict(days=8, kwh_day=1.6, kwh_high=high, slots=[dict(slot=46, p=1.0, kwh_draw=1.6)])
+    zone, late = d["zone"], MON + 23*H
+    assert comfort.use_between(late, late + H, zone, d["profile"]) == (1.6, 0.0)
+    assert comfort.use_between(late, late + H + 1, zone, d["profile"])[1] == pytest.approx(2.0)
 
 
 @pytest.mark.parametrize("month,day,hours", [(3, 27, 23), (10, 23, 25)])
