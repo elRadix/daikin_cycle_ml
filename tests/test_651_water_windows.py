@@ -113,6 +113,12 @@ async def test_window_readback_and_restore(hass, tmp_path, role, backend, mode):
     assert review(dict(status="enough")) == "keep_schedule"
     assert not actual.veto and actual.slot.maximum == 50
     assert not native_actions.plan(site.item, replace(actual, tank_request=""), now)
+    coord.dhw_usage["hp_max_proven_tank_c"] = None          # #2042: without proof not above the own setting
+    water["scheduled_reheat"] = {"target_c": 48}
+    assert evaluate().veto
+    water["scheduled_reheat"] = {"target_c": 50}
+    assert bool(evaluate().veto) is (role == "target")      # that route reads the own setting from its control
+    coord.dhw_usage["hp_max_proven_tank_c"] = 55
     if role == "target":
         assert not native_actions.plan(site.item, replace(actual, readings=(50,)), now)
         slot["reheat_ts"] = now+H

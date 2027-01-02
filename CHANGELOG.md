@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format is based on
 
 - Hot water: DCM sets the tank above your own temperature only as far as the heat pump was proven to reach by itself: a
   reheat measured from start to end with every electric heater known to be off. Learning, advice and lower temperatures
-  keep working without that proof. Reheats from before this update count again after the first proven one (#2042).
+  keep working without that proof. Each reheat proves only itself: an older or unproven one never raises the limit (#2042).
 
 - Hot water: **Next run** also shows an Eco run that comes before the next full run, here and under **Today**. The bars also show
   a run without a learned temperature, with your own setting. Only the display changes, not what DCM controls (#2039).
