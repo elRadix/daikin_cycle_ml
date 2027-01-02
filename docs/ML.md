@@ -374,6 +374,12 @@ learning history and evidence; Planner shows optional timing review only.
 | Existing qualified humidity/weather evidence, when available | Stronger weather evidence for icing. Humidity is not required for every installation, and a temperature-only model must validate independently. |
 | Existing coherent electrical and thermal measurements | Event electricity, heat removed and subsequent recovery. Unmeasured components remain unknown; these are not estimated savings. |
 
+The electricity of an event uses a meter report within one minute of the heat
+pump's report. Humidity may be up to one hour old, because a weather service
+reports about every half hour. The running time goes on over one lost reading
+of at most three and a half minutes, if the heat pump ran in the same mode
+without a reversal before and after it. A longer loss or a restart ends it.
+
 Periodic reversal, probable icing, explicit oil operation, mixed and unknown
 cause are shown separately. Periodicity is not proof of oil return. The
 learned interval is accumulated compressor-running time, not elapsed calendar

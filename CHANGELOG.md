@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Defrost learning: the electricity of a defrost, the running time since the previous one and the outdoor humidity are now
+  kept on a normal installation. Before, a power meter that reports more often than the heat pump was refused, one missed
+  reading cleared the running time, and the humidity had to be less than two minutes old. DCM can now recognise a regular
+  interval or ice. Defrosts that were already stored do not change (#2053).
+
 - Hot water: a newly selected reserve profile invalidates an older prepared automatic target, including an immediate choice change back; preserve exact owned returns and separately authorized Solar Boost (#2047).
 
 - Hot water: retire and join only the entry-owned tank interval callbacks before closing its database on unload or setup rollback, preserving retry and refused-unload behavior (#2050).

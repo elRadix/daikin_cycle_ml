@@ -35,6 +35,7 @@ from .engine.defrost_evidence import GAP_S, DefrostEvidence, Observation
 from .p1p2_mqtt_receipts import exact_phase_reports, verified_param15_entity
 
 KEY = "defrost_evidence_v1"
+RH_S = 3600.0       # a weather service reports about every half hour, not every minute
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -56,12 +57,12 @@ def _binary(value: Any) -> bool | None:
     return None
 
 
-def _stamp(state: Any, now: float) -> float | None:
+def _stamp(state: Any, now: float, max_age: float = GAP_S) -> float | None:
     reported = getattr(state, "last_reported", None)
     if not isinstance(reported, datetime) or getattr(state, "state", None) in ("unknown", "unavailable") or getattr(state, "attributes", {}).get("restored") is True:
         return None
     stamp = reported.timestamp()
-    return stamp if 0 <= now - stamp <= GAP_S else None
+    return stamp if 0 <= now - stamp <= max_age else None
 
 
 def _temperature(value: Any) -> float | None:
@@ -77,11 +78,14 @@ def _temp_state(state: Any) -> float | None:
     return _temperature(v if unit == "°C" else (v - 32) * 5 / 9)
 
 
-def _watts(state: Any, now: float) -> float | None:
+def _watts(state: Any, now: float, *, idle: bool = False) -> float | None:
+    """``idle``: a backup heater that is off can read just below zero; that is 0 W."""
     if _stamp(state, now) is None:
         return None
     unit = state.attributes.get("unit_of_measurement")
     v = _number(state.state)
+    if idle and v is not None:
+        v = max(0.0, v)
     if unit not in ("W", "kW") or v is None or v < 0:
         return None
     return v * (1000 if unit == "kW" else 1)
@@ -210,7 +214,8 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
     if not known_at_cutoff(coil_ts):
         coil = coil_ts = None
     ws = states.get(weather) if isinstance(weather, str) else None
-    rh = _number(ws.attributes.get("humidity")) if ws is not None and known_at_cutoff(_stamp(ws, now)) else None
+    rh_ts = _stamp(ws, now, RH_S)
+    rh = _number(ws.attributes.get("humidity")) if ws is not None and rh_ts is not None and rh_ts <= ts else None
     if rh is not None and not 0 < rh <= 100:
         rh = None
     flow = number(ATTR_FLOW_SENSOR)
@@ -230,10 +235,12 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
         thermal = flow * (leaving - inlet) * 4.186 / 60
     buh_entity = getattr(c, "buh_power_sensor", None)
     buh_state = states.get(buh_entity) if buh_entity and buh_entity != getattr(c, "power_sensor", None) else None
+    # A meter reports more often than the heat pump, so it is normally the newer of the two.
+    # Its energy is a result of the reversal, never an input known before it.
     buh_ts = _stamp(buh_state, now)
-    buh = _watts(buh_state, now) if buh_ts is not None and 0 <= ts - buh_ts <= 60 else None
+    buh = _watts(buh_state, now, idle=True) if buh_ts is not None and abs(ts - buh_ts) <= 60 else None
     meter_ts = _stamp(meter, now)
-    electric = _watts(meter, now) if meter_ts is not None and 0 <= ts - meter_ts <= 60 else None
+    electric = _watts(meter, now) if meter_ts is not None and abs(ts - meter_ts) <= 60 else None
     return Observation(ts, source, compressor, mode, d, oil, phase, coil, outdoor, rh,
                        electric, thermal, buh, dts, phase_ts, coil_ts)
 
