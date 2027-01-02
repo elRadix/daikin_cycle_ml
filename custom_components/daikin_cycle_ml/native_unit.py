@@ -31,10 +31,24 @@ BOOST = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_SHC_Tank_1\Z")
 _DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
 
 
-def _device(hass: HomeAssistant, row: er.RegistryEntry, expected: str) -> bool:
-    device = dr.async_get(hass).async_get(row.device_id or "")
-    return bool(device and ("mqtt", expected) in device.identifiers
-                and getattr(device, "model", None) == "P1P2MQTT_bridge")
+def discovery_stem(hass: HomeAssistant, device_id: str, group: str) -> str:
+    """P1P2MQTT can name discovery devices independently of entity unique IDs."""
+    device = dr.async_get(hass).async_get(device_id)
+    if not device or getattr(device, "model", None) != "P1P2MQTT_bridge":
+        return ""
+    suffix = "_" + group
+    names = {name.removesuffix(suffix) for domain, name in device.identifiers
+             if domain == "mqtt" and name.endswith(suffix)}
+    return names.pop() if len(names) == 1 else ""
+
+
+def source_bridge(hass: HomeAssistant, origin: tuple[str, str]) -> str:
+    """Read the bus identity from the registered main-zone source, never its display name."""
+    sources = er.async_entries_for_device(er.async_get(hass), origin[0])
+    names = {match[1] for source in sources
+             if source.platform == "mqtt" and source.config_entry_id == origin[1] and not source.disabled_by
+             and (match := re.fullmatch(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_LWT_Setpoint_1", source.unique_id))}
+    return names.pop() if len(names) == 1 else ""
 
 
 def is_answer(row: er.RegistryEntry | None, pattern: re.Pattern[str]) -> bool:
@@ -47,9 +61,23 @@ def answers(hass: HomeAssistant, pattern: re.Pattern[str], group: str, target: e
     found = []
     for row in er.async_get(hass).entities.values():
         match = pattern.fullmatch(row.unique_id) if is_answer(row, pattern) else None
-        if (match and _device(hass, row, f"{match[1]}_{group}")
-                and (target.platform != "mqtt" or target.unique_id.startswith(f"P1P2MQTT_{match[1]}_S0_"))):
-            found.append(row)
+        if not match:
+            continue
+        stem = discovery_stem(hass, row.device_id or "", group)
+        if not stem:
+            continue
+        if target.platform == "mqtt":
+            if (not target.unique_id.startswith(f"P1P2MQTT_{match[1]}_S0_")
+                    or target.config_entry_id != row.config_entry_id):
+                continue
+            target_group = "DHW" if pattern is BOOST else "Mode"
+            if discovery_stem(hass, target.device_id or "", target_group) != stem:
+                continue
+            if group == "Mode" and pattern is VALVE and target.device_id != row.device_id:
+                continue
+        elif stem != match[1]:
+            continue
+        found.append(row)
     return found
 
 
@@ -72,7 +100,9 @@ def setpoint(hass: HomeAssistant, deviation: str) -> str:
     match = _DEVIATION.fullmatch(row.unique_id) if row and row.platform == "mqtt" else None
     entity = registry.async_get_entity_id("sensor", "mqtt", f"P1P2MQTT_{match[1]}_S1_LWT_Setpoint_1") if match else None
     found = registry.async_get(entity) if entity else None
-    return entity if match and entity and found and not found.disabled_by and _device(hass, found, match[1] + "_LWT") else ""
+    return (entity if match and entity and found and not found.disabled_by and found.device_id == row.device_id
+            and found.config_entry_id == row.config_entry_id
+            and discovery_stem(hass, found.device_id or "", "LWT") else "")
 
 
 def heating(hass: HomeAssistant, row: er.RegistryEntry, value: str) -> str:
@@ -161,9 +191,8 @@ def same_source(hass: HomeAssistant, row: tuple[Any, ...] | None, origin: tuple[
         return False
     if row[5] == origin[0]:
         return True
-    device = dr.async_get(hass).async_get(origin[0])
-    if device is None or getattr(device, "model", None) != "P1P2MQTT_bridge":
+    stem = discovery_stem(hass, origin[0], "LWT")
+    if not stem or bridge(hass, row[5]) != stem:
         return False
-    return any(domain == "mqtt" and name.endswith("_LWT")
-               and re.match(rf"P1P2MQTT_{re.escape(name[:-4])}_(?:[A-Z][A-Z0-9]|Gas|LWT)_", str(row[2]))
-               for domain, name in device.identifiers)
+    bus = source_bridge(hass, origin)
+    return bool(bus and re.match(rf"P1P2MQTT_{re.escape(bus)}_(?:[A-Z][A-Z0-9]|Gas|LWT)_", str(row[2])))
