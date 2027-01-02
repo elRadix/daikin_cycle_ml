@@ -67,6 +67,7 @@ class Follow:
         self.usage = usage
         self.state: dict[str, Any] = {}
         self.days: dict[str, tuple[float, list[dict[str, Any]]]] = {}    # local day -> (learned at, its runs)
+        self.unlearned: list[float] = []        # runs without a learned temperature: the setting of the user stays
         self._odd_since: float | None = None
         self._tried = 0.0
         self._override_status: str | None = None
@@ -273,6 +274,7 @@ class Follow:
             by_day.setdefault(_day(row["reheat_ts"]), []).append(
                 {"ts": row["reheat_ts"], "c": row.get("best_c") if row.get("short") else row["target_c"], **({"short": True} if row.get("short") else {})})
         self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None for r in rows)})
+        self.unlearned = [r["ts"] for day, rows in by_day.items() if day not in self.days for r in rows if r["c"] is None]
         self.days = {day: kept for day, kept in self.days.items() if 0 <= now - kept[0] <= KEEP_S and day >= _day(now)}
 
     def runs(self) -> list[dict[str, Any]]:
@@ -375,10 +377,13 @@ class Follow:
         out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
         out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
                                else "waiting" if out["temporary"] in ("waiting", "uncertain", "reverted") else self._solar_authority())
-        if found and out["blocked"] is None and after:
-            learned = after[1] if self._hygiene(now, after[0]) != "due" else None
-            base = self.state["base"] if out["on"] else found["target_c"]
-            if base is not None:
+        base = None if not found or out["blocked"] is not None else self.state["base"] if out["on"] else found["target_c"]
+        if found and base is not None:
+            if out["runs"]:     # #2039: the week also shows the runs that keep the setting of the user
+                own = [{"ts": ts, "c": self._goal(found, None, base), "own": True} for ts in self.unlearned if ts > now]
+                out["runs"] = sorted([*out["runs"], *own], key=lambda row: row["ts"])
+            if after:
+                learned = after[1] if self._hygiene(now, after[0]) != "due" else None
                 goal = self._goal(found, learned, base)
                 best = self._sun(found, goal, after[0], now, self._probe_k(now)) if out["on"] else goal
                 short = learned is not None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])

@@ -141,6 +141,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   await act("auto").click();
   await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 51, learned: false } }));
   assert.match(await goal.innerText(), /no learned temperature for this run/);
+  await p.evaluate((f) => window.push({ follow: f }), follow(true, { runs: [...runs.slice(0, 2), { ...runs[2], own: true }] }));            // #2039
+  assert.equal(await goal.locator(".hw-goal-days .is-own").count(), 1);
+  assert.match(await goal.innerText(), /day: your own setting\. DCM has no learned temperature for this run/);
   await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 55, learned: true, sun_k: 5 } }));
   assert.match(await goal.innerText(), /Sun to spare: DCM heats the next run 5 °C warmer/);
   assert.equal(await goal.locator(".hw-goal-days .is-next b").innerText(), "55°");

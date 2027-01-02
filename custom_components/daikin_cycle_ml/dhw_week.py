@@ -27,6 +27,7 @@ from .const import DOMAIN
 from .dhw_history_prefill import _statistics
 from .dhw_once import ExtraRun
 from .dhw_probe_display import companion_entity, documented_layout
+from .engine import dhw_comfort as comfort
 from .engine import dhw_move, dhw_stock, dhw_week, dhw_week_edit
 from .engine import dhw_tank as dt_
 from .engine.dhw_schedule import WEEKDAYS, time_s
@@ -103,7 +104,15 @@ class HotWaterWeek:
                 "eco": dhw_week_edit.has_levels(schedules, mode, sched_id), "eco_c": self.eco_c,
                 "seen": _mark(entity, schedules, mode, sched_id) if entity else None,
                 "request": {k: asked[k] for k in ("at", "change", "state")} if asked else None,
-                "once": self.once.public()}
+                "once": self.once.public(), "next_eco": self._next_eco(plan, rows, why)}
+
+    def _next_eco(self, plan: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], why: str | None) -> dict[str, Any] | None:
+        """#2039: an Eco run is no full reheat for the advice, but the user must see that it comes."""
+        if why in ("no_schedule", "off"):
+            return None
+        eco = [{"weekday": row["weekday"], "time_s": at} for row in rows for at in row["eco"]]
+        start = comfort._schedule(time.time(), dt_util.get_default_time_zone(), {**plan, "reheats": eco})
+        return {"start_ts": start, "target_c": self.eco_c, "as_of": plan["ts"]} if start is not None else None
 
     async def check(self) -> bool:
         """Ask Daikin for the schedule. True when it really came from there."""

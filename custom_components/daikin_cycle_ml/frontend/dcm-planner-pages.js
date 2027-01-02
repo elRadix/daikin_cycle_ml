@@ -47,10 +47,11 @@
       !fin(c.tankC) && c.history ? F(T.waterComfort.lastReading, { temp: c.history.temperature, time: c.history.time }) : ""].filter(Boolean).join(" ");
     const smart = P.control.nativeStatus(m)?.functions?.smart_hot_water;
     const best = P.besttime?.view(m.hass?.connected === false || m.hw?.state === "unavailable" ? null : data?.schedule?.move_plan, m.lang), when = (ts) => (dayOf(m, ts) === dayOf(m, now) ? m.hhmm(ts) : F(L.tomorrow_at, { t: m.hhmm(ts) }));
-    const later = normal && dayOf(m, normal.start) !== dayOf(m, now + 86400) && dayOf(m, normal.start) !== dayOf(m, now);
     const day = (ts) => new Intl.DateTimeFormat(m.lang, { weekday: "long", ...(m.hass?.config?.time_zone ? { timeZone: m.hass.config.time_zone } : {}) }).format(ts * 1000);
-    const next = normal ? K.row("drop", C.water, later ? day(normal.start) + " " + m.hhmm(normal.start) : when(normal.start),
-      best && best.c.best_ts === normal.start ? L.best_time : L.water, normal.short ? F(L.schedule_to, { t: normal.short }) : L.schedule, smart === "act" ? K.pill(L.act, "g") : "") : `<p class="dp-note">${E(L.next_none)}</p>`;
+    const far = (ts) => ![now, now + 86400].some((at) => dayOf(m, at) === dayOf(m, ts));
+    const row = (x) => K.row("drop", C.water, far(x.start) ? day(x.start) + " " + m.hhmm(x.start) : when(x.start), x.eco ? L.water + " · Eco" : best && best.c.best_ts === x.start ? L.best_time : L.water,
+      x.short ? F(L.schedule_to, { t: x.short }) : L.schedule, smart === "act" && !x.eco ? K.pill(L.act, "g") : "");
+    const next = [c.eco, normal].filter(Boolean).map(row).join("") || `<p class="dp-note">${E(L.next_none)}</p>`;
     const run = P.besttime?.runs(data?.solar_runs, m.lang, m.hass).at(-1), fmt = (v, d) => P.model.fmt(v, d, m.lang);
     const last = run ? `<p class="dp-sub">${E((dayOf(m, run.start) === dayOf(m, now) ? L.today : cap(day(run.start))) + " " + run.from + "–" + run.to + " · " + F(L.electricity, { k: fmt(run.hp, 1) + " kWh" }))}</p>`
       + (run.known ? share(m, run) : "") : `<p class="dp-note">${E(L.last_none)}</p>`;

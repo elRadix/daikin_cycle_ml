@@ -556,6 +556,23 @@ async def test_each_day_gets_its_learned_temperature_also_above_the_setting_of_t
     assert tank.follow.public(tank.found, RUN - 600)["solar_status"] == "waiting"
 
 
+async def test_a_run_without_a_learned_temperature_is_shown_with_the_own_setting(tank):
+    """#2039: only shown. DCM still has no learned temperature for that run."""
+    await tank.follow.async_load()
+    tank.follow.days.clear()
+    week = [{"reheat_ts": RUN, "target_c": 57}, {"reheat_ts": RUN + DAY, "target_c": None}]
+    tank.follow.learn(week, RUN - DAY)
+    own = {"ts": RUN + DAY, "c": 51, "own": True}
+    for on in (False, True):
+        assert not on or await tank.follow.turn(True, tank.found)
+        assert tank.follow.public(tank.found, RUN - 600)["runs"] == [{"ts": RUN, "c": 57}, own]
+    assert len(tank.follow.runs()) == 1
+    assert own not in tank.follow.public(tank.found, RUN + DAY)["runs"]
+    tank.follow.learn(week[1:], RUN - DAY)          # a day that was learned before keeps its temperature
+    tank.follow.learn([{**week[0], "target_c": None}], RUN - DAY + 60)
+    assert tank.follow.unlearned == []
+
+
 @pytest.mark.parametrize("feedback", ["fresh", "stale", "mismatch"])
 async def test_old_durable_pending_receipt_recovers_after_restart(
     tank: Tank, tmp_path: Any, freezer: Any, feedback: str,
