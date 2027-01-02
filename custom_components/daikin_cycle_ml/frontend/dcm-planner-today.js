@@ -144,7 +144,7 @@
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
     const saved = M.num(a.saving_cost);
     const [targetLabel, solarLabel, waterLabel, detailLabel, scheduledLabel, dhwLabel, scheduleExplanation] = SNAPSHOT[lang] || SNAPSHOT.en;
-    const schedule = m.waterComfort?.normal;
+    const schedule = m.waterComfort?.eco || m.waterComfort?.normal;
     const scheduled = schedule && schedule.start >= now && schedule.start < tl.end
       ? { start: schedule.start, label: scheduledLabel, title: hhmm(schedule.start) + " · " + dhwLabel, why: scheduleExplanation } : null;
     const waiting = (m.advice || []).filter((r) => r.status === "open" && r.ask === true

@@ -278,3 +278,20 @@ async def test_what_is_learned_from(onecta: Any, monkeypatch: pytest.MonkeyPatch
     assert week.learned == {"gaps": [], "spare": []}
     assert read.await_args.args[1] == "sensor.x_2nd_domestic_hot_water_temperature"
     assert companion_entity(onecta.hass, "sensor.other") is None and companion(onecta.hass, "sensor.none") is None
+
+
+@pytest.mark.parametrize("why,start", [(None, 8), ("smart", 8), ("off", None), ("no_schedule", None)])
+def test_the_next_eco_run_is_only_shown(onecta: Any, freezer: Any, why: Any, start: Any) -> None:
+    """#2039: the Eco run on Sunday comes before the full run on Monday."""
+    freezer.move_to("2026-01-10 13:00:00+00:00")        # a Saturday
+    now, zone = dw.time.time(), dw.dt_util.get_default_time_zone()
+    onecta.week.eco_c = 40.0
+    rows = [{"weekday": "sunday", "eco": [8 * 3600]}, {"weekday": "monday", "eco": []}]
+    found = onecta.week._next_eco({"ts": now, "current": {"enabled": True}}, rows, why)
+    if start is None:
+        assert found is None
+        return
+    at = dw.dt_util.utc_from_timestamp(found["start_ts"]).astimezone(zone)
+    assert (at.weekday(), at.hour, found["target_c"], found["as_of"]) == (6, start, 40.0, now)
+    assert onecta.week._next_eco({"ts": now - 7 * 3600}, rows, why) is None
+    assert onecta.week._next_eco({"ts": now}, rows[1:], why) is None
