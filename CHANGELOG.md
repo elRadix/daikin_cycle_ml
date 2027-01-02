@@ -13,8 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- P1/P2: with P1/P2 as the data source, DCM also finds the controls, feedback and write budget
-  of a bridge whose MQTT device names differ from the bridge name in its MQTT unique IDs, such as
+- P1/P2: with P1/P2 as the data source, DCM also finds the controls, feedback and write budget, the tank target and the
+  disinfection settings of a bridge whose MQTT device names differ from the bridge name in its MQTT unique IDs, such as
   `HC_LWT` for `bridge0`. A water setpoint that does not clearly belong to the same bridge gives no connection, and
   another bridge no longer confirms an Onecta change (#1072).
 

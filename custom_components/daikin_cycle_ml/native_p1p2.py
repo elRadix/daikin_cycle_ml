@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .temperature_sensor import celsius_temperature_action
@@ -38,12 +37,6 @@ class OffsetPair:
     origin: tuple[str, str]
     devices: tuple[str, ...]
     binding: str
-
-
-def _device_matches(hass: HomeAssistant, device: str, expected: str) -> bool:
-    row = dr.async_get(hass).async_get(device)
-    return bool(row and ("mqtt", expected) in row.identifiers
-                and getattr(row, "model", None) == "P1P2MQTT_bridge")
 
 
 def _offset_identity(hass: HomeAssistant, target: str, feedback: str) -> tuple[str, tuple[str, str]]:
