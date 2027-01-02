@@ -162,7 +162,7 @@ def test_the_same_bridge_reads_only_the_single_owner(monkeypatch):
     rows = {"a": Device("mqtt"), "b": Device("mqtt"), "c": Device("other"), "d": Device(None), "e": Device(None),
             "f": older("mqtt", "x"), "g": older("mqtt"), "h": older()}
     monkeypatch.setattr(native_autoconnect.dr, "async_get", lambda _: SimpleNamespace(async_get=rows.get))
-    monkeypatch.setattr(native_autoconnect, "bridge", lambda *_: "P1P2/bridge0")
+    monkeypatch.setattr(native_autoconnect, "discovery_stem", lambda *_: "P1P2/bridge0")
     pairs = {("a", "b"): True, ("a", "c"): False, ("d", "e"): False, ("f", "g"): True, ("f", "h"): False}
     for (one, other), same in pairs.items():
         assert native_autoconnect._related(None, one, {other}) is same, (one, other)

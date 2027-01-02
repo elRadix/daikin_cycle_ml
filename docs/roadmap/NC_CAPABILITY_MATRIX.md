@@ -90,9 +90,11 @@ A missing or different serial does not prove that two pumps are distinct.
 Under **Configure → Main and backup controller**, an administrator can
 review Onecta or ESPAltherma v2 candidates with separate feedback, or the
 P1/P2 main-zone heating deviation. For P1/P2, select the climate and its
-separate deviation sensor. The bridge write budget must belong to the same
-canonical bridge identity, even when MQTT discovery registers its `_Bridge`
-and `_LWT` devices separately. Confirm that the telemetry source and bridge
+separate deviation sensor. The bridge write budget must carry the same bridge
+name in its MQTT unique ID, belong to the same MQTT entry, and sit on a
+`_Bridge` device with the same discovery name as the `_LWT` device. That
+discovery name can differ from the bridge name only when DCM reads its main
+data from that bridge. Confirm that the telemetry source and bridge
 are physically connected to the same pump. The P1/P2 review reports the
 age of both offset and budget; unchanged, retained or old state is not
 independent confirmation. A review never grants write authority. Native

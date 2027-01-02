@@ -275,6 +275,31 @@ within 2 seconds.
 | Heating offset sent by P1/P2 | The reviewed raw S1 answer reports the requested offset and two matching water targets after a steady baseline, within 30 seconds; prior evidence of both step directions is required. A coincidental weather change alone is not confirmation |
 | Hot-water boost | The tank mode the heat pump reports |
 
+#### When P1/P2 entities belong together
+
+The bridge puts its own name in every MQTT unique ID, for example
+`P1P2MQTT_bridge0_S1_LWT_Setpoint_1`. It names its MQTT devices separately, for
+example `HC_LWT`, `HC_Mode` and `HC_Bridge`. DCM combines a control, its feedback
+and the write budget only when all of this is true:
+
+- They have exactly the same bridge name in their unique IDs.
+- Their devices have exactly one and the same name before `_LWT`, `_Mode`, `_DHW`,
+  `_Bridge` or `_FieldSettings`.
+- They belong to the same MQTT entry in Home Assistant.
+- With P1/P2 as the data source, all of this also matches the water setpoint you
+  selected. That is `LWT_Setpoint` of the heat pump (`S1`) or the fixed `Abs_Heating`
+  setpoint (`S0`), on the `_LWT` device.
+
+Without P1/P2 as the data source, the device name must be the bridge name, such as
+`bridge0_LWT`. The same rules decide which tank target and disinfection settings of
+the bridge DCM uses, and which bridge confirms an Onecta change.
+
+A connection disappears when one of these no longer matches: another sensor is
+selected as the water setpoint, that sensor is disabled, the bridge is renamed, or
+the entities move to another MQTT entry. DCM then sends nothing through that
+connection. Correct the selection, or connect it again under **Configure → Main and
+backup controller**.
+
 The starting value is stored with each offset command, but a restart discards transient
 raw proof. DCM does not reconstruct missing pre-command evidence from matching state
 values. Unconfirmed commands remain pending, and the original setting is restored

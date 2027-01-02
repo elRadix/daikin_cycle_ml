@@ -15,12 +15,14 @@ reviewed raw S1 answer proves a step. An absolute water target alone is not proo
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .blueprint_support import installation_entity_identity, installation_source_identity
+from .const import SOURCE_TYPE_P1P2
 from .native_provider import require
 
 VALVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Valve_Zone_Main_1\Z")
@@ -31,29 +33,60 @@ BOOST = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_SHC_Tank_1\Z")
 _DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
 
 
-def discovery_stem(hass: HomeAssistant, device_id: str, group: str) -> str:
-    """P1P2MQTT can name discovery devices independently of entity unique IDs."""
-    device = dr.async_get(hass).async_get(device_id)
+# P1P2MQTT builds <device>_<bridge>_<category><source>_<name>_<source>, or a common name without a source.
+# The bridge name can hold underscores: the last category and source that fit the end separate it from the name.
+_STANDARD = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_[A-Z]([0-9A-Z])_.+_\2\Z")
+_COMMON = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_(?:Gas_Number|LWT_(?:Heating|Cooling)(?:_Add)?)\Z")
+# The main-zone water target: what the heat pump works towards, or the fixed target.
+_SOURCE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_(?:S1_LWT_Setpoint_1|S0_Abs_Heating_0)\Z")
+
+
+class Source(NamedTuple):
+    bus: str
+    stem: str
+    origin: tuple[str, str]
+
+
+def bus_of(unique_id: str) -> str:
+    """The bridge name in a P1P2MQTT unique ID, or ""."""
+    match = _STANDARD.fullmatch(unique_id) or _COMMON.fullmatch(unique_id)
+    return match[1] if match else ""
+
+
+def discovery_stem(hass: HomeAssistant, device_id: str | None, *groups: str) -> str:
+    """The name a bridge's devices share. P1P2MQTT can choose it independently of the bridge name in unique IDs."""
+    device = dr.async_get(hass).async_get(device_id or "")
     if not device or getattr(device, "model", None) != "P1P2MQTT_bridge":
         return ""
-    suffix = "_" + group
-    names = {name.removesuffix(suffix) for domain, name in device.identifiers
-             if domain == "mqtt" and name.endswith(suffix)}
+    parts = [name.rpartition("_") for domain, name in device.identifiers if domain == "mqtt"]
+    names = {stem for stem, _, group in parts if stem and (not groups or group in groups)}
     return names.pop() if len(names) == 1 else ""
 
 
-def source_bridge(hass: HomeAssistant, origin: tuple[str, str]) -> str:
-    """Read the bus identity from the registered main-zone source, never its display name."""
-    sources = er.async_entries_for_device(er.async_get(hass), origin[0])
-    names = {match[1] for source in sources
-             if source.platform == "mqtt" and source.config_entry_id == origin[1] and not source.disabled_by
-             and (match := re.fullmatch(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_LWT_Setpoint_1", source.unique_id))}
-    return names.pop() if len(names) == 1 else ""
+def _settings(entry: Any) -> dict[str, Any]:
+    return {**(getattr(entry, "data", None) or {}), **(getattr(entry, "options", None) or {})}
 
 
-def on_bus(unique_id: str, bus: str) -> bool:
-    """Does this entity carry the bus identity in its own unique ID?"""
-    return bool(bus and re.match(rf"P1P2MQTT_{re.escape(bus)}_(?:[A-Z][A-Z0-9]|Gas|LWT)_", unique_id))
+def p1p2_source(hass: HomeAssistant, entry: Any) -> Source | None:
+    """The bridge of the selected main-zone source, or None when its registration leaves any doubt."""
+    settings = _settings(entry)
+    if settings.get("source_type") != SOURCE_TYPE_P1P2:
+        return None
+    row = er.async_get(hass).async_get((settings.get("p1p2_map") or {}).get("lw_setpoint") or "")
+    match = _SOURCE.fullmatch(row.unique_id) if row else None
+    origin = installation_entity_identity(hass, row.entity_id, "mqtt") if row and match else None
+    stem = discovery_stem(hass, origin[0], "LWT") if origin else ""
+    return Source(match[1], stem, origin) if match and origin and stem else None
+
+
+def own_bridge(hass: HomeAssistant, entry: Any, bus: str, stem: str, owner: str | None) -> bool:
+    """Does this bridge belong to the selected source? Without a P1/P2 source only the canonical name is an anchor."""
+    origin = installation_source_identity(hass, entry) if entry else None
+    device = dr.async_get(hass).async_get(origin[0]) if origin else None
+    if _settings(entry).get("source_type") != SOURCE_TYPE_P1P2 and getattr(device, "model", None) != "P1P2MQTT_bridge":
+        return stem == bus
+    source = p1p2_source(hass, entry)
+    return source is not None and (source.bus, source.stem, source.origin[1]) == (bus, stem, owner)
 
 
 def is_answer(row: er.RegistryEntry | None, pattern: re.Pattern[str]) -> bool:
@@ -61,30 +94,17 @@ def is_answer(row: er.RegistryEntry | None, pattern: re.Pattern[str]) -> bool:
                 and pattern.fullmatch(row.unique_id))
 
 
-def answers(hass: HomeAssistant, pattern: re.Pattern[str], group: str, target: er.RegistryEntry) -> list[er.RegistryEntry]:
+def answers(hass: HomeAssistant, pattern: re.Pattern[str], group: str, target: er.RegistryEntry,
+            entry: Any = None) -> list[er.RegistryEntry]:
     """The heat pump's own bit. A bridge switch can only be answered on the same bus."""
+    wanted = bus_of(target.unique_id), discovery_stem(hass, target.device_id), target.config_entry_id
     found = []
     for row in er.async_get(hass).entities.values():
         match = pattern.fullmatch(row.unique_id) if is_answer(row, pattern) else None
-        if not match:
-            continue
-        stem = discovery_stem(hass, row.device_id or "", group)
-        if not stem:
-            continue
-        if target.platform == "mqtt":
-            if (not target.unique_id.startswith(f"P1P2MQTT_{match[1]}_S0_")
-                    or target.config_entry_id != row.config_entry_id):
-                continue
-            if pattern is VALVE:
-                if target.device_id != row.device_id:
-                    continue
-            else:
-                target_group = "DHW" if pattern is BOOST else "Mode"
-                if discovery_stem(hass, target.device_id or "", target_group) != stem:
-                    continue
-        elif stem != match[1]:
-            continue
-        found.append(row)
+        stem = discovery_stem(hass, row.device_id, group) if match else ""
+        if match and stem and ((match[1], stem, row.config_entry_id) == wanted if target.platform == "mqtt"
+                               else own_bridge(hass, entry, match[1], stem, row.config_entry_id)):
+            found.append(row)
     return found
 
 
@@ -92,11 +112,11 @@ def is_heating(row: er.RegistryEntry | None) -> bool:
     return is_answer(row, VALVE) or is_answer(row, ACTIVE)
 
 
-def space_answers(hass: HomeAssistant, target: er.RegistryEntry) -> list[er.RegistryEntry]:
+def space_answers(hass: HomeAssistant, target: er.RegistryEntry, entry: Any = None) -> list[er.RegistryEntry]:
     """The zone valve, or without one the active bit of the same heat pump."""
-    valves = answers(hass, VALVE, "Mode", target)
+    valves = answers(hass, VALVE, "Mode", target, entry)
     taken = {match[1] for row in valves if (match := VALVE.fullmatch(row.unique_id))}
-    return valves + [row for row in answers(hass, ACTIVE, "Unknown", target)
+    return valves + [row for row in answers(hass, ACTIVE, "Unknown", target, entry)
                      if (match := ACTIVE.fullmatch(row.unique_id)) and match[1] not in taken]
 
 
@@ -109,7 +129,7 @@ def setpoint(hass: HomeAssistant, deviation: str) -> str:
     found = registry.async_get(entity) if entity else None
     return (entity if row and entity and found and not found.disabled_by and found.device_id == row.device_id
             and found.config_entry_id == row.config_entry_id
-            and discovery_stem(hass, found.device_id or "", "LWT") else "")
+            and discovery_stem(hass, found.device_id, "LWT") else "")
 
 
 def heating(hass: HomeAssistant, row: er.RegistryEntry, value: str) -> str:
@@ -182,24 +202,13 @@ class Follow:
         return deviation, offset, latest.water
 
 
-def bridge(hass: HomeAssistant, device_id: str) -> str:
-    """The name of the P1/P2 bridge a device belongs to, or ""."""
-    device = dr.async_get(hass).async_get(device_id)
-    if device is None or getattr(device, "model", None) != "P1P2MQTT_bridge":
-        return ""
-    return next((name.rpartition("_")[0] for domain, name in device.identifiers if domain == "mqtt"), "")
-
-
-def same_source(hass: HomeAssistant, row: tuple[Any, ...] | None, origin: tuple[str, str]) -> bool:
+def same_source(hass: HomeAssistant, entry: Any, row: tuple[Any, ...] | None, origin: tuple[str, str]) -> bool:
     """One P1/P2 bridge spreads its sensors over several devices of one MQTT entry.
 
     row is a registry identity (.., unique ID, platform, entry, device), origin is (device, entry)."""
     if not row or row[4] != origin[1]:
         return False
-    if row[5] == origin[0]:
-        return True
-    stem = discovery_stem(hass, origin[0], "LWT")
-    if not stem or bridge(hass, row[5]) != stem:
-        return False
-    # Without its water answer the bridge name must be the same as the discovery name.
-    return on_bus(str(row[2]), source_bridge(hass, origin) or stem)
+    source, bus = p1p2_source(hass, entry), bus_of(str(row[2]))
+    if not source or source.origin != origin or not bus:
+        return bool(row[5] == origin[0])
+    return bus == source.bus and discovery_stem(hass, row[5]) == source.stem
