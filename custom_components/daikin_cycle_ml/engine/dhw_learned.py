@@ -63,7 +63,8 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
         reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed, busy, profile.get("adaptive_reserve_kwh", 0.0))
         target = _target(needed, reserve, stock, loss, (until - start) / HOUR)
         if target > min(60, maximum):
-            row["short"] = True         # more than one tank holds: the setting of the user stays
+            # More than one tank holds: the best that the heat pump reaches by itself. None as target: the run is not moved.
+            row.update(short=True, best_c=float(math.floor(min(60, maximum))))
             continue
         first = pattern[0][0][0] if pattern[0] else None
         row.update(target_c=target, draw_ts=first if first is not None and first >= start + HOUR else None,

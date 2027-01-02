@@ -5,7 +5,7 @@
 ### Changed
 
 - Hot water: **How this works** says to set **Release a held target after** to 0 in ESPAltherma, so that your temperature stays (#2035).
-- Hot water: the text below the bars says that the temperature you chose is the highest, except with Solar boost (#2035).
+- Hot water: the bars show the learned temperature of each day, also when it is higher than your own setting. A day that needs more than one tank holds shows the highest temperature that the heat pump reaches by itself (#2035).
 
 ### Fixed
 

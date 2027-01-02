@@ -539,15 +539,17 @@ async def test_stale_heat_still_reserves_timer_and_send_rechecks_under_lock(tank
     assert [c.data["value"] for c in calls] == [51.]
 
 
-async def test_more_use_than_one_tank_keeps_the_setting_of_the_user(tank):
-    """A light day is never heated further than the busy days, and the card says why."""
+async def test_each_day_gets_its_learned_temperature_also_above_the_setting_of_the_user(tank):
+    """#2035: a day that needs more than one tank holds gets the best that the heat pump reaches by itself."""
     await tank.follow.async_load()
     assert await tank.follow.turn(True, tank.found)
     tank.follow.days.clear()
-    tank.follow.learn([{"reheat_ts": RUN, "target_c": None, "short": True}, {"reheat_ts": RUN + DAY, "target_c": 58},
+    tank.follow.learn([{"reheat_ts": RUN, "target_c": None, "short": True, "best_c": 59.0}, {"reheat_ts": RUN + DAY, "target_c": 57},
                        {"reheat_ts": RUN + 2 * DAY, "target_c": 46}], RUN - DAY)
     said = tank.follow.public(tank.found, RUN - 600)
-    assert [row["c"] for row in said["runs"]] == [51, 51, 46]
-    assert said["next"] == {"ts": RUN, "c": 51, "learned": False, "sun_k": 0.0, "short": True}
+    assert [row["c"] for row in said["runs"]] == [59, 57, 46]
+    assert said["next"] == {"ts": RUN, "c": 59, "learned": True, "sun_k": 0.0, "short": True}
+    await tank.follow._save(base=60.0)                            # measured while the tank was set lower: no reason to go below the setting
+    assert [row["c"] for row in tank.follow.runs()] == [60, 57, 46]
     tank.follow._override_status = "uncertain"
     assert tank.follow.public(tank.found, RUN - 600)["solar_status"] == "waiting"

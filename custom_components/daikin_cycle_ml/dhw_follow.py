@@ -271,12 +271,17 @@ class Follow:
         by_day: dict[str, list[dict[str, Any]]] = {}
         for row in week:
             by_day.setdefault(_day(row["reheat_ts"]), []).append(
-                {"ts": row["reheat_ts"], "c": row["target_c"], **({"short": True} if row.get("short") else {})})
-        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None or r.get("short") for r in rows)})
+                {"ts": row["reheat_ts"], "c": row.get("best_c") if row.get("short") else row["target_c"], **({"short": True} if row.get("short") else {})})
+        self.days.update({day: (now, rows) for day, rows in by_day.items() if all(r["c"] is not None for r in rows)})
         self.days = {day: kept for day, kept in self.days.items() if 0 <= now - kept[0] <= KEEP_S and day >= _day(now)}
 
     def runs(self) -> list[dict[str, Any]]:
-        return sorted((row for _, rows in self.days.values() for row in rows), key=lambda row: row["ts"])
+        return sorted(({**row, "c": self._c(row)} for _, rows in self.days.values() for row in rows), key=lambda row: row["ts"])
+
+    def _c(self, row: Mapping[str, Any]) -> float:
+        """A run that needs more than one tank holds is never cooler than the setting of the user."""
+        own = self.state.get("base") if row.get("short") and self.state.get("on") is True else None
+        return float(row["c"] if own is None else max(row["c"], own))
 
     def _next(self, now: float) -> tuple[float, float | None] | None:
         """The next run in the schedule and its learned temperature."""
@@ -288,13 +293,12 @@ class Follow:
         if learned_at > now:
             return start, None
         found = [row for row in rows if row["ts"] == start] or (rows if len(rows) == 1 else [])
-        return start, found[0]["c"] if found else None
+        return start, self._c(found[0]) if found else None
 
-    def _goal(self, found: Mapping[str, Any], learned: float | None, base: float) -> float:
+    @staticmethod
+    def _goal(found: Mapping[str, Any], learned: float | None, base: float) -> float:
         """On the steps of the control, never below what is learned."""
         low, high, step = found["min"], found["max"], found["step"]
-        if learned is not None and any(row.get("short") for row in self.runs()):
-            learned = min(learned, base)        # the busiest days keep the setting of the user: a lighter day needs no more than that
         wanted = base if learned is None else max(MIN_TANK_C, learned)
         return float(min(high, low + math.ceil(round((max(low, wanted) - low) / step, 6)) * step))
 
@@ -371,16 +375,13 @@ class Follow:
         out["sun"] = {"runs": len(sun), "solar_kwh": round(sum(sun), 1)}
         out["solar_status"] = ("manual" if not out["on"] else "blocked" if out["blocked"] is not None
                                else "waiting" if out["temporary"] in ("waiting", "uncertain", "reverted") else self._solar_authority())
-        own = self.state.get("base") if out["on"] else (found or {}).get("target_c")
-        if found and out["blocked"] is None and own is not None and any(r.get("short") for r in out["runs"]):
-            out["runs"] = [{**r, "c": self._goal(found, r["c"], own)} for r in out["runs"]]        # show the setting that stays
         if found and out["blocked"] is None and after:
             learned = after[1] if self._hygiene(now, after[0]) != "due" else None
             base = self.state["base"] if out["on"] else found["target_c"]
             if base is not None:
                 goal = self._goal(found, learned, base)
                 best = self._sun(found, goal, after[0], now, self._probe_k(now)) if out["on"] else goal
-                short = learned is None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])
+                short = learned is not None and any(r["ts"] == after[0] and r.get("short") for r in out["runs"])
                 out["next"] = {"ts": after[0], "c": best, "learned": learned is not None, "sun_k": round(best - goal, 1),
                                **({"short": True} if short else {})}
         return out
