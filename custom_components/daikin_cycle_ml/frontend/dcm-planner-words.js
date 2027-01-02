@@ -142,7 +142,7 @@
     advice: ["Advice", "Advies", "Conseils", "Consigli", "Rat", "Porady"],
     log_none: ["Nothing here yet.", "Hier staat nog niets.", "Rien ici pour le moment.", "Ancora niente qui.", "Hier steht noch nichts.", "Na razie nic tu nie ma."],
     plan_log: ["Changes in the plan ({n})", "Wijzigingen in het plan ({n})", "Changements du plan ({n})", "Modifiche al piano ({n})", "Änderungen im Plan ({n})", "Zmiany w planie ({n})"],
-    plan_log_s: ["Only a forecast: DCM sent nothing", "Alleen een vooruitblik: DCM stuurde niets", "Juste une prévision : DCM n’a rien envoyé", "Solo una previsione: DCM non ha inviato nulla", "Nur eine Vorschau: DCM hat nichts gesendet", "Tylko prognoza: DCM nic nie wysłał"],
+    plan_log_s: ["What was planned and what came of it", "Wat gepland was en wat ervan kwam", "Ce qui était prévu et ce qui s’est passé", "Cosa era previsto e cosa è successo", "Was geplant war und was daraus wurde", "Co zaplanowano i co z tego wyszło"],
     older: ["Older days", "Oudere dagen", "Jours précédents", "Giorni precedenti", "Ältere Tage", "Starsze dni"],
     f_filter: ["Filter advice", "Adviezen filteren", "Filtrer les conseils", "Filtra i consigli", "Rat filtern", "Filtruj porady"],
     f_filter_s: ["By function or status", "Op functie of status", "Par fonction ou état", "Per funzione o stato", "Nach Funktion oder Status", "Według funkcji lub stanu"],
