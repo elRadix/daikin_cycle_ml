@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: retire and join only the entry-owned tank interval callbacks before closing its database on unload or setup rollback, preserving retry and refused-unload behavior (#2050).
+
 - Logbook: a hot-water run that started is no longer called **Cancelled**. DCM now follows each planned run and writes what
   the heat pump reported: **Started**, **Not started**, or that the state was unavailable. A later or extra run is its own line
   and no longer looks like a moved one. Every line under **Changes in the plan** shows its date and the planned time (#2049).
