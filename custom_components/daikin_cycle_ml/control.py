@@ -855,9 +855,11 @@ class ControlTracker:
                         self.state["held"].pop(entity)
                         await self._store.async_save(self.state)
                         return {"applied": False}
-                # Saving and claiming may yield to MQTT updates or a manual takeover.
-                if target and (not da.ram_target(self.hass, entity, identity, -1)
-                               or not da.same(da.value_of(self.hass.states.get(entity), method), old)):
+                # Saving and claiming may yield to MQTT updates, a manual takeover or hot water being switched off (#2032).
+                unit = getattr(self.coordinator, "dhw_tank", None)
+                if (unit is not None and unit.water_off(time.time())) or (
+                        target and (not da.ram_target(self.hass, entity, identity, -1)
+                                    or not da.same(da.value_of(self.hass.states.get(entity), method), old))):
                     self.state["held"].pop(entity)
                     await self._store.async_save(self.state)
                     return {"applied": False}

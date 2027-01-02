@@ -114,7 +114,8 @@ async def test_attempt_is_not_a_solar_or_standing_loss_receipt(hass: Any, freeze
     if kind == "late":
         tank.hold(55)
     await _tick(tank, f, RUN + DAY)
-    assert len(calls) == (0 if kind.startswith("equal") else 1)
+    # #2032: the confirmed hold is given back, although its unchanged value was last reported a day ago.
+    assert [c.data["value"] for c in calls] == ([] if kind.startswith("equal") else [55., 51.] if kind == "confirmed" else [55.])
     loss = f.state["days"]["2026-01-12"]
     if metric == "loss":
         assert loss == pytest.approx(-0.128 if kind in ("confirmed", "equal") else 0.0, abs=0.001)
@@ -145,7 +146,7 @@ async def test_late_same_day_observation_starts_model_at_readback(hass: Any, fre
     freezer.move_to(dt.datetime.fromtimestamp(RUN + DAY, dt.UTC))
     await _tick(tank, f, RUN + DAY)
     assert f.state["days"]["2026-01-12"] == pytest.approx(-0.117, abs=0.001)
-    assert len(calls) == 1
+    assert [c.data["value"] for c in calls] == [55., 51.]       # #2032: and the hold is given back
 
 
 async def test_pending_user_override_does_not_change_frozen_history(hass: Any, freezer: Any, heat_pump: Any) -> None:  # noqa: F811

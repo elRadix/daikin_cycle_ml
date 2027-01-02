@@ -781,7 +781,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         return c
     if name == HOT:
         usage = getattr(coordinator, "dhw_usage", None) or {}
-        if usage.get("pause_reason") == "off":       # #2030: a moved run would not start; what was moved returns in its own time
+        unit = getattr(coordinator, "dhw_tank", None)
+        # #2030: read now, also on a holiday or without tank samples. A moved run would not start; what was moved returns in its own time.
+        if unit is not None and unit.water_off(now):
             return replace(c, veto="dhw_off", reserve_clear=False)
         if usage.get("pause_reason"):
             return replace(c, veto="dhw_absent", reserve_clear=False, restore_schedule=True)

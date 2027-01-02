@@ -175,7 +175,7 @@ async def test_setup_and_tick(hass: HomeAssistant, monkeypatch: pytest.MonkeyPat
     stop = await pb.async_setup_plan(hass, c)
     assert stop is not None and len(calls) == 1
     async_fire_time_changed(hass, dt_util.utcnow() + pb.EVERY + timedelta(seconds=5))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert len(calls) == 3                                                  # ours and the integration's own
     stop()
 

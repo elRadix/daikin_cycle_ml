@@ -715,7 +715,7 @@ class NotificationCenter:
         mode = (status.get("function_modes") or {}).get(name) or (status.get("requested_modes") or {}).get(name)
         if water.get("water_off") is False:
             self.withheld.pop("hot_water", None)
-        elif water.get("pause_reason") == "off" and mode in {"ask", "act"} and "hot_water" not in self.withheld:
+        elif water.get("water_off") is True and mode in {"ask", "act"} and "hot_water" not in self.withheld:
             self.withheld["hot_water"] = "dhw_off"
             self.emit(Entry(mode, "blocked", now, feature=name, reason="dhw_off"))
 

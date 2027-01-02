@@ -90,7 +90,8 @@ from .engine.model_catalog import model_check, onecta_unit_models, resolve_model
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
 from .model_metadata import cylinder_litres
-from .native_liveness import is_current
+from .native_liveness import is_current, trusted
+from .native_schedule import SETTLE_S as ONECTA_SETTLE_S
 from .storage import dhw_cop_repair
 from .storage import dhw_samples as ds
 from .storage.db import DatabaseClosed
@@ -104,6 +105,7 @@ BACKFILL_RETRY_S = 6 * 3600
 RECORDER_HOLD_S = 1800
 PRUNE_EVERY_S = 86400
 COUNTER_KEY = "dhw_usage_counter"      # #1671
+OFF_KEY = "dhw_water_off"              # #2032
 RUNS_EVERY_S = 900
 SCHEDULE_EVERY_S = 6 * 3600
 MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
@@ -452,6 +454,8 @@ class DhwUsage:
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
         self.standing_loss = StandingLoss(hass, coordinator)  # diagnostic only
+        self._off: str | None = None                    # the Onecta tank that was last confirmed off (#2032)
+        self._off_saved: str | None = None
         self.target_change = TargetChange(hass, self.publish_target)
         self.follow = Follow(self)                      # #1957
         self.week = HotWaterWeek(self)
@@ -470,6 +474,7 @@ class DhwUsage:
         if not await db.async_get_model_state(dhw_cop_repair.MARKER):               # #1570
             await db.async_set_model_state(
                 dhw_cop_repair.MARKER, {"completed": True, **await dhw_cop_repair.repair(conn)})
+        await self.load_off()
         await self.one_off.async_load()
         await self.follow.async_load()
         await self.week.once.async_load()
@@ -969,6 +974,7 @@ class DhwUsage:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
+                "water_off": (off := self.water_off(now)), "pause_reason": "off" if off else None,
             }
             self.coordinator.dhw_usage["extra_boost"] = self.one_off.public(now)
             return
@@ -987,7 +993,7 @@ class DhwUsage:
             samples, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
         res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(samples, runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume and self._runs_ts <= now else None)
-        res["water_off"] = self._water_off(now)
+        res["water_off"] = self.water_off(now)
         res["pause_reason"] = ("holiday" if samples[-1][2] & dt_.HOLIDAY else "off" if res["water_off"] else
                                "away" if dprof.absent(samples, res.get("last_draw_ts"), now)
                                and not self._small_uses(res, now) else None)
@@ -1464,6 +1470,7 @@ class DhwUsage:
         try:
             now = time.time()
             await self.room.async_update(self._conn(), now)
+            await self.keep_off(now)
             # Keep request bookkeeping alive, but do not grant any new
             # start permission or refresh the plan after a storage failure.
             await self.one_off.async_tick(now, allow_start=not sample_failed)
@@ -1528,14 +1535,31 @@ class DhwUsage:
                if e.platform == ONECTA and e.domain == "water_heater"]
         return _bound_entity(self.hass, self.coordinator, ids, allow_separate_device=True)
 
-    def _water_off(self, now: float) -> bool | None:
-        """#2030: whether hot water is switched off on the heat pump, as Onecta last polled it. None: not known."""
+    def water_off(self, now: float) -> bool | None:
+        """#2030: whether hot water is switched off on the heat pump. True and False are confirmed, None is not known.
+
+        Off stays off until Onecta itself reports on again: a silent, restored or retained value confirms nothing."""
         entity = self._onecta_entity() if self.hass is not None else None
         state = self.hass.states.get(entity) if entity else None
-        if (state is None or state.state in ("unknown", "unavailable") or state.attributes.get("restored")
-                or not is_current(self.hass, state, now)):
-            return None
-        return bool(state.state == "off")
+        known = state is not None and trusted(state) and is_current(self.hass, state, now)
+        if known and state is not None and state.state == "off":
+            self._off = entity          # also when someone switched it off in Home Assistant a moment ago
+        elif known and state is not None and not (
+                (state.context.user_id or state.context.parent_id)
+                and state.last_reported.timestamp() - state.last_updated.timestamp() < ONECTA_SETTLE_S):
+            self._off = None
+            return False
+        return True if entity and self._off == entity else None
+
+    async def load_off(self) -> None:
+        self._off = self._off_saved = (await self.coordinator.db.async_get_model_state(OFF_KEY) or {}).get("entity")
+
+    async def keep_off(self, now: float) -> None:
+        """A restart while Onecta is away must not forget that hot water was switched off."""
+        self.water_off(now)
+        if self._off != self._off_saved:
+            await self.coordinator.db.async_set_model_state(OFF_KEY, {"entity": self._off})
+            self._off_saved = self._off
 
     def _selected_schedule(self) -> str | None:
         """Read only the Onecta schedule select paired to this tank management point."""

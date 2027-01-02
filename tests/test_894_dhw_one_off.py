@@ -250,7 +250,7 @@ async def test_one_off_uses_real_shared_dispatch(hass, tmp_path, monkeypatch, pr
 
     tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch, mode="advise", pre_upgrade=pre_upgrade)
     claim = AsyncMock(side_effect=[True, False])
-    tracker.coordinator.dhw_tank = SimpleNamespace(one_off=SimpleNamespace(async_claim=claim, permits_dispatch=lambda *_: True))
+    tracker.coordinator.dhw_tank = SimpleNamespace(water_off=lambda now: None, one_off=SimpleNamespace(async_claim=claim, permits_dispatch=lambda *_: True))
     attrs["automation"]["dhw_one_off"] = {
         "want": True, "automation": SMART, "entity": SWITCH, "request_id": "request-once",
         "reason": "cop", "target_c": 53,
@@ -307,7 +307,7 @@ async def test_queue_hold_checks_keep_native_heating_and_temperature_limits(hass
                 m.setattr(r.coord.data, key, value)
             assert q._may_start(r.now, row) == expected
     with monkeypatch.context() as m:
-        m.setattr(r.coord, "dhw_usage", {"pause_reason": "off"}, raising=False)       # #2030
+        m.setattr(r.usage, "water_off", lambda now: True)       # #2030: read now, whatever the last refresh said
         assert q._may_start(r.now, row) == "dhw_off"
     r.coord.dhw_schedule = {"source": "schedule", "legionella": {"status": "off", "scheduled": {"enabled": 0}}}
     with monkeypatch.context() as m:
@@ -494,7 +494,7 @@ async def test_dispatch_refuses_unowned_request_after_persisting_hold(hass, tmp_
         return scenario not in {"cancelled", "cancelled_after_takeover"}
 
     if scenario != "missing_queue":
-        tracker.coordinator.dhw_tank = SimpleNamespace(one_off=SimpleNamespace(
+        tracker.coordinator.dhw_tank = SimpleNamespace(water_off=lambda now: None, one_off=SimpleNamespace(
             async_claim=claim, permits_dispatch=lambda *_: scenario != "cancelled_after_claim"))
     checks = iter([True, True, scenario != "gate_revoked"])
     request = {"entity": SWITCH, "method": "switch", "operation": "start", "automation": SMART,

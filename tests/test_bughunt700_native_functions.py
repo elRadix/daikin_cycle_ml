@@ -28,7 +28,7 @@ def test_early_return_of_moved_schedule_requires_current_forecast_and_reserve(ba
     now = 100000.0
     plan = {"ts": now, "move_plan": {"stay": False}}
     water = {"status": "enough", "tank_sample_ts": now}
-    coordinator = NS(dhw_tank=NS(moved=(now + 1800, now + 3600)), dhw_schedule=plan,
+    coordinator = NS(dhw_tank=NS(water_off=lambda now: None, moved=(now + 1800, now + 3600)), dhw_schedule=plan,
                      dhw_usage={"comfort_plan": water})
     assert schedule.regret(coordinator, now)
     if bad == "future_forecast":
