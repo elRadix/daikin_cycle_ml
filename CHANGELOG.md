@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- P1/P2: DCM now finds heating feedback and the bridge write budget when MQTT device names differ from the bridge name in entity IDs (#1072).
+
 - Hot water: **Next run** also shows an Eco run that comes before the next full run, here and under **Today**. The bars also show
   a run without a learned temperature, with your own setting. Only the display changes, not what DCM controls (#2039).
 - Hot water: the learned tank temperature counts all use until the next scheduled run, also showers at changing times.

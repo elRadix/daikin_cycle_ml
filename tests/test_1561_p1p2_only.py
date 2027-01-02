@@ -89,7 +89,14 @@ async def test_independent_discovery_names(hass, stem):
     registry.async_update_entity(budget, device_id=s.device("other_Bridge").id)
     row, = np.review_candidates(hass, s.entry, "p1p2-heating_offset")
     assert not row["selectable"]
+    cloud = _role(hass, _device(hass, "daikin_onecta", "cloud"), "climate",
+                  "gw_climateControlMainZone_leavingWaterOffset", "leaving_water_offset", state="heat")
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "onecta", "space_heating", cloud)
     registry.async_update_entity(s.valve, device_id=s.device("other_Mode").id)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "p1p2", "space_heating", s.switch)
+    registry.async_update_entity(s.valve, device_id=s.device("invalid_Mode", "unrelated").id)
     with pytest.raises(Blocked, match="independent_feedback_required"):
         np.feedback_for(hass, "p1p2", "space_heating", s.switch)
 

@@ -70,11 +70,13 @@ def answers(hass: HomeAssistant, pattern: re.Pattern[str], group: str, target: e
             if (not target.unique_id.startswith(f"P1P2MQTT_{match[1]}_S0_")
                     or target.config_entry_id != row.config_entry_id):
                 continue
-            target_group = "DHW" if pattern is BOOST else "Mode"
-            if discovery_stem(hass, target.device_id or "", target_group) != stem:
-                continue
-            if group == "Mode" and pattern is VALVE and target.device_id != row.device_id:
-                continue
+            if pattern is VALVE:
+                if target.device_id != row.device_id:
+                    continue
+            else:
+                target_group = "DHW" if pattern is BOOST else "Mode"
+                if discovery_stem(hass, target.device_id or "", target_group) != stem:
+                    continue
         elif stem != match[1]:
             continue
         found.append(row)
@@ -100,7 +102,7 @@ def setpoint(hass: HomeAssistant, deviation: str) -> str:
     match = _DEVIATION.fullmatch(row.unique_id) if row and row.platform == "mqtt" else None
     entity = registry.async_get_entity_id("sensor", "mqtt", f"P1P2MQTT_{match[1]}_S1_LWT_Setpoint_1") if match else None
     found = registry.async_get(entity) if entity else None
-    return (entity if match and entity and found and not found.disabled_by and found.device_id == row.device_id
+    return (entity if row and entity and found and not found.disabled_by and found.device_id == row.device_id
             and found.config_entry_id == row.config_entry_id
             and discovery_stem(hass, found.device_id or "", "LWT") else "")
 
