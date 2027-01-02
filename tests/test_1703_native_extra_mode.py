@@ -25,7 +25,7 @@ async def test_native_mode_boost_without_emhass(hass, tmp_path, backend, role, m
     block = dict(kind="boost", start_ts=now, end_ts=now+600, reheat_ts=now+1200, target_c=52)
     schedule = dict(source="schedule", current={"enabled": True}, ts=now, boost_plan={"boost": block})
     water = dict(status="enough", tank_sample_ts=now, tank_c=40)
-    usage = dict(comfort_plan=water, hp_max_tank_c=55)
+    usage = dict(comfort_plan=water, hp_max_tank_c=55, hp_max_proven_tank_c=55)
     tank = SimpleNamespace(water_off=lambda now: None, schedule_current=lambda: True, fresh_setpoint=lambda now: (50, "espaltherma"))
     coord = SimpleNamespace(dhw_usage=usage, dhw_schedule=schedule, dhw_tank=tank)
     auto = dict(dhw_boost=dict(want=True, boost=dict(block)))
@@ -56,9 +56,9 @@ async def test_native_mode_boost_without_emhass(hass, tmp_path, backend, role, m
     tank.fresh_setpoint = lambda now: (50, "observed")
     assert not native_actions.plan(site.item, evaluate(), now)
     tank.fresh_setpoint = lambda now: (50, "espaltherma")
-    usage["hp_max_tank_c"] = 51
+    usage["hp_max_tank_c"] = usage["hp_max_proven_tank_c"] = 51
     assert not native_actions.plan(site.item, evaluate(), now)
-    usage["hp_max_tank_c"] = 55
+    usage["hp_max_tank_c"] = usage["hp_max_proven_tank_c"] = 55
     usage["profile"] = {"ready": True}
     assert not native_actions.plan(site.item, evaluate(), now)
     # A real learned ceiling may further reduce, never raise, the permitted boost.
@@ -143,7 +143,7 @@ def test_normal_target_rejects_stale_cached_unit_value_and_falls_back_to_fresh_o
     states = {}
     tank = dhw_usage.DhwUsage.__new__(dhw_usage.DhwUsage)
     snap = SimpleNamespace(attrs={"DHW setpoint": 50.}, source_entity_ids=(source,), last_sample_ts=now)
-    tank.coordinator = SimpleNamespace(data=snap, source_entity=source, dhw_usage={"hp_max_tank_c": 55})
+    tank.coordinator = SimpleNamespace(data=snap, source_entity=source, dhw_usage={"hp_max_tank_c": 55, "hp_max_proven_tank_c": 55})
     tank.hass = SimpleNamespace(states=states, config=SimpleNamespace(units=SimpleNamespace(temperature_unit="°C")))
     tank.tank_entity = lambda: None
     tank._onecta_entity = lambda: onecta
@@ -233,7 +233,7 @@ async def test_native_switch_cannot_use_stale_normal_target_from_another_backend
     target = State("switch.tank", "off")
     block = dict(kind="boost", start_ts=now, end_ts=now+600, reheat_ts=now+1200, target_c=52)
     schedule = dict(source="schedule", current={"enabled": True}, ts=now, boost_plan={"boost": block})
-    usage = dict(comfort_plan=dict(status="enough", tank_sample_ts=now, tank_c=40), hp_max_tank_c=55)
+    usage = dict(comfort_plan=dict(status="enough", tank_sample_ts=now, tank_c=40), hp_max_tank_c=55, hp_max_proven_tank_c=55)
     states = {}
     tank = dhw_usage.DhwUsage.__new__(dhw_usage.DhwUsage)
     tank.hass = SimpleNamespace(states=states, config=SimpleNamespace(units=SimpleNamespace(temperature_unit="°C")))

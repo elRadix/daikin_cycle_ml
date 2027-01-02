@@ -26,7 +26,7 @@ async def _tick(tank: Tank, follow: Any, now: float) -> None:
 
 def _setup(tank: Tank) -> None:
     c = tank.coordinator
-    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 55.4, "standing_loss_k_per_h": 0.2, "standing_loss_tank_c": 40}
+    c.dhw_usage |= {"litres": 230, "hp_max_tank_c": 55.4, "hp_max_proven_tank_c": 55.4, "standing_loss_k_per_h": 0.2, "standing_loss_tank_c": 40}
     c.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"}, "function_modes": {"solar_boost": "act"}}))
     c.solar_plan = {"ts": RUN - 660, "plan": {"base_src": "learned", "rows": [{"ts": RUN, "spare": 3.0}, {"ts": RUN + 3600, "spare": 3.0}]}}
     tank.cache = []

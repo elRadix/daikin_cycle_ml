@@ -95,8 +95,12 @@ class Follow:
         """For a run without a learned temperature. Never above what the heat pump was seen to reach by itself."""
         if self.profile is None:
             return self._goal(found, None, base)
-        reach = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
-        return self._goal(found, min(START_C[self.profile], math.floor(base if reach is None else reach)), base)
+        return self._goal(found, min(START_C[self.profile], math.floor(self._top(base))), base)
+
+    def _top(self, base: float) -> float:
+        """#2042: above the own setting only as far as the heat pump was proven to reach by itself."""
+        proven = _number((getattr(self.usage.coordinator, "dhw_usage", None) or {}).get("hp_max_proven_tank_c"))
+        return max(base, math.floor(proven or 0.0))
 
     async def async_load(self) -> None:
         async with self._state_lock:
@@ -301,10 +305,13 @@ class Follow:
 
     def _c(self, row: Mapping[str, Any]) -> float:
         """A run that needs more than one tank holds is never cooler than the setting of the user."""
+        base = _number(self.state.get("base")) if self.state.get("on") is True else None
+        if base is None:
+            return float(row["c"])
+        c = min(row["c"], self._top(base))
         if self.profile == "saver":
-            return float(min(SAVER_MAX_C, row["c"]))
-        own = self.state.get("base") if row.get("short") and self.state.get("on") is True else None
-        return float(row["c"] if own is None else max(row["c"], own))
+            return float(min(SAVER_MAX_C, c))
+        return float(max(c, base) if row.get("short") else c)
 
     def _next(self, now: float) -> tuple[float, float | None] | None:
         """The next run in the schedule and its learned temperature."""
@@ -349,7 +356,7 @@ class Follow:
         """The goal, higher when Solar boost is on Automatic and the sun covers the extra heat."""
         coordinator = self.usage.coordinator
         usage = coordinator.dhw_usage
-        reach, litres = _number(usage.get("hp_max_tank_c")), _number(usage.get("litres"))
+        reach, litres = _number(usage.get("hp_max_proven_tank_c")), _number(usage.get("litres"))
         # Tank follow authorizes its learned target, not extra solar heating.
         if self._solar_authority() != "ready" or reach is None or not litres:
             return goal

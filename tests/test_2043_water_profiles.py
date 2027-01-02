@@ -54,12 +54,12 @@ async def test_the_start_temperature_and_the_limit(tank: Any) -> None:  # noqa: 
 
     assert shown() == [None, 51, 57]                        # never chosen: the own setting stays while DCM learns
     for chosen, unknown, known in (("saver", 47, 47), ("optimal", 50, 50), ("plenty", 51, 55)):
-        usage.pop("hp_max_tank_c", None)
+        usage.pop("hp_max_proven_tank_c", None)
         assert await tank.follow.choose_profile(chosen)
         assert shown()[:2] == [chosen, unknown]             # the limit of the heat pump is not known: not above the own setting
-        usage["hp_max_tank_c"] = 56.4
-        assert shown() == [chosen, known, 50 if chosen == "saver" else 57]
-    usage["hp_max_tank_c"] = 52.6
+        usage["hp_max_tank_c"] = usage["hp_max_proven_tank_c"] = 56.4
+        assert shown() == [chosen, known, 50 if chosen == "saver" else 56]  # #2042: learned 57, proven 56.4
+    usage["hp_max_tank_c"] = usage["hp_max_proven_tank_c"] = 52.6
     assert shown()[1] == 52
     tank.follow._hygiene = lambda *_: "due"                 # too long not hot: the own setting, whatever the profile
     assert tank.follow.public(tank.found, RUN - 600)["next"]["c"] == 51
@@ -68,7 +68,7 @@ async def test_the_start_temperature_and_the_limit(tank: Any) -> None:  # noqa: 
 async def test_sun_heats_further_than_the_limit_of_saver(tank: Any) -> None:  # noqa: F811
     await tank.follow.async_load()
     assert await tank.follow.turn(True, tank.found) and await tank.follow.choose_profile("saver")
-    tank.coordinator.dhw_usage.update(hp_max_tank_c=57.0, litres=230)
+    tank.coordinator.dhw_usage.update(hp_max_tank_c=57.0, hp_max_proven_tank_c=57.0, litres=230)
     tank.follow._solar_authority = lambda: "ready"
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(df, "spare_kwh", lambda *_: 6.0)

@@ -20,7 +20,7 @@ def inputs():
         {"slot": 14, "p": 1, "kwh_draw": 1.2}]}}}
     return dict(now=MON, zone=UTC, forecast={"ok_ts": MON, "rows": rows}, profile=profile,
                 water={"litres": 230, "comfort_plan": {"tank_c": 46, "heating": False, "status": "enough"},
-                       "standing_loss_k_per_h": 0.05, "hp_max_tank_c": 56},
+                       "standing_loss_k_per_h": 0.05, "hp_max_tank_c": 56, "hp_max_proven_tank_c": 56},
                 schedule={"ts": MON, "source": "schedule", "current": {"enabled": True, "id": "a"},
                           "reheats": [dict(weekday="daily", time_s=h*H, schedule="a") for h in (5, 15)],
                           "legionella": {"status": "ok", "scheduled": {"enabled": 1, "interval": 3, "start_hour": 3, "duration_min": 40}}, "learned_kw": 4,
@@ -97,7 +97,7 @@ async def test_window_readback_and_restore(hass, tmp_path, role, backend, mode):
     c = replace(c, slot=None, tank_request="", boost_limit_c=50)
     slot = dict(start_ts=now, end_ts=now+H, target_c=50, reheat_ts=now, as_of=now)
     water = dict(status="enough", tank_c=46, tank_sample_ts=now, learned_window=slot)
-    coord = SimpleNamespace(dhw_usage={"comfort_plan": water, "hp_max_tank_c": 55})
+    coord = SimpleNamespace(dhw_usage={"comfort_plan": water, "hp_max_tank_c": 55, "hp_max_proven_tank_c": 55})
     target = State(c.targets[0], str(c.readings[0]), {"min": 30, "max": 60, "step": 1})
 
     def evaluate(revision=None):
