@@ -56,7 +56,7 @@ async def test_real_persisted_history_does_not_invent_heater_free_peak(tmp_path,
             assert [tuple(x) for x in await cur.fetchall()] == [("ok",)]
         # Use the actual history-to-usage output rather than calling hp_max directly.
         result = dtank.usage(stored, 230.0, 0, week_start=0)
-        assert result["hp_max_tank_c"] == expected, (scenario, result["hp_max_tank_c"], stored)
+        assert result["hp_max_proven_tank_c"] == expected, (scenario, result["hp_max_proven_tank_c"], stored)
     finally:
         await reopened.async_close()
 
@@ -88,16 +88,16 @@ def test_only_explicit_saved_p1p2_optional_absence_counts(saved, resolved, expec
 def test_legacy_or_reconstructed_rows_do_not_certify_capacity(flags):
     rows = [(0.0, 50.0, flags), (60.0, 58.0, flags), (120.0, 58.0, dtank.OBSERVED)]
     result = dtank.usage(rows, 230.0, 0.0, week_start=0.0)
-    assert result["hp_max_tank_c"] is None
+    assert result["hp_max_proven_tank_c"] is None
     assert result["reheats_today"] == 1 and result["tank_c"] == 58.0
 
 
 def test_missing_heating_minutes_do_not_make_a_verified_peak():
     flags = dtank.HEATING | dtank.OBSERVED | dtank.HEATER_OFF_PROVEN
     rows = [(0.0, 50.0, flags), (600.0, 58.0, flags), (660.0, 58.0, dtank.OBSERVED)]
-    assert dtank.hp_max(rows) is None
+    assert dtank.hp_max(rows, proven=True) is None
     rows[1] = (60.0, 58.0, flags)
-    assert dtank.hp_max(rows) == 58.0
+    assert dtank.hp_max(rows, proven=True) == 58.0
 
 
 def test_absent_booster_cannot_be_asserted_by_the_optional_buh_map():
@@ -126,3 +126,23 @@ async def test_actual_live_writer_persists_proof_only_for_current_snapshot(hass,
     flags = rows[0][2]
     assert dtank.observed(flags) and bool(flags & dtank.HEATING)
     assert bool(flags & dtank.HEATER_OFF_PROVEN) == (snapshot == "live")
+
+
+def test_learning_keeps_its_limit_and_one_proven_reheat_vouches_for_earlier_ones():
+    def run(start, top, flags):
+        return [(start, 45.0, flags), (start + 60, top, flags), (start + 120, top, dtank.OBSERVED)]
+    old = dtank.HEATING | dtank.OBSERVED
+    proven, unknown = old | dtank.HEATER_OFF_PROVEN, old | dtank.HEATER_UNKNOWN
+    before = run(0.0, 58.0, old)
+    assert (dtank.hp_max(before), dtank.hp_max(before, proven=True)) == (58.0, None)
+    assert dtank.hp_max(before + run(9000.0, 51.0, proven), proven=True) == 58.0
+    assert dtank.hp_max(run(0.0, 58.0, unknown) + run(9000.0, 51.0, proven), proven=True) == 51.0
+    assert dtank.hp_max(before + run(9000.0, 59.0, unknown), proven=True) is None
+    assert dtank.hp_max(run(0.0, 58.0, old | dtank.HEATER) + run(9000.0, 51.0, proven), proven=True) == 51.0
+
+
+@pytest.mark.parametrize(("usage", "goal", "allowed"), [
+    ({"hp_max_tank_c": 59.0}, 52.0, False), ({"hp_max_tank_c": 59.0}, 50.0, True), ({"hp_max_proven_tank_c": None}, 45.0, True),
+    ({"hp_max_proven_tank_c": 57.0}, 57.0, True), ({"hp_max_proven_tank_c": 57.0}, 58.0, False)])
+def test_only_proof_allows_more_than_the_own_setting(usage, goal, allowed):
+    assert dtank.may_heat_to(usage, goal, 50.0) is allowed

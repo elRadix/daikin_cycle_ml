@@ -254,7 +254,7 @@ async def test_uncertain_dispatch_never_restores_unowned_readback(site):
 async def test_solar_automatic_authorized_uplift_is_temporary(site, monkeypatch):
     site.coordinator.control = NS(native=NS(status={"requested_modes": {"solar_boost": "act"},
                                                  "function_modes": {"solar_boost": "act"}}))
-    site.coordinator.dhw_usage.update(litres=230, hp_max_tank_c=55.)
+    site.coordinator.dhw_usage.update(litres=230, hp_max_tank_c=55., hp_max_proven_tank_c=55.)
     monkeypatch.setattr(df, "spare_kwh", lambda *_: 3.)
     settings = async_mock_service(site.hass, "number", "set_value")
     restore = async_mock_service(site.hass, "button", "press")

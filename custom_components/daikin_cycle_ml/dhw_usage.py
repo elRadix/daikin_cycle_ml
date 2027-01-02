@@ -154,7 +154,8 @@ def sample_of(snap: Any, *, absent_heaters: frozenset[str] = frozenset()) -> tup
     heater = heating and (backup or tolerant_on(attrs.get("BSH")))       # #1959: the heater inside the tank too
     defrost = heating and tolerant_on(attrs.get(ATTR_DEFROST_OPERATION))
     proven = heating and not heater and not getattr(snap, "boiler_dhw_active", False) and _heater_off_known(attrs, absent_heaters)
-    return float(temp), ((dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
+    unknown = heating and not heater and not proven
+    return float(temp), ((dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0) | (dt_.HEATER_UNKNOWN if unknown else 0)
                          | (dt_.DEFROSTING if defrost else 0) | (dt_.HEATER_OFF_PROVEN if proven else 0))
 
 
@@ -639,7 +640,7 @@ class DhwUsage:
         if (not dt_.observed(flags) or getattr(snap, "hydraulics_source_unavailable", False)
                 or getattr(snap, "retained_individual", False) or observed_at is None
                 or not 0 <= now - observed_at <= 2 * dt_.STEP_S):
-            flags &= ~dt_.HEATER_OFF_PROVEN
+            flags = flags & ~dt_.HEATER_OFF_PROVEN | dt_.HEATER_UNKNOWN if flags & dt_.HEATER_OFF_PROVEN else flags
         binding_ok = await self._observe_forecast_source(
             now, tank_entity, establish_training=dt_.observed(flags))
         if not binding_ok and (self._forecast_source(tank_entity) is not None

@@ -8,7 +8,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import native_actions, native_routes
 from custom_components.daikin_cycle_ml.const import ATTR_DEFROST_OPERATION, ATTR_DHW_TANK_TEMP
-from custom_components.daikin_cycle_ml.engine.dhw_tank import HEATER, HEATING, OBSERVED
+from custom_components.daikin_cycle_ml.engine.dhw_tank import HEATER, HEATER_OFF_PROVEN, HEATING, OBSERVED
 from custom_components.daikin_cycle_ml.storage import dhw_samples
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
@@ -28,7 +28,7 @@ async def test_real_learning_path(hass, tmp_path, old, monkeypatch):
     tank = c.dhw_tank
     start = MON + 28 * 86400
     now = start + 5 * H
-    samples = [(ts, temp + 8, flags | OBSERVED) for ts, temp, flags in _weeks(4)]
+    samples = [(ts, temp + 8, flags | OBSERVED | (HEATER_OFF_PROVEN if flags & HEATING else 0)) for ts, temp, flags in _weeks(4)]
     conn = tank._conn()
     await dhw_samples.insert(conn, samples)
     # Synthetic independent live 60°C reading during auxiliary heat, not a held/legacy row.

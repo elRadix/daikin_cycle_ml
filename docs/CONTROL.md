@@ -614,6 +614,10 @@ Under **Automatic** you choose how much reserve you want.
 - **The start temperature** is never higher than what the heat pump was seen to
   reach by itself. Is that not known yet? Then it is never higher than your own
   temperature.
+- **Higher than your own temperature?** Only after proof. DCM must have measured
+  at least one reheat from start to end while it could read that every electric
+  heater (`BUH Step1`, `BUH Step2` and `BSH`) was off. Can DCM not read one of
+  them? Then it still learns and can go lower, but never above your own temperature.
 - **Solar boost** may heat the tank further in every profile, also above the
   50 °C of **Saver**, up to what the heat pump reaches without the electric heater.
 - **Disinfection** goes first in every profile. No profile goes below 45 °C.
