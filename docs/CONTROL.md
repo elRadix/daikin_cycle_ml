@@ -594,10 +594,35 @@ Choose **Automatic** to let DCM set that temperature. It is off by default.
 | What does DCM count? | All hot water of the same weekdays in the last eight weeks, also showers at changing times, from this run until the next scheduled run. DCM adds what three of four such days need |
 | What if I use more than one tank holds? | That run gets as hot as the heat pump reaches by itself, also when that is higher than the temperature you chose. The card says so. It uses a little more electricity. Do you still run short? Add a run in the week planner |
 | Hot water is switched off on the heat pump? | DCM reads that again right before it sends a command. It then starts nothing new, also during a holiday. Your own setting can still be given back. DCM sees hot water as on again once Onecta itself reports it, which can take one poll |
-| What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic**. Its bar is dashed |
+| What if DCM has not learned enough for a run? | That run gets the temperature you had when you chose **Automatic**, or the start temperature of the profile you chose. Its bar is dashed |
 | What about the sun? | With **Solar boost** on Automatic, a run with solar power to spare heats the tank further. The house and the battery go first. DCM goes at most 1 °C above what the heat pump reached by itself in the last week, so it finds the real limit step by step. When the electric heater comes on, DCM goes back and waits two weeks. Without a reading of the electric heater, DCM does not try |
 | What about disinfection? | It always goes first and DCM never changes it. A planned disinfection does not count as a heated tank, because it can start late or fail. When it is near the run, DCM changes nothing. Was the tank not hot enough for more than eight days? Then DCM goes back to your own temperature |
 | How do I stop it? | Choose **I choose**, or set another temperature. The tank keeps that temperature: when the unit goes back to its own curve, DCM sets yours again. **Back to the unit's own curve** ends that |
+
+#### Saver, Optimal or Plenty
+
+Under **Automatic** you choose how much reserve you want.
+
+| Profile | What you get | Normal highest temperature | While DCM learns |
+|---|---|---|---|
+| **Saver** | As little electricity as possible. Hot water can run out on a busy day | 50 °C | 47 °C |
+| **Optimal** | What you need, with some reserve | What the heat pump reaches by itself | 50 °C |
+| **Plenty** | One and a half times that reserve, for example for guests. Uses more electricity | What the heat pump reaches by itself | 55 °C |
+
+- **You choose nothing?** Then DCM learns as with **Optimal**, and a run that
+  it has not learned yet keeps your own temperature.
+- **The start temperature** is never higher than what the heat pump was seen to
+  reach by itself. Is that not known yet? Then it is never higher than your own
+  temperature.
+- **Solar boost** may heat the tank further in every profile, also above the
+  50 °C of **Saver**, up to what the heat pump reaches without the electric heater.
+- **Disinfection** goes first in every profile. No profile goes below 45 °C.
+- **Do two profiles show the same temperature?** Then you use so much that the
+  heat pump already goes to its limit, or so little that 45 °C is enough.
+- You can change the profile at any time. DCM keeps what it learned. If it
+  already prepared the run that starts within the hour, it may send the new
+  temperature for that run. A temporary temperature on ESPAltherma v2 first
+  ends as planned; the profile counts from the run after it.
 
 On ESPAltherma v2 DCM records the original curve or held temperature before
 the temporary change. It waits for independent confirmation, then checks

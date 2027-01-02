@@ -147,7 +147,35 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   await p.evaluate((f) => window.push({ follow: f }), follow(true, { next: { ts: runs[0].ts, c: 55, learned: true, sun_k: 5 } }));
   assert.match(await goal.innerText(), /Sun to spare: DCM heats the next run 5 °C warmer/);
   assert.equal(await goal.locator(".hw-goal-days .is-next b").innerText(), "55°");
-  await p.evaluate((f) => window.push({ reason: "smart", follow: f }), follow(true, { blocked: "smart", next: null }));
+  const pop = p.locator("daikin-planner-card .hw-pop"), on = async (id) => assert.equal(await act("profile-" + id).getAttribute("aria-pressed"), "true");      // #2043
+  const sent = () => p.evaluate(() => window.follows.length), before = await sent();
+  for (const lang of D.langs) {
+    await p.evaluate(([l, f]) => { window.mount(l); window.push({ request: null, reason: null, entity: "number.x", by: "set", target_c: 51, follow: f }); }, [lang, follow(true)]);
+    await on("optimal");                                                  // what DCM does without a choice
+    await act("profile-saver").click();
+    assert.match(await pop.innerText(), /50 °C[^]*47 °C/);
+    assert.ok(await pop.evaluate((c) => c.scrollWidth <= c.clientWidth + 1 && c.getBoundingClientRect().right <= innerWidth), lang);
+    assert.ok(await goal.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
+  }
+  await p.evaluate(([l, f]) => { window.mount(l); window.push({ request: null, reason: null, entity: "number.x", by: "set", target_c: 51, follow: f }); }, ["en", follow(true)]);
+  await act("profile-saver").click();
+  await p.evaluate((f) => window.push({ follow: f }), follow(true, { profile: "saver", next: { ts: runs[0].ts, c: 47, learned: false } }));
+  await on("saver"); await act("profile-saver").click();                  // already chosen: nothing is sent
+  assert.match(await goal.innerText(), /start temperature of your profile/);
+  await p.clock.runFor(8000); assert.equal(await pop.count(), 1);         // a redraw does not end it
+  await pop.hover(); await p.clock.runFor(20000); assert.equal(await pop.count(), 1);
+  await p.mouse.move(0, 0); await p.clock.runFor(3000); assert.equal(await pop.count(), 0);
+  await act("profile-plenty").click(); await act("profile-optimal").click();
+  assert.equal(await pop.count(), 1); assert.match(await pop.innerText(), /^Optimal/);
+  await pop.locator("button").click(); assert.equal(await pop.count(), 0);
+  await p.evaluate(() => { window.refuse = "changed"; });
+  await act("profile-plenty").click();
+  assert.equal(await pop.count(), 0); assert.match(await goal.innerText(), /Nothing was sent/);
+  await p.evaluate(() => { window.refuse = ""; });
+  await act("profile-plenty").click(); await p.evaluate(() => document.querySelector("daikin-planner-card").remove());
+  out.profiles = (await p.evaluate((n) => window.follows.splice(n), before)).map((a) => [a.on, a.profile]);
+  await p.evaluate((l) => window.mount(l), "en"); assert.equal(await pop.count(), 0);
+  await p.evaluate((f) => window.push({ request: null, reason: "smart", entity: "number.x", by: "set", target_c: 51, follow: f }), follow(true, { blocked: "smart", next: null }));
   await act("mine").click();                                            // turning it off always works
   await p.evaluate((f) => window.push({ reason: null, follow: f }), follow(false, { ended: "changed", blocked: "memory", next: null }));
   assert.match(await goal.innerText(), /stopped following/);
@@ -218,6 +246,7 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
     assert out["calls"][:2] == [{**seen, "by": "curve", "value": 55}, {**seen, "by": "set", "restore": button}] and len(out["calls"]) == 5 and entry
     assert out["onecta"] == [{**seen, "route": "onecta", "entity": "water_heater.tank", "by": "set", "value": 53}]
     assert "Control tab" in out["not_linked"]
+    assert out["profiles"] == [[True, p] for p in ["saver"] * (len(LANGS) + 1) + ["plenty", "optimal", "plenty", "plenty"]]
     assert out["follows"] == [True, False, False] and len(set(out["auto"].values())) == len(LANGS)
     assert not any("{" in t or "undefined" in t for t in out["auto"].values())
     assert len(set(out["released"].values())) == len(LANGS)
