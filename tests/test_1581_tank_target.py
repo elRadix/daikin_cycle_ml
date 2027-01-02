@@ -297,6 +297,17 @@ async def test_the_reading_and_its_limits(hass, unit):
     assert seen() == tc.OWN and seen(curve_low=50) == tc.OWN
     hass.states.async_set(e.sensor, "46", {"unit_of_measurement": "°C"})
     assert seen() == tc.UNSURE
+    # The firmware's -1 sentinel means an unknown curve point, not a wide curve.
+    assert seen(curve_low=-1) == tc.UNSURE
+    state = hass.states.get(e.number)
+    hass.states.async_set(e.number, "-1", {**state.attributes, "curve_low": 60})
+    assert seen() == tc.UNSURE
+    # A malformed point cannot prove a curve, but the original effective
+    # setpoint equality still provides its independent readback.
+    hass.states.async_set(e.number, "not-a-number", state.attributes)
+    assert seen() == tc.UNSURE
+    hass.states.async_set(e.sensor, "53", {"unit_of_measurement": "°C"})
+    assert seen() == tc.OWN
     e.report()
     assert seen(held=60, ceiling=53) == 60 and tc.reason(hass.states.get(e.number)) == ""
     assert tc.ceiling_c(hass.states.get(e.number)) == 53 and tc.hygiene(NS(), hass.states.get(e.number), 0)
