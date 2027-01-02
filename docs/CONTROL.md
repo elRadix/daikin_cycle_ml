@@ -878,9 +878,14 @@ only shows the offset proves receipt, not that the heat pump uses it.
 2. The bridge has to report the raw bus messages, all the time. Send `J7` to
    `P1P2/W/P1P2MQTT/bridge0` with the action `mqtt.publish` (your bridge may have another
    name). `J2` puts the normal setting back. DCM never changes this for you. It gives
-   about 20 more MQTT messages per second. When P1/P2 is the only source and a connected
-   *Heating offset* gets no raw messages for 10 minutes, **Settings → System → Repairs**
-   suggests this step. The suggestion goes away once the messages arrive.
+   about 20 more MQTT messages per second. The bridge forgets `J7` when it restarts, unless you
+   save it with `D5`. Be careful: `D5` saves all unsaved changes on the bridge, not only this
+   one. If you saved `J7`, send `D5` again after `J2`.
+
+   **Settings → System → Repairs** suggests this step when you set Comfort trim, Solar boost
+   or Cheap-hours preheat to Ask or Automatic, P1/P2 is the only source, *Heating offset* is
+   connected and a working bridge has not sent all raw messages for 10 minutes. With
+   monitoring or Advise only it stays away.
 3. Proof from your own heat pump. While it heats, change the water offset by 1 K on its own
    control, wait 3 minutes, and put it back. DCM only watches. A step that Onecta sent counts too.
 

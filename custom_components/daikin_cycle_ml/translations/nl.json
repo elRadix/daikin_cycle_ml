@@ -1555,10 +1555,10 @@
     }
   },
   "issues": {
-    "p1p2_no_raw_messages": {
-      "description": "*Verwarmingscorrectie* via P1/P2 is gekoppeld, maar de bridge heeft al {minutes} minuten geen ruwe busberichten gestuurd. Daikin Cycle ML heeft die nodig om te zien wat de warmtepomp antwoordt. Zonder die berichten kan P1/P2 een correctie niet zelf bevestigen. De andere metingen blijven werken.\n\nZet ze aan door `J7` naar `{topic}` te sturen met de actie `mqtt.publish`. Dat geeft ongeveer 20 extra MQTT-berichten per seconde. `J2` zet de normale instelling terug. Daikin Cycle ML verandert dit nooit voor je.\n\nDit is een suggestie. Negeer deze als P1/P2 de correctie niet hoeft te veranderen. De melding verdwijnt vanzelf zodra de berichten binnenkomen.",
-      "title": "P1/P2-bridge stuurt geen ruwe busberichten"
-    },
+      "p1p2_no_raw_messages": {
+        "description": "Je hebt een functie die de *Verwarmingscorrectie* verandert op Vragen of Automatisch gezet (Comfortcorrectie, Zonneboost of Slim verwarmen op het juiste uur). P1/P2 is hier de enige bron en moet elke wijziging dus zelf bevestigen. Daarvoor heeft Daikin Cycle ML de ruwe busberichten nodig, en de bridge heeft ze al {minutes} minuten niet allemaal gestuurd. Zonder die berichten kan de correctie niet via P1/P2 worden geregeld. De andere metingen blijven werken.\n\nZet ze aan door `J7` naar `{topic}` te sturen met de actie `mqtt.publish`. Dat geeft ongeveer 20 extra MQTT-berichten per seconde. `J2` zet de normale instelling terug. Daikin Cycle ML verandert dit nooit voor je.\n\nDe bridge vergeet dit bij een herstart, tenzij je het met `D5` opslaat. Let op: `D5` slaat alle niet-opgeslagen wijzigingen op de bridge op, niet alleen deze. Had je `J7` opgeslagen, stuur dan na `J2` opnieuw `D5`.\n\nDit is een suggestie. De melding verdwijnt vanzelf zodra de berichten binnenkomen, of als geen van deze functies op Vragen of Automatisch staat.",
+        "title": "P1/P2-bridge stuurt niet alle ruwe busberichten"
+      },
     "source_stale": {
       "title": "Bron niet beschikbaar in Home Assistant",
       "description": "De eerder werkende bron is meer dan twee minuten niet beschikbaar in Home Assistant. Controleer de gekozen entiteiten en MQTT-berichten."

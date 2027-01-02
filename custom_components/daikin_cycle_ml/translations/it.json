@@ -1555,10 +1555,10 @@
     }
   },
   "issues": {
-    "p1p2_no_raw_messages": {
-      "description": "Lo *scostamento del riscaldamento* tramite P1/P2 è associato, ma il bridge non invia messaggi grezzi del bus da {minutes} minuti. Daikin Cycle ML ne ha bisogno per vedere che cosa risponde la pompa di calore. Senza di essi P1/P2 non può confermare da solo uno scostamento. Le altre letture continuano a funzionare.\n\nPer attivarli, invia `J7` a `{topic}` con l'azione `mqtt.publish`. Si aggiungono circa 20 messaggi MQTT al secondo. `J2` ripristina l'impostazione normale. Daikin Cycle ML non la cambia mai al posto tuo.\n\nQuesto è un suggerimento. Ignoralo se P1/P2 non deve modificare lo scostamento. Scompare da solo quando arrivano i messaggi.",
-      "title": "Il bridge P1/P2 non invia messaggi grezzi del bus"
-    },
+      "p1p2_no_raw_messages": {
+        "description": "Hai impostato su Chiedi o Automatico una funzione che modifica lo *Scostamento riscaldamento* (Correzione comfort, Boost solare o Riscaldamento al momento giusto). Qui P1/P2 è l'unica sorgente e deve quindi confermare da solo ogni modifica. Per questo Daikin Cycle ML ha bisogno dei messaggi grezzi del bus, e il bridge non li invia tutti da {minutes} minuti. Senza di essi lo scostamento non può essere regolato tramite P1/P2. Le altre letture continuano a funzionare.\n\nPer attivarli, invia `J7` a `{topic}` con l'azione `mqtt.publish`. Si aggiungono circa 20 messaggi MQTT al secondo. `J2` ripristina l'impostazione normale. Daikin Cycle ML non la cambia mai al posto tuo.\n\nIl bridge dimentica questa impostazione al riavvio, a meno che tu non la salvi con `D5`. Attenzione: `D5` salva tutte le modifiche non salvate del bridge, non solo questa. Se avevi salvato `J7`, invia di nuovo `D5` dopo `J2`.\n\nQuesto è un suggerimento. Scompare da solo quando arrivano i messaggi, o quando nessuna di queste funzioni è su Chiedi o Automatico.",
+        "title": "Il bridge P1/P2 non invia tutti i messaggi grezzi del bus"
+      },
     "source_stale": {
       "title": "Sorgente non disponibile in Home Assistant",
       "description": "La sorgente prima funzionante non è disponibile in Home Assistant da oltre due minuti. Controlla le entità selezionate e i messaggi MQTT."

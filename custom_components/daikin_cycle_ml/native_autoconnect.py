@@ -66,14 +66,18 @@ def onecta_unit(hass: HomeAssistant) -> str | None:
     return unit
 
 
+def is_espaltherma(row: er.RegistryEntry) -> bool:
+    return (row.platform == "mqtt" and not row.disabled_by
+            and f"{row.unique_id.lower()}_".startswith("espaltherma_"))
+
+
 def esp_unit(hass: HomeAssistant) -> str | None:
     """The ESP32 when Home Assistant has exactly one ESPAltherma.
 
     With one DCM installation this is a candidate, also when DCM reads
     another source. ESPAltherma 2.0 names every entity "<prefix>_<key>", 1.x has one: "espaltherma"."""
     devices = {row.device_id for row in er.async_get(hass).entities.values()
-               if row.platform == "mqtt" and row.device_id and not row.disabled_by
-               and f"{row.unique_id.lower()}_".startswith("espaltherma_")}
+               if row.device_id and is_espaltherma(row)}
     return next(iter(devices)) if len(devices) == 1 else None
 
 

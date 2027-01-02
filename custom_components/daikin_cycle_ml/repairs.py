@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant import data_entry_flow
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
@@ -128,7 +129,6 @@ async def async_check_repairs(
             await _check_dhw_missing_suspect(hass, entry_id, coordinator)
             _check_model_mismatch(hass, entry_id, coordinator)
             _check_no_flow_heat_loss(hass, entry_id, coordinator)
-            _check_p1p2_no_raw(hass, entry_id, coordinator)
     except Exception:
         _LOGGER.exception("Repairs check failed for %s", entry_id)
 
@@ -150,48 +150,48 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
-def _check_p1p2_no_raw(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
-    """#1072: P1/P2 alone confirms an offset from raw bus messages. Suggest turning them on when none arrive."""
-    issue_id = f"{ISSUE_P1P2_NO_RAW}_{entry_id}"
-    if getattr(coord, "source_type", None) != SOURCE_TYPE_P1P2:
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
-    from .native_liveness import current
-    from .native_p1p2_receipts import KEY, RAW_WAIT_S
-    from .native_provider import Blocked
+def sync_p1p2_raw_repair(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
+    """#1072: requested offset control on P1/P2 alone needs raw bus messages. Suggest turning them on.
 
-    receiver = next((r for r in hass.data.get(KEY, {}).values() if r.runtime.entry.entry_id == entry_id), None)
-    now = time.time()
-    silent = receiver.silent(now) if receiver else False
-    if silent is None:
-        return
-    if receiver is None or not silent or _other_heat_pump_source(hass):
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
+    This is also called on frozen ticks: the bridge can start to report while the compressor data is away.
+    """
     try:
-        current(hass, receiver.pair.feedback, now)
-    except Blocked:
-        # An offline bridge sends nothing at all, which says nothing about its raw messages.
-        return
-    _create_entry_issue(
-        hass,
-        entry_id,
-        issue_id,
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_P1P2_NO_RAW,
-        translation_placeholders={
-            "minutes": str(int(RAW_WAIT_S // 60)),
-            "topic": receiver.topic.replace("P1P2/R/", "P1P2/W/", 1),
-        },
-        learn_more_url=P1P2_RAW_GUIDE,
-    )
+        issue_id = f"{ISSUE_P1P2_NO_RAW}_{entry_id}"
+        topic: str | None = ""
+        if getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2 and not _other_heat_pump_source(hass):
+            from .native_p1p2_receipts import RAW_WAIT_S, raw_command
+
+            topic = raw_command(getattr(getattr(coord, "control", None), "native", None))
+            if topic is None:
+                # Deleting the issue while undecided would also forget that the user ignored it.
+                return
+        if not topic:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            return
+        _create_entry_issue(
+            hass,
+            entry_id,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_P1P2_NO_RAW,
+            translation_placeholders={"minutes": str(int(RAW_WAIT_S // 60)), "topic": topic},
+            learn_more_url=P1P2_RAW_GUIDE,
+        )
+    except Exception:
+        _LOGGER.exception("P1/P2 raw message repair check failed for %s", entry_id)
 
 
 def _other_heat_pump_source(hass: HomeAssistant) -> bool:
-    """ESPAltherma (X10A) or Onecta is in Home Assistant too."""
-    return any(not row.disabled_by and (row.platform == "daikin_onecta" or (
-        row.platform == "mqtt" and f"{row.unique_id.lower()}_".startswith("espaltherma_")))
+    """ESPAltherma (X10A) or Onecta is in Home Assistant too.
+
+    ESPAltherma 2.0 with its own base topic has other unique IDs, but always names itself as the manufacturer."""
+    from .native_autoconnect import is_espaltherma
+
+    devices = dr.async_get(hass)
+    return any(not row.disabled_by and (
+        row.platform == "daikin_onecta" or is_espaltherma(row)
+        or (row.platform == "mqtt" and getattr(devices.async_get(row.device_id or ""), "manufacturer", None) == "ESPAltherma"))
         for row in er.async_get(hass).entities.values())
 
 

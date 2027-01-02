@@ -268,7 +268,7 @@ from .ml.adaptive_thresholds import AdaptiveThresholds
 from .ml import kmeans_v2
 from .ml.behaviour_baseline import BEHAVIOUR_DIMS, ML_VERSION, BehaviourBaseline, behaviour_values
 from .ml.features import extract_feature_vector
-from .repairs import async_check_repairs, sync_source_stale_repair
+from .repairs import async_check_repairs, sync_p1p2_raw_repair, sync_source_stale_repair
 from .storage.db import VACUUM_MIN_FREE_RATIO, CycleDB
 from .storage.store import CycleStore, _is_transient_int
 from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
@@ -9909,6 +9909,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     self.hass, entry_id, outage=bool(states.get("source_stale")),
                     has_observation=snap.last_success_ts > 0, options=self.options,
                 )
+                sync_p1p2_raw_repair(self.hass, entry_id, self)
             skip = await self._retry_alerts(states, now, source_only)
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,

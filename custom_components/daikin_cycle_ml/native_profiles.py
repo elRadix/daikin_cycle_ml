@@ -84,6 +84,13 @@ def ranked(feature: str, values: dict[str, Any]) -> list[str]:
     return list(BACKENDS)
 
 
+def offset_requested(rows: dict[str, Any]) -> bool:
+    """Did the user set a function that changes the water offset to Ask or Automatic?"""
+    return any((row := rows.get(name)) and row["source"] == "native" and row["mode"] in ("ask", "act")
+               and not row.get("unsuitable") and row["values"].get("method", "auto") in ("auto", "offset")
+               for name in (TRIM, SUN, PRICE))
+
+
 def trim_device(profile: dict[str, Any], selection: str) -> None:
     """Only show the target of an unchanged native profile in the admin editor."""
     if selection and profile["source"] == "native" and not profile["reason"]:
